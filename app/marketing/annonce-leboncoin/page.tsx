@@ -40,7 +40,8 @@ NeoDrive est une marque française basée à Toulouse, 7 ans de métier dans la 
 ✅ 0 € d'acompte pour la Confort en stock
 ✅ Vous voyez la voiture, vous l'essayez, puis vous payez
 ✅ Carte grise faite pour vous
-✅ Plus de 40 clients livrés, avis vérifiables sur Google : tapez « NeoDrive voiture sans permis »`;
+✅ Garantie nationale 2 ans : en cas de problème, nous nous déplaçons jusqu'à votre porte, partout en France
+✅ Avis clients vérifiables sur Google : tapez « NeoDrive voiture sans permis »`;
 
   const price = `💰 POURQUOI CE PRIX ?
 Nous vendons directement de l'usine au particulier, sans concession ni intermédiaire. Pas de showroom à payer, pas de marge de revendeur : vous roulez en voiture sans permis neuve pour bien moins cher qu'une ${MODELS}.`;
@@ -68,7 +69,7 @@ La NeoDrive, c'est un châssis et une carrosserie en vraie tôle d'acier :
 
 ✅ ET EN PLUS, ELLE EST NEUVE
 Pour le prix d'une Aixam ou d'une Ligier d'occasion, vous avez une voiture NEUVE, extrêmement fiable, garantie 2 ans. Mécanique électrique simple : pas de vidange, pas d'embrayage, presque aucun entretien.
-Un souci ? Diagnostic en visio, pièce envoyée ou technicien qui vient chez vous.`;
+`;
 
   const daily = `📅 POUR TOUS LES JOURS
 Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM (BSR), et sans permis pour les personnes nées avant 1988. Cabine fermée et chauffée, à l'abri de la pluie, facile à garer.`;
@@ -79,7 +80,7 @@ Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM 
 3. Nous livrons devant chez vous à ${city} ou alentour
 4. Vous vérifiez la voiture, puis vous payez
 
-🚚 Livraison à domicile de 490 € à 890 € selon la distance. Carte grise : 150 €.`;
+🚚 Livraison à domicile de 490 € à 890 € selon la distance.`;
 
   const zone = `📍 Nous livrons à ${towns} et dans tout le département (${department}).
 
