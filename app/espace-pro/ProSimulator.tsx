@@ -119,7 +119,7 @@ export default function ProSimulator() {
       {err && <p className={s.err}>{err}</p>}
       <div className={s.actions}>
         <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
-        <a className={s.secondary} href="/offre-revendeurs-neodrive.pdf" target="_blank">📄 Offre revendeurs (PDF)</a>
+        <a className={s.secondary} href="/catalogue-revendeurs-neodrive.pdf" target="_blank">📖 Catalogue revendeurs (PDF)</a>
       </div>
       <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour confirmer la commande (nous vérifions la société avant l’enlèvement). Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix de revente conseillé donné à titre indicatif. Nos prix de lancement augmenteront au printemps.</p>
     </div>
