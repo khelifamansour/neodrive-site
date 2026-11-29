@@ -1,46 +1,60 @@
-/** Barème professionnel NeoDrive (Confort uniquement). Montants HT. Même prix public partout : le client paie le même prix clé en main sur le site ou chez un partenaire. */
-import { VEHICLES, REGISTRATION_PRICE, departmentFromPostalCode, deliveryPriceForDepartment } from "./neodrive-pricing";
+/**
+ * Barème professionnel NeoDrive (Confort uniquement). Montants HT, véhicule au dépôt de Gennevilliers.
+ * Décision du fondateur (29/11) : minimum 3 voitures, plus de voiture de démonstration à prix coûtant,
+ * transport facturé par zone (ou enlèvement gratuit au dépôt), le partenaire revend à un « prix magasin »
+ * clé en main sans frais de livraison (le client en direct paie 4 990 € + 590 à 890 € de livraison).
+ */
+import { departmentFromPostalCode } from "./neodrive-pricing";
 
 export const TVA = 0.2;
-export const PUBLIC_TTC = VEHICLES.confort.price; // 4 990 € TTC
-export const PUBLIC_HT = PUBLIC_TTC / (1 + TVA);
-export const MISE_A_DISPOSITION_HT = REGISTRATION_PRICE / (1 + TVA); // carte grise + mise en route (150 € TTC)
-export const DEPOSIT_RATE = 0.3; // acompte à la commande
-/** Voiture de démonstration : prix partenaire, livraison forfaitaire quelle que soit la région, gardée 6 mois. */
-export const DEMO = { transportHT: 390, keepMonths: 6, commissionHT: 250, bonusHT: 50, leboncoinMonthlyHT: 120, clawbackHT: 700 };
+export const DEPOSIT_RATE = 0.3; // acompte à la commande, solde avant le départ du camion
+/** Prix magasin conseillé (TTC) : fourchette selon la région, avec un plancher à respecter. */
+export const RESALE = { lowTTC: 5690, highTTC: 5990, minTTC: 5490 };
+/** Carte grise faite par NeoDrive pour le partenaire, en option (TTC par voiture). */
+export const REGISTRATION_OPTION_TTC = 150;
 
 export const PRO_OFFERS = [
-  { key: "demo", label: "Voiture de démonstration", short: "1 voiture démo", qty: 1, priceHT: 2990, note: "Pour ouvrir votre point NeoDrive" },
-  { key: "lot3", label: "Lot de 3", short: "3 voitures", qty: 3, priceHT: 3700, note: "Premier niveau distributeur" },
-  { key: "lot9", label: "Lot de 9", short: "9 voitures", qty: 9, priceHT: 3600, note: "Un camion complet" },
-  { key: "lot13", label: "Lot de 13", short: "13 voitures", qty: 13, priceHT: 3500, note: "Meilleur prix" },
+  { key: "lot3", label: "Lot de 3", short: "3 voitures", qty: 3, priceHT: 3890, note: "Minimum de commande" },
+  { key: "lot9", label: "Lot de 9", short: "9 voitures", qty: 9, priceHT: 3690, note: "Un conteneur complet" },
+  { key: "lot13", label: "Lot de 13", short: "13 voitures", qty: 13, priceHT: 3590, note: "Camion complet, meilleur prix" },
 ] as const;
 export type ProOfferKey = typeof PRO_OFFERS[number]["key"];
 
+/** Transport depuis le dépôt de Gennevilliers, par voiture (HT), selon la distance du département. */
+export const TRANSPORT_ZONES = {
+  A: { label: "moins de 500 km", priceHT: 300, depts: "75 77 78 91 92 93 94 95 02 03 08 10 14 18 21 27 28 35 36 37 41 44 45 49 50 51 52 53 54 55 57 58 59 60 61 62 71 72 76 79 80 85 86 88 89" },
+  B: { label: "500 à 900 km", priceHT: 400, depts: "01 07 12 15 16 17 19 22 23 24 25 26 29 33 38 39 42 43 46 47 48 56 63 67 68 69 70 73 74 87 90" },
+  C: { label: "plus de 900 km", priceHT: 500, depts: "04 05 06 09 11 13 30 31 32 34 40 64 65 66 81 82 83 84" },
+} as const;
+export function transportZone(dept: string | null) {
+  if (!dept) return null;
+  for (const [key, z] of Object.entries(TRANSPORT_ZONES)) if (z.depts.split(" ").includes(dept)) return { key, ...z };
+  return null; // Corse, outre-mer : sur devis
+}
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function proQuote(offerKey: string, postal: string) {
+export function proQuote(offerKey: string, postal: string, pickup = false) {
   const offer = PRO_OFFERS.find(o => o.key === offerKey);
   const department = departmentFromPostalCode(postal);
-  const deliveryTTC = department ? deliveryPriceForDepartment(department) : null;
   if (!offer) return { ok: false as const, reason: "Offre inconnue" };
   if (!department) return { ok: false as const, reason: "Code postal à vérifier" };
-  if (deliveryTTC == null) return { ok: false as const, department, reason: "Transport sur devis (Corse, outre-mer)" };
-  const isDemo = offer.key === "demo";
-  const forfaitReseauHT = isDemo ? DEMO.transportHT : deliveryTTC / (1 + TVA);
-  const miseADispositionHT = isDemo ? 0 : MISE_A_DISPOSITION_HT;
-  const perCarHT = offer.priceHT + forfaitReseauHT + miseADispositionHT;
+  const zone = transportZone(department);
+  if (!zone && !pickup) return { ok: false as const, department, reason: "Transport sur devis (Corse, outre-mer)" };
+  const transportHT = pickup ? 0 : zone!.priceHT;
+  const perCarHT = offer.priceHT + transportHT;
   const totalHT = perCarHT * offer.qty;
   const totalTVA = totalHT * TVA;
   const totalTTC = totalHT + totalTVA;
-  const publicCleEnMainTTC = PUBLIC_TTC + deliveryTTC + REGISTRATION_PRICE; // même prix que sur le site
-  const resaleHT = publicCleEnMainTTC / (1 + TVA);
-  const marginPerCarHT = resaleHT - perCarHT;
+  const marginLowHT = RESALE.lowTTC / (1 + TVA) - perCarHT;
+  const marginHighHT = RESALE.highTTC / (1 + TVA) - perCarHT;
   return {
-    ok: true as const, offer, isDemo, department, deliveryTTC,
-    perCar: { vehicleHT: offer.priceHT, forfaitReseauHT: round2(forfaitReseauHT), miseADispositionHT: round2(miseADispositionHT), totalHT: round2(perCarHT) },
+    ok: true as const, offer, department, pickup, zone: zone ? { key: zone.key, label: zone.label } : null,
+    perCar: { vehicleHT: offer.priceHT, transportHT, totalHT: round2(perCarHT) },
     totalHT: round2(totalHT), totalTVA: round2(totalTVA), totalTTC: round2(totalTTC), depositTTC: round2(totalTTC * DEPOSIT_RATE),
-    publicCleEnMainTTC, marginPerCarHT: round2(marginPerCarHT), marginTotalHT: round2(marginPerCarHT * offer.qty),
+    resale: RESALE,
+    marginLowHT: round2(marginLowHT), marginHighHT: round2(marginHighHT),
+    marginTotalLowHT: round2(marginLowHT * offer.qty), marginTotalHighHT: round2(marginHighHT * offer.qty),
   };
 }
 

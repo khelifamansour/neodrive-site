@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { DEMO, PRO_OFFERS, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
+import { PRO_OFFERS, REGISTRATION_OPTION_TTC, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
 import { departmentFromPostalCode } from "../../lib/neodrive-pricing";
 import { DEPARTEMENTS } from "../../lib/departements";
 import s from "./pro.module.css";
@@ -10,12 +10,13 @@ const eur = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 0,
 export default function ProSimulator() {
   const [id, setId] = useState({ company: "", siren: "", contact_name: "", phone: "", email: "", postal_code: "", website: "" });
   const [unlocked, setUnlocked] = useState(false);
-  const [offer, setOffer] = useState<string>("demo");
+  const [offer, setOffer] = useState<string>("lot3");
   const [message, setMessage] = useState("");
+  const [pickup, setPickup] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
   const set = (k: string, v: string) => setId(p => ({ ...p, [k]: v }));
-  const q = useMemo(() => proQuote(offer, id.postal_code), [offer, id.postal_code]);
+  const q = useMemo(() => proQuote(offer, id.postal_code, pickup), [offer, id.postal_code, pickup]);
   const dept = useMemo(() => departmentFromPostalCode(id.postal_code), [id.postal_code]);
   const ex = useMemo(() => exclusivityFor(dept), [dept]);
   const [taken, setTaken] = useState<Record<string, string>>({});
@@ -35,7 +36,7 @@ export default function ProSimulator() {
   }
   async function order() {
     setErr(""); setState("sending");
-    const r = await fetch("/api/pro/devis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...id, offer, message, exclusivity: wantExclu && offer === "lot13" }) }).catch(() => null);
+    const r = await fetch("/api/pro/devis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...id, offer, message, pickup, exclusivity: wantExclu && offer === "lot13" }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.ok) setState("done"); else { setState("idle"); setErr(j?.error || "Envoi impossible, réessayez."); }
   }
@@ -67,38 +68,26 @@ export default function ProSimulator() {
           </button>
         ))}
       </div>
+      <label className={s.excluCheck}><input type="checkbox" checked={pickup} onChange={e => setPickup(e.target.checked)} /> Je viens chercher les voitures à votre dépôt de Gennevilliers (transport offert)</label>
       {!q.ok ? <p className={s.err}>{q.reason}. Contactez-nous pour un devis personnalisé.</p> : (
         <div className={s.quote}>
           <div className={s.lines}>
             <h3>{q.offer.label} · NeoDrive Confort</h3>
             <p><span>Prix véhicule</span><b>{eur(q.perCar.vehicleHT)} HT</b></p>
-            {q.isDemo ? <p><span>Livraison chez vous (forfait France)</span><b>{eur(q.perCar.forfaitReseauHT)} HT</b></p> : <>
-            <p><span>Forfait réseau (département {q.department})</span><b>{eur(q.perCar.forfaitReseauHT)} HT</b></p>
-            <p><span>Mise à disposition (documents, carte grise)</span><b>{eur(q.perCar.miseADispositionHT)} HT</b></p></>}
+            <p><span>{q.pickup ? "Enlèvement à notre dépôt (Gennevilliers)" : `Transport jusqu'à votre garage (${q.zone?.label})`}</span><b>{q.pickup ? "offert" : `${eur(q.perCar.transportHT)} HT`}</b></p>
             <p className={s.sub}><span>Par voiture</span><b>{eur(q.perCar.totalHT)} HT</b></p>
             <p><span>× {q.offer.qty} voiture{q.offer.qty > 1 ? "s" : ""}</span><b>{eur(q.totalHT)} HT</b></p>
             <p><span>TVA 20 %</span><b>{eur(q.totalTVA)}</b></p>
             <p className={s.total}><span>Total</span><b>{eur(q.totalTTC)} TTC</b></p>
             <p className={s.deposit}><span>Acompte 30 % à la commande</span><b>{eur(q.depositTTC)} TTC</b></p>
           </div>
-          {q.isDemo ? (
-          <div className={s.resale}>
-            <h3>Votre point NeoDrive</h3>
-            <p className={s.hint}>Vous exposez votre voiture de démonstration au moins {DEMO.keepMonths} mois et publiez une annonce Leboncoin avec nos photos et textes. Les clients commandent par vous, nous livrons une voiture neuve.</p>
-            <div className={s.margin}><span>Commission par commande</span><b>{eur(DEMO.commissionHT)} HT</b><small>+{eur(DEMO.bonusHT)} HT dès la 3e commande du trimestre</small></div>
-            <ul className={s.perksList}>
-              <li>Annonce Leboncoin remboursée jusqu'à {eur(DEMO.leboncoinMonthlyHT)} HT par mois, versée avec vos commissions</li>
-              <li>Après {DEMO.keepMonths} mois, vous pouvez vendre la démo au prix que vous voulez</li>
-              <li>Puis passez distributeur : lots de 3, 9 ou 13</li>
-            </ul>
-            <p className={s.hint}>Une seule voiture de démonstration par société, réservée aux professionnels de l'automobile ou du deux-roues. Vente avant {DEMO.keepMonths} mois : remboursement de la remise ({eur(DEMO.clawbackHT)} HT).</p>
-          </div>) : (
           <div className={s.resale}>
             <h3>Ce que vous revendez</h3>
-            <p className={s.big}>{eur(q.publicCleEnMainTTC)} <small>TTC clé en main</small></p>
-            <p className={s.hint}>Prix public conseillé dans votre secteur : le même que sur notre site.</p>
-            <div className={s.margin}><span>Votre marge</span><b>≈ {eur(q.marginPerCarHT)} HT</b><small>par voiture</small>{q.offer.qty > 1 && <em>≈ {eur(q.marginTotalHT)} HT sur la commande</em>}</div>
-          </div>)}
+            <p className={s.big}>{eur(q.resale.lowTTC)} à {eur(q.resale.highTTC)} <small>TTC prix magasin</small></p>
+            <p className={s.hint}>Prix magasin conseillé, clé en main, sans frais de livraison pour votre client (minimum {eur(q.resale.minTTC)} TTC). En vente directe, le client paie en plus la livraison depuis Toulouse.</p>
+            <div className={s.margin}><span>Votre marge</span><b>≈ {eur(q.marginLowHT)} à {eur(q.marginHighHT)} HT</b><small>par voiture</small><em>≈ {eur(q.marginTotalLowHT)} à {eur(q.marginTotalHighHT)} HT sur la commande</em></div>
+            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture.</p>
+          </div>
         </div>
       )}
       {ex && (
@@ -125,10 +114,10 @@ export default function ProSimulator() {
       <label className={s.msg}>Un message, une question ?<textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Date souhaitée, couleur, questions…" /></label>
       {err && <p className={s.err}>{err}</p>}
       <div className={s.actions}>
-        <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : q.ok && q.isDemo ? "Réserver ma voiture de démonstration" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
+        <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
         <a className={s.secondary} href="/catalogue" target="_blank">📖 Catalogue</a>
       </div>
-      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour valider votre dossier (Kbis, local) et confirmer la commande. Acompte de 30 % à la confirmation, solde avant livraison. Prix HT. Prix public conseillé donné à titre indicatif.</p>
+      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour valider votre dossier (Kbis, local) et confirmer la commande. Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix magasin conseillé donné à titre indicatif.</p>
     </div>
   );
 }
