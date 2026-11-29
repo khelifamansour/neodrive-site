@@ -60,6 +60,7 @@ export default function Reception({ token }: { token: string }) {
     <p style={{ margin: 0, color: C.acc, fontWeight: 700, fontSize: 14 }}>NeoDrive · {v.reference} · Réception</p>
     <h1 style={{ fontSize: 26, lineHeight: 1.2, margin: "6px 0 4px" }}>Votre NeoDrive est là{v.prenom ? `, ${v.prenom}` : ""} !</h1>
     <p style={{ margin: 0, color: C.grey }}>Trois photos et votre virement : c’est tout.</p>
+    <a href="/livraison-securisee/comment-ca-marche" target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: C.acc, fontWeight: 700 }}>📘 Comment ça marche (et si ma banque bloque le virement)</a>
     {v.reception ? <p style={{ ...card, background: C.okBg, border: 0, margin: "14px 0 0" }}>Réception déjà déclarée le {new Date(v.reception.at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}. Vous pouvez renvoyer vos photos si besoin.</p> : null}
 
     <section style={card}>

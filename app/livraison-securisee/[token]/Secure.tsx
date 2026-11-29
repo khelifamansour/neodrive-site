@@ -88,6 +88,7 @@ export default function Secure({ token }: { token: string }) {
     <p style={{ margin: 0, color: C.acc, fontWeight: 700, fontSize: 14 }}>NeoDrive · {v.reference} · Livraison sécurisée</p>
     <h1 style={{ fontSize: 26, lineHeight: 1.2, margin: "6px 0 4px" }}>{v.prenom ? `${v.prenom}, préparons` : "Préparons"} votre livraison</h1>
     <p style={{ margin: 0, color: C.grey }}>Votre NeoDrive est livrée par notre transporteur partenaire. Quelques minutes suffisent : vérifiez votre commande, ajoutez vos documents et signez.</p>
+    <a href="/livraison-securisee/comment-ca-marche" target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: C.acc, fontWeight: 700 }}>📘 Comment ça marche, et pourquoi le chargeur arrive après le paiement</a>
 
     {v.cancelled ? <div style={{ ...card, background: C.badBg }}>Cette réservation est annulée.</div> : null}
     {v.signed ? <section style={{ ...card, background: C.okBg, border: 0 }}>
@@ -138,6 +139,7 @@ export default function Secure({ token }: { token: string }) {
         <p style={{ margin: "14px 0 0", fontWeight: 700 }}>Justificatif de domicile</p>
         <p style={{ margin: "2px 0 0", color: C.grey, fontSize: 14 }}>De moins de 6 mois, à votre nom : facture d’électricité, de gaz, d’eau, de téléphone ou d’internet, ou attestation d’assurance habitation.</p>
         <Pick title="Ajouter le justificatif" hint="Photo ou PDF" file={dom} onPick={setDom} />
+        <p style={{ margin: "8px 0 0", fontSize: 12, color: C.grey }}>🔒 Vos documents servent uniquement à vérifier votre identité à la livraison et à faire votre carte grise ; ils sont conservés le temps de ces démarches et des obligations légales, puis supprimés.</p>
         {docErr ? <p role="alert" style={{ color: C.bad, fontWeight: 600 }}>{docErr}</p> : null}
         <button type="button" style={{ ...btn, marginTop: 10, opacity: docBusy ? 0.7 : 1 }} disabled={!!docBusy} onClick={sendDocs}>{docBusy || "Envoyer mes documents"}</button>
         {editDocs ? <button type="button" style={{ ...ghost, marginTop: 8 }} onClick={() => setEditDocs(false)}>Annuler</button> : null}

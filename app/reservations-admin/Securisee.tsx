@@ -10,9 +10,9 @@ type Status = Link & {
   ok: boolean; exists: boolean; total: number | null; paid: boolean; vin: string | null; pending_files: number;
   engagement: { signed_at: string; ip: string; ua: string; signer: string; text: string; adresse_ok: boolean; adresse_correction: string; pdf: string | null; signature: string | null; mandat_sans_vin: string | null } | null;
   reception: { at: string; vin: string; vin_source: string; vin_typed?: string | null; flags: string[]; files: FileLink[]; ai: { vin: VinAi; transfer: Transfer } } | null;
-  dossier: { ref: string; status: string; vin: string | null; sent_to_provider_at: string | null; files: FileLink[] } | null;
+  dossier: { id: number; admin_url: string; ref: string; status: string; vin: string | null; sent_to_provider_at: string | null; files: FileLink[] } | null;
   docs: { vin: string; at: string; warnings: string[] } | null;
-  paiement_verifie: { at: string; by: string; provider?: string } | null;
+  paiement_verifie: { at: string; by: string; carte_grise?: string; dossier_id?: number } | null;
   chargeur: { a_expedier_at: string; adresse: string; expedie_at?: string } | null;
 };
 const code = () => { try { return sessionStorage.getItem("nd_pc") || ""; } catch { return ""; } };
@@ -63,7 +63,7 @@ export default function Securisee({ r, onDone }: { r: { id: number; prenom: stri
       {send("Étape 1", s.step1, s.whatsapp1, s.sms1)}
       <span style={{ fontSize: 13, wordBreak: "break-all" }}>Jour de la réception : <a href={s.reception_url} target="_blank" rel="noreferrer">{s.reception_url}</a></span>
       {send("Étape 2", s.step2, s.whatsapp2, s.sms2)}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button className={`${c.btn} ${c.btnGhost}`} style={{ padding: "5px 10px" }} onClick={() => copy(s.transporteur)}>🚛 Copier la consigne pour le transporteur</button></div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button className={`${c.btn} ${c.btnGhost}`} style={{ padding: "5px 10px" }} onClick={() => copy(s.transporteur)}>🚛 Copier la consigne pour le transporteur</button><a className={`${c.btn} ${c.btnGhost}`} style={{ padding: "5px 10px" }} href="/livraison-securisee/comment-ca-marche" target="_blank" rel="noreferrer">📘 Page « Comment ça marche »</a></div>
     </div>
 
     <div style={box}>
@@ -81,7 +81,8 @@ export default function Securisee({ r, onDone }: { r: { id: number; prenom: stri
     <div style={box}>
       <b>3. Dossier carte grise {s.dossier ? `(${s.dossier.ref} · ${s.dossier.status})` : "⏳ pièces pas encore envoyées"}</b>
       {s.dossier ? files(s.dossier.files.map(f => ({ ...f, label: f.label || f.key }))) : null}
-      {s.dossier?.sent_to_provider_at ? <span>✅ Envoyé au prestataire le {dt(s.dossier.sent_to_provider_at)}</span> : null}
+      {s.dossier ? (s.dossier.sent_to_provider_at ? <span>✅ Envoyé à NK Services le {dt(s.dossier.sent_to_provider_at)}</span>
+        : <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><a className={`${c.btn} ${c.btnGhost}`} style={{ padding: "5px 10px" }} href={s.dossier.admin_url} target="_blank" rel="noreferrer">🪪 Ouvrir le dossier carte grise (envoi à NK Services)</a><span className={c.muted} style={{ fontSize: 12 }}>L’envoi à NK Services se fait uniquement là, par un clic séparé.</span></div>) : null}
       {s.docs?.warnings.length ? <span style={{ color: "#b54708" }}>⚠️ {s.docs.warnings.join(" · ")}</span> : null}
     </div>
 
@@ -100,13 +101,13 @@ export default function Securisee({ r, onDone }: { r: { id: number; prenom: stri
     <div style={{ ...box, borderColor: s.paiement_verifie ? "#067647" : "#e8592a", borderWidth: 2 }}>
       {s.paiement_verifie ? <>
         <b>💶 Argent reçu, validé par {s.paiement_verifie.by} le {dt(s.paiement_verifie.at)}</b>
-        {s.paiement_verifie.provider ? <span>🪪 Carte grise : {s.paiement_verifie.provider}</span> : null}
+        {s.paiement_verifie.carte_grise ? <span>🪪 Carte grise : {s.paiement_verifie.carte_grise}</span> : null}
         {s.chargeur ? <span>📦 Chargeur : {s.chargeur.expedie_at ? `expédié le ${dt(s.chargeur.expedie_at)}` : <b style={{ color: "#b42318" }}>À EXPÉDIER à {s.chargeur.adresse}</b>}</span> : null}
         {s.chargeur && !s.chargeur.expedie_at ? <div><button className={`${c.btn} ${c.btnGhost}`} disabled={busy} onClick={() => run(async () => { await call({ action: "charger_sent", id: r.id }); return "📦 Chargeur noté comme expédié."; })}>📦 Chargeur expédié</button></div> : null}
       </> : <>
-        <span>Cliquez seulement après avoir vu l’argent arriver sur le compte MK HOLDING{s.total != null ? ` (${eur(s.total)})` : ""}. Paiement confirmé, voiture passée « Livrée », dossier carte grise complété et envoyé au prestataire, chargeur à expédier, SMS de confirmation au client.</span>
+        <span>Cliquez seulement après avoir vu l’argent arriver sur le compte MK HOLDING{s.total != null ? ` (${eur(s.total)})` : ""}. Paiement confirmé, voiture passée « Livrée », dossier carte grise complété (vous recevez « Carte grise à valider » ; l’envoi à NK Services reste votre clic séparé), chargeur à expédier, SMS de confirmation au client.</span>
         <div><button className={`${c.btn} ${c.btnBrand}`} disabled={busy || !e || !rec} title={!e ? "Engagement pas encore signé" : !rec ? "Réception pas encore déclarée" : undefined}
-          onClick={() => { if (confirm(`Avez-vous VU l’argent de ${who}${s.total != null ? ` (${eur(s.total)})` : ""} arriver sur le compte MK HOLDING ?\n\nOK = paiement confirmé, carte grise lancée (dossier envoyé au prestataire), chargeur à expédier, SMS au client.`)) run(async () => { const j = await call<{ already?: boolean; provider?: string; warnings?: string[] }>({ action: "validate", id: r.id }); return j.already ? "Déjà validé." : `💶 Paiement validé. Carte grise : ${j.provider || "?"}${j.warnings?.length ? ` · ⚠️ ${j.warnings.join(" ; ")}` : ""}. 📦 Chargeur à expédier.`; }); }}>
+          onClick={() => { if (confirm(`Avez-vous VU l’argent de ${who}${s.total != null ? ` (${eur(s.total)})` : ""} arriver sur le compte MK HOLDING ?\n\nOK = paiement confirmé, dossier carte grise complété (rien n’est envoyé à NK Services), chargeur à expédier, SMS au client.`)) run(async () => { const j = await call<{ already?: boolean; carte_grise?: string; warnings?: string[] }>({ action: "validate", id: r.id }); return j.already ? "Déjà validé." : `💶 Paiement validé. Carte grise : ${j.carte_grise || "?"}${j.warnings?.length ? ` · ⚠️ ${j.warnings.join(" ; ")}` : ""}. 📦 Chargeur à expédier.`; }); }}>
           {busy ? "…" : "💶 Argent reçu sur le compte – valider"}</button></div>
       </>}
     </div>

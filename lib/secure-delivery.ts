@@ -8,7 +8,8 @@
  * Étape 2 (/livraison-securisee/<jeton>/reception) : photo de la plaque VIN, bon du transporteur, capture du virement instantané ;
  * lecture automatique (VIN, virement) si disponible, VIN tapé sinon. Rien n'est débloqué automatiquement : le fondateur est prévenu.
  * Validation (reservations-admin, fondateur) : « Argent reçu sur le compte – valider » → paiement confirmé, dossier carte grise complété
- * (mandat + certificat de vente avec VIN, COC) et envoyé par le chemin existant, chargeur à expédier.
+ * (mandat + certificat de vente avec VIN, COC, cachet) puis e-mail « Carte grise à valider » au fondateur ; l'envoi à NK Services reste
+ * le clic séparé existant (/carte-grise-admin). Chargeur à expédier.
  * État : reservations.secure_delivery (jsonb), notes de la réservation. Fichiers : stockage privé driver-docs/livraison-securisee/<id>/.
  */
 import { createHash, randomBytes } from "crypto";
@@ -20,7 +21,8 @@ import { avantJourJ, appendNote, euro, packLines, reference, RIB, type PackLine,
 import { GUIDE_URL, intlPhone } from "./delivery-finalize";
 import { DRIVER_BUCKET } from "./driver-docs";
 import { CARTE_GRISE_FILE_LABEL, PLATE_PHOTO_KEY, PLATE_PHOTO_LABEL, PREP_KEYS } from "./carte-grise";
-import { CARTE_GRISE_BUCKET, findDossier, sendDossierToProvider, type CarteGriseDossier } from "./carte-grise-server";
+import { CARTE_GRISE_BUCKET, findDossier, type CarteGriseDossier } from "./carte-grise-server";
+import { stampMandat } from "./mandat-cachet";
 import { certificatPdf, findCocByVin, prepDossier, prepLinks, RES_PREP_COLS, type PrepReservation } from "./carte-grise-prep";
 import { CACHET_FILE, getCompanyDoc } from "./company-docs";
 import { readVinFromImage, visionModel } from "./vin-read";
@@ -59,7 +61,7 @@ export type SecureDelivery = {
     files: SdFile[]; ai: { vin: VinAi; transfer: TransferCheck }; flags: string[]; count?: number;
   };
   docs?: { vin: string; at: string; mandat_path?: string; certificat_path?: string; warnings: string[] };
-  paiement_verifie?: { at: string; by: string; provider?: string };
+  paiement_verifie?: { at: string; by: string; carte_grise?: string; dossier_id?: number };
   chargeur?: { a_expedier_at: string; adresse: string; expedie_at?: string };
 };
 export type SecureReservation = PackReservation & { secure_delivery?: SecureDelivery | null; cg_prep_token?: string | null; vin?: string | null };
@@ -73,6 +75,7 @@ const ascii = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(
 export const secureUrl = (token: string) => `${SITE}/livraison-securisee/${token}`;
 export const receptionUrl = (token: string) => `${SITE}/livraison-securisee/${token}/reception`;
 export const adminUrl = (id: number) => `${SITE}/reservations-admin?securise=${id}`;
+export const HOW_URL = `${SITE}/livraison-securisee/comment-ca-marche`;
 const sdOf = (r: SecureReservation): SecureDelivery | null => (r.secure_delivery && typeof r.secure_delivery === "object" && r.secure_delivery.token ? r.secure_delivery : null);
 const fullAddress = (r: Pick<PackReservation, "adresse" | "code_postal" | "ville">) => [r.adresse, [r.code_postal, r.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 /** Prénom affiché (même règle que le pack de livraison). */
@@ -120,7 +123,7 @@ export function secureMessages(r: Pick<PackReservation, "prenom" | "nom" | "tele
   const p = prenomOf(r as PackReservation);
   const hi = `Bonjour${p ? " " + p : ""},`;
   const url = secureUrl(token); const rec = receptionUrl(token);
-  const step1 = `${hi} voici votre page de livraison NeoDrive : le récapitulatif de votre commande, vos documents pour la carte grise et votre engagement à signer au doigt (5 minutes) : ${url}\n\nÀ faire dès aujourd'hui : ajoutez notre RIB comme bénéficiaire dans votre application bancaire (certaines banques demandent jusqu'à 48 h).\n\nL'équipe NeoDrive`;
+  const step1 = `${hi} voici votre page de livraison NeoDrive : le récapitulatif de votre commande, vos documents pour la carte grise et votre engagement à signer au doigt (5 minutes) : ${url}\n\nComment se passe la livraison, et pourquoi le chargeur et la carte grise partent après le paiement : ${HOW_URL}\n\nÀ faire dès aujourd'hui : ajoutez notre RIB comme bénéficiaire dans votre application bancaire (certaines banques demandent jusqu'à 48 h).\n\nL'équipe NeoDrive`;
   const step2 = `${hi} à la réception de votre NeoDrive : prenez en photo la plaque du numéro de série et le bon du transporteur, faites le virement instantané puis envoyez la capture ici : ${rec}\n\nL'équipe NeoDrive`;
   const name = `${r.prenom || ""} ${r.nom || ""}`.trim();
   const transporteur = `Livraison NeoDrive pour ${name || "le client"} – ${fullAddress(r as PackReservation)}${r.telephone ? ` – tél. ${r.telephone}` : ""}.\nRemettre la voiture UNIQUEMENT à ${name || "la personne qui a commandé"}, après contrôle de sa pièce d'identité (nom identique).\nAucun encaissement, aucun document à remettre. Voiture livrée sans chargeur. Faire signer le bon de livraison.\nEn cas de doute : appeler NeoDrive au ${OWNER_PHONE}.`;
@@ -142,10 +145,14 @@ export function engagementParagraphs(x: { signer: string; modele: string; couleu
     `Je confirme mon identité et certifie que la pièce d'identité transmise sur cette page est la mienne.`,
     `Si le prix n'est pas payé après la remise du véhicule, MK HOLDING SAS pourra demander la restitution du véhicule au titre de la réserve de propriété et engager une action en justice pour obtenir le paiement ou la restitution.`,
     `Je signe également le mandat d'immatriculation, qui autorise MK HOLDING (NeoDrive) à faire la carte grise à mon nom ; le numéro de série (VIN) du véhicule y sera ajouté à sa réception.`,
+    `Vente à distance : je dispose d'un droit de rétractation de 14 jours à compter de la réception du véhicule, sans avoir à me justifier (articles L221-18 et suivants du Code de la consommation). Pour l'exercer, je préviens MK HOLDING SAS par écrit (e-mail ou courrier) ; le véhicule doit être restitué dans l'état où je l'ai reçu, les frais de retour sont à ma charge, et les sommes versées me sont remboursées dans les délais légaux après la restitution du véhicule.`,
+    `Mes pièces d'identité et de domicile servent uniquement à vérifier mon identité à la livraison et à faire ma carte grise ; elles sont conservées le temps nécessaire à ces démarches et aux obligations légales de MK HOLDING SAS, puis supprimées (RGPD : droit d'accès et de suppression sur simple demande).`,
     `J'ai lu et j'accepte ces conditions ainsi que les conditions générales de vente (easydrive-auto.fr/cgv).`,
   ];
 }
-const versionOf = (paras: string[]) => createHash("sha256").update(paras.join("\n")).digest("hex").slice(0, 16);
+/** Version du modèle de texte : à changer à chaque modification des paragraphes (v2 : rétractation 14 jours + RGPD). */
+export const ENGAGEMENT_TEXT_VERSION = "v2";
+const versionOf = (paras: string[]) => `${ENGAGEMENT_TEXT_VERSION}-${createHash("sha256").update(`${ENGAGEMENT_TEXT_VERSION}\n${paras.join("\n")}`).digest("hex").slice(0, 16)}`;
 
 /** Titulaire (carte grise) : coordonnées du dossier carte grise si le client les a données, sinon celles de la réservation. */
 function holderOf(r: SecureReservation, d: CarteGriseDossier | null): MandatClient {
@@ -235,9 +242,10 @@ async function stampCertificat(sb: DB, buf: Uint8Array) {
   const img = stamp[0] === 0x89 && stamp[1] === 0x50 ? await pdf.embedPng(stamp) : await pdf.embedJpg(stamp);
   const k = Math.min((50 * MM) / img.width, (34 * MM) / img.height);
   const x = 128 * MM, top = H - 222 * MM;
-  page.drawText("Le vendeur – MK HOLDING SAS (cachet et signature)", { x, y: top + 4, size: 8.5, font, maxWidth: 62 * MM });
-  page.drawImage(img, { x, y: top - img.height * k - 2, width: img.width * k, height: img.height * k });
-  page.drawText(`Fait à Muret, le ${dayFr()}`, { x, y: top - img.height * k - 12, size: 8.5, font });
+  page.drawText("Le vendeur – MK HOLDING SAS", { x, y: top + 12, size: 8.5, font });
+  page.drawText("Cachet et signature", { x, y: top + 2, size: 8.5, font });
+  page.drawImage(img, { x, y: top - img.height * k - 6, width: img.width * k, height: img.height * k });
+  page.drawText(`Fait à Muret, le ${dayFr()}`, { x, y: top - img.height * k - 18, size: 8.5, font });
   return pdf.save();
 }
 
@@ -307,17 +315,22 @@ export async function signEngagement(sb: DB, r: SecureReservation, b: { png?: un
     signature_path: `${base}-signature.png`, signature_w: Number(b.w) || 600, signature_h: Number(b.h) || 200, pdf_path: `${base}.pdf`, mandat_path: `${base}-mandat-sans-vin.pdf`,
     client: e.holder, adresse_livraison: fullAddress(r), adresse_ok: adresseOk, ...(correction ? { adresse_correction: correction } : {}),
   };
-  // Une seule signature : relu juste avant l'écriture pour ne pas en enregistrer deux.
+  // Une seule signature : écriture conditionnelle (aucune autre signature enregistrée entre-temps).
   const { data: cur } = await sb.from("reservations").select("secure_delivery").eq("id", r.id).maybeSingle();
-  if ((cur?.secure_delivery as SecureDelivery | null)?.engagement) return { ok: true, already: true };
-  await patchSd(sb, r.id, { engagement });
+  const curSd = (cur?.secure_delivery || null) as SecureDelivery | null;
+  if (!curSd?.token || curSd.token !== sd.token) throw Object.assign(new Error("Lien invalide"), { status: 404 });
+  if (curSd.engagement) return { ok: true, already: true };
+  const { data: won, error: werr } = await sb.from("reservations").update({ secure_delivery: { ...curSd, engagement }, updated_at: new Date().toISOString() })
+    .eq("id", r.id).filter("secure_delivery->engagement", "is", null).select("id");
+  if (werr) throw new Error(werr.message);
+  if (!won?.length) return { ok: true, already: true };
   await appendNote(sb, r.id, `🛡️ Livraison sécurisée : engagement + mandat signés au doigt par ${e.signer} (${euro(total)}, IP ${meta.ip || "?"})${adresseOk ? "" : ` · ⚠️ adresse à corriger : « ${correction} »`}`);
   // Copie au client (et au fondateur) : ce qu'il a signé.
   try {
     await applyStoredSecrets().catch(() => {});
     if (brevoReady()) {
       const att = [{ name: `engagement-neodrive-${reference(r)}.pdf`, content: Buffer.from(epdf).toString("base64") }];
-      const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#16202e;max-width:580px"><p>Bonjour ${esc(prenomOf(r))},</p><p>Merci, votre engagement de commande et votre mandat d'immatriculation sont bien signés. Vous trouverez votre engagement en pièce jointe.</p><p><b>À faire dès aujourd'hui :</b> ajoutez notre RIB comme bénéficiaire dans votre application bancaire (titulaire ${RIB.titulaire}, IBAN <span style="font-family:Consolas,monospace">${RIB.ibanCompact}</span>).</p><p>Le jour de la livraison, gardez cette page : ${secureUrl(sd.token).replace("https://", "")}/reception</p><p>À très bientôt,<br>L'équipe NeoDrive</p></div>`;
+      const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#16202e;max-width:580px"><p>Bonjour ${esc(prenomOf(r))},</p><p>Merci, votre engagement de commande et votre mandat d'immatriculation sont bien signés. Vous trouverez votre engagement en pièce jointe.</p><p><b>À faire dès aujourd'hui :</b> ajoutez notre RIB comme bénéficiaire dans votre application bancaire (titulaire ${RIB.titulaire}, IBAN <span style="font-family:Consolas,monospace">${RIB.ibanCompact}</span>).</p><p>Le jour de la livraison, gardez cette page : ${secureUrl(sd.token).replace("https://", "")}/reception</p><p>Tout le déroulé expliqué simplement : <a href="${HOW_URL}">${HOW_URL.replace("https://", "")}</a></p><p>À très bientôt,<br>L'équipe NeoDrive</p></div>`;
       if (/@/.test(r.email || "")) await sendEmail(r.email, e.signer, `Votre engagement de commande NeoDrive (${reference(r)})`, html, att, { cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL });
       else await sendEmail(OWNER_EMAIL, "Mansour", `🛡️ Engagement signé : ${e.signer} (${reference(r)})`, `<p>${esc(e.signer)} a signé l'engagement et le mandat (pas d'e-mail client connu).</p><p><a href="${adminUrl(r.id)}">Voir le dossier</a></p>`, att);
     }
@@ -348,6 +361,14 @@ async function aiVin(sb: DB, f: SdFile): Promise<VinAi> {
   } catch (e) { return { available: false, error: (e as Error).message.slice(0, 200) }; }
 }
 
+/** IBAN lu sur la capture comparé à celui de MK HOLDING (null : rien de lisible). */
+export function ibanCheck(raw: string): boolean | null {
+  const s = String(raw || "").toUpperCase().replace(/\s/g, "");
+  const tail = s.replace(/[^A-Z0-9]/g, "").slice(-4);
+  if (tail.length < 4) return null;
+  if (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return s === RIB.ibanCompact;
+  return RIB.ibanCompact.endsWith(tail);
+}
 const TRANSFER_INSTRUCTIONS = `Tu lis une capture d'écran de confirmation de virement bancaire (application bancaire française).
 Extrais uniquement ce qui est écrit, sans rien inventer. Réponds uniquement en JSON :
 {"montant": <nombre en euros ou null>, "beneficiaire": "<nom du bénéficiaire ou vide>", "iban": "<IBAN du bénéficiaire, même partiel, ou vide>", "date": "<AAAA-MM-JJ ou vide>", "instantane": <true si virement instantané indiqué, false si non, null si inconnu>, "statut": "<statut affiché (effectué, en cours, programmé...) ou vide>", "libelle": "<libellé/référence ou vide>"}`;
@@ -383,7 +404,8 @@ async function aiTransfer(sb: DB, f: SdFile, expected: { total: number | null; d
       montant: montant == null || !Number.isFinite(montant) || expected.total == null ? null : Math.abs(montant - expected.total) < 1,
       beneficiaire: beneficiaire ? /mk\s*holding/i.test(beneficiaire) : null,
       date: date ? date === expected.day : null,
-      iban: iban.length >= 4 ? RIB.ibanCompact.endsWith(iban.slice(-4)) && (iban.length < 10 || RIB.ibanCompact.includes(iban.replace(/[^A-Z0-9]/g, "").slice(0, 10))) : null,
+      // IBAN souvent masqué (« FR76 •••• 1008 ») : 4 derniers caractères ; IBAN complet : égalité stricte.
+      iban: ibanCheck(iban),
     };
     const verdict = checks.montant === true && checks.beneficiaire === true && checks.date !== false && checks.iban !== false ? "cohérent" : "à vérifier";
     return { available: true, montant: Number.isFinite(montant as number) ? montant : null, beneficiaire, iban, date, instantane: typeof o.instantane === "boolean" ? o.instantane : null, statut: String(o.statut || "").slice(0, 60), libelle: String(o.libelle || "").slice(0, 120), checks, verdict };
@@ -427,10 +449,14 @@ export async function receptionComplete(sb: DB, r: SecureReservation, b: { files
   const at = new Date().toISOString();
   const incoming: SdFile[] = (Array.isArray(b.files) ? b.files : []).slice(0, 3).map(x => x as Record<string, unknown>).filter(x => {
     const key = String(x.key || ""); const path = String(x.path || "");
-    return (RECEPTION_KEYS as readonly string[]).includes(key) && path.startsWith(`${folder}/reception-${key}-`) && sizes.has(path);
+    const size = sizes.get(path) || 0;
+    return (RECEPTION_KEYS as readonly string[]).includes(key) && path.startsWith(`${folder}/reception-${key}-`) && sizes.has(path) && size <= SECURE_MAX_FILE;
   }).map(x => ({ key: String(x.key), path: String(x.path), name: safeName(String(x.name || x.key)), type: String(x.type || ""), size: sizes.get(String(x.path)) || 0, at }));
+  // Double envoi (double clic, réseau) : réception déjà enregistrée, aucun nouveau fichier ni VIN différent → rien à refaire.
+  if (sd.reception && !sd.reception_pending && !incoming.length && (!cleanVin(b.vin) || cleanVin(b.vin) === sd.reception.vin)) return { ok: true, already: true };
+  if (sd.reception && incoming.length && incoming.every(f => sd.reception!.files.some(x => x.path === f.path))) return { ok: true, already: true };
   // Fichiers déjà reçus (envoi précédent sans VIN) + nouveaux.
-  const prev = sd.reception_pending?.files || [];
+  const prev = sd.reception_pending?.files || sd.reception?.files || [];
   const files = RECEPTION_KEYS.map(k => incoming.find(f => f.key === k) || prev.find(f => f.key === k)).filter(Boolean) as SdFile[];
   const missing = RECEPTION_KEYS.filter(k => !files.some(f => f.key === k));
   if (missing.length) {
@@ -559,8 +585,8 @@ export async function fillDossier(sb: DB, id: number, vin: string): Promise<stri
 
 /**
  * « Argent reçu sur le compte – valider » (fondateur, après vérification de sa banque) : paiement confirmé, voiture livrée, VIN relié,
- * stock et brouillon de facture, dossier carte grise complété (certificat « vendu ») puis envoyé au prestataire par le chemin existant
- * (sinon « Carte grise à valider »), tâche « chargeur à expédier », SMS et e-mail au client.
+ * stock et brouillon de facture, dossier carte grise complété (certificat « vendu », cachet) et « Carte grise à valider » au fondateur
+ * (l'envoi à NK Services reste son clic séparé), tâche « chargeur à expédier », SMS et e-mail au client.
  */
 export async function validatePayment(sb: DB, id: number, by: string) {
   const { data } = await sb.from("reservations").select("*").eq("id", id).maybeSingle();
@@ -589,22 +615,21 @@ export async function validatePayment(sb: DB, id: number, by: string) {
   // Dossier carte grise : pièces régénérées avec le VIN définitif et le paiement confirmé, puis envoi par le chemin existant.
   let warn: string[] = [];
   try { warn = await fillDossier(sb, id, vin); } catch (e) { warn = [`dossier carte grise : ${(e as Error).message}`]; }
-  let provider = "";
+  // Jamais d'envoi à NK Services ici : cachet sur le mandat, contrôle du dossier et e-mail « Carte grise à valider » au fondateur,
+  // qui envoie ensuite le dossier par le bouton existant de /carte-grise-admin (clic séparé).
+  let cg = "";
   const d = await prepDossier(sb, id);
-  if (!d) provider = "aucun dossier carte grise";
+  if (!d) cg = "aucun dossier carte grise";
   else {
     try {
       const x = await findDossier(sb, { id: d.id });
-      if (!x) throw new Error("dossier introuvable");
-      await sendDossierToProvider(sb, x);
-      provider = "dossier envoyé au prestataire carte grise";
-    } catch (e) {
-      provider = `envoi au prestataire non fait : ${(e as Error).message}`;
-      try { await analyseDossier(sb, d.id, { notify: true, extra: [`⚠️ ${provider}`, ...warn.map(w => `⚠️ ${w}`)] }); } catch (e2) { console.error("[SECURE] analyse dossier", e2); }
-    }
+      if (x) { const st = await stampMandat(sb, x); if (st.status === "missing_stamp" || st.status === "error") warn.push(`cachet du mandat : ${st.message}`); }
+    } catch (e) { warn.push(`cachet du mandat : ${(e as Error).message}`); }
+    try { await analyseDossier(sb, d.id, { notify: true, extra: warn.map(w => `⚠️ ${w}`) }); cg = "dossier complété et contrôlé (« Carte grise à valider ») : envoi à NK Services par clic séparé dans /carte-grise-admin"; }
+    catch (e) { cg = `dossier complété, contrôle impossible : ${(e as Error).message}`; }
   }
-  await patchSd(sb, id, s => ({ paiement_verifie: { ...(s.paiement_verifie || { at, by }), provider } }));
-  await appendNote(sb, id, `🪪 Carte grise (livraison sécurisée) : ${provider}${warn.length ? ` · ⚠️ ${warn.join(" ; ")}` : ""}`);
+  await patchSd(sb, id, s => ({ paiement_verifie: { ...(s.paiement_verifie || { at, by }), carte_grise: cg, ...(d ? { dossier_id: d.id } : {}) } }));
+  await appendNote(sb, id, `🪪 Carte grise (livraison sécurisée) : ${cg}${warn.length ? ` · ⚠️ ${warn.join(" ; ")}` : ""}`);
   // Messages.
   const sent = { client_sms: false, client_email: false, owner_sms: false };
   try {
@@ -615,10 +640,10 @@ export async function validatePayment(sb: DB, id: number, by: string) {
       if (/@/.test(r.email || "")) {
         try { sent.client_email = !!(await sendEmail(r.email, `${r.prenom || ""} ${r.nom || ""}`.trim(), "Paiement reçu : votre NeoDrive vous appartient", `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#16202e;max-width:580px"><p>Bonjour ${esc(p)},</p><p>Nous avons bien reçu votre paiement, merci ! Votre voiture vous appartient désormais.</p><ul><li>Votre <b>carte grise</b> est lancée : nous vous tenons informé(e).</li><li>Votre <b>chargeur</b> part très vite à votre adresse (${esc(adresse)}).</li></ul><p style="background:#fff1ea;border:1px solid #f8c9b4;border-radius:10px;padding:10px 12px"><b>🔋 Très important :</b> avant votre première recharge, lisez notre guide batterie pour préserver vos batteries et votre garantie : <a href="${GUIDE_URL}">${GUIDE_URL}</a></p><p>Une question ? Répondez à cet e-mail ou appelez-nous au ${OWNER_PHONE}.</p><p>Bonne route !<br>L'équipe NeoDrive</p></div>`, undefined, { cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL })); } catch (e) { console.error("[SECURE] e-mail client", e); }
       }
-      try { sent.owner_sms = !!(await sendSms(OWNER_SMS(), `NeoDrive : paiement de ${`${r.prenom || ""} ${r.nom || ""}`.trim()} valide (livraison securisee). CHARGEUR A EXPEDIER : ${adresse || "adresse a verifier"}. Carte grise : ${provider.slice(0, 60)}`, "transactional")); } catch (e) { console.error("[SECURE] SMS fondateur", e); }
+      try { sent.owner_sms = !!(await sendSms(OWNER_SMS(), `NeoDrive : paiement de ${`${r.prenom || ""} ${r.nom || ""}`.trim()} valide (livraison securisee). CHARGEUR A EXPEDIER : ${adresse || "adresse a verifier"}. Dossier carte grise a valider puis envoyer a NK depuis carte-grise-admin.`, "transactional")); } catch (e) { console.error("[SECURE] SMS fondateur", e); }
     }
   } catch (e) { console.error("[SECURE] messages validation", e); }
-  return { ok: true, vin, provider, warnings: warn, sent };
+  return { ok: true, vin, carte_grise: cg, dossier_id: d?.id || null, warnings: warn, sent };
 }
 
 export async function markChargerSent(sb: DB, id: number, by: string) {
@@ -650,7 +675,7 @@ export async function adminSecureStatus(sb: DB, id: number) {
     engagement: e ? { signed_at: e.signed_at, ip: e.ip, ua: e.ua, signer: e.signer, text: e.text, adresse_ok: e.adresse_ok, adresse_correction: e.adresse_correction || "", pdf: await view(DRIVER_BUCKET, e.pdf_path), signature: await view(DRIVER_BUCKET, e.signature_path), mandat_sans_vin: await view(DRIVER_BUCKET, e.mandat_path) } : null,
     reception: sd.reception ? { ...sd.reception, files: await Promise.all(sd.reception.files.map(async f => ({ key: f.key, label: RECEPTION_LABEL[f.key as ReceptionKey] || f.key, name: f.name, url: await view(DRIVER_BUCKET, f.path) }))) } : null,
     pending_files: (sd.reception_pending?.files || []).length,
-    dossier: d ? { ref: d.ref, status: d.status, vin: d.vin || null, sent_to_provider_at: d.sent_to_provider_at, files: dossier } : null,
+    dossier: d ? { id: d.id, admin_url: `/carte-grise-admin?id=${d.id}`, ref: d.ref, status: d.status, vin: d.vin || null, sent_to_provider_at: d.sent_to_provider_at, files: dossier } : null,
     docs: sd.docs || null, paiement_verifie: sd.paiement_verifie || null, chargeur: sd.chargeur || null,
     paid: !!r.paiement_confirme_at, vin: r.vin || null,
     download: { engagement: e ? await sign(DRIVER_BUCKET, e.pdf_path, `engagement-${reference(r)}.pdf`) : null },
