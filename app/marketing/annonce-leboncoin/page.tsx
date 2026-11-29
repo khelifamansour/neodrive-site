@@ -16,51 +16,40 @@ function titles(city: string) {
   return [
     `Voiture sans permis électrique neuve dès 3 990 € – ${city}`,
     `Voiture sans permis neuve – ${city} – alternative Ami / Aixam / Ligier`,
-    `Voiturette électrique sans permis neuve, livrée à ${city}`,
-    `VSP électrique neuve, payée à la livraison – ${city}`,
-    `Voiture sans permis dès 14 ans, neuve, 3 990 € – ${city}`,
+    `Voiturette électrique suréquipée, prix usine, livrée à ${city}`,
   ];
 }
 
-const VARIANTS = ["A – la voiture d'abord", "B – la confiance d'abord", "C – la question du prix d'abord"] as const;
+const VARIANTS = ["A – équipement d'abord", "B – acier d'abord", "C – prix d'usine d'abord"] as const;
+const SEP = "━━━━━━━━━━━━━━━";
 
+/** Modèle validé par Mansour le 29/11 (annonce de Meaux) : Toulouse dès les premières lignes, comparatif acier/plastique, garantie nationale. */
 function body(v: number, city: string, nearby: string[], department: string) {
   const towns = [city, ...nearby].join(", ");
-  const near = nearby.slice(0, 2).join(", ");
 
-  const intro = [
-    `🚗 Voiture sans permis 100 % électrique, NEUVE, à partir de 3 990 € TTC, livrée chez vous à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
-    `💳 Vous ne payez rien avant d'avoir la voiture devant chez vous. Voiture sans permis électrique neuve, à partir de 3 990 € TTC, livrée à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
-    `💡 Une voiture sans permis neuve à 3 990 € ? Oui, et voici pourquoi. Voiture sans permis électrique neuve, livrée chez vous à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
-  ][v];
+  const intro = `🚗 VOITURE SANS PERMIS 100 % ÉLECTRIQUE, NEUVE, DÈS 3 990 € TTC
 
-  const trust = `🇫🇷 QUI SOMMES-NOUS ?
-NeoDrive est une marque française basée à Toulouse, 7 ans de métier dans la voiture sans permis. Nous n'avons pas de concession dans chaque ville : nous livrons directement chez vous, partout en France.
+📍 NeoDrive est une marque basée à Toulouse. Nous n'avons pas de magasin à ${city} : nous livrons directement chez vous, à ${towns} et dans tout le département (${department}).
 
-✅ 0 € d'acompte pour la Confort en stock
-✅ Vous voyez la voiture, vous l'essayez, puis vous payez
-✅ Carte grise faite pour vous
-✅ Garantie nationale 2 ans : en cas de problème, nous nous déplaçons jusqu'à votre porte, partout en France
-✅ Avis clients vérifiables sur Google : tapez « NeoDrive voiture sans permis »`;
+💳 0 € d'acompte : vous payez uniquement quand la voiture est livrée devant chez vous.`;
 
-  const price = `💰 POURQUOI CE PRIX ?
-Nous vendons directement de l'usine au particulier, sans concession ni intermédiaire. Pas de showroom à payer, pas de marge de revendeur : vous roulez en voiture sans permis neuve pour bien moins cher qu'une ${MODELS}.`;
+  const equip = `⭐ L'ÉQUIPEMENT D'UNE VOITURETTE À 10 000 €, À MOITIÉ PRIX
 
-  const versions = `🚙 TROIS VERSIONS
-
-⭐ Confort, 4 990 € : notre best-seller, EN STOCK, livrée en 2 à 3 semaines, paiement à la livraison
-• Jusqu'à 70 km d'autonomie, recharge sur une simple prise de maison
-• Chauffage et ventilation, confortable toute l'année
-• Caméra et radar de recul
+La NeoDrive Confort est la voiture sans permis la plus équipée de sa catégorie :
+• De vrais sièges confortables, rien à voir avec des coques en plastique
+• Chauffage et ventilation : au chaud l'hiver, au frais l'été
+• Caméra de recul + radar de recul
+• Radio, Bluetooth, prises USB
+• Toit ouvrant
+• Alarme antivol
 • Assistance au démarrage en côte
-• Radio, Bluetooth, USB
-• Toit ouvrant, alarme antivol, grand coffre
-
-Essentielle, 3 990 € : version de base sans ces équipements, fabriquée sur commande (6 à 8 mois)
-Confort Plus, 5 990 € : plus d'autonomie et finition supérieure, fabriquée sur commande (6 à 8 mois)`;
+• Grand coffre
+• Jusqu'à 70 km d'autonomie, recharge sur une simple prise de maison`;
 
   const steel = `🛡️ EN TÔLE D'ACIER, PAS EN PLASTIQUE
+
 Comparez avant d'acheter : la Citroën Ami et la Fiat Topolino ont une carrosserie en plastique, la plupart des Aixam et des Ligier ont des panneaux en plastique ou en composite.
+
 La NeoDrive, c'est un châssis et une carrosserie en vraie tôle d'acier :
 • Beaucoup plus solide au quotidien et en cas de choc
 • Meilleure protection pour vous et vos passagers
@@ -68,32 +57,44 @@ La NeoDrive, c'est un châssis et une carrosserie en vraie tôle d'acier :
 • Réparable par n'importe quel carrossier, pour pas cher
 
 ✅ ET EN PLUS, ELLE EST NEUVE
-Pour le prix d'une Aixam ou d'une Ligier d'occasion, vous avez une voiture NEUVE, extrêmement fiable, garantie 2 ans. Mécanique électrique simple : pas de vidange, pas d'embrayage, presque aucun entretien.
-`;
 
-  const daily = `📅 POUR TOUS LES JOURS
-Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM (BSR), et sans permis pour les personnes nées avant 1988. Cabine fermée et chauffée, à l'abri de la pluie, facile à garer.`;
+Pour le prix d'une Aixam ou d'une Ligier d'occasion, vous avez une voiture NEUVE, extrêmement fiable, garantie 2 ans. Mécanique électrique simple : pas de vidange, pas d'embrayage, presque aucun entretien.`;
+
+  const price = `💰 POURQUOI SI PEU CHÈRE ?
+
+C'est un prix d'usine. NeoDrive est une marque française basée à Toulouse, qui existe depuis 2020. Nous vendons directement de l'usine à vous : pas de concession, pas de showroom, pas de marge de revendeur. Tout ce que vous ne payez pas en intermédiaires, vous le gardez dans votre poche.`;
+
+  const trust = `✅ ACHETEZ L'ESPRIT TRANQUILLE
+
+• Garantie nationale 2 ans : en cas de problème, nous nous déplaçons jusqu'à votre porte, partout en France
+• Carte grise faite pour vous
+• Avis clients vérifiables sur Google : tapez « NeoDrive voiture sans permis »`;
+
+  const versions = `🚙 TROIS VERSIONS
+
+⭐ Confort, 4 990 € : notre best-seller, EN STOCK, livrée en 2 à 3 semaines, paiement à la livraison
+Essentielle, 3 990 € : version de base, fabriquée sur commande (6 à 8 mois)
+Confort Plus, 5 990 € : plus d'autonomie, finition supérieure, sur commande (6 à 8 mois)`;
 
   const how = `📦 COMMENT ÇA SE PASSE ?
-1. Vous nous écrivez ici, nous vous envoyons des vidéos de la voiture et le prix livré chez vous
+
+1. Vous nous écrivez ici : nous vous envoyons des vidéos de la voiture et le prix livré chez vous
 2. Vous réservez sans rien payer
-3. Nous livrons devant chez vous à ${city} ou alentour
+3. Nous livrons depuis Toulouse, devant chez vous à ${city} ou alentour
 4. Vous vérifiez la voiture, puis vous payez
 
 🚚 Livraison à domicile de 590 € à 890 € selon la distance.`;
 
-  const zone = `📍 Nous livrons à ${towns} et dans tout le département (${department}).
+  const end = `Une alternative neuve, plus solide et moins chère à la Citroën Ami, Fiat Topolino, Aixam, Ligier, Microcar ou Chatenet : voiture sans permis, voiturette électrique, VSP, 45 km/h, dès 14 ans avec le permis AM.
 
-Une alternative neuve et moins chère à la ${MODELS} : voiture sans permis, voiturette électrique, VSP, quadricycle léger 45 km/h.
+✉️ Écrivez-nous par message : réponse rapide, vidéos et prix livré chez vous.`;
 
-✉️ Écrivez-nous par message ici : réponse rapide, vidéos et prix livré chez vous.`;
-
-  const order = [
-    [intro, versions, trust, price, steel, daily, how, zone],
-    [intro, trust, versions, how, price, steel, daily, zone],
-    [intro, price, trust, versions, steel, how, daily, zone],
+  const middle = [
+    [equip, steel, price, trust, versions, how],
+    [steel, equip, price, trust, versions, how],
+    [price, equip, steel, trust, versions, how],
   ][v];
-  return order.join("\n\n");
+  return [intro, ...middle, end].join(`\n\n${SEP}\n\n`);
 }
 
 /** Variante proposée par défaut : change d'une ville à l'autre pour que Leboncoin ne voie pas de doublons. */
