@@ -8,7 +8,7 @@ import { seoCities } from "../../../lib/seo-cities";
  * le numéro QuickTalk va uniquement dans le champ téléphone de l'annonce. Accès : fondateur ou section « contenu ».
  */
 const C = { bg: "#f6f4f0", ink: "#141414", mute: "#666", line: "#e5e0d8", brand: "#f05a28", green: "#15803d" };
-const QUICKTALK_NOTE = "Numéro QuickTalk dans le champ « téléphone » de l'annonce, jamais dans le texte.";
+const QUICKTALK_NOTE = "06 89 78 17 10 (portable de Mansour) dans le champ « téléphone » de l’annonce, jamais dans le texte.";
 
 const MODELS = "Citroën Ami, Fiat Topolino, Aixam, Ligier, Microcar ou Chatenet";
 
