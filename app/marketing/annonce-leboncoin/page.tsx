@@ -80,7 +80,7 @@ Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM 
 3. Nous livrons devant chez vous à ${city} ou alentour
 4. Vous vérifiez la voiture, puis vous payez
 
-🚚 Livraison à domicile de 490 € à 890 € selon la distance.`;
+🚚 Livraison à domicile de 590 € à 890 € selon la distance.`;
 
   const zone = `📍 Nous livrons à ${towns} et dans tout le département (${department}).
 
