@@ -58,11 +58,17 @@ Nous vendons directement de l'usine au particulier, sans concession ni interméd
 Essentielle, 3 990 € : version de base sans ces équipements, fabriquée sur commande (6 à 8 mois)
 Confort Plus, 5 990 € : plus d'autonomie et finition supérieure, fabriquée sur commande (6 à 8 mois)`;
 
-  const steel = `🛡️ EN ACIER, PAS EN PLASTIQUE
-• Châssis et carrosserie en acier : plus solide, plus sûre, réparable par n'importe quel carrossier
-• Mécanique électrique simple : pas de vidange, pas d'embrayage, très peu d'entretien
-• Garantie 2 ans
-• Un souci ? Diagnostic en visio, pièce envoyée ou technicien qui vient chez vous`;
+  const steel = `🛡️ EN TÔLE D'ACIER, PAS EN PLASTIQUE
+Comparez avant d'acheter : la Citroën Ami et la Fiat Topolino ont une carrosserie en plastique, la plupart des Aixam et des Ligier ont des panneaux en plastique ou en composite.
+La NeoDrive, c'est un châssis et une carrosserie en vraie tôle d'acier :
+• Beaucoup plus solide au quotidien et en cas de choc
+• Meilleure protection pour vous et vos passagers
+• Pas de plastique qui se fend ou jaunit avec le temps
+• Réparable par n'importe quel carrossier, pour pas cher
+
+✅ ET EN PLUS, ELLE EST NEUVE
+Pour le prix d'une Aixam ou d'une Ligier d'occasion, vous avez une voiture NEUVE, extrêmement fiable, garantie 2 ans. Mécanique électrique simple : pas de vidange, pas d'embrayage, presque aucun entretien.
+Un souci ? Diagnostic en visio, pièce envoyée ou technicien qui vient chez vous.`;
 
   const daily = `📅 POUR TOUS LES JOURS
 Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM (BSR), et sans permis pour les personnes nées avant 1988. Cabine fermée et chauffée, à l'abri de la pluie, facile à garer.`;
@@ -73,7 +79,7 @@ Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM 
 3. Nous livrons devant chez vous à ${city} ou alentour
 4. Vous vérifiez la voiture, puis vous payez
 
-🚚 Livraison à domicile de 450 € à 790 € selon votre département. Carte grise : 150 €.`;
+🚚 Livraison à domicile de 490 € à 890 € selon la distance. Carte grise : 150 €.`;
 
   const zone = `📍 Nous livrons à ${towns} et dans tout le département (${department}).
 
