@@ -58,7 +58,7 @@ const TEMPLATES: Record<string, { body: string; fallback: string }> = {
 
 type Lead = { id: number; nom: string | null; telephone: string | null; statut: string | null; opted_out_at: string | null; history: unknown };
 type Hist = { type?: string; sent_at?: string; channel?: string };
-type Payload = { lead_ids?: unknown[]; statut?: string; template?: string; limit?: number; spacing?: number };
+type Payload = { lead_ids?: unknown[]; statut?: string; template?: string; limit?: number; spacing?: number; soir?: boolean };
 type Detail = { id: number; nom: string; tel: string; result: "sent" | "would_send" | "skipped" | "deferred" | "error"; why?: string; message_id?: string | null };
 
 const hist = (h: unknown) => (Array.isArray(h) ? h : []) as Hist[];
@@ -89,9 +89,11 @@ async function sentToday(db: ReturnType<typeof crmDatabase>) {
   return n;
 }
 
-function sendingHours(d = new Date()) {
+/** soir=true (exception décidée par le fondateur, jeton dédié) : dimanche autorisé, toujours de 9 h à 20 h 59 au plus tard. */
+function sendingHours(d = new Date(), soir = false) {
   const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", hour: "2-digit", hour12: false }).formatToParts(d);
   const wd = p.find(x => x.type === "weekday")?.value || ""; const h = Number(p.find(x => x.type === "hour")?.value || 0);
+  if (soir) return h < 9 || h >= 21 ? "exception soir : envoi seulement de 9 h à 21 h (Paris)" : "";
   if (wd === "dimanche") return "pas d'envoi le dimanche";
   if (h < 9 || h >= 20) return "envoi seulement de 9 h à 20 h (Paris)";
   return "";
@@ -165,12 +167,12 @@ export async function GET(req: Request) {
   const preview = { sample: def.body.replace("{{1}}", pick[0]?.prenom || def.fallback) };
   if (dry) {
     for (const t of pick) details.push({ id: t.lead.id, nom: String(t.lead.nom || ""), tel: mask(t.k), result: "would_send", why: `paramètre {{1}} = « ${t.prenom || def.fallback} »` });
-    const blocked = !whatsappSending ? "WHATSAPP_SENDING n'est pas « on » : l'envoi réel serait refusé" : sendingHours();
+    const blocked = !whatsappSending ? "WHATSAPP_SENDING n'est pas « on » : l'envoi réel serait refusé" : sendingHours(new Date(), p.soir === true);
     return NextResponse.json({ ...head, ...preview, realSendBlockedNow: blocked || null, summary: { sent: 0, wouldSend: pick.length, skipped: details.filter(d => d.result === "skipped").length, deferred: details.filter(d => d.result === "deferred").length, errors: 0 }, details });
   }
 
   // 4. Envoi réel, espacé, avec arrêt au premier refus grave de Meta.
-  const blocked = !whatsappSending ? "Envois WhatsApp en pause (WHATSAPP_SENDING n'est pas « on »)" : sendingHours();
+  const blocked = !whatsappSending ? "Envois WhatsApp en pause (WHATSAPP_SENDING n'est pas « on »)" : sendingHours(new Date(), p.soir === true);
   let stopped = blocked;
   for (const [i, t] of pick.entries()) {
     const d = { id: t.lead.id, nom: String(t.lead.nom || ""), tel: mask(t.k) };
