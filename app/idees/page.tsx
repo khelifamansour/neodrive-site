@@ -9,6 +9,16 @@ const STATUSES = ["idée", "à faire", "en cours", "fait"];
 const ICON: Record<string, string> = { "idée": "💡", "à faire": "📝", "en cours": "⚙️", "fait": "✅" };
 const AREAS = ["Ventes", "Service après-vente", "Livraisons", "Site internet", "Réseaux sociaux", "Recrutement", "Organisation", "Autre"];
 
+function Body({ text }: { text: string }) {
+  const urls = text.match(/https?:\/\/\S+|\/idees\/\S+\.(?:jpg|jpeg|png|webp)/gi) || [];
+  const imgs = urls.filter(u => /\.(jpg|jpeg|png|webp)$/i.test(u));
+  const clean = imgs.reduce((t, u) => t.split(u).join(""), text).replace(/\n{3,}/g, "\n\n").trim();
+  return <>
+    <p style={{ margin: "6px 0", fontSize: 14, whiteSpace: "pre-wrap" }}>{clean}</p>
+    {imgs.length ? <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>{imgs.map(u => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" style={{ height: 120, borderRadius: 8, border: "1px solid #e5e0d8" }} /></a>)}</div> : null}
+  </>;
+}
+
 export default function Idees() {
   const [ideas, setIdeas] = useState<Idea[] | null>(null); const [canStatus, setCanStatus] = useState(false); const [ready, setReady] = useState(false);
   const [msg, setMsg] = useState(""); const [form, setForm] = useState({ title: "", body: "", area: "Organisation" }); const [busy, setBusy] = useState(false);
@@ -43,7 +53,7 @@ export default function Idees() {
         <h2 style={{ fontSize: 16, margin: "4px 4px 8px" }}>{ICON[st]} {st[0].toUpperCase() + st.slice(1)} <span style={{ color: C.mute, fontWeight: 500 }}>({col.length})</span></h2>
         {col.length ? col.map(i => <article key={i.id} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 12, padding: 10, margin: "0 0 8px" }}>
           <b style={{ display: "block" }}>{i.title}</b>
-          {i.body ? <p style={{ margin: "6px 0", fontSize: 14, whiteSpace: "pre-wrap" }}>{i.body}</p> : null}
+          {i.body ? <Body text={i.body} /> : null}
           <div style={{ fontSize: 12, color: C.mute }}>{[i.area, i.author, new Date(i.created_at).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</div>
           {canStatus ? <select value={i.status} onChange={e => setStatus(i.id, e.target.value)} style={{ ...input, marginTop: 8, padding: 6, fontSize: 13 }}>{STATUSES.map(s => <option key={s} value={s}>{ICON[s]} {s}</option>)}</select> : null}
         </article>) : <p style={{ fontSize: 13, color: C.mute, margin: 4 }}>Rien pour l’instant.</p>}
