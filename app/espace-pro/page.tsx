@@ -14,19 +14,19 @@ export default function EspacePro() {
     <main className={s.page}>
       <section className={s.hero}>
         <span className={s.eyebrow}>ESPACE PROFESSIONNEL</span>
-        <h1>Commandez vos NeoDrive Confort au prix réseau.</h1>
-        <p>Devis immédiat selon votre région, du <b>lot de 3</b> au <b>lot de 13</b>. Commencez avec 3 voitures, puis développez votre activité.</p>
+        <h1>Devenez revendeur NeoDrive.</h1>
+        <p>Voitures sans permis électriques neuves, <b>en stock à Gennevilliers (95)</b>. Prix revendeur par lot, à partir de 3 voitures. Indiquez juste votre société et votre téléphone pour voir vos prix et votre marge.</p>
         <div className={s.steps}>
-          <article><b>1</b><div><h3>Partenaire</h3><p>Démarrez avec <b>un lot de 3 voitures</b> : une en exposition, deux prêtes à vendre.</p></div></article>
-          <article><b>2</b><div><h3>Distributeur</h3><p>Quand vous vendez régulièrement, passez aux <b>lots de 3, 9 ou 13</b> : plus vous commandez, meilleur est votre prix.</p></div></article>
+          <article><b>3</b><div><h3>Lot de 3 (minimum)</h3><p><b>3 990 € HT</b> par voiture : une en exposition, deux prêtes à vendre.</p></div></article>
+          <article><b>9</b><div><h3>Lot de 9 · lot de 13</h3><p><b>3 870 € HT</b> par voiture en lot de 9, <b>3 750 € HT</b> en lot de 13.</p></div></article>
         </div>
       </section>
 
       <section className={s.perks}>
-        <article><b>🛡️ Même prix partout</b><span>Le prix clé en main est identique sur notre site et chez vous, dans votre région : aucun client ne peut vous mettre en concurrence avec nous.</span></article>
-        <article><b>📞 Des clients pour vous</b><span>Des centaines de demandes chaque mois : les clients de votre secteur qui veulent voir et essayer sont orientés vers vous.</span></article>
-        <article><b>🔧 SAV accompagné</b><span>Garantie 2 ans, pièces fournies sous garantie, forfait de main-d'œuvre, pièces hors garantie au tarif pro.</span></article>
-        <article><b>📦 Livré chez vous</b><span>Transport, préparation, contrôle et documents compris dans un forfait réseau fixe par région.</span></article>
+        <article><b>💶 Prix de lancement</b><span>Prix de revente conseillé 5 990 à 6 290 € TTC. Nos prix de lancement augmenteront au printemps : c'est le bon moment pour démarrer.</span></article>
+        <article><b>📦 En stock</b><span>Enlèvement gratuit à notre dépôt de Gennevilliers (95), ou livraison par notre transporteur, à votre charge.</span></article>
+        <article><b>🔧 Pièces à −30 %</b><span>Vous assurez la garantie auprès de vos clients, avec nos pièces détachées à −30 % et un accompagnement technique en visio.</span></article>
+        <article><b>📞 Des clients pour vous</b><span>Les clients de votre secteur qui veulent voir et essayer la voiture peuvent vous être orientés.</span></article>
       </section>
 
       <section id="simulateur" className={s.simSection}>
@@ -35,11 +35,12 @@ export default function EspacePro() {
 
       <section className={s.faq}>
         <h2>Questions fréquentes</h2>
-        <details><summary>Pourquoi le prix est-il le même sur le site et chez moi ?</summary><p>Le prix public clé en main (voiture + forfait réseau de la région + carte grise et mise en route) est le même partout. Un client de votre secteur n'a donc aucun intérêt à commander en ligne plutôt que chez vous, et vous avez l'avantage de la voiture à essayer sur place.</p></details>
-        <details><summary>Qu'est-ce que le forfait réseau ?</summary><p>Un forfait fixe par région qui comprend le transport jusqu'à chez vous, la préparation, le contrôle avant livraison et les documents. Il est identique pour tous nos partenaires de la même région et vous le refacturez à votre client.</p></details>
-        <details><summary>Comment se passe le paiement ?</summary><p>30 % d'acompte à la commande, le solde avant le départ du transport. Une facture avec TVA vous est remise.</p></details>
-        <details><summary>Puis-je commencer avec une seule voiture ?</summary><p>Non : la commande minimum est un lot de 3 voitures (3 990 € HT par voiture). Une en exposition pour faire essayer, deux prêtes à vendre. Vous pouvez ensuite passer aux lots de 9 ou de 13 pour un meilleur prix.</p></details>
-        <details><summary>Qui peut devenir partenaire ?</summary><p>Les professionnels de l'automobile et du deux-roues disposant d'un local accueillant du public : garages, concessions, centres auto, magasins de motos et scooters. Nous validons chaque dossier (Kbis, photos du local) avant la commande.</p></details>
+        <details><summary>Combien de voitures au minimum ?</summary><p>Un lot de 3 voitures (3 990 € HT par voiture). Une en exposition pour faire essayer, deux prêtes à vendre. Ensuite, le lot de 9 (3 870 € HT) et le lot de 13 (3 750 € HT) donnent un meilleur prix.</p></details>
+        <details><summary>Comment se passe le transport ?</summary><p>Les voitures sont en stock à Gennevilliers (95). Vous pouvez venir les chercher gratuitement, ou nous vous mettons en contact avec notre transporteur : la livraison est alors à votre charge, en général 250 à 400 € HT par voiture en camion complet selon votre région.</p></details>
+        <details><summary>Comment se passe la garantie ?</summary><p>Vous assurez la garantie auprès de vos clients. Nous vous fournissons les pièces détachées avec une remise revendeur de 30 % sur notre catalogue, et un accompagnement technique en visio pour diagnostiquer rapidement.</p></details>
+        <details><summary>Comment se passe le paiement ?</summary><p>30 % d'acompte à la commande, le solde par virement avant l'enlèvement ou le départ du camion. Une facture avec TVA vous est remise (hors TVA avec autoliquidation pour les revendeurs dans un autre pays de l'Union européenne).</p></details>
+        <details><summary>À quel prix revendre ?</summary><p>Prix de revente conseillé : 5 990 à 6 290 € TTC, clé en main. En vente directe, nos clients paient déjà 5 730 à 6 030 € TTC avec la livraison et la carte grise, sans essai ni garage à proximité.</p></details>
+        <details><summary>Qui peut devenir revendeur ?</summary><p>Les professionnels de l'automobile, du deux-roues, de la motoculture et de la mobilité : garages, centres auto, magasins de motos, scooters ou matériel PMR. Nous vérifions la société (SIRET) avant la commande.</p></details>
       </section>
     </main>
   );

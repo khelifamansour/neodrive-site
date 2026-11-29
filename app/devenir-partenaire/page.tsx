@@ -42,8 +42,9 @@ export default function PartnerPage() {
         </div>
 
         <div className={s.actions}>
-          <a className={s.primary} href="/espace-pro">Simuler mon devis et ma marge</a>
+          <a className={s.primary} href="/espace-pro">Voir mes prix revendeur</a>
           <a className={s.secondary} href="#candidature">Devenir partenaire</a>
+          <a className={s.ghost} href="/offre-revendeurs-neodrive.pdf" target="_blank">📄 Offre revendeurs (PDF)</a>
           <a className={s.ghost} href="/catalogue">📖 Catalogue</a>
         </div>
         <p className={s.sources}>Prix concurrents relevés en 2026 dans la presse automobile et chez des concessionnaires, susceptibles d’évoluer.</p>
@@ -82,7 +83,7 @@ export default function PartnerPage() {
             </ul>
           </article>
         </div>
-        <div className={s.actions}><a className={s.primary} href="/espace-pro">Simuler mon devis selon ma région</a></div>
+        <div className={s.actions}><a className={s.primary} href="/espace-pro">Voir mes prix revendeur</a><a className={s.ghost} href="/offre-revendeurs-neodrive.pdf" target="_blank">📄 Offre revendeurs (PDF)</a></div>
         <p className={s.note}>Le simulateur affiche vos prix réseau, le transport estimé, le prix de revente conseillé et votre marge, de 3 à 13 voitures.</p>
       </section>
 

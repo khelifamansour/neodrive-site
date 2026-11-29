@@ -29,30 +29,29 @@ export default function ProSimulator() {
 
   function unlock(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    if (!id.company || !id.contact_name || id.phone.replace(/\D/g, "").length < 9) return setErr("Indiquez la société, votre nom et votre téléphone.");
-    if (!validSiren(id.siren)) return setErr("Ce numéro SIREN n’est pas valide. Vérifiez-le sur votre Kbis (9 chiffres).");
-    if (!/^\d{5}$/.test(id.postal_code)) return setErr("Indiquez le code postal de votre établissement.");
+    if (!id.company || id.phone.replace(/\D/g, "").length < 9) return setErr("Indiquez votre société et votre téléphone.");
+    if (!/^\d{5}$/.test(id.postal_code)) return setErr("Indiquez le code postal de votre établissement (5 chiffres).");
     setUnlocked(true);
   }
   async function order() {
-    setErr(""); setState("sending");
-    const r = await fetch("/api/pro/devis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...id, offer, message, pickup, exclusivity: wantExclu && offer === "lot13" }) }).catch(() => null);
+    setErr("");
+    const sirenDigits = id.siren.replace(/\D/g, "").slice(0, 9);
+    if (id.siren.trim() && !validSiren(sirenDigits)) return setErr("Ce numéro SIRET ou SIREN ne semble pas valide. Vous pouvez aussi le laisser vide.");
+    setState("sending");
+    const r = await fetch("/api/pro/devis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...id, siren: id.siren.replace(/\D/g, "").slice(0, 9), offer, message, pickup, exclusivity: wantExclu && offer === "lot13" }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.ok) setState("done"); else { setState("idle"); setErr(j?.error || "Envoi impossible, réessayez."); }
   }
 
   if (!unlocked) return (
     <form className={s.gate} onSubmit={unlock}>
-      <div className={s.gateHead}><span className={s.eyebrow}>SIMULATEUR DE DEVIS PRO</span><h2>Obtenez votre devis en 1 minute.</h2><p>Réservé aux professionnels : indiquez votre société pour afficher les prix réseau de votre région.</p></div>
+      <div className={s.gateHead}><span className={s.eyebrow}>SIMULATEUR DE DEVIS PRO</span><h2>Vos prix revendeur en 30 secondes.</h2><p>Trois informations suffisent. Nous vous demanderons le SIRET seulement au moment de la commande.</p></div>
       <label>Société *<input required value={id.company} onChange={e => set("company", e.target.value)} placeholder="Garage Dupont" /></label>
-      <label>SIREN *<input required inputMode="numeric" value={id.siren} onChange={e => set("siren", e.target.value)} placeholder="9 chiffres" /></label>
-      <label>Votre nom *<input required value={id.contact_name} onChange={e => set("contact_name", e.target.value)} /></label>
       <label>Téléphone *<input required type="tel" value={id.phone} onChange={e => set("phone", e.target.value)} /></label>
-      <label>E-mail<input type="email" value={id.email} onChange={e => set("email", e.target.value)} placeholder="pour recevoir votre devis" /></label>
       <label>Code postal de l'établissement *<input required inputMode="numeric" maxLength={5} value={id.postal_code} onChange={e => set("postal_code", e.target.value)} /></label>
       <input className={s.hp} tabIndex={-1} autoComplete="off" aria-hidden="true" value={id.website} onChange={e => set("website", e.target.value)} />
       {err && <p className={s.err}>{err}</p>}
-      <button className={s.primary}>Afficher mes prix réseau</button>
+      <button className={s.primary}>Voir mes prix revendeur</button>
     </form>
   );
 
@@ -111,13 +110,18 @@ export default function ProSimulator() {
           </details>
         </div>
       )}
+      <div className={s.gate} style={{ marginTop: 16 }}>
+        <label>Votre nom<input value={id.contact_name} onChange={e => set("contact_name", e.target.value)} /></label>
+        <label>E-mail<input type="email" value={id.email} onChange={e => set("email", e.target.value)} placeholder="pour recevoir votre devis" /></label>
+        <label>SIRET ou SIREN<input inputMode="numeric" value={id.siren} onChange={e => set("siren", e.target.value)} placeholder="facultatif, pour préparer le bon de commande" /></label>
+      </div>
       <label className={s.msg}>Un message, une question ?<textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Date souhaitée, couleur, questions…" /></label>
       {err && <p className={s.err}>{err}</p>}
       <div className={s.actions}>
         <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
-        <a className={s.secondary} href="/catalogue" target="_blank">📖 Catalogue</a>
+        <a className={s.secondary} href="/offre-revendeurs-neodrive.pdf" target="_blank">📄 Offre revendeurs (PDF)</a>
       </div>
-      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour valider votre dossier (Kbis, local) et confirmer la commande. Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix de revente conseillé donné à titre indicatif. Nos prix de lancement augmenteront au printemps.</p>
+      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour confirmer la commande (nous vérifions la société avant l’enlèvement). Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix de revente conseillé donné à titre indicatif. Nos prix de lancement augmenteront au printemps.</p>
     </div>
   );
 }
