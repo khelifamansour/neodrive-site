@@ -10,54 +10,87 @@ import { seoCities } from "../../../lib/seo-cities";
 const C = { bg: "#f6f4f0", ink: "#141414", mute: "#666", line: "#e5e0d8", brand: "#f05a28", green: "#15803d" };
 const QUICKTALK_NOTE = "Numéro QuickTalk dans le champ « téléphone » de l'annonce, jamais dans le texte.";
 
+const MODELS = "Citroën Ami, Fiat Topolino, Aixam, Ligier, Microcar ou Chatenet";
+
 function titles(city: string) {
   return [
     `Voiture sans permis électrique neuve dès 3 990 € – ${city}`,
-    `Voiture sans permis électrique NEUVE en stock – ${city}`,
-    `Voiturette sans permis neuve, livrée chez vous – ${city}`,
-    `VSP électrique neuve en stock, 4 990 € – ${city}`,
+    `Voiture sans permis neuve – ${city} – alternative Ami / Aixam / Ligier`,
+    `Voiturette électrique sans permis neuve, livrée à ${city}`,
+    `VSP électrique neuve, payée à la livraison – ${city}`,
+    `Voiture sans permis dès 14 ans, neuve, 3 990 € – ${city}`,
   ];
 }
 
-function body(city: string, nearby: string[], department: string) {
+const VARIANTS = ["A – la voiture d'abord", "B – la confiance d'abord", "C – la question du prix d'abord"] as const;
+
+function body(v: number, city: string, nearby: string[], department: string) {
   const towns = [city, ...nearby].join(", ");
-  return `👉 Pour nous retrouver, tapez « NeoDrive voiture sans permis » sur Google.
+  const near = nearby.slice(0, 2).join(", ");
 
-Voiture sans permis électrique neuve, à partir de 3 990 €, livrée chez vous à ${city}${nearby[0] ? `, ${nearby[0]}` : ""} et dans tout le département (${department}).
+  const intro = [
+    `🚗 Voiture sans permis 100 % électrique, NEUVE, à partir de 3 990 € TTC, livrée chez vous à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
+    `💳 Vous ne payez rien avant d'avoir la voiture devant chez vous. Voiture sans permis électrique neuve, à partir de 3 990 € TTC, livrée à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
+    `💡 Une voiture sans permis neuve à 3 990 € ? Oui, et voici pourquoi. Voiture sans permis électrique neuve, livrée chez vous à ${city}${near ? `, ${near}` : ""} et dans tout le département (${department}).`,
+  ][v];
 
-✅ La Confort en stock se réserve sans acompte : paiement uniquement à la livraison.
+  const trust = `🇫🇷 QUI SOMMES-NOUS ?
+NeoDrive est une marque française basée à Toulouse, 7 ans de métier dans la voiture sans permis. Nous n'avons pas de concession dans chaque ville : nous livrons directement chez vous, partout en France.
 
-Pourquoi un prix aussi bas ?
-NeoDrive est une marque française basée à Toulouse, 7 ans de métier dans la voiture sans permis. Nous vendons directement de l'usine au particulier, sans concession ni intermédiaire. Vous roulez en voiturette neuve pour bien moins cher qu'avec une Citroën Ami, une Fiat Topolino, une Aixam ou une Ligier.
+✅ 0 € d'acompte pour la Confort en stock
+✅ Vous voyez la voiture, vous l'essayez, puis vous payez
+✅ Carte grise faite pour vous
+✅ Plus de 40 clients livrés, avis vérifiables sur Google : tapez « NeoDrive voiture sans permis »`;
 
-Trois versions
+  const price = `💰 POURQUOI CE PRIX ?
+Nous vendons directement de l'usine au particulier, sans concession ni intermédiaire. Pas de showroom à payer, pas de marge de revendeur : vous roulez en voiture sans permis neuve pour bien moins cher qu'une ${MODELS}.`;
 
-⭐ Confort, 4 990 € : notre best-seller, en stock, livrée en 2 à 3 semaines, paiement à la livraison
-- Jusqu'à 70 km d'autonomie, recharge sur une simple prise de maison
-- Chauffage, bien au chaud l'hiver
-- Caméra et radar de recul
-- Assistance en côte au démarrage
-- Radio, Bluetooth, USB
-- Toit ouvrant avec ventilateurs
+  const versions = `🚙 TROIS VERSIONS
 
-Essentielle, 3 990 € : version de base sans ces équipements, fabriquée sur commande (6 à 8 mois), paiement à la commande
-Confort Plus, 5 990 € : plus d'autonomie, fabriquée sur commande (6 à 8 mois), paiement à la commande
+⭐ Confort, 4 990 € : notre best-seller, EN STOCK, livrée en 2 à 3 semaines, paiement à la livraison
+• Jusqu'à 70 km d'autonomie, recharge sur une simple prise de maison
+• Chauffage et ventilation, confortable toute l'année
+• Caméra et radar de recul
+• Assistance au démarrage en côte
+• Radio, Bluetooth, USB
+• Toit ouvrant, alarme antivol, grand coffre
 
-Solide et durable
-- Carrosserie en acier, pas en plastique : plus sûre et plus durable
-- Extrêmement fiable et robuste
-- Garantie 2 ans directement avec l'usine
-- Un souci ? Nous venons chez vous
+Essentielle, 3 990 € : version de base sans ces équipements, fabriquée sur commande (6 à 8 mois)
+Confort Plus, 5 990 € : plus d'autonomie et finition supérieure, fabriquée sur commande (6 à 8 mois)`;
 
-Pour tous les jours
-Courses, travail, rendez-vous ou lycée dès 14 ans avec le permis AM (BSR). Cabine fermée, à l'abri du vent et de la pluie, facile à garer, avec un grand coffre.
+  const steel = `🛡️ EN ACIER, PAS EN PLASTIQUE
+• Châssis et carrosserie en acier : plus solide, plus sûre, réparable par n'importe quel carrossier
+• Mécanique électrique simple : pas de vidange, pas d'embrayage, très peu d'entretien
+• Garantie 2 ans
+• Un souci ? Diagnostic en visio, pièce envoyée ou technicien qui vient chez vous`;
 
-Nous livrons à ${towns} et dans tout le département (${department}).
+  const daily = `📅 POUR TOUS LES JOURS
+Courses, travail, rendez-vous médicaux ou lycée dès 14 ans avec le permis AM (BSR), et sans permis pour les personnes nées avant 1988. Cabine fermée et chauffée, à l'abri de la pluie, facile à garer.`;
 
-✅ Réservez la Confort sans rien payer : par message ici ou sur le site NeoDrive. Vous la payez uniquement quand elle est livrée devant chez vous.
+  const how = `📦 COMMENT ÇA SE PASSE ?
+1. Vous nous écrivez ici, nous vous envoyons des vidéos de la voiture et le prix livré chez vous
+2. Vous réservez sans rien payer
+3. Nous livrons devant chez vous à ${city} ou alentour
+4. Vous vérifiez la voiture, puis vous payez
 
-Livraison à domicile de 450 € à 790 € selon votre département. Carte grise : 150 €.`;
+🚚 Livraison à domicile de 450 € à 790 € selon votre département. Carte grise : 150 €.`;
+
+  const zone = `📍 Nous livrons à ${towns} et dans tout le département (${department}).
+
+Une alternative neuve et moins chère à la ${MODELS} : voiture sans permis, voiturette électrique, VSP, quadricycle léger 45 km/h.
+
+✉️ Écrivez-nous par message ici : réponse rapide, vidéos et prix livré chez vous.`;
+
+  const order = [
+    [intro, versions, trust, price, steel, daily, how, zone],
+    [intro, trust, versions, how, price, steel, daily, zone],
+    [intro, price, trust, versions, steel, how, daily, zone],
+  ][v];
+  return order.join("\n\n");
 }
+
+/** Variante proposée par défaut : change d'une ville à l'autre pour que Leboncoin ne voie pas de doublons. */
+function defaultVariant(slug: string) { let h = 0; for (const ch of slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % VARIANTS.length; }
 
 const card: React.CSSProperties = { background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: 16, marginTop: 14 };
 const btn = (bg: string): React.CSSProperties => ({ padding: "10px 14px", borderRadius: 12, border: 0, background: bg, color: "#fff", fontWeight: 800, font: "inherit", cursor: "pointer" });
@@ -66,6 +99,8 @@ export default function AnnonceLeboncoin() {
   const [state, setState] = useState<"loading" | "ok" | "denied">("loading");
   const [slug, setSlug] = useState("toulouse");
   const [copied, setCopied] = useState("");
+  const [variant, setVariant] = useState(-1);
+  const [custom, setCustom] = useState({ city: "", nearby: "", department: "" });
   useEffect(() => {
     (async () => {
       let pc = ""; try { pc = sessionStorage.getItem("nd_pc") || ""; } catch { /* privé */ }
@@ -75,8 +110,12 @@ export default function AnnonceLeboncoin() {
     })();
   }, []);
   const cities = useMemo(() => [...seoCities].sort((a, b) => a.city.localeCompare(b.city, "fr")), []);
-  const c = cities.find(x => x.slug === slug) || cities[0];
-  const text = body(c.city, c.nearby, `${c.department} – ${c.departmentCode}`);
+  const isCustom = slug === "__autre";
+  const c0 = cities.find(x => x.slug === slug) || cities[0];
+  const c = isCustom ? { slug: custom.city.toLowerCase(), city: custom.city.trim() || "Votre ville", nearby: custom.nearby.split(/[,;]/).map(x => x.trim()).filter(Boolean), department: custom.department.trim() || "votre département", departmentCode: "" } : c0;
+  const v = variant >= 0 ? variant : defaultVariant(c.slug || "x");
+  const dep = c.departmentCode ? `${c.department} – ${c.departmentCode}` : c.department;
+  const text = body(v, c.city, c.nearby, dep);
   const copy = async (k: string, v: string) => { try { await navigator.clipboard.writeText(v); } catch { prompt("À copier", v); } setCopied(k); setTimeout(() => setCopied(""), 1500); };
 
   return <main style={{ background: C.bg, minHeight: "100vh", fontFamily: "system-ui, -apple-system, Segoe UI, Arial, sans-serif", color: C.ink }}>
@@ -84,16 +123,28 @@ export default function AnnonceLeboncoin() {
       <a href="/organisation" style={{ color: C.ink, textDecoration: "none", fontWeight: 800 }}>← NeoDrive · Organisation</a>
       {state === "loading" ? <p style={{ color: C.mute }}>Chargement…</p> : state === "denied" ? <div style={card}>Accès réservé. <a href="/organisation" style={{ color: C.brand }}>Connectez-vous sur la page Organisation</a>.</div> : <>
         <h1 style={{ fontSize: 26, margin: "18px 0 4px" }}>Annonce Leboncoin type</h1>
-        <p style={{ color: C.mute, margin: 0 }}>Choisissez la ville : le titre et le texte se remplissent avec les communes voisines. Une ville = une annonce, jamais deux fois la même.</p>
+        <p style={{ color: C.mute, margin: 0 }}>Le modèle d’annonce de référence : choisissez la ville, le titre et le texte se remplissent avec les communes voisines et les mots-clés (Ami, Topolino, Aixam, Ligier). Une ville = une annonce, jamais deux fois la même.</p>
 
         <section style={card}>
           <label style={{ fontWeight: 800 }}>Ville
             <select value={slug} onChange={e => setSlug(e.target.value)} style={{ display: "block", width: "100%", marginTop: 6, padding: 12, borderRadius: 12, border: `1px solid ${C.line}`, font: "inherit" }}>
               {cities.map(x => <option key={x.slug} value={x.slug}>{x.city} ({x.departmentCode})</option>)}
+              <option value="__autre">Autre ville (à saisir)…</option>
             </select>
           </label>
+          {isCustom ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+            {([["city", "Ville (ex. : Haguenau)"], ["nearby", "Communes voisines, séparées par des virgules"], ["department", "Département (ex. : Bas-Rhin – 67)"]] as const).map(([k, ph]) => <input key={k} value={custom[k]} onChange={e => setCustom({ ...custom, [k]: e.target.value })} placeholder={ph} style={{ padding: 12, borderRadius: 12, border: `1px solid ${C.line}`, font: "inherit" }} />)}
+          </div> : null}
+          <div style={{ marginTop: 12 }}>
+            <b>Variante du texte</b>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+              {VARIANTS.map((name, i) => <button key={name} onClick={() => setVariant(i)} style={{ ...btn(v === i ? C.brand : "#fff"), color: v === i ? "#fff" : C.ink, border: `1px solid ${C.line}`, fontWeight: 700 }}>{name}</button>)}
+            </div>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: C.mute }}>Même contenu, ordre et accroche différents. Une variante est proposée automatiquement pour chaque ville, pour que deux annonces voisines ne se ressemblent pas.</p>
+          </div>
           <ul style={{ margin: "12px 0 0", paddingLeft: 20, color: C.mute, lineHeight: 1.5, fontSize: 14 }}>
-            <li><b>Prix de l’annonce :</b> 4 990 € (la Confort en stock) pour éviter les « c’est 3 990 € ou 4 990 € ? ».</li>
+            <li><b>Prix de l’annonce :</b> 3 990 € (« dès 3 990 € »). La Confort à 4 990 € est présentée dans le texte et au téléphone.</li>
+            <li><b>Au téléphone :</b> « Nous sommes une marque toulousaine, nous livrons partout en France, et vous ne payez qu’à la livraison. »</li>
             <li><b>Téléphone :</b> {QUICKTALK_NOTE}</li>
             <li><b>Photo principale :</b> une photo différente pour chaque ville (livraison client de préférence), sinon Leboncoin supprime le doublon.</li>
             <li>Pas de lien ni de numéro dans le texte : Leboncoin bloque l’annonce.</li>
@@ -115,6 +166,7 @@ export default function AnnonceLeboncoin() {
             <h2 style={{ fontSize: 18, margin: 0 }}>Description</h2>
             <button onClick={() => copy("b", text)} style={btn(copied === "b" ? C.green : C.brand)}>{copied === "b" ? "Copié ✓" : "Copier le texte"}</button>
           </div>
+          <p style={{ margin: "6px 0 0", fontSize: 13, color: text.length > 4000 ? "#b91c1c" : C.mute }}>{text.length} caractères (maximum Leboncoin : 4 000)</p>
           <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 14.5, lineHeight: 1.5, margin: "12px 0 0" }}>{text}</pre>
         </section>
       </>}
