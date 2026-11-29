@@ -1,30 +1,33 @@
 /**
  * Barème professionnel NeoDrive (Confort uniquement). Montants HT, véhicule au dépôt de Gennevilliers.
  * Décision du fondateur (29/11) : minimum 3 voitures, plus de voiture de démonstration à prix coûtant,
- * transport facturé par zone (ou enlèvement gratuit au dépôt), le partenaire revend à un « prix magasin »
- * clé en main sans frais de livraison (le client en direct paie 4 990 € + 590 à 890 € de livraison).
+ * marge NeoDrive d'au moins 1 000 € par voiture. Transport à la charge du partenaire (notre transporteur, ou enlèvement
+ * gratuit au dépôt). Prix de revente conseillé 5 990 à 6 290 € TTC (le client en direct paie 4 990 € + 590 à 890 € + carte grise).
+ * Garantie assurée par le partenaire, pièces avec remise revendeur de 30 %.
  */
 import { departmentFromPostalCode } from "./neodrive-pricing";
 
 export const TVA = 0.2;
 export const DEPOSIT_RATE = 0.3; // acompte à la commande, solde avant le départ du camion
-/** Prix magasin conseillé (TTC) : fourchette selon la région, avec un plancher à respecter. */
-export const RESALE = { lowTTC: 5690, highTTC: 5990, minTTC: 5490 };
+/** Prix de revente conseillé (TTC), clé en main. Indicatif. */
+export const RESALE = { lowTTC: 5990, highTTC: 6290 };
 /** Carte grise faite par NeoDrive pour le partenaire, en option (TTC par voiture). */
 export const REGISTRATION_OPTION_TTC = 150;
+/** Remise revendeur sur le catalogue de pièces détachées. */
+export const PARTS_DISCOUNT = 0.3;
 
 export const PRO_OFFERS = [
-  { key: "lot3", label: "Lot de 3", short: "3 voitures", qty: 3, priceHT: 3890, note: "Minimum de commande" },
-  { key: "lot9", label: "Lot de 9", short: "9 voitures", qty: 9, priceHT: 3690, note: "Un conteneur complet" },
-  { key: "lot13", label: "Lot de 13", short: "13 voitures", qty: 13, priceHT: 3590, note: "Camion complet, meilleur prix" },
+  { key: "lot3", label: "Lot de 3", short: "3 voitures", qty: 3, priceHT: 3990, note: "Minimum de commande" },
+  { key: "lot9", label: "Lot de 9", short: "9 voitures", qty: 9, priceHT: 3870, note: "Un conteneur complet" },
+  { key: "lot13", label: "Lot de 13", short: "13 voitures", qty: 13, priceHT: 3750, note: "Camion complet, meilleur prix" },
 ] as const;
 export type ProOfferKey = typeof PRO_OFFERS[number]["key"];
 
-/** Transport depuis le dépôt de Gennevilliers, par voiture (HT), selon la distance du département. */
+/** Transport depuis le dépôt de Gennevilliers, payé par le partenaire à notre transporteur : estimation par voiture (HT) en camion complet, selon la distance. */
 export const TRANSPORT_ZONES = {
-  A: { label: "moins de 500 km", priceHT: 300, depts: "75 77 78 91 92 93 94 95 02 03 08 10 14 18 21 27 28 35 36 37 41 44 45 49 50 51 52 53 54 55 57 58 59 60 61 62 71 72 76 79 80 85 86 88 89" },
-  B: { label: "500 à 900 km", priceHT: 400, depts: "01 07 12 15 16 17 19 22 23 24 25 26 29 33 38 39 42 43 46 47 48 56 63 67 68 69 70 73 74 87 90" },
-  C: { label: "plus de 900 km", priceHT: 500, depts: "04 05 06 09 11 13 30 31 32 34 40 64 65 66 81 82 83 84" },
+  A: { label: "moins de 500 km", priceHT: 250, depts: "75 77 78 91 92 93 94 95 02 03 08 10 14 18 21 27 28 35 36 37 41 44 45 49 50 51 52 53 54 55 57 58 59 60 61 62 71 72 76 79 80 85 86 88 89" },
+  B: { label: "500 à 900 km", priceHT: 300, depts: "01 07 12 15 16 17 19 22 23 24 25 26 29 33 38 39 42 43 46 47 48 56 63 67 68 69 70 73 74 87 90" },
+  C: { label: "plus de 900 km", priceHT: 400, depts: "04 05 06 09 11 13 30 31 32 34 40 64 65 66 81 82 83 84" },
 } as const;
 export function transportZone(dept: string | null) {
   if (!dept) return null;

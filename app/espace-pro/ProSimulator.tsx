@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { PRO_OFFERS, REGISTRATION_OPTION_TTC, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
+import { PARTS_DISCOUNT, PRO_OFFERS, REGISTRATION_OPTION_TTC, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
 import { departmentFromPostalCode } from "../../lib/neodrive-pricing";
 import { DEPARTEMENTS } from "../../lib/departements";
 import s from "./pro.module.css";
@@ -68,13 +68,13 @@ export default function ProSimulator() {
           </button>
         ))}
       </div>
-      <label className={s.excluCheck}><input type="checkbox" checked={pickup} onChange={e => setPickup(e.target.checked)} /> Je viens chercher les voitures à votre dépôt de Gennevilliers (transport offert)</label>
+      <label className={s.excluCheck}><input type="checkbox" checked={pickup} onChange={e => setPickup(e.target.checked)} /> Je viens chercher les voitures à votre dépôt de Gennevilliers (enlèvement gratuit)</label>
       {!q.ok ? <p className={s.err}>{q.reason}. Contactez-nous pour un devis personnalisé.</p> : (
         <div className={s.quote}>
           <div className={s.lines}>
             <h3>{q.offer.label} · NeoDrive Confort</h3>
             <p><span>Prix véhicule</span><b>{eur(q.perCar.vehicleHT)} HT</b></p>
-            <p><span>{q.pickup ? "Enlèvement à notre dépôt (Gennevilliers)" : `Transport jusqu'à votre garage (${q.zone?.label})`}</span><b>{q.pickup ? "offert" : `${eur(q.perCar.transportHT)} HT`}</b></p>
+            <p><span>{q.pickup ? "Enlèvement à notre dépôt (Gennevilliers)" : `Transport par notre transporteur (${q.zone?.label}), payé directement par vous`}</span><b>{q.pickup ? "offert" : `≈ ${eur(q.perCar.transportHT)} HT`}</b></p>
             <p className={s.sub}><span>Par voiture</span><b>{eur(q.perCar.totalHT)} HT</b></p>
             <p><span>× {q.offer.qty} voiture{q.offer.qty > 1 ? "s" : ""}</span><b>{eur(q.totalHT)} HT</b></p>
             <p><span>TVA 20 %</span><b>{eur(q.totalTVA)}</b></p>
@@ -83,10 +83,10 @@ export default function ProSimulator() {
           </div>
           <div className={s.resale}>
             <h3>Ce que vous revendez</h3>
-            <p className={s.big}>{eur(q.resale.lowTTC)} à {eur(q.resale.highTTC)} <small>TTC prix magasin</small></p>
-            <p className={s.hint}>Prix magasin conseillé, clé en main, sans frais de livraison pour votre client (minimum {eur(q.resale.minTTC)} TTC). En vente directe, le client paie en plus la livraison depuis Toulouse.</p>
+            <p className={s.big}>{eur(q.resale.lowTTC)} à {eur(q.resale.highTTC)} <small>TTC conseillé</small></p>
+            <p className={s.hint}>Prix de revente conseillé, clé en main. En vente directe, nos clients paient déjà 5 730 à 6 030 € TTC avec la livraison et la carte grise, sans essai ni garage à proximité.</p>
             <div className={s.margin}><span>Votre marge</span><b>≈ {eur(q.marginLowHT)} à {eur(q.marginHighHT)} HT</b><small>par voiture</small><em>≈ {eur(q.marginTotalLowHT)} à {eur(q.marginTotalHighHT)} HT sur la commande</em></div>
-            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture.</p>
+            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture. Garantie : vous l’assurez auprès de vos clients, avec nos pièces détachées à −{Math.round(PARTS_DISCOUNT * 100)} % et un accompagnement technique en visio.</p>
           </div>
         </div>
       )}
@@ -117,7 +117,7 @@ export default function ProSimulator() {
         <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
         <a className={s.secondary} href="/catalogue" target="_blank">📖 Catalogue</a>
       </div>
-      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour valider votre dossier (Kbis, local) et confirmer la commande. Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix magasin conseillé donné à titre indicatif.</p>
+      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour valider votre dossier (Kbis, local) et confirmer la commande. Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix de revente conseillé donné à titre indicatif. Nos prix de lancement augmenteront au printemps.</p>
     </div>
   );
 }

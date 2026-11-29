@@ -38,7 +38,7 @@ export default function PartnerPage() {
             <article><span>Haute-Garonne · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 122 voitures / an</b><em>≈ 98 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
             <article className={s.best}><span>Haute-Garonne · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 243 voitures / an</b><em>≈ 194 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
           </div>
-          <p>Marge du partenaire : environ 800 € HT par voiture en moyenne (revente au prix magasin conseillé de 5 690 à 5 990 € TTC), hors accessoires, entretien et services. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
+          <p>Marge du partenaire : environ 800 € HT par voiture en moyenne (revente au prix conseillé de 5 990 à 6 290 € TTC, transport déduit), hors accessoires, entretien et services. Garantie assurée par le partenaire avec nos pièces détachées à -30 %. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
         </div>
 
         <div className={s.actions}>
@@ -50,7 +50,7 @@ export default function PartnerPage() {
       </section>
 
       <section className={s.facts}>
-        <article><b>5 690 à 5 990 € TTC</b><span>prix magasin conseillé, clé en main, sans frais de livraison</span></article>
+        <article><b>5 990 à 6 290 € TTC</b><span>prix de revente conseillé, clé en main</span></article>
         <article><b>Dès 14 ans</b><span>avec le permis AM, une clientèle de parents d’ados</span></article>
         <article><b>Prise 220 V</b><span>100 % électrique, rien à installer</span></article>
         <article><b>Garantie 2 ans</b><span>et service après-vente national</span></article>
@@ -64,8 +64,8 @@ export default function PartnerPage() {
             <h3>Partenaire</h3>
             <p>Vous démarrez avec <b>un premier lot de 3 NeoDrive Confort</b> : une en exposition pour faire essayer, deux prêtes à vendre.</p>
             <ul>
-              <li><b>Lot de 3 à 3 890 € HT par voiture</b></li>
-              <li>Transport par zone (300 à 500 € HT par voiture) ou enlèvement gratuit à notre dépôt</li>
+              <li><b>Lot de 3 à 3 990 € HT par voiture</b></li>
+              <li>Enlèvement gratuit à notre dépôt, ou livraison par notre transporteur à votre charge</li>
               <li>Des clients de votre secteur vous sont transmis</li>
               <li>Catalogue, photos et vidéos fournis</li>
             </ul>
@@ -75,15 +75,15 @@ export default function PartnerPage() {
             <h3>Distributeur</h3>
             <p>Quand vous vendez régulièrement, vous commandez vos NeoDrive par lots et les revendez au prix public conseillé.</p>
             <ul>
-              <li><b>Lot de 9 à 3 690 € HT, lot de 13 à 3 590 € HT</b></li>
+              <li><b>Lot de 9 à 3 870 € HT, lot de 13 à 3 750 € HT</b></li>
               <li>Exclusivité sur votre département à partir d’un lot de 13</li>
-              <li>Prix magasin conseillé 5 690 à 5 990 € TTC (minimum 5 490 €)</li>
+              <li>Prix de revente conseillé 5 990 à 6 290 € TTC</li>
               <li>Prime annuelle selon vos volumes</li>
             </ul>
           </article>
         </div>
         <div className={s.actions}><a className={s.primary} href="/espace-pro">Simuler mon devis selon ma région</a></div>
-        <p className={s.note}>Le simulateur affiche vos prix réseau, le transport jusqu’à chez vous, le prix magasin conseillé et votre marge, de 3 à 13 voitures.</p>
+        <p className={s.note}>Le simulateur affiche vos prix réseau, le transport estimé, le prix de revente conseillé et votre marge, de 3 à 13 voitures.</p>
       </section>
 
       <section className={s.why}>
