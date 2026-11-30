@@ -55,7 +55,8 @@ const Icon = {
   upload: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14" /></svg>,
 };
 
-export default function ReservationCarteGrise() {
+/** dossierOnly : page « Demande de carte grise » (/carte-grise/demande), pour un client qui a déjà sa NeoDrive, sans parcours de réservation. */
+export default function ReservationCarteGrise({ dossierOnly = false }: { dossierOnly?: boolean } = {}) {
   const today = new Date().toLocaleDateString("fr-FR");
 
   const [model, setModel] = useState<VehicleKey>("confort");
@@ -63,7 +64,7 @@ export default function ReservationCarteGrise() {
   const [noDelivery, setNoDelivery] = useState(false);
   const [wantsCarteGriseChoice, setWantsCarteGrise] = useState(true);
   // Client qui a déjà réservé ou reçu son véhicule : il dépose ses documents carte grise, le « devis » devient son contrat de vente (pas de nouvelle commande).
-  const [dejaClient, setDejaClient] = useState(false);
+  const [dejaClient, setDejaClient] = useState(dossierOnly);
   useEffect(() => { try { if (new URLSearchParams(location.search).get("client") === "1") setDejaClient(true); } catch { /* rien */ } }, []);
   // Client existant : il envoie son dossier carte grise, la carte grise est donc forcément confiée à NeoDrive (étape « Carte grise » masquée).
   const wantsCarteGrise = dejaClient || wantsCarteGriseChoice;
@@ -420,12 +421,14 @@ export default function ReservationCarteGrise() {
       {/* HERO */}
       <section className={s.hero}>
         <div className={s.heroCopy}>
-          <span className={s.kicker}><i /> Carte grise · dossier en ligne</span>
-          <h1>Votre dossier<br /><span>carte grise.</span></h1>
-          <p>Un seul formulaire pour choisir votre véhicule, obtenir votre prix livré et préparer son immatriculation. <b>Vos informations ne sont demandées qu’une seule fois.</b></p>
-          <div className={s.heroPrice}><small>À partir de</small><strong>{euro(VEHICLES.essentielle.price)}</strong><span>TTC</span></div>
+          <span className={s.kicker}><i /> {dossierOnly ? "Carte grise · clients NeoDrive" : "Carte grise · dossier en ligne"}</span>
+          <h1>{dossierOnly ? <>Votre demande<br /><span>de carte grise.</span></> : <>Votre dossier<br /><span>carte grise.</span></>}</h1>
+          {dossierOnly
+            ? <p>Vous avez votre NeoDrive ? Déposez votre <b>certificat de conformité (COC)</b>, votre <b>pièce d’identité</b> et un <b>justificatif de domicile</b>, puis signez le <b>mandat</b> et le contrat à l’écran. Votre dossier est traité dès réception de votre paiement.</p>
+            : <p>Un seul formulaire pour choisir votre véhicule, obtenir votre prix livré et préparer son immatriculation. <b>Vos informations ne sont demandées qu’une seule fois.</b></p>}
+          {dossierOnly ? null : <div className={s.heroPrice}><small>À partir de</small><strong>{euro(VEHICLES.essentielle.price)}</strong><span>TTC</span></div>}
           <div className={s.heroCtas}>
-            <a href="#dossier" className={s.btnPrimary}>Commencer mon dossier</a>
+            <a href="#dossier" className={s.btnPrimary}>{dossierOnly ? "Faire ma demande" : "Commencer mon dossier"}</a>
             <a href={WHATSAPP} target="_blank" rel="noreferrer" className={s.btnLink}>{Icon.chat} Parler à un conseiller</a>
           </div>
         </div>
@@ -457,10 +460,10 @@ export default function ReservationCarteGrise() {
 
           <input type="hidden" name="_subject" value={dejaClient ? "Dossier carte grise – CLIENT EXISTANT (pas une nouvelle commande)" : "Nouvelle réservation véhicule + carte grise"} />
           <input type="hidden" name="type_demande" value={dejaClient ? "client existant : dossier carte grise (contrat, mandat, COC, pièces)" : "nouvelle réservation"} />
-          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", background: "#fff1ea", border: "1px solid #f8c9b4", borderRadius: 14, padding: "12px 14px", margin: "0 0 14px", cursor: "pointer", lineHeight: 1.45 }}>
+          {dossierOnly ? null : <label style={{ display: "flex", gap: 10, alignItems: "flex-start", background: "#fff1ea", border: "1px solid #f8c9b4", borderRadius: 14, padding: "12px 14px", margin: "0 0 14px", cursor: "pointer", lineHeight: 1.45 }}>
             <input type="checkbox" checked={dejaClient} onChange={e => setDejaClient(e.target.checked)} style={{ marginTop: 4, width: 20, height: 20, flex: "none" }} />
             <span><b>J’ai déjà réservé ou reçu ma NeoDrive</b> : je complète seulement mon dossier carte grise. Ce n’est pas une nouvelle commande : le document de l’étape 5 est votre contrat de vente, à signer et à joindre avec le mandat, le COC et vos pièces.</span>
-          </label>
+          </label>}
           <input type="hidden" name="version" value={VERSION_FORM[model].value} />
           <input ref={certificatRef} type="file" name="certificat_vente" accept="application/pdf" hidden tabIndex={-1} aria-hidden="true" />
           {dejaClient ? <input type="hidden" name="service_carte_grise" value="oui" /> : null}
