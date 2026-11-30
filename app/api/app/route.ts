@@ -96,6 +96,14 @@ export async function POST(req: Request) {
     if (!v) return NextResponse.json({ ok: false, error: "Session expirée : reconnectez-vous.", logout: true }, { status: 401 });
     const db = appDb();
 
+    // ── Candidatures revendeurs / partenaires (formulaire /devenir-partenaire), fondateur seulement
+    if (b.action === "partenaires") {
+      if (v.user.role !== "fondateur") return fail("Réservé au fondateur.", 403);
+      const { data, error } = await db.from("partner_applications").select("*").order("created_at", { ascending: false }).limit(200);
+      if (error) return fail(error.message, 500);
+      return ok({ rows: (data || []).map(r => ({ id: r.id, created_at: r.created_at, company: r.company || "", contact_name: r.contact_name || "", phone: r.phone || "", email: r.email || "", city: [r.postal_code, r.city].filter(Boolean).join(" "), activity: r.activity || "", formula: r.formula || "", showroom: !!r.has_showroom, message: r.message || "" })) });
+    }
+
     // ── Livraison du jour (fondateur) : bon de livraison à faire signer, sur ce téléphone ou par SMS au client
     if (b.action === "livraisons" || b.action === "livraison_link" || b.action === "livraison_send") {
       if (v.user.role !== "fondateur") return fail("Réservé au fondateur.", 403);

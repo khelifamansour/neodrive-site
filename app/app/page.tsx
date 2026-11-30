@@ -8,6 +8,7 @@ import { Planning } from "./Planning";
 type Tile = { href: string; icon: string; title: string; hint: string; wide?: boolean };
 const FOUNDER_TILES: Tile[] = [
   { href: "/app/livraison", icon: "✍️", title: "Livraison : faire signer", hint: "Bon de livraison du client, ici ou par SMS", wide: true },
+  { href: "/app/revendeurs", icon: "🤝", title: "Candidatures revendeurs", hint: "Formulaire partenaires, WhatsApp prêt", wide: true },
   { href: "/app/transporteur", icon: "🚚", title: "Missions transporteur", hint: "À venir, en cours, terminées", wide: true },
   { href: "/stock-facturation/tickets", icon: "🧾", title: "Tickets compta", hint: "Photos de tickets et factures" },
   { href: "/planificateur", icon: "🗺️", title: "Planificateur", hint: "Tournées et missions" },
