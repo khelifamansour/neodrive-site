@@ -38,7 +38,7 @@ export default function PartnerPage() {
             <article><span>Haute-Garonne · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 122 voitures / an</b><em>≈ 98 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
             <article className={s.best}><span>Haute-Garonne · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 243 voitures / an</b><em>≈ 194 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
           </div>
-          <p>Marge du partenaire : environ 800 € HT par voiture en moyenne (revente au prix conseillé de 5 990 à 6 290 € TTC, transport déduit), hors accessoires, entretien et services. Garantie assurée par le partenaire avec nos pièces détachées à -30 %. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
+          <p>Marge du partenaire : environ 800 € HT par voiture en moyenne (revente au prix conseillé de 5 990 à 6 290 € TTC, transport déduit), hors accessoires, entretien et services. Vendu sans garantie constructeur : pièces défectueuses à −50 % pendant 2 ans, autres pièces à −40 %. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
         </div>
 
         <div className={s.actions}>
@@ -54,7 +54,7 @@ export default function PartnerPage() {
         <article><b>5 990 à 6 290 € TTC</b><span>prix de revente conseillé, clé en main</span></article>
         <article><b>Dès 14 ans</b><span>avec le permis AM, une clientèle de parents d’ados</span></article>
         <article><b>Prise 220 V</b><span>100 % électrique, rien à installer</span></article>
-        <article><b>Garantie 2 ans</b><span>et service après-vente national</span></article>
+        <article><b>Garantie pièces 2 ans</b><span>pièces défectueuses à −50 %</span></article>
       </section>
 
       <section className={s.formulas}>
@@ -92,7 +92,7 @@ export default function PartnerPage() {
         <div className={s.whyGrid}>
           <article><b>Un prix qui fait venir les clients</b><p>À 4 990 € TTC, la Confort coûte deux fois moins cher que la plupart des voitures sans permis neuves.</p></article>
           <article><b>Des clients déjà convaincus</b><p>Des centaines de demandes chaque mois partout en France : nous orientons vers vous les contacts de votre secteur.</p></article>
-          <article><b>Un vrai service après-vente</b><p>Garantie 2 ans, pièces disponibles et accompagnement de notre équipe pour vous et vos clients.</p></article>
+          <article><b>Un vrai service après-vente</b><p>Pièces défectueuses à −50 % pendant 2 ans, toutes les pièces à −40 %, et accompagnement de notre équipe pour vous et vos clients.</p></article>
         </div>
       </section>
 

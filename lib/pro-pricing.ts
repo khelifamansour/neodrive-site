@@ -3,7 +3,7 @@
  * Décision du fondateur (29/11) : minimum 3 voitures, plus de voiture de démonstration à prix coûtant,
  * marge NeoDrive d'au moins 1 000 € par voiture. Transport à la charge du partenaire (notre transporteur, ou enlèvement
  * gratuit au dépôt). Prix de revente conseillé 5 990 à 6 290 € TTC (le client en direct paie 4 990 € + 590 à 890 € + carte grise).
- * Garantie assurée par le partenaire, pièces avec remise revendeur de 30 %.
+ * Vendu sans garantie constructeur. Pièces : −40 % ; pièces défectueuses −50 % pendant 2 ans après la vente au client final.
  */
 import { departmentFromPostalCode } from "./neodrive-pricing";
 
@@ -14,7 +14,8 @@ export const RESALE = { lowTTC: 5990, highTTC: 6290 };
 /** Carte grise faite par NeoDrive pour le partenaire, en option (TTC par voiture). */
 export const REGISTRATION_OPTION_TTC = 150;
 /** Remise revendeur sur le catalogue de pièces détachées. */
-export const PARTS_DISCOUNT = 0.3;
+export const PARTS_DISCOUNT = 0.4;
+export const DEFECT_PARTS_DISCOUNT = 0.5;
 
 export const PRO_OFFERS = [
   { key: "lot3", label: "Lot de 3", short: "3 voitures", qty: 3, priceHT: 3990, note: "Minimum de commande" },

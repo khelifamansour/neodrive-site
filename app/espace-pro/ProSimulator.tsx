@@ -85,7 +85,7 @@ export default function ProSimulator() {
             <p className={s.big}>{eur(q.resale.lowTTC)} à {eur(q.resale.highTTC)} <small>TTC conseillé</small></p>
             <p className={s.hint}>Prix de revente conseillé, clé en main. En vente directe, nos clients paient déjà 5 730 à 6 030 € TTC avec la livraison et la carte grise, sans essai ni garage à proximité.</p>
             <div className={s.margin}><span>Votre marge</span><b>≈ {eur(q.marginLowHT)} à {eur(q.marginHighHT)} HT</b><small>par voiture</small><em>≈ {eur(q.marginTotalLowHT)} à {eur(q.marginTotalHighHT)} HT sur la commande</em></div>
-            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture. Garantie : vous l’assurez auprès de vos clients, avec nos pièces détachées à −{Math.round(PARTS_DISCOUNT * 100)} % et un accompagnement technique en visio.</p>
+            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture. Vendu sans garantie constructeur. Garantie pièces : pièces défectueuses à −50 % pendant 2 ans après la vente à votre client, toutes les autres pièces à −{Math.round(PARTS_DISCOUNT * 100)} %, et un accompagnement technique en visio.</p>
           </div>
         </div>
       )}
