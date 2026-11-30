@@ -45,6 +45,17 @@ export default function Confirmer({ params }: { params: Promise<{ token: string 
         <span>{info.signed_at ? `Signé le ${when(info.signed_at)}. ` : ""}Tout est en ordre : vous n’avez rien d’autre à signer. Vous le recevez aussi par e-mail si nous avons votre adresse.</span>
         {info.pdf_url ? <a href={info.pdf_url} target="_blank" rel="noreferrer" style={{ ...btn, textAlign: "center", textDecoration: "none", display: "block" }}>📄 Télécharger le bon de livraison (PDF)</a> : null}
         <span>Bonne route avec votre NeoDrive !</span>
+      </div> : null}
+      {info?.step === "done" ? <div style={box}>
+        <b style={{ fontSize: 20 }}>📱 Votre espace NeoDrive</b>
+        <span>Gardez ce lien : il reste valable. Pour l’avoir comme une application, ajoutez cette page à l’écran d’accueil (menu du navigateur → « Ajouter à l’écran d’accueil »).</span>
+        <a href="/manuel-utilisateur-neodrive.pdf" target="_blank" rel="noreferrer" style={btn2}>📘 Manuel d’utilisation</a>
+        <a href="/guide-batterie" style={btn2}>🔋 Batterie et recharge</a>
+        <span style={{ fontSize: 15, background: "#fff4e5", borderRadius: 10, padding: 10 }}>⚠️ Ne posez jamais le chargeur au sol : posez-le en hauteur, au sec et dans un endroit aéré.</span>
+        <a href="/carte-grise/demande" style={btn2}>🪪 Ma carte grise : envoyer mes documents</a>
+        <a href="/pieces" style={btn2}>🔧 Pièces détachées</a>
+        <a href="/sav" style={btn2}>🛠️ Un souci ? Service après-vente</a>
+        <a href="tel:0689781710" style={btn2}>📞 Appeler NeoDrive : 06 89 78 17 10</a>
       </div> : info?.step === "no_vin" ? <div style={box}>
         <b style={{ fontSize: 22 }}>🚗 Pas encore prêt à signer</b>
         <span>Le chauffeur doit d’abord enregistrer le numéro de série de la voiture. Ensuite, touchez « Actualiser ».</span>

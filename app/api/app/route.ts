@@ -8,6 +8,7 @@ import {
 import { assignDriver, missionsFor, sameCompany } from "../../../lib/app-missions";
 import { normalizePhone } from "../../../lib/crm-agent";
 import { sha } from "../../../lib/team";
+import { AccuseError, accuseLink, sendAccuseLink } from "../../../lib/accuse-link";
 
 /**
  * API de l'application NeoDrive (/app). Une seule route, une « action » par appel (comme /api/equipe).
@@ -94,6 +95,27 @@ export async function POST(req: Request) {
     }
     if (!v) return NextResponse.json({ ok: false, error: "Session expirée : reconnectez-vous.", logout: true }, { status: 401 });
     const db = appDb();
+
+    // ── Livraison du jour (fondateur) : bon de livraison à faire signer, sur ce téléphone ou par SMS au client
+    if (b.action === "livraisons" || b.action === "livraison_link" || b.action === "livraison_send") {
+      if (v.user.role !== "fondateur") return fail("Réservé au fondateur.", 403);
+      if (b.action === "livraisons") {
+        const { data, error } = await db.from("reservations").select("id,prenom,nom,ville,telephone,email,statut,source,date_promise,paiement_confirme_at,accuse_token,reserve_token,confirm_sent_at,livre_at,updated_at").not("statut", "in", "(Annulée,Annulee)").order("updated_at", { ascending: false }).limit(300);
+        if (error) return fail(error.message, 500);
+        const since = Date.now() - 3 * 86400e3;
+        const rows = (data || []).filter(r => !r.livre_at || new Date(r.livre_at).getTime() > since).map(r => {
+          const tok = r.accuse_token || r.reserve_token;
+          return { id: r.id, name: `${r.prenom || ""} ${r.nom || ""}`.trim(), ville: r.ville || "", phone: r.telephone || "", email: !!r.email, statut: r.statut || "", test: r.source === "test", paid: !!r.paiement_confirme_at, signed: !!tok, pdf: tok ? `/api/accuse/${tok}` : null, sent_at: r.confirm_sent_at || null };
+        });
+        return ok({ rows });
+      }
+      const id = Number(b.id); if (!id) return fail("Client manquant.");
+      try {
+        if (b.action === "livraison_link") return ok({ url: await accuseLink(db, id) });
+        const sent = await sendAccuseLink(db, id);
+        return ok({ sent, url: await accuseLink(db, id) });
+      } catch (e) { if (e instanceof AccuseError) return fail(e.message, e.status); throw e; }
+    }
 
     // ── Planning des livraisons (fondateur seulement) : fenêtres larges, statut d'appel
     if (b.action === "plan" || b.action === "plan_update") {
