@@ -77,6 +77,39 @@ export function takeSignedOrder(b: Record<string, unknown>): SignedOrder | null 
   return { pdf, at: Number.isFinite(t) && Math.abs(Date.now() - t) < 86400000 ? new Date(t).toISOString() : new Date().toISOString(), by };
 }
 
+/** Pièces facultatives envoyées avec la réservation (identité, domicile : JPEG ou PDF) et mandat carte grise accepté. */
+export type ClientDocs = { cni?: { buf: Buffer; ext: string; mime: string }; domicile?: { buf: Buffer; ext: string; mime: string }; mandat?: boolean };
+function readDoc(v: unknown) {
+  const b64 = typeof v === "string" ? v.replace(/^data:[^,]*,/, "") : "";
+  if (!b64 || b64.length > 3 * 1024 * 1024 * 1.4) return undefined;
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length < 2000) return undefined;
+  if (buf[0] === 0xff && buf[1] === 0xd8) return { buf, ext: "jpg", mime: "image/jpeg" };
+  if (buf.subarray(0, 5).toString("latin1") === "%PDF-") return { buf, ext: "pdf", mime: "application/pdf" };
+  return undefined;
+}
+export function takeClientDocs(b: Record<string, unknown>): ClientDocs {
+  const docs: ClientDocs = { cni: readDoc(b.cni_b64), domicile: readDoc(b.domicile_b64), mandat: b.mandat_cg === true };
+  delete b.cni_b64; delete b.domicile_b64; delete b.mandat_cg;
+  return docs;
+}
+
+async function storeClientDocs(sb: SupabaseClient, r: Reservation, d: ClientDocs) {
+  const lines: string[] = [];
+  for (const [key, label] of [["cni", "Pièce d'identité"], ["domicile", "Justificatif de domicile"]] as const) {
+    const doc = d[key]; if (!doc) continue;
+    const path = `reservations/pieces-client/${r.id}-${key}-${Date.now()}.${doc.ext}`;
+    const { error } = await sb.storage.from(SIGNED_ORDER_BUCKET).upload(path, doc.buf, { contentType: doc.mime, upsert: false });
+    if (error) { console.error("[RESERVATIONS] pièce", key, error.message); continue; }
+    lines.push(`${label} fourni(e) (${SIGNED_ORDER_BUCKET}/${path})`);
+  }
+  if (d.mandat) lines.push(`Mandat carte grise accepté sur le site le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`);
+  if (!lines.length) return;
+  const notes = [r.notes, ...lines].filter(Boolean).join(" · ").slice(0, 2000);
+  await sb.from("reservations").update({ notes }).eq("id", r.id);
+  r.notes = notes;
+}
+
 /** Range le bon de commande signé et note la signature sur la réservation. Ne bloque jamais. */
 async function storeSignedOrder(sb: SupabaseClient, r: Reservation, so: SignedOrder) {
   const path = `reservations/bons-de-commande/${r.id}-${Date.now()}.pdf`;
@@ -92,13 +125,14 @@ async function storeSignedOrder(sb: SupabaseClient, r: Reservation, so: SignedOr
 }
 
 /** Enregistre une réservation et la relie au prospect. */
-export async function saveReservation(sb: SupabaseClient, b: Record<string, unknown>, source: string, extra: { plan_client_id?: string | null; signed?: SignedOrder | null } = {}) {
+export async function saveReservation(sb: SupabaseClient, b: Record<string, unknown>, source: string, extra: { plan_client_id?: string | null; signed?: SignedOrder | null; docs?: ClientDocs | null } = {}) {
   const r = cleanReservation(b);
   let lead_id: number | null = null;
   try { lead_id = await linkLead(sb, r, source); } catch (e) { console.error("[RESERVATIONS] lead", e); }
   const { data, error } = await sb.from("reservations").insert({ ...r, source, lead_id, plan_client_id: extra.plan_client_id ?? null }).select().single();
   if (error) throw new Error(error.message);
   if (extra.signed) { try { await storeSignedOrder(sb, data as Reservation, extra.signed); } catch (e) { console.error("[RESERVATIONS] pdf signé", e); } }
+  if (extra.docs) { try { await storeClientDocs(sb, data as Reservation, extra.docs); } catch (e) { console.error("[RESERVATIONS] pièces client", e); } }
   // Confirmation immédiate au client (SMS, e-mail, WhatsApp) + alerte fondateur, après la réponse : ne bloque jamais la réservation.
   if (PUBLIC_SOURCES.has(source)) {
     const run = () => confirmReservation(sb, data as Reservation, { signed: extra.signed }).catch(e => console.error("[RESERVATIONS] confirmation", e));

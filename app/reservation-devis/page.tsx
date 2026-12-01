@@ -49,6 +49,28 @@ export default function ReservationDevis(){
  const [promoInput,setPromoInput]=useState("");
  const [promo,setPromo]=useState<{code:string;discount:number}|null>(null);
  const [promoMsg,setPromoMsg]=useState("");
+ type Doc={blob:Blob;b64:string;name:string;type:string};
+ const [docs,setDocs]=useState<{cni?:Doc;domicile?:Doc}>({});
+ const [docMsg,setDocMsg]=useState("");
+ const [mandat,setMandat]=useState(false);
+ // Pièces facultatives (identité, domicile) : photo réduite dans le navigateur (JPEG ~1600 px) ; un PDF est gardé tel quel (3 Mo max).
+ const pickDoc=async(key:"cni"|"domicile",f:File|undefined)=>{
+  setDocMsg("");if(!f){setDocs(d=>({...d,[key]:undefined}));return;}
+  try{
+   if(f.type==="application/pdf"){
+    if(f.size>3*1024*1024){setDocMsg("PDF trop lourd (3 Mo maximum) : envoyez plutôt une photo.");return;}
+    const b64=await new Promise<string>((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>ko(new Error("pdf"));r.readAsDataURL(f);});
+    setDocs(d=>({...d,[key]:{blob:f,b64,name:`${key}.pdf`,type:"application/pdf"}}));return;
+   }
+   if(!/^image\//.test(f.type)){setDocMsg("Envoyez une photo (JPG, PNG) ou un PDF.");return;}
+   const url=URL.createObjectURL(f);const img=new Image();
+   await new Promise<void>((ok,ko)=>{img.onload=()=>ok();img.onerror=()=>ko(new Error("image"));img.src=url;});
+   const k=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement("canvas");
+   c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d")!.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+   const b64=c.toDataURL("image/jpeg",0.82);const blob=await (await fetch(b64)).blob();
+   setDocs(d=>({...d,[key]:{blob,b64,name:`${key}.jpg`,type:"image/jpeg"}}));
+  }catch{setDocMsg("Fichier illisible, réessayez avec une autre photo.");}
+ };
  const checkPromo=async(raw:string)=>{
   const c=raw.toUpperCase().replace(/[^A-Z0-9]/g,"");setPromoMsg("");
   if(c.length<4){setPromo(null);return;}
@@ -171,10 +193,13 @@ export default function ReservationDevis(){
    data.append("signature_type","tracé au doigt sur écran + case « lu et approuvé »");
    data.append("acceptation","oui");
    data.append("devis_pdf",new File([pdfBlob],"bon-de-commande-neodrive-signe.pdf",{type:"application/pdf"}));
+   if(docs.cni)data.append("piece_identite",new File([docs.cni.blob],docs.cni.name,{type:docs.cni.type}));
+   if(docs.domicile)data.append("justificatif_domicile",new File([docs.domicile.blob],docs.domicile.name,{type:docs.domicile.type}));
+   data.append("mandat_carte_grise",mandat?"oui, accepté par le client sur le site":"non");
    const response=await fetch("https://formspree.io/f/xjgjrqqg",{method:"POST",body:data,headers:{Accept:"application/json"}});
    if(!response.ok)throw new Error("La transmission a échoué. Réessayez ou contactez NeoDrive.");
    // Ajout automatique au planificateur de livraisons (sans bloquer le client en cas d'échec)
-   fetch("/api/planificateur",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reservation",...customer,code_postal:postal,modele:VEHICLES[model].label,total,delivery_price:quote.delivery.status==="estimated"?quote.delivery.price:null,code_promo:promo?.code||"",remise:discount,signature:signed,signature_at:signature.at.toISOString(),devis_pdf_b64:pdf.output("datauristring").split(",")[1]||""})}).catch(()=>null);
+   fetch("/api/planificateur",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reservation",...customer,code_postal:postal,modele:VEHICLES[model].label,total,delivery_price:quote.delivery.status==="estimated"?quote.delivery.price:null,code_promo:promo?.code||"",remise:discount,signature:signed,signature_at:signature.at.toISOString(),cni_b64:docs.cni?.b64||"",domicile_b64:docs.domicile?.b64||"",mandat_cg:mandat,devis_pdf_b64:pdf.output("datauristring").split(",")[1]||""})}).catch(()=>null);
    setSignedSig(signature);setSent(true);
    if(typeof window!=="undefined")window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){setSendError(e instanceof Error?e.message:"Erreur d'envoi");}
@@ -301,6 +326,14 @@ export default function ReservationDevis(){
       {field("adresse","Adresse de livraison",{autoComplete:"street-address",wide:true,placeholder:"N° et rue"})}
       {field("ville","Ville",{autoComplete:"address-level2",list:"rd-cities"})}
       {field("societe","Entreprise",{required:false,autoComplete:"organization"})}
+      <div className={`${s.field} ${s.wide}`} style={{display:"grid",gap:10}}>
+       <span><b>Documents pour la carte grise</b><em> · facultatif, vous pourrez aussi les envoyer plus tard</em></span>
+       <label style={{display:"grid",gap:4}}><span>Pièce d’identité (recto) {docs.cni?"✅":""}</span><input type="file" accept="image/*,application/pdf" onChange={e=>pickDoc("cni",e.target.files?.[0])}/></label>
+       <label style={{display:"grid",gap:4}}><span>Justificatif de domicile de moins de 6 mois {docs.domicile?"✅":""}</span><input type="file" accept="image/*,application/pdf" onChange={e=>pickDoc("domicile",e.target.files?.[0])}/></label>
+       <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={mandat} onChange={e=>setMandat(e.target.checked)} style={{width:20,height:20,flex:"0 0 20px",marginTop:2}}/><span>Je donne mandat à NeoDrive (MK HOLDING SAS) pour effectuer en mon nom les démarches d’immatriculation (carte grise) de ce véhicule.</span></label>
+       <small style={{color:"#666",lineHeight:1.4}}>Ces documents accélèrent la validation de votre commande et nous protègent des fausses réservations. Ils restent confidentiels. Il ne restera que le certificat de conformité (COC), fourni par NeoDrive.</small>
+       {docMsg?<small style={{color:"#b42318"}}>{docMsg}</small>:null}
+      </div>
      </div>
      <datalist id="rd-cities">{postalCities.map(c=><option key={c} value={c}/>)}</datalist>
      {postalVerified&&customer.ville&&!cityMatches?<p className={s.note}>Vérifiez la ville : elle ne correspond pas au code postal {postal} (communes possibles&nbsp;: {postalCities.slice(0,6).join(", ")}). Vous pouvez quand même continuer, nous vérifierons l’adresse avec vous.</p>:null}
