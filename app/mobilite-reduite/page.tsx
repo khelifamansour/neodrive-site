@@ -3,7 +3,7 @@ import s from "./pmr.module.css";
 
 export const metadata: Metadata = {
   title: "NeoDrive Access : véhicule électrique fermé pour personnes à mobilité réduite",
-  description: "NeoDrive Access : véhicule électrique à cabine fermée pour personnes à mobilité réduite et seniors. Sièges pivotants, 25 km/h maximum, jusqu'à 80 km d'autonomie, recharge sur prise classique en 6 h environ. Livraison partout en France.",
+  description: "NeoDrive Access : véhicule électrique à cabine fermée pour personnes à mobilité réduite et seniors. Sièges pivotants, 25 km/h maximum, jusqu'à 70 km d'autonomie, recharge sur prise classique en 6 h environ. Livraison partout en France.",
   alternates: { canonical: "/mobilite-reduite" },
 };
 
@@ -14,7 +14,7 @@ const specs: [string, string][] = [
   ["Vitesse", "3 vitesses : 6, 15 et 25 km/h maximum"],
   ["Moteur", "Électrique 1 500 W"],
   ["Batterie", "Plomb 60 V · 58 Ah"],
-  ["Autonomie", "Jusqu'à 80 km*"],
+  ["Autonomie", "Jusqu'à 70 km*"],
   ["Recharge", "Environ 6 h, sur une prise classique 220 V"],
   ["Sièges", "Pivotants, pour entrer et sortir facilement"],
   ["Freinage", "Freins à disque à l'avant et à l'arrière + frein électromagnétique"],
@@ -34,7 +34,7 @@ export default function MobiliteReduite() {
             <h1>NeoDrive <em>Access</em></h1>
             <p className={s.lead}>Le véhicule électrique fermé pensé pour les personnes à mobilité réduite et les seniors : au chaud, au sec et en sécurité, avec des sièges pivotants pour monter et descendre sans effort.</p>
             <div className={s.badges}>
-              <span>♿ Sièges pivotants</span><span>🐢 25 km/h maximum</span><span>🔋 Jusqu’à 80 km*</span><span>🔌 Prise classique, ~6 h</span>
+              <span><b>4 990 € TTC</b> · paiement à la livraison</span><span>♿ Sièges pivotants</span><span>🐢 25 km/h maximum</span><span>🔋 Jusqu’à 70 km*</span><span>🔌 Prise classique, ~6 h</span>
             </div>
             <div className={s.actions}>
               <a className={s.primary} href={WA} target="_blank" rel="noreferrer">💬 Je suis intéressé(e)</a>
@@ -51,7 +51,7 @@ export default function MobiliteReduite() {
             <article className={s.card}><b>Au chaud et au sec</b><p>Une vraie cabine fermée avec vitres électriques, contrairement aux scooters PMR classiques. Plus besoin de renoncer à sortir quand il pleut.</p></article>
             <article className={s.card}><b>Sûr et simple</b><p>Vitesse limitée à 25 km/h avec 3 niveaux (6, 15, 25 km/h), freins à disque, frein électromagnétique et caméra de recul.</p></article>
             <article className={s.card}><b>Recharge à la maison</b><p>Se branche sur une prise classique 220 V. Environ 6 heures pour une recharge complète, par exemple pendant la nuit.</p></article>
-            <article className={s.card}><b>Pour les courses et les rendez-vous</b><p>Marché, pharmacie, médecin, visites à la famille : jusqu’à 80 km d’autonomie* pour les trajets du quotidien.</p></article>
+            <article className={s.card}><b>Pour les courses et les rendez-vous</b><p>Marché, pharmacie, médecin, visites à la famille : jusqu’à 70 km d’autonomie* pour les trajets du quotidien.</p></article>
             <article className={s.card}><b>Livré chez vous</b><p>Livraison partout en France, prise en main sur place, et pièces détachées disponibles en France.</p></article>
           </div>
         </section>
@@ -73,7 +73,7 @@ export default function MobiliteReduite() {
 
         <section className={`${s.section} ${s.faq}`}>
           <h2>Questions fréquentes</h2>
-          <details><summary>Quand sera-t-il disponible ?</summary><p>Les premiers exemplaires sont attendus au printemps 2027. Laissez-nous vos coordonnées pour être prévenu(e) en priorité et connaître le prix de lancement.</p></details>
+          <details><summary>Quand sera-t-il disponible ?</summary><p>Les premiers exemplaires sont attendus au printemps 2027. Prix : 4 990 € TTC, paiement à la livraison. Pré-réservez dès maintenant, sans acompte, par téléphone ou WhatsApp.</p></details>
           <details><summary>Faut-il un permis ou une assurance ?</summary><p>Les conditions d’utilisation et d’assurance dépendent de votre situation. Une assurance responsabilité civile est obligatoire pour tout véhicule à moteur. Appelez-nous : nous vous expliquons tout avant l’achat.</p></details>
           <details><summary>Est-ce remboursé par la Sécurité sociale ?</summary><p>Ce véhicule n’est pas pris en charge par la Sécurité sociale. Selon votre situation, une aide de la MDPH peut parfois être étudiée au cas par cas : renseignez-vous auprès de votre MDPH.</p></details>
           <details><summary>Comment se passe l’achat ?</summary><p>Comme pour nos voitures : réservation sans acompte, livraison chez vous, et paiement à la livraison.</p></details>
