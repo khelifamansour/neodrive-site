@@ -14,17 +14,12 @@ Je reviens vers vous suite à votre demande sur notre site pour devenir revendeu
 
 🚗 NeoDrive Confort : voiture sans permis 100 % électrique, en tôle d'acier, homologuée, livrée avec son COC.
 
-💶 Prix revendeurs par voiture (HT) :
-• 3 voitures : 3 990 €
-• 9 voitures : 3 870 €
-• 13 voitures et plus : 3 750 €
-Prix de revente conseillé : 5 990 à 6 290 € TTC.
+💶 Achat par lot, à partir de 3 voitures, avec des tarifs dégressifs selon le volume. Je vous fais un devis selon votre projet (revente, location, flotte…).
 
 🔧 Pièces détachées : −40 % sur toutes les pièces, et −50 % sur les pièces défectueuses pendant 2 ans après la vente à votre client.
 
 📍 Retrait gratuit à notre dépôt du port de Gennevilliers, ou livraison selon votre zone.
 
-📘 Catalogue revendeurs : ${SITE}/catalogue-revendeurs-neodrive.pdf
 📘 Catalogue particuliers : ${SITE}/catalogue-neodrive-2026.pdf
 
 Seriez-vous disponible pour un appel cette semaine ?

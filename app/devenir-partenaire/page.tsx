@@ -33,17 +33,16 @@ export default function PartnerPage() {
         <h2 className={s.earnTitle}>Combien pouvez-vous gagner ?</h2>
         <div className={s.earn}>
           <div className={s.earnGrid}>
-            <article><span>Département moyen · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 59 voitures / an</b><em>≈ 47 000 € HT</em><small>marché ≈ 260 neuves + 650 occasions / an</small></article>
-            <article><span>Département moyen · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 117 voitures / an</b><em>≈ 94 000 € HT</em><small>marché ≈ 260 neuves + 650 occasions / an</small></article>
-            <article><span>Haute-Garonne · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 122 voitures / an</b><em>≈ 98 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
-            <article className={s.best}><span>Haute-Garonne · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 243 voitures / an</b><em>≈ 194 000 € HT</em><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
+            <article><span>Département moyen · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 59 voitures / an</b><small>marché ≈ 260 neuves + 650 occasions / an</small></article>
+            <article><span>Département moyen · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 117 voitures / an</b><small>marché ≈ 260 neuves + 650 occasions / an</small></article>
+            <article><span>Haute-Garonne · scénario prudent</span><b>10 % du neuf + 5 % de l’occasion ≈ 122 voitures / an</b><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
+            <article className={s.best}><span>Haute-Garonne · bon partenaire</span><b>20 % du neuf + 10 % de l’occasion ≈ 243 voitures / an</b><small>marché ≈ 540 neuves + 1 350 occasions / an</small></article>
           </div>
-          <p>Marge du partenaire : environ 800 € HT par voiture en moyenne (revente au prix conseillé de 5 990 à 6 290 € TTC, transport déduit), hors accessoires, entretien et services. Vendu sans garantie constructeur : pièces défectueuses à −50 % pendant 2 ans, autres pièces à −40 %. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
+          <p>Les conditions d'achat sont établies sur devis, selon votre projet et vos volumes. Vendu sans garantie constructeur : pièces défectueuses à −50 % pendant 2 ans, autres pièces à −40 %. Marché local estimé au prorata de la population ; marché de l’occasion estimé à 2,5 fois le neuf. Estimations indicatives, non garanties.</p>
         </div>
 
         <div className={s.actions}>
-          <a className={s.primary} href="/espace-pro">Voir mes prix revendeur</a>
-          <a className={s.secondary} href="#candidature">Devenir partenaire</a>
+          <a className={s.primary} href="#candidature">Demander un devis</a>
           <a className={s.ghost} href="/catalogue-revendeurs-neodrive.pdf" target="_blank">📖 Catalogue revendeurs (PDF)</a>
           <a className={s.ghost} href="/catalogue">📖 Catalogue</a>
         </div>
@@ -65,7 +64,7 @@ export default function PartnerPage() {
             <h3>Partenaire</h3>
             <p>Vous démarrez avec <b>un premier lot de 3 NeoDrive Confort</b> : une en exposition pour faire essayer, deux prêtes à vendre.</p>
             <ul>
-              <li><b>Lot de 3 à 3 990 € HT par voiture</b></li>
+              <li><b>Achat par lot, à partir de 3 voitures</b></li>
               <li>Enlèvement gratuit à notre dépôt, ou livraison par notre transporteur à votre charge</li>
               <li>Des clients de votre secteur vous sont transmis</li>
               <li>Catalogue, photos et vidéos fournis</li>
@@ -76,15 +75,15 @@ export default function PartnerPage() {
             <h3>Distributeur</h3>
             <p>Quand vous vendez régulièrement, vous commandez vos NeoDrive par lots et les revendez au prix public conseillé.</p>
             <ul>
-              <li><b>Lot de 9 à 3 870 € HT, lot de 13 à 3 750 € HT</b></li>
+              <li><b>Tarifs dégressifs selon le volume, sur devis</b></li>
               <li>Exclusivité sur votre département à partir d’un lot de 13</li>
               <li>Prix de revente conseillé 5 990 à 6 290 € TTC</li>
               <li>Prime annuelle selon vos volumes</li>
             </ul>
           </article>
         </div>
-        <div className={s.actions}><a className={s.primary} href="/espace-pro">Voir mes prix revendeur</a><a className={s.ghost} href="/catalogue-revendeurs-neodrive.pdf" target="_blank">📖 Catalogue revendeurs (PDF)</a></div>
-        <p className={s.note}>Le simulateur affiche vos prix réseau, le transport estimé, le prix de revente conseillé et votre marge, de 3 à 13 voitures.</p>
+        <div className={s.actions}><a className={s.primary} href="#candidature">Demander un devis</a><a className={s.ghost} href="/catalogue-revendeurs-neodrive.pdf" target="_blank">📖 Catalogue revendeurs (PDF)</a></div>
+        <p className={s.note}>Revente, location, flotte, collectivité ou export : chaque devis est établi selon votre projet.</p>
       </section>
 
       <section className={s.why}>
