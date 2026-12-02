@@ -262,11 +262,7 @@ questions.forEach((q) => {
       const {
         data,
         error
-      } = await supabase
-
-        .from("candidates")
-
-.insert([{
+      } = await supabase.rpc("submit_candidate", { p: {
 
   ...form,
 
@@ -280,11 +276,7 @@ questions.forEach((q) => {
 
   evaluation
 
-}])
-
-        .select()
-
-        .single();
+} });
 
       if (error) {
 
@@ -295,7 +287,7 @@ questions.forEach((q) => {
       }
 
       const candidateId =
-        data.id;
+        data as number;
 
       /* =========================
          UPLOAD CV
