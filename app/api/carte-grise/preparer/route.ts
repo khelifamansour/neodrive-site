@@ -28,9 +28,15 @@ function tooMany(req: Request, max: number) {
 const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 type Up = { key?: string; name?: string; type?: string; size?: number; path?: string };
 
+/** COC photographié par le client (facultatif, étape 1) : permet de signer sans attendre l'enregistrement du VIN. */
+const OPT_KEYS = ["coc"] as const;
+const UP_KEYS: string[] = [...PREP_KEYS, ...OPT_KEYS];
+const hasCoc = (d: CarteGriseDossier | null) => (d?.files || []).some(f => f.key === "coc" && !f.superseded);
+const readyOf = (d: CarteGriseDossier | null, v: { ready: boolean }) => v.ready || hasCoc(d);
+
 /** État affiché au client : coordonnées, pièces reçues, véhicule (VIN complet seulement à l'étape de signature, pour le mandat). */
 function view(r: PrepReservation, d: CarteGriseDossier | null, v: Awaited<ReturnType<typeof prepVehicle>>) {
-  const stage = prepStage(d, v.ready);
+  const stage = prepStage(d, readyOf(d, v));
   const src = (d || r) as Record<string, unknown>;
   const client = Object.fromEntries(CLIENT_COLS.map(k => [k, String(src[k] ?? r[k] ?? "")]));
   const pieces = Object.fromEntries(PREP_KEYS.map(k => {
@@ -39,7 +45,7 @@ function view(r: PrepReservation, d: CarteGriseDossier | null, v: Awaited<Return
     return [k, { files: n, status: n ? (p && p.files ? p.status : "reçu") : "manquant", reason: p?.status === "à refaire" ? p.reason : "" }];
   }));
   return {
-    ok: true, stage, client, pieces,
+    ok: true, stage, client, pieces, coc: (d?.files || []).filter(f => f.key === "coc" && !f.superseded).length,
     vehicle: { model: v.model, vin_tail: v.vin ? v.vin.slice(-6) : "", ...(stage === "signature" ? { vin: v.vin || "" } : {}) },
   };
 }
@@ -67,7 +73,7 @@ export async function POST(req: Request) {
     const files = (Array.isArray(b.files) ? b.files : []).slice(0, 12) as Up[];
 
     if (b.action === "init") {
-      const stage = prepStage(d, v.ready);
+      const stage = prepStage(d, readyOf(d, v));
       if (stage === "termine") return fail("Votre dossier est déjà complet");
       const raw = (b.client && typeof b.client === "object" ? b.client : {}) as Record<string, unknown>;
       const c = Object.fromEntries(CLIENT_COLS.map(k => [k, String(raw[k] ?? "").trim().slice(0, 200)])) as Record<(typeof CLIENT_COLS)[number], string>;
@@ -75,7 +81,7 @@ export async function POST(req: Request) {
       if (miss.length) return fail("Complétez vos coordonnées (nom, prénom, adresse, code postal, ville)");
       if (!files.length) return fail("Ajoutez au moins un document");
       for (const f of files) {
-        if (!f.key || !(PREP_KEYS as readonly string[]).includes(f.key)) return fail("Document inconnu");
+        if (!f.key || !UP_KEYS.includes(f.key)) return fail("Document inconnu");
         if (!(Number(f.size) > 0) || Number(f.size) > CARTE_GRISE_MAX_FILE) return fail("Fichier trop lourd (25 Mo maximum)");
         if (!TYPES.test(String(f.type || ""))) return fail("Envoyez une photo ou un PDF");
       }
@@ -122,7 +128,7 @@ export async function POST(req: Request) {
     };
 
     if (b.action === "complete") {
-      const got = await received([...PREP_KEYS]);
+      const got = await received(UP_KEYS);
       if (!got.length) return fail("Aucun document reçu : réessayez");
       const keys = [...new Set(got.map(f => f.key))];
       const at = new Date().toISOString();
@@ -141,20 +147,20 @@ export async function POST(req: Request) {
     }
 
     if (b.action === "sign_init" || b.action === "sign_complete") {
-      const stage = prepStage(d, v.ready);
+      const stage = prepStage(d, readyOf(d, v));
       if (stage === "termine") return NextResponse.json(view(r, d, v));
-      if (stage !== "signature") return fail(v.ready ? "Ajoutez d’abord vos documents" : v.delivered ? "La signature sera possible dès que le numéro de série de votre véhicule sera enregistré" : "La signature sera possible après la livraison de votre véhicule");
+      if (stage !== "signature") return fail(readyOf(d, v) ? "Ajoutez d’abord vos documents" : v.delivered ? "La signature sera possible dès que le numéro de série de votre véhicule sera enregistré" : "La signature sera possible après la livraison de votre véhicule");
     }
 
     if (b.action === "sign_init") {
       const want = new Map(files.map(f => [f.key, f]));
       const mandat = want.get("mandat_carte_grise_signe"); const plate = want.get(PLATE_PHOTO_KEY);
       if (!mandat) return fail("Signez d’abord le mandat");
-      if (!plate) return fail("Ajoutez la photo de la plaque du véhicule");
-      for (const f of [mandat, plate]) if (!(Number(f.size) > 0) || Number(f.size) > CARTE_GRISE_MAX_FILE || !TYPES.test(String(f.type || ""))) return fail("Fichier non accepté (photo ou PDF, 25 Mo maximum)");
-      if (!IMAGE.test(String(plate.type || "")) && plate.type !== "application/pdf") return fail("La plaque doit être une photo");
+      if (!plate && !hasCoc(d)) return fail("Ajoutez la photo de la plaque du véhicule");
+      for (const f of plate ? [mandat, plate] : [mandat]) if (!(Number(f.size) > 0) || Number(f.size) > CARTE_GRISE_MAX_FILE || !TYPES.test(String(f.type || ""))) return fail("Fichier non accepté (photo ou PDF, 25 Mo maximum)");
+      if (plate && !IMAGE.test(String(plate.type || "")) && plate.type !== "application/pdf") return fail("La plaque doit être une photo");
       const uploads: { key: string; path: string; token: string }[] = [];
-      for (const f of [mandat, plate]) {
+      for (const f of plate ? [mandat, plate] : [mandat]) {
         const name = safeName(f.name || "document") || "document";
         const path = `${prefix}${f.key}-prep-${crypto.randomUUID().slice(0, 8)}-${name}`;
         const { data: up, error } = await sb.storage.from(CARTE_GRISE_BUCKET).createSignedUploadUrl(path);
@@ -167,13 +173,13 @@ export async function POST(req: Request) {
     if (b.action === "sign_complete") {
       const got = await received(["mandat_carte_grise_signe", PLATE_PHOTO_KEY]);
       const mandat = got.find(f => f.key === "mandat_carte_grise_signe");
-      if (!mandat || !got.some(f => f.key === PLATE_PHOTO_KEY)) return fail("Envoi incomplet : réessayez");
+      if (!mandat || (!hasCoc(d) && !got.some(f => f.key === PLATE_PHOTO_KEY))) return fail("Envoi incomplet : réessayez");
       const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
       const onScreen = b.mode === "screen" && mandat.type === "application/pdf";
       const at = new Date().toISOString();
       // Mandat signé à l'écran : sans added_at, pour que le cachet MK HOLDING soit apposé automatiquement (lib/mandat-cachet).
       const fields = { ...(d.fields || {}), prep_signed_at: at, mandat_carte_grise_signe_mode: onScreen ? `signé à l’écran au doigt le ${today}, mention « Lu et approuvé »` : "imprimé et signé à la main (fichier importé)" };
-      const line = `✍️ ${nowFr()} : mandat ${onScreen ? "signé au doigt" : "importé"} et photo de la plaque VIN reçus (lien de préparation)`;
+      const line = `✍️ ${nowFr()} : mandat ${onScreen ? "signé au doigt" : "importé"}${got.some(f => f.key === PLATE_PHOTO_KEY) ? " et photo de la plaque VIN" : ""} reçus (lien de préparation)`;
       const { error } = await sb.from("carte_grise_dossiers").update({
         files: [...(d.files || []), ...got], fields, status: "reçu", notes: [d.notes, line].filter(Boolean).join("\n"), updated_at: at,
         ...(v.vin && !d.vin ? { vin: v.vin, vin_source: "scan livraison" } : {}),

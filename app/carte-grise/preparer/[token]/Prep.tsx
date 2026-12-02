@@ -7,7 +7,7 @@ import s from "./prep.module.css";
 
 type Stage = "pieces" | "attente" | "signature" | "termine";
 type Piece = { files: number; status: string; reason: string };
-type View = { ok: boolean; error?: string; stage: Stage; client: MandatClient; pieces: Record<string, Piece>; vehicle: { model: string; vin_tail: string; vin?: string } };
+type View = { ok: boolean; error?: string; stage: Stage; client: MandatClient; pieces: Record<string, Piece>; coc?: number; vehicle: { model: string; vin_tail: string; vin?: string } };
 type Upload = { key: string; path: string; token: string };
 const ACCEPT = "image/*,application/pdf";
 const PHONE = "06 89 78 17 10";
@@ -57,6 +57,7 @@ export default function Prep({ token }: { token: string }) {
   const [client, setClient] = useState<MandatClient | null>(null);
   const [recto, setRecto] = useState<File[]>([]); const [verso, setVerso] = useState<File[]>([]); const [domicile, setDomicile] = useState<File[]>([]);
   const [plate, setPlate] = useState<File[]>([]);
+  const [cocR, setCocR] = useState<File[]>([]); const [cocV, setCocV] = useState<File[]>([]);
   const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
   const signRef = useRef<HTMLDivElement>(null);
   const today = new Date().toLocaleDateString("fr-FR");
@@ -83,12 +84,13 @@ export default function Prep({ token }: { token: string }) {
   const sendPieces = async () => {
     setErr("");
     if (!client.prenom.trim() || !client.nom.trim() || !client.adresse.trim() || !client.code_postal.trim() || !client.ville.trim()) { setErr("Complétez vos nom, prénom et adresse."); return; }
-    const files = [...recto.map(file => ({ key: "cni", file })), ...verso.map(file => ({ key: "cni", file })), ...domicile.map(file => ({ key: "justificatif_domicile", file }))];
+    const files = [...recto.map(file => ({ key: "cni", file })), ...verso.map(file => ({ key: "cni", file })), ...domicile.map(file => ({ key: "justificatif_domicile", file })), ...cocR.map(file => ({ key: "coc", file })), ...cocV.map(file => ({ key: "coc", file }))];
     if (!recto.length && !has("cni")) { setErr("Ajoutez votre pièce d’identité (recto)."); return; }
     if (!domicile.length && !has("justificatif_domicile")) { setErr("Ajoutez votre justificatif de domicile."); return; }
     if (!files.length) { setErr("Ajoutez le document à remplacer."); return; }
     // Une pièce d'identité redéposée remplace l'ancienne : recto et verso doivent repartir ensemble.
     if ((recto.length || verso.length) && !recto.length) { setErr("Ajoutez aussi le recto de votre pièce d’identité."); return; }
+    if (cocV.length && !cocR.length) { setErr("Ajoutez aussi le recto du certificat de conformité (COC)."); return; }
     setBusy("Envoi de vos documents…");
     try {
       const init = await post(token, { action: "init", client, files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
@@ -98,7 +100,7 @@ export default function Prep({ token }: { token: string }) {
       setBusy("Vérification de vos documents… (jusqu’à une minute, ne fermez pas la page)");
       const fin = await post(token, { action: "complete", files: ok });
       if (!fin.ok) throw new Error(fin.error || "Envoi impossible");
-      setView(fin as View); setRecto([]); setVerso([]); setDomicile([]); setEdit(false); top();
+      setView(fin as View); setRecto([]); setVerso([]); setDomicile([]); setCocR([]); setCocV([]); setEdit(false); top();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
 
@@ -110,10 +112,10 @@ export default function Prep({ token }: { token: string }) {
     setErr("");
     const input = signRef.current?.querySelector<HTMLInputElement>('input[type=file][name="mandat_carte_grise_signe"]');
     const m = input?.files?.[0];
-    if (!plate.length) { setErr("Prenez d’abord la photo de la plaque du véhicule."); return; }
+    if (!plate.length && !view.coc) { setErr("Prenez d’abord la photo de la plaque du véhicule."); return; }
     if (!m) { setErr("Signez le mandat avec votre doigt, puis touchez « Valider ma signature »."); signRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const mode = /^signé à l’écran/.test(signRef.current?.querySelector<HTMLInputElement>('input[name="mandat_carte_grise_signe_mode"]')?.value || "") ? "screen" : "manual";
-    const files = [{ key: "mandat_carte_grise_signe", file: m }, { key: PLATE_PHOTO_KEY, file: plate[0] }];
+    const files = [{ key: "mandat_carte_grise_signe", file: m }, ...(plate.length ? [{ key: PLATE_PHOTO_KEY, file: plate[0] }] : [])];
     setBusy("Envoi de votre dossier…");
     try {
       const init = await post(token, { action: "sign_init", files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
@@ -164,6 +166,12 @@ export default function Prep({ token }: { token: string }) {
         {view.pieces.justificatif_domicile?.status === "à refaire" ? <p className={s.redo}>À refaire : {view.pieces.justificatif_domicile.reason}</p> : null}
         <Pick title="Ajouter le justificatif" hint="Photo ou PDF (plusieurs pages possibles)" multiple files={domicile} onAdd={l => setDomicile(d => [...d, ...size(l)].slice(0, 4))} onRemove={i => setDomicile(d => d.filter((_, j) => j !== i))} />
       </section>
+      <section className={s.card}>
+        <h2><span className={s.num}>4</span> Certificat de conformité (COC) <i style={{ fontWeight: 400, fontSize: 14 }}>(facultatif)</i></h2>
+        <p className={s.hint}>Si vous avez déjà reçu votre véhicule : le document « Certificate of Conformity » remis avec la voiture. Photo du recto et du verso, bien à plat.{view.coc ? " Déjà reçu : ajoutez-le seulement pour le remplacer." : ""}</p>
+        <Pick title="Ajouter le recto du COC" hint="Photo ou PDF" files={cocR} onAdd={l => setCocR(size(l).slice(0, 1))} onRemove={() => setCocR([])} />
+        <Pick title="Ajouter le verso du COC" hint="Photo ou PDF" files={cocV} onAdd={l => setCocV(size(l).slice(0, 1))} onRemove={() => setCocV([])} />
+      </section>
       {err ? <p className={s.err} role="alert">{err}</p> : null}
       <button type="button" className={s.send} disabled={!!busy} onClick={sendPieces}>{busy || "Envoyer mes documents"}</button>
       {edit ? <button type="button" className={s.link} onClick={() => { setEdit(false); setErr(""); }}>Annuler</button> : null}
@@ -181,14 +189,14 @@ export default function Prep({ token }: { token: string }) {
 
     {stage === "signature" ? <>
       {hello}
-      <p className={s.sub}>Votre véhicule est là. Dernière étape pour votre carte grise : une photo de la plaque du véhicule, puis votre signature.</p>
+      <p className={s.sub}>{view.coc ? "Merci pour vos documents." : "Votre véhicule est là."} Dernière étape pour votre carte grise : une photo de la plaque du véhicule, puis votre signature.</p>
       <section className={s.vehicle}>
         <small>Votre véhicule</small>
         <b>{view.vehicle.model}</b>
         {view.vehicle.vin_tail ? <span>N° de série : …<b className={s.mono}>{view.vehicle.vin_tail}</b></span> : null}
       </section>
       <section className={s.card}>
-        <h2><span className={s.num}>1</span> Photo de la plaque du véhicule</h2>
+        <h2><span className={s.num}>1</span> Photo de la plaque du véhicule{view.coc ? <i style={{ fontWeight: 400, fontSize: 14 }}> (facultatif)</i> : null}</h2>
         <p className={s.hint}>Prenez en photo la plaque constructeur : l’étiquette qui porte le numéro de série à 17 caractères. Bien nette, sans reflet.</p>
         <Pick title="Prendre la photo de la plaque" hint="Appareil photo ou galerie" accept="image/*" files={plate} onAdd={l => setPlate(size(l).slice(0, 1))} onRemove={() => setPlate([])} />
       </section>
