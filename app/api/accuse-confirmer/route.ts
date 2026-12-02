@@ -93,6 +93,19 @@ export async function POST(req: Request) {
     // E-mail facultatif donné par le client pour recevoir son PDF : enregistré sur la réservation.
     const email = clean(b.email, 160).toLowerCase();
     if (!r.email && email && EMAIL.test(email)) { await crmDatabase().from("reservations").update({ email, updated_at: at }).eq("id", r.id); r.email = email; }
+    // Numéro de série et photos du COC donnés à la livraison (facultatifs) : VIN repris sur le bon, COC rangé avec la réservation.
+    const vinIn = clean(b.vin, 40).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const notes: string[] = [];
+    if (!r.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(vinIn)) { await crmDatabase().from("reservations").update({ vin: vinIn, updated_at: at }).eq("id", r.id); r.vin = vinIn; notes.push(`VIN saisi à la livraison : ${vinIn}`); }
+    const cocs = (Array.isArray(b.coc) ? b.coc : []).slice(0, 2).map(x => /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(x))?.[1]).filter(Boolean) as string[];
+    for (const [i, c] of cocs.entries()) {
+      const buf = Buffer.from(c, "base64"); if (buf.length < 2000 || buf.length > 3_000_000) continue;
+      const path = `reservations/coc-livraison/${r.id}-${i + 1}-${Date.now()}.jpg`;
+      const { error } = await crmDatabase().storage.from("erp-documents").upload(path, buf, { contentType: "image/jpeg", upsert: true });
+      if (!error) notes.push(`COC (photo ${i + 1}) reçu à la livraison : erp-documents/${path}`);
+    }
+    if (notes.length) await crmDatabase().from("reservations").update({ notes: [r.notes, ...notes.map(n => `[${at.slice(0, 10)}] ${n}`)].filter(Boolean).join("\n") }).eq("id", r.id);
+
     // Paiement pas encore confirmé : suivi interne uniquement (montant dû pour l'administration), rien ne change pour le client.
     const montantDu = paid ? null : montantOf(r);
     if (!paid) {

@@ -21,15 +21,30 @@ export default function Confirmer({ params }: { params: Promise<{ token: string 
   const [info, setInfo] = useState<Info | null>(null); const [err, setErr] = useState("");
   const [accept, setAccept] = useState(false); const [ck, setCk] = useState<Record<string, boolean>>({}); const [name, setName] = useState(""); const [remarks, setRemarks] = useState(""); const [busy, setBusy] = useState(false); const [sig, setSig] = useState<string | null>(null); const [reload, setReload] = useState(false);
   const [tick, setTick] = useState(0); const [email, setEmail] = useState(""); const [back, setBack] = useState("");
+  const [vinIn, setVinIn] = useState(""); const [coc, setCoc] = useState<string[]>([]); const [cocBusy, setCocBusy] = useState(false);
   // Ouvert depuis la page chauffeur : bouton « Retour à la tournée » (adresse interne uniquement).
   useEffect(() => { try { const r = new URLSearchParams(window.location.search).get("retour") || ""; if (/^\/chauffeur(\?|$)/.test(r)) setBack(r); } catch { /* ignore */ } }, []);
   useEffect(() => { fetch(`/api/accuse-confirmer?token=${encodeURIComponent(token)}`).then(r => r.json()).then((j: Info) => { if (!j.ok) setErr(j.error || "Ce lien n’existe pas."); else { setErr(""); setReload(false); setInfo(j); setName(n => n || j.client); setCk(Object.fromEntries((j.checks || []).map(c => [c.id, true]))); } }).catch(() => setErr("Connexion impossible, réessayez.")); }, [token, tick]);
   const emailOk = !email.trim() || EMAIL.test(email.trim());
-  const canSend = !!info && accept && !!sig && name.trim().length >= 3 && emailOk && !busy;
+  const vinClean = vinIn.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const vinOk = !vinClean || vinClean.length === 17;
+  /** Photo du COC (facultative) réduite en JPEG dans le navigateur, pour un envoi léger. */
+  const addCoc = async (f?: File) => {
+    if (!f) return; setCocBusy(true);
+    try {
+      const url = URL.createObjectURL(f);
+      const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      setCoc(l => [...l, c.toDataURL("image/jpeg", 0.8)].slice(0, 2));
+    } catch { setErr("Photo du COC illisible : reprenez la photo."); } finally { setCocBusy(false); }
+  };
+  const canSend = !!info && vinOk && !cocBusy && accept && !!sig && name.trim().length >= 3 && emailOk && !busy;
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await fetch("/api/accuse-confirmer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, accept, name, remarks, checks: ck, signature: sig, email: email.trim() }) });
+      const r = await fetch("/api/accuse-confirmer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, accept, name, remarks, checks: ck, signature: sig, email: email.trim(), vin: vinIn.trim(), coc }) });
       const j = await r.json(); if (!j.ok) { if (j.reload) setReload(true); throw new Error(j.error || "Erreur"); }
       setTick(t => t + 1); window.scrollTo(0, 0);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -80,6 +95,13 @@ export default function Confirmer({ params }: { params: Promise<{ token: string 
           <button type="button" onClick={() => setCk(Object.fromEntries(info.checks.map(c => [c.id, true])))} style={{ padding: 12, borderRadius: 12, border: "1px solid #d8d2c8", background: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>✅ Tout cocher</button>
           {info.checks.map(c => <label key={c.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 16 }}><input type="checkbox" checked={!!ck[c.id]} onChange={e => setCk({ ...ck, [c.id]: e.target.checked })} style={{ width: 22, height: 22, flex: "0 0 22px" }} />{c.label}</label>)}
           <small style={{ color: "#666" }}>Décochez ce qui ne vous a pas été remis.</small>
+          {!info.vin ? <>
+            <label style={{ display: "grid", gap: 4, fontWeight: 600 }}>Numéro de série du véhicule (facultatif)<input value={vinIn} onChange={e => setVinIn(e.target.value.toUpperCase())} placeholder="17 caractères, ex. LP4SE0D06T1600346" autoCapitalize="characters" style={{ padding: 12, borderRadius: 10, border: "1px solid #d8d2c8", fontSize: 16, fontFamily: "monospace" }} />{!vinOk ? <small style={{ color: "#b42318" }}>Le numéro de série compte 17 caractères ({vinClean.length} saisis).</small> : null}</label>
+            <label style={{ display: "grid", gap: 4, fontWeight: 600 }}>Photo du certificat de conformité – COC (facultatif, recto puis verso)
+              <input type="file" accept="image/*" onChange={e => { addCoc(e.target.files?.[0]); e.target.value = ""; }} style={{ fontSize: 15 }} />
+              {coc.length ? <small style={{ color: "#067647" }}>✓ {coc.length} photo(s) du COC ajoutée(s) <button type="button" onClick={() => setCoc([])} style={{ marginLeft: 8, border: 0, background: "none", color: "#b42318", textDecoration: "underline", font: "inherit" }}>Retirer</button></small> : null}
+            </label>
+          </> : null}
           <label style={{ display: "grid", gap: 4, fontWeight: 600 }}>Remarques sur l’état du véhicule (facultatif)<textarea rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Ex. petite rayure porte gauche" style={{ padding: 12, borderRadius: 10, border: "1px solid #d8d2c8", fontSize: 16, font: "inherit" }} /></label>
         </div>
         <div style={{ ...box, borderColor: "#f5c2c0" }}>
