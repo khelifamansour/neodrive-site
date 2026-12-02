@@ -18,11 +18,11 @@ const post = (token: string, body: object) => fetch("/api/carte-grise/preparer",
 /** Photo convertie en JPEG allégé dans le navigateur (HEIC d'iPhone, très grandes photos, type inconnu) : l'envoi passe quel que soit le format. PDF gardés tels quels ; en cas d'échec, fichier d'origine. */
 async function toJpeg(f: File): Promise<File> {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return f;
-  if ((f.type === "image/jpeg" || f.type === "image/png" || f.type === "image/webp") && f.size <= 4_000_000) return f;
+  if ((f.type === "image/jpeg" || f.type === "image/png" || f.type === "image/webp") && f.size <= 1_500_000) return f;
   try {
     const url = URL.createObjectURL(f);
     const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
-    const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
     const blob = await new Promise<Blob | null>(ok => c.toBlob(ok, "image/jpeg", 0.85));
@@ -32,16 +32,28 @@ async function toJpeg(f: File): Promise<File> {
 }
 const prepare = (l: { key: string; file: File }[]) => Promise.all(l.map(async x => ({ key: x.key, file: await toJpeg(x.file) })));
 
-/** Dépôt direct dans le stockage privé (URL signées données par le serveur, dans l'ordre des fichiers annoncés). */
-async function uploadAll(bucket: string, ups: Upload[], files: { key: string; file: File }[]) {
+/** Dépôt dans le stockage privé : URL signée (2 essais), puis, en secours, envoi par notre serveur. Erreur précise si un document ne passe pas. */
+async function uploadAll(bucket: string, ups: Upload[], files: { key: string; file: File }[], token: string) {
   const { supabase } = await import("../../../../lib/supabase");
+  const b64 = (f: File) => new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = ko; r.readAsDataURL(f); });
   const done = await Promise.all(ups.map(async (u, i) => {
     const f = files[i].file;
-    const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "application/octet-stream" });
-    return error ? null : { key: u.key, path: u.path, name: f.name, type: f.type, size: f.size };
+    const entry = { key: u.key, path: u.path, name: f.name, type: f.type, size: f.size };
+    for (let t = 0; t < 2; t++) {
+      const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "application/octet-stream" }).catch(e => ({ error: e }));
+      if (!error) return entry;
+    }
+    if (f.size <= 3_300_000) {
+      const j = await post(token, { action: "direct", key: u.key, path: u.path, type: f.type, data: await b64(f) });
+      if (j.ok) return entry;
+    }
+    return null;
   }));
+  const failed = files.filter((_, i) => !done[i]).map(x => LABEL[x.key] || "un document");
+  if (failed.length) throw new Error(`Ce document n’a pas pu être envoyé : ${[...new Set(failed)].join(", ")}. Réessayez avec une autre photo (ou une capture d’écran de la photo).`);
   return done.filter(Boolean);
 }
+const LABEL: Record<string, string> = { cni: "pièce d’identité", justificatif_domicile: "justificatif de domicile", coc: "COC", mandat_carte_grise_signe: "mandat signé", photo_plaque_vin: "photo de la plaque" };
 
 /** Gros bouton « ajouter une photo ou un PDF » (appareil photo ou galerie : pas d'attribut capture). */
 function Pick({ title, hint, files, onAdd, onRemove, multiple = false, accept = ACCEPT }: { title: string; hint?: string; files: File[]; onAdd: (l: File[]) => void; onRemove: (i: number) => void; multiple?: boolean; accept?: string }) {
@@ -113,8 +125,7 @@ export default function Prep({ token }: { token: string }) {
       const files = await prepare(picked);
       const init = await post(token, { action: "init", client, files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
       if (!init.ok) throw new Error(init.error || "Envoi impossible");
-      const ok = await uploadAll(init.bucket, init.uploads, files);
-      if (ok.length < files.length) throw new Error("L’envoi n’a pas abouti : vérifiez votre connexion et réessayez.");
+      const ok = await uploadAll(init.bucket, init.uploads, files, token);
       setBusy("Vérification de vos documents… (jusqu’à une minute, ne fermez pas la page)");
       const fin = await post(token, { action: "complete", files: ok });
       if (!fin.ok) throw new Error(fin.error || "Envoi impossible");
@@ -140,8 +151,7 @@ export default function Prep({ token }: { token: string }) {
       const init = await post(token, { action: "sign_init", files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
       if (!init.ok) throw new Error(init.error || "Envoi impossible");
       if (!init.uploads) { setView(init as View); return; }
-      const ok = await uploadAll(init.bucket, init.uploads, files);
-      if (ok.length < files.length) throw new Error("L’envoi n’a pas abouti : vérifiez votre connexion et réessayez.");
+      const ok = await uploadAll(init.bucket, init.uploads, files, token);
       const fin = await post(token, { action: "sign_complete", mode, files: ok });
       if (!fin.ok) throw new Error(fin.error || "Envoi impossible");
       setView({ ...view, stage: "termine" }); top();

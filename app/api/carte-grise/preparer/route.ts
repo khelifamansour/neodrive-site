@@ -127,6 +127,18 @@ export async function POST(req: Request) {
       return got;
     };
 
+    if (b.action === "direct") {
+      // Secours : un document que l'envoi direct n'a pas pu déposer, transmis par le serveur (photo convertie, 3,3 Mo max).
+      const key = String(b.key || ""); const path = String(b.path || "");
+      if (![...UP_KEYS, "mandat_carte_grise_signe", PLATE_PHOTO_KEY].includes(key) || !path.startsWith(`${prefix}${key}-prep-`) || path.includes("..")) return fail("Document inconnu");
+      const buf = Buffer.from(String(b.data || ""), "base64");
+      if (!buf.length || buf.length > 3_400_000) return fail("Fichier trop lourd");
+      const type = TYPES.test(String(b.type || "")) && b.type ? String(b.type) : "application/octet-stream";
+      const { error } = await sb.storage.from(CARTE_GRISE_BUCKET).upload(path, buf, { contentType: type, upsert: true });
+      if (error) { console.error("[carte-grise] préparer direct", error.message); return fail("Envoi impossible", 502); }
+      return NextResponse.json({ ok: true });
+    }
+
     if (b.action === "complete") {
       const got = await received(UP_KEYS);
       if (!got.length) return fail("Aucun document reçu : réessayez");
