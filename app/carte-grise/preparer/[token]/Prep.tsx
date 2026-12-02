@@ -15,6 +15,23 @@ const PHONE = "06 89 78 17 10";
 const post = (token: string, body: object) => fetch("/api/carte-grise/preparer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...body }) })
   .then(r => r.json()).catch(() => ({ ok: false, error: "Erreur réseau : vérifiez votre connexion et réessayez" }));
 
+/** Photo convertie en JPEG allégé dans le navigateur (HEIC d'iPhone, très grandes photos, type inconnu) : l'envoi passe quel que soit le format. PDF gardés tels quels ; en cas d'échec, fichier d'origine. */
+async function toJpeg(f: File): Promise<File> {
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return f;
+  if ((f.type === "image/jpeg" || f.type === "image/png" || f.type === "image/webp") && f.size <= 4_000_000) return f;
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const blob = await new Promise<Blob | null>(ok => c.toBlob(ok, "image/jpeg", 0.85));
+    if (!blob) return f;
+    return new File([blob], `${f.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`, { type: "image/jpeg" });
+  } catch { return f; }
+}
+const prepare = (l: { key: string; file: File }[]) => Promise.all(l.map(async x => ({ key: x.key, file: await toJpeg(x.file) })));
+
 /** Dépôt direct dans le stockage privé (URL signées données par le serveur, dans l'ordre des fichiers annoncés). */
 async function uploadAll(bucket: string, ups: Upload[], files: { key: string; file: File }[]) {
   const { supabase } = await import("../../../../lib/supabase");
@@ -84,15 +101,16 @@ export default function Prep({ token }: { token: string }) {
   const sendPieces = async () => {
     setErr("");
     if (!client.prenom.trim() || !client.nom.trim() || !client.adresse.trim() || !client.code_postal.trim() || !client.ville.trim()) { setErr("Complétez vos nom, prénom et adresse."); return; }
-    const files = [...recto.map(file => ({ key: "cni", file })), ...verso.map(file => ({ key: "cni", file })), ...domicile.map(file => ({ key: "justificatif_domicile", file })), ...cocR.map(file => ({ key: "coc", file })), ...cocV.map(file => ({ key: "coc", file }))];
+    const picked = [...recto.map(file => ({ key: "cni", file })), ...verso.map(file => ({ key: "cni", file })), ...domicile.map(file => ({ key: "justificatif_domicile", file })), ...cocR.map(file => ({ key: "coc", file })), ...cocV.map(file => ({ key: "coc", file }))];
     if (!recto.length && !has("cni")) { setErr("Ajoutez votre pièce d’identité (recto)."); return; }
     if (!domicile.length && !has("justificatif_domicile")) { setErr("Ajoutez votre justificatif de domicile."); return; }
-    if (!files.length) { setErr("Ajoutez le document à remplacer."); return; }
+    if (!picked.length) { setErr("Ajoutez le document à remplacer."); return; }
     // Une pièce d'identité redéposée remplace l'ancienne : recto et verso doivent repartir ensemble.
     if ((recto.length || verso.length) && !recto.length) { setErr("Ajoutez aussi le recto de votre pièce d’identité."); return; }
     if (cocV.length && !cocR.length) { setErr("Ajoutez aussi le recto du certificat de conformité (COC)."); return; }
     setBusy("Envoi de vos documents…");
     try {
+      const files = await prepare(picked);
       const init = await post(token, { action: "init", client, files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
       if (!init.ok) throw new Error(init.error || "Envoi impossible");
       const ok = await uploadAll(init.bucket, init.uploads, files);
@@ -115,9 +133,10 @@ export default function Prep({ token }: { token: string }) {
     if (!plate.length && !view.coc) { setErr("Prenez d’abord la photo de la plaque du véhicule."); return; }
     if (!m) { setErr("Signez le mandat avec votre doigt, puis touchez « Valider ma signature »."); signRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const mode = /^signé à l’écran/.test(signRef.current?.querySelector<HTMLInputElement>('input[name="mandat_carte_grise_signe_mode"]')?.value || "") ? "screen" : "manual";
-    const files = [{ key: "mandat_carte_grise_signe", file: m }, ...(plate.length ? [{ key: PLATE_PHOTO_KEY, file: plate[0] }] : [])];
+    const picked = [{ key: "mandat_carte_grise_signe", file: m }, ...(plate.length ? [{ key: PLATE_PHOTO_KEY, file: plate[0] }] : [])];
     setBusy("Envoi de votre dossier…");
     try {
+      const files = await prepare(picked);
       const init = await post(token, { action: "sign_init", files: files.map(({ key, file }) => ({ key, name: file.name, type: file.type, size: file.size })) });
       if (!init.ok) throw new Error(init.error || "Envoi impossible");
       if (!init.uploads) { setView(init as View); return; }
