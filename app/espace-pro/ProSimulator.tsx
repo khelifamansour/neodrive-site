@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { PARTS_DISCOUNT, PRO_OFFERS, REGISTRATION_OPTION_TTC, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
+import { PARTS_DISCOUNT, PRO_OFFERS, exclusivityFor, proQuote, validSiren } from "../../lib/pro-pricing";
 import { departmentFromPostalCode } from "../../lib/neodrive-pricing";
 import { DEPARTEMENTS } from "../../lib/departements";
 import s from "./pro.module.css";
 
-const eur = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + " €";
 
 export default function ProSimulator() {
   const [id, setId] = useState({ company: "", siren: "", contact_name: "", phone: "", email: "", postal_code: "", website: "" });
@@ -45,13 +44,13 @@ export default function ProSimulator() {
 
   if (!unlocked) return (
     <form className={s.gate} onSubmit={unlock}>
-      <div className={s.gateHead}><span className={s.eyebrow}>SIMULATEUR DE DEVIS PRO</span><h2>Vos prix revendeur en 30 secondes.</h2><p>Trois informations suffisent. Nous vous demanderons le SIRET seulement au moment de la commande.</p></div>
+      <div className={s.gateHead}><span className={s.eyebrow}>SIMULATEUR DE DEVIS PRO</span><h2>Votre demande de devis revendeur.</h2><p>Trois informations suffisent. Nous vous demanderons le SIRET seulement au moment de la commande.</p></div>
       <label>Société *<input required value={id.company} onChange={e => set("company", e.target.value)} placeholder="Garage Dupont" /></label>
       <label>Téléphone *<input required type="tel" value={id.phone} onChange={e => set("phone", e.target.value)} /></label>
       <label>Code postal de l'établissement *<input required inputMode="numeric" maxLength={5} value={id.postal_code} onChange={e => set("postal_code", e.target.value)} /></label>
       <input className={s.hp} tabIndex={-1} autoComplete="off" aria-hidden="true" value={id.website} onChange={e => set("website", e.target.value)} />
       {err && <p className={s.err}>{err}</p>}
-      <button className={s.primary}>Voir mes prix revendeur</button>
+      <button className={s.primary}>Continuer</button>
     </form>
   );
 
@@ -63,7 +62,7 @@ export default function ProSimulator() {
       <div className={s.offers}>
         {PRO_OFFERS.map(o => (
           <button key={o.key} type="button" className={offer === o.key ? s.offerOn : s.offer} onClick={() => { setOffer(o.key); if (o.key !== "lot13") setWantExclu(false); }}>
-            <span>{o.short}</span><b>{eur(o.priceHT)} HT</b><small>{o.note}</small>
+            <span>{o.short}</span><small>{o.note}</small>
           </button>
         ))}
       </div>
@@ -72,20 +71,12 @@ export default function ProSimulator() {
         <div className={s.quote}>
           <div className={s.lines}>
             <h3>{q.offer.label} · NeoDrive Confort</h3>
-            <p><span>Prix véhicule</span><b>{eur(q.perCar.vehicleHT)} HT</b></p>
-            <p><span>{q.pickup ? "Enlèvement à notre dépôt (Gennevilliers)" : `Transport par notre transporteur (${q.zone?.label}), payé directement par vous`}</span><b>{q.pickup ? "offert" : `≈ ${eur(q.perCar.transportHT)} HT`}</b></p>
-            <p className={s.sub}><span>Par voiture</span><b>{eur(q.perCar.totalHT)} HT</b></p>
-            <p><span>× {q.offer.qty} voiture{q.offer.qty > 1 ? "s" : ""}</span><b>{eur(q.totalHT)} HT</b></p>
-            <p><span>TVA 20 %</span><b>{eur(q.totalTVA)}</b></p>
-            <p className={s.total}><span>Total</span><b>{eur(q.totalTTC)} TTC</b></p>
-            <p className={s.deposit}><span>Acompte 30 % à la commande</span><b>{eur(q.depositTTC)} TTC</b></p>
+            <p>Nos tarifs revendeur sont personnalisés selon le volume, le lieu et votre projet. Nous vous les communiquons directement par téléphone, sous 48 h.</p>
+            <p>{q.pickup ? "Enlèvement à notre dépôt de Gennevilliers." : "Transport possible par notre transporteur, payé directement par vous."}</p>
           </div>
           <div className={s.resale}>
-            <h3>Ce que vous revendez</h3>
-            <p className={s.big}>{eur(q.resale.lowTTC)} à {eur(q.resale.highTTC)} <small>TTC conseillé</small></p>
-            <p className={s.hint}>Prix de revente conseillé, clé en main. En vente directe, nos clients paient déjà 5 730 à 6 030 € TTC avec la livraison et la carte grise, sans essai ni garage à proximité.</p>
-            <div className={s.margin}><span>Votre marge</span><b>≈ {eur(q.marginLowHT)} à {eur(q.marginHighHT)} HT</b><small>par voiture</small><em>≈ {eur(q.marginTotalLowHT)} à {eur(q.marginTotalHighHT)} HT sur la commande</em></div>
-            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour {eur(REGISTRATION_OPTION_TTC)} TTC par voiture. Vendu sans garantie constructeur. Garantie pièces : pièces défectueuses à −50 % pendant 2 ans après la vente à votre client, toutes les autres pièces à −{Math.round(PARTS_DISCOUNT * 100)} %, et un accompagnement technique en visio.</p>
+            <h3>Conditions revendeur</h3>
+            <p className={s.hint}>Carte grise : vous la faites vous-même, ou nous la faisons pour vous. Vendu sans garantie constructeur. Garantie pièces : pièces défectueuses à −50 % pendant 2 ans après la vente à votre client, toutes les autres pièces à −{Math.round(PARTS_DISCOUNT * 100)} %, et un accompagnement technique en visio.</p>
           </div>
         </div>
       )}
@@ -121,7 +112,7 @@ export default function ProSimulator() {
         <button className={s.primary} disabled={!q.ok || state === "sending"} onClick={order}>{state === "sending" ? "Envoi…" : wantExclu ? "Réserver ma commande et mon exclusivité" : "Réserver ma commande"}</button>
         <a className={s.secondary} href="/catalogue-revendeurs-neodrive.pdf" target="_blank">📖 Catalogue revendeurs (PDF)</a>
       </div>
-      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour confirmer la commande (nous vérifions la société avant l’enlèvement). Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Prix HT. Prix de revente conseillé donné à titre indicatif. Nos prix de lancement augmenteront au printemps.</p>
+      <p className={s.legal}>Réservation sans paiement en ligne : NeoDrive vous rappelle sous 48 h pour confirmer la commande (nous vérifions la société avant l’enlèvement). Acompte de 30 % à la confirmation, solde par virement avant le départ du camion ou l’enlèvement. Tarifs communiqués sur devis.</p>
     </div>
   );
 }
