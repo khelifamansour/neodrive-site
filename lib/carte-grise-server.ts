@@ -60,7 +60,7 @@ export async function dossierPayState(sb: SupabaseClient, d: Pick<CarteGriseDoss
  * paiement en attente), sauf allowUnpaid (clic explicite du fondateur) ; sans réservation reliée, l'envoi reste possible.
  * Le mandat est toujours tamponné (cachet MK HOLDING) avant l'envoi. complement : renvoi après une pièce complémentaire (objet « RE: … », nouvelles pièces en premier).
  */
-export async function sendDossierToProvider(sb: SupabaseClient, d: CarteGriseDossier, opts: { to?: string; force?: boolean; complement?: string[]; allowUnpaid?: boolean; allowMissing?: boolean } = {}) {
+export async function sendDossierToProvider(sb: SupabaseClient, d: CarteGriseDossier, opts: { to?: string; force?: boolean; complement?: string[]; allowUnpaid?: boolean; allowMissing?: boolean; message?: string; urgent?: boolean } = {}) {
   const to = String(opts.to || CARTE_GRISE_PROVIDER_EMAIL || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("Adresse du prestataire carte grise manquante (CARTE_GRISE_PROVIDER_EMAIL).");
   if (d.sent_to_provider_at && !opts.force) throw Object.assign(new Error(`Dossier déjà envoyé le ${new Date(d.sent_to_provider_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} à ${d.sent_to || "?"} (ajoutez force pour renvoyer).`), { status: 409 });
@@ -95,7 +95,8 @@ export async function sendDossierToProvider(sb: SupabaseClient, d: CarteGriseDos
     + absent.map(s => `<li style="color:#a33">${PACK_SLOTS.indexOf(s) + 1}. ${esc(s.label)} : <b>pièce manquante</b>, nous vous la transmettrons dès réception.</li>`).join("");
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#141414">
 <p>Bonjour,</p>
-${opts.complement ? `<p>Suite à votre demande, voici la ou les pièce(s) complémentaire(s) : <b>${esc(opts.complement.map(k => CARTE_GRISE_FILE_LABEL[k] || k).join(", "))}</b>. Le dossier complet est de nouveau joint ci-dessous.</p>` : ""}
+${opts.message ? `<p style="color:#a00"><b>${esc(opts.message)}</b></p>` : ""}
+${opts.complement && !opts.message ? `<p>Suite à votre demande, voici la ou les pièce(s) complémentaire(s) : <b>${esc(opts.complement.map(k => CARTE_GRISE_FILE_LABEL[k] || k).join(", "))}</b>. Le dossier complet est de nouveau joint ci-dessous.</p>` : ""}
 <p>Veuillez trouver ci-dessous le dossier d’immatriculation de notre client <b>${esc(who)}</b> (référence ${esc(d.ref)}), pour un véhicule NeoDrive (voiturette électrique neuve, catégorie L6e).</p>
 <h3 style="margin:18px 0 6px">Titulaire</h3><table>${row("Nom", d.nom)}${row("Prénom", d.prenom)}${row("Téléphone", d.telephone)}${row("E-mail", d.email)}</table>
 <h3 style="margin:18px 0 6px">Adresse</h3><table>${row("Adresse", d.adresse)}${row("Code postal", d.code_postal)}${row("Ville", d.ville)}</table>
@@ -103,7 +104,7 @@ ${opts.complement ? `<p>Suite à votre demande, voici la ou les pièce(s) compl�
 <h3 style="margin:18px 0 6px">Documents</h3><ul>${docs}</ul>
 ${missing.length ? `<p style="color:#a33">Fichier(s) indisponible(s) : ${missing.map(f => esc(f.label)).join(", ")}. Nous vous les transmettrons séparément.</p>` : ""}
 <p>Merci de nous confirmer la bonne réception et de nous tenir informés de l’avancement.<br>Bien cordialement,<br>Mansour Khelifa – NeoDrive (MK HOLDING SAS)</p></div>`;
-  const subject = opts.complement ? `RE: Dossier carte grise – ${who} – pièce complémentaire` : `Dossier carte grise – ${who} – NeoDrive (MK HOLDING)`;
+  const subject = (opts.urgent ? "URGENT – " : "") + (opts.complement ? `RE: Dossier carte grise – ${who} – pièce complémentaire` : `Dossier carte grise – ${who} – NeoDrive (MK HOLDING)`);
   const toName = to.toLowerCase() === CARTE_GRISE_PROVIDER_EMAIL.toLowerCase() ? CARTE_GRISE_PROVIDER_NAME : "";
   const messageId = await sendEmail(to, toName, subject, html, attachments, { cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL });
   const at = new Date().toISOString();
