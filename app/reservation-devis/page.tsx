@@ -5,6 +5,7 @@ import s from "./reservation.module.css";
 import GoogleReviews from "../_components/GoogleReviews";
 import SignaturePad from "../livreur/SignaturePad";
 import {trimSignature,type Signature} from "../reservation-carte-grise/SignOnScreen";
+import {savePdf} from "../../lib/save-pdf";
 
 const euro=(n:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n);
 const WHATSAPP="https://wa.me/33676192234?text="+encodeURIComponent("Bonjour, j'ai une question sur la réservation de ma NeoDrive.");
@@ -170,7 +171,7 @@ export default function ReservationDevis(){
   }
   return pdf;
  };
- const downloadPdf=async()=>{(await makePdf(signedSig)).save(signedSig?"bon-de-commande-neodrive-signe.pdf":"devis-neodrive.pdf")};
+ const downloadPdf=async()=>{await savePdf(await makePdf(signedSig),signedSig?"bon-de-commande-neodrive-signe.pdf":"devis-neodrive.pdf")};
  const sendReservation=async(event:React.FormEvent<HTMLFormElement>)=>{
   event.preventDefault();if(!valid||sending)return;setSending(true);setSendError("");
   try{
@@ -245,6 +246,7 @@ export default function ReservationDevis(){
     <button type="button" className={s.btnGhost} onClick={downloadPdf}>{Icon.download} Télécharger mon bon de commande signé</button>
     <a className={s.btnWhatsapp} href={WHATSAPP} target="_blank" rel="noreferrer">{Icon.chat} Une question ? WhatsApp</a>
    </div>
+   {customer.email?<p>Une copie de votre bon de commande signé vous est aussi envoyée par e-mail à <b>{customer.email}</b>.</p>:null}
   </section></main>;
  }
 

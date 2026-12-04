@@ -7,6 +7,7 @@ import s from "../reservation-devis/reservation.module.css";
 import c from "./carte-grise.module.css";
 import SignOnScreen, { type Signature } from "./SignOnScreen";
 import { storeDossierCopy } from "./storeCopy";
+import { savePdf } from "../../lib/save-pdf";
 import { fitSignature, writeMandat } from "./mandat";
 import { NEODRIVE_SELLER, pdfEuros, putFile, readCocVin, writeCertificat, type CocVin } from "./certificat";
 import { vinValid } from "../../lib/shipments";
@@ -220,7 +221,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
 
   const downloadMandat = () => {
     const built = buildMandat();
-    if (built) built.pdf.save(`mandat-carte-grise-${built.safeName || "client"}.pdf`);
+    if (built) void savePdf(built.pdf, `mandat-carte-grise-${built.safeName || "client"}.pdf`);
   };
   const signMandat = async (sig: Signature) => buildMandat(sig)?.pdf.output("blob") ?? null;
 
@@ -303,7 +304,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
       heightLeft -= pageHeight;
     }
 
-    pdf.save("devis-neodrive.pdf");
+    await savePdf(pdf, dejaClient ? "contrat-neodrive.pdf" : "devis-neodrive.pdf");
   };
 
   /** PDF signé : page par page en JPEG pour rester léger (envoi Formspree). */

@@ -4,6 +4,7 @@
 import React, { useRef, useState } from "react";
 import Script from "next/script";
 import { quoteDelivery } from "../../lib/neodrive-pricing";
+import { savePdf } from "../../lib/save-pdf";
 
 export default function Reservation() {
 
@@ -124,7 +125,7 @@ const totalTTC =
       heightLeft -= pageHeight;
     }
 
-    pdf.save("devis-neodrive.pdf");
+    await savePdf(pdf, "devis-neodrive.pdf");
   };
 
   return (
