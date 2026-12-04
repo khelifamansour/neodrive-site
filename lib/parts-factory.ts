@@ -3,9 +3,9 @@
  * Partagé client + serveur. Les prix d'achat ne doivent JAMAIS être affichés aux revendeurs ni aux clients.
  */
 
-/** Taux de change indicatif et coefficient « coût rendu France » (fret, douane, manutention) appliqué au prix usine. */
+/** Taux de change indicatif et coefficient « coût rendu France » appliqué au prix usine : douane 10 % + manutention/stockage ~15 % (pièces transportées dans les voitures, pas de fret à part). */
 export const EUR_PER_USD = 0.92;
-export const LANDED_COEF = 1.6;
+export const LANDED_COEF = 1.25;
 /** Délai à annoncer pour toute commande de pièces (fabrication + bateau). */
 export const PARTS_LEAD_TIME = "environ 4 mois";
 export const FACTORY_EMAIL = "order@haibaoev.com";
