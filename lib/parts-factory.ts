@@ -41,6 +41,7 @@ const STARTER: PackItem[] = [
   { sku: "HS20400-31110", qty: 1 },                                         // compteur (écran d'affichage)
   { sku: "131.2.32.110.0920", qty: 1 }, { sku: "131.2.32.120.0790", qty: 1 }, // phares avant
   { sku: "131.2.32.210.0610", qty: 1 }, { sku: "131.2.32.220.0630", qty: 1 }, // feux arrière
+  { sku: "131.2.41.210.0150", qty: 1 },                                     // barres de toit (galerie)
   { sku: "ND-119", qty: 2 },                                                // chargeurs
 ];
 const WEAR: PackItem[] = [
@@ -55,7 +56,7 @@ const WEAR: PackItem[] = [
 
 /** Parcours revendeur : 1 à 3 voitures pour tester, pack Découverte conseillé, puis lots de 9 à 13 voitures avec pack Distributeur obligatoire. */
 export const PACKS: Pack[] = [
-  { key: "decouverte", name: "Pack Découverte", when: "Conseillé après les premières voitures (1 à 3 voitures)", discount: 0.15, items: STARTER, note: "Barres de toit : à ajouter dès qu'elles sont au catalogue." },
+  { key: "decouverte", name: "Pack Découverte", when: "Conseillé après les premières voitures (1 à 3 voitures)", discount: 0.15, items: STARTER },
   { key: "distributeur", name: "Pack Distributeur", when: "Obligatoire avec chaque lot de 9 à 13 voitures", discount: 0.30, items: [...STARTER.map(i => ({ ...i, qty: i.qty * 2 })), ...WEAR] },
 ];
 /** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */

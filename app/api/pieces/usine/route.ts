@@ -22,11 +22,12 @@ export async function POST(req: Request) {
   const action = String(b.action || "");
 
   if (action === "list") {
-    const [{ data: parts }, { data: orders }] = await Promise.all([
+    const [{ data: parts }, { data: orders }, { data: dealer }] = await Promise.all([
       sb.from("parts").select(PART_COLS).eq("active", true).order("category").order("sort_order", { nullsFirst: false }),
       sb.from("parts_factory_orders").select(ORDER_COLS).order("id", { ascending: false }).limit(50),
+      sb.from("dealer_parts_requests").select("*").order("id", { ascending: false }).limit(50),
     ]);
-    return NextResponse.json({ ok: true, who: access.name, parts: parts || [], orders: orders || [], factory_email: FACTORY_EMAIL });
+    return NextResponse.json({ ok: true, who: access.name, parts: parts || [], orders: orders || [], dealer: dealer || [], factory_email: FACTORY_EMAIL });
   }
 
   if (action === "set_price") {
@@ -79,6 +80,13 @@ ${note ? `<p>${esc(note).replace(/\n/g, "<br>")}</p>` : ""}
     } catch (e) { return bad(`Envoi impossible : ${(e as Error).message}`, 502); }
     await sb.from("parts_factory_orders").update({ status: "envoyée", sent_at: new Date().toISOString(), sent_to: to }).eq("id", id);
     return NextResponse.json({ ok: true, id, total_usd: total, sent_to: to });
+  }
+
+  if (action === "dealer_status") {
+    const id = Number(b.id); const status = String(b.status || "");
+    if (!id || !["nouvelle", "confirmée", "payée", "commandée usine", "livrée", "annulée"].includes(status)) return bad("Statut invalide");
+    const { error } = await sb.from("dealer_parts_requests").update({ status }).eq("id", id);
+    return error ? bad(error.message, 500) : NextResponse.json({ ok: true });
   }
 
   if (action === "status") {

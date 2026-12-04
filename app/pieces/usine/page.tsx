@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { EUR_PER_USD, PACKS, PARTS_LEAD_TIME, landedEur, packTotals, publicHt, round2, suggestQty, factoryCsv, type FactoryOrder, type FactoryPart } from "../../../lib/parts-factory";
 
 const PC_KEY = "nd_pc";
+type DealerReq = { id: number; created_at: string; contact_name: string; garage: string; phone: string; email: string | null; city: string | null; total_ttc: number; status: string; note: string | null; lines: { sku: string; name: string; qty: number }[]; packs: { key: string; name: string; qty: number }[] };
 const DRAFT_KEY = "nd_factory_draft";
 const usd = (n: number | null | undefined) => (n == null ? "—" : `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const eur = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n).toLocaleString("fr-FR")} €`);
@@ -12,10 +13,10 @@ const primary: React.CSSProperties = { ...btn, background: "#e8592a", borderColo
 
 export default function UsinePage() {
   const [pc, setPc] = useState(""); const [authed, setAuthed] = useState(false); const [msg, setMsg] = useState("");
-  const [parts, setParts] = useState<FactoryPart[]>([]); const [orders, setOrders] = useState<FactoryOrder[]>([]);
+  const [parts, setParts] = useState<FactoryPart[]>([]); const [orders, setOrders] = useState<FactoryOrder[]>([]); const [dealer, setDealer] = useState<DealerReq[]>([]);
   const [qty, setQty] = useState<Record<string, number>>({}); const [vehicles, setVehicles] = useState(100); const [rate, setRate] = useState(10);
   const [note, setNote] = useState(""); const [editId, setEditId] = useState(0); const [to, setTo] = useState(""); const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"commande" | "packs" | "historique">("commande"); const [filter, setFilter] = useState("");
+  const [tab, setTab] = useState<"commande" | "packs" | "historique" | "revendeurs">("commande"); const [filter, setFilter] = useState("");
 
   const call = useCallback(async (body: Record<string, unknown>, code?: string) => {
     const r = await fetch("/api/pieces/usine", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ passcode: code ?? pc, ...body }) });
@@ -26,7 +27,7 @@ export default function UsinePage() {
     try {
       const j = await call({ action: "list" }, code);
       setParts(j.parts.map((p: FactoryPart) => ({ ...p, sale_price: p.sale_price == null ? null : Number(p.sale_price), purchase_usd: p.purchase_usd == null ? null : Number(p.purchase_usd) })));
-      setOrders(j.orders); setTo(t => t || j.factory_email); setAuthed(true); setPc(code);
+      setOrders(j.orders); setDealer(j.dealer || []); setTo(t => t || j.factory_email); setAuthed(true); setPc(code);
       try { if (code) sessionStorage.setItem(PC_KEY, code); } catch { /* ignore */ }
     } catch (e) { const m = (e as Error).message; setMsg(m === "Accès refusé" ? (code ? "Code incorrect" : "") : m); }
   }, [call]);
@@ -80,7 +81,7 @@ export default function UsinePage() {
     <h1 style={{ margin: "4px 0 2px" }}>Pièces détachées : commande usine</h1>
     <p style={{ color: "#64748b", margin: "0 0 12px" }}>Prix d’achat usine en dollars (confidentiel). Coût rendu France estimé = prix usine × {EUR_PER_USD} € × 1,6 (fret, douane). Délai à annoncer pour les pièces : {PARTS_LEAD_TIME}.</p>
     <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-      {(["commande", "packs", "historique"] as const).map(t => <button key={t} onClick={() => setTab(t)} style={tab === t ? primary : btn}>{t === "commande" ? "Commande usine" : t === "packs" ? "Packs revendeurs" : `Historique (${orders.length})`}</button>)}
+      {(["commande", "packs", "historique", "revendeurs"] as const).map(t => <button key={t} onClick={() => setTab(t)} style={tab === t ? primary : btn}>{t === "commande" ? "Commande usine" : t === "packs" ? "Packs revendeurs" : t === "historique" ? `Historique (${orders.length})` : `Commandes revendeurs (${dealer.filter(d => d.status === "nouvelle").length} nouvelles)`}</button>)}<a href="/pro/pieces" target="_blank" style={{ ...btn, textDecoration: "none", color: "inherit" }}>Voir l’espace revendeurs ↗</a>
     </div>
     {msg ? <p style={{ ...card, background: "#fff7ed" }}>{msg}</p> : null}
 
@@ -142,6 +143,20 @@ export default function UsinePage() {
         <p style={{ margin: "8px 0" }}>Prix public : <s>{eur(t.publicTtc)}</s> · <b>Prix du pack : {eur(t.dealerTtc)} TTC ({eur(t.dealerHt)} HT)</b> · économie {eur(t.saving)} · votre marge HT ≈ <b>{eur(t.marginHt)}</b>{t.costKnown ? "" : " (certaines pièces sans prix usine)"}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{[1, 2, 3, 5, 10].map(n => <button key={n} style={btn} onClick={() => addPack(pk.key, n)}>Ajouter {n} × à la commande usine</button>)}</div>
       </section>; })}
+    </div> : null}
+
+    {tab === "revendeurs" ? <div style={{ display: "grid", gap: 10 }}>
+      {dealer.length ? dealer.map(d => <section key={d.id} style={card}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <strong>N°{d.id} · {d.garage}</strong><span>{d.contact_name} · <a href={`tel:${d.phone}`}>{d.phone}</a>{d.email ? ` · ${d.email}` : ""}{d.city ? ` · ${d.city}` : ""}</span>
+          <span>{new Date(d.created_at).toLocaleDateString("fr-FR")}</span><b>{eur(Number(d.total_ttc))} TTC</b>
+          <select style={{ marginLeft: "auto" }} value={d.status} onChange={async e => { try { await call({ action: "dealer_status", id: d.id, status: e.target.value }); await load(pc); } catch (er) { setMsg(`❌ ${(er as Error).message}`); } }}>
+            {["nouvelle", "confirmée", "payée", "commandée usine", "livrée", "annulée"].map(s => <option key={s}>{s}</option>)}
+          </select>
+        </div>
+        <ul style={{ margin: "6px 0 0", fontSize: 14 }}>{d.packs.map(l => <li key={l.key}><b>{l.qty} × {l.name}</b></li>)}{d.lines.map(l => <li key={l.sku}>{l.qty} × {l.name}</li>)}</ul>
+        {d.note ? <p style={{ margin: "6px 0 0", color: "#64748b" }}>{d.note}</p> : null}
+      </section>) : <p style={card}>Aucune commande revendeur. Lien à envoyer : www.easydrive-auto.fr/pro/pieces (code : piece).</p>}
     </div> : null}
 
     {tab === "historique" ? <div style={{ display: "grid", gap: 10 }}>
