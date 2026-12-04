@@ -12,7 +12,7 @@ import PDFDocument from "pdfkit";
 import { safeText } from "./pdf-text";
 import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
-import { VEHICLES, REGISTRATION_PRICE, quoteDelivery, type VehicleKey } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE } from "./neodrive-pricing";
 import type { Reservation } from "./reservations";
 
 export const RIB = {
@@ -105,10 +105,12 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
   let delivery: number | null = r.delivery_price ?? (quote.status === "estimated" ? quote.price : null);
   const opts = `${r.options || ""} ${r.message || ""}`;
   const noCg = /sans\s+carte\s*grise/i.test(opts);
+  // Frais de mise à la route : offerts pour les commandes passées jusqu'au 31/12/2026, facturés ensuite.
+  const mar = miseALaRoutePrice(r.created_at) * q;
   let cg: boolean;
   if (r.total != null) {
-    if (delivery == null) { delivery = r.total - vehicle - (noCg ? 0 : REGISTRATION_PRICE); if (delivery < 0) delivery = null; }
-    cg = delivery != null && !noCg && r.total - vehicle - delivery >= REGISTRATION_PRICE;
+    if (delivery == null) { delivery = r.total - vehicle - mar - (noCg ? 0 : REGISTRATION_PRICE); if (delivery < 0) delivery = null; }
+    cg = delivery != null && !noCg && r.total - vehicle - mar - delivery >= REGISTRATION_PRICE;
   } else cg = !noCg;
   const lines: PackLine[] = [{ label: `${VEHICLES[key].label}${q > 1 ? ` x ${q}` : ""}${r.couleur ? ` (${r.couleur})` : ""}`, detail: "Véhicule neuf, garantie constructeur", amount: vehicle }];
   if (delivery != null) lines.push({ label: "Livraison à domicile", detail: `${[r.code_postal, r.ville].filter(Boolean).join(" ")}`.trim() || undefined, amount: delivery });
@@ -116,6 +118,9 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
     lines.push({ label: "Carte grise : taxes d'immatriculation", detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
     lines.push({ label: "Carte grise : frais de dossier NeoDrive", detail: "TTC", amount: CG_FRAIS });
   }
+  lines.push(mar > 0
+    ? { label: MISE_A_LA_ROUTE_LABEL, detail: "Contrôle des serrages et mise à la route du véhicule", amount: mar }
+    : { label: `${MISE_A_LA_ROUTE_LABEL} (${MISE_A_LA_ROUTE_PRICE * q} €) : offerts`, detail: "Contrôle des serrages et mise à la route du véhicule", amount: 0 });
   const sum = lines.reduce((a, l) => a + l.amount, 0);
   if (r.total != null && delivery != null && Math.round(r.total - sum) !== 0) lines.push({ label: r.total < sum ? "Remise" : "Options et frais complémentaires", amount: r.total - sum });
   const total = r.total != null ? r.total : delivery != null ? sum : null;
