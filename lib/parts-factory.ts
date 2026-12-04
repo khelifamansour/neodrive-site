@@ -79,7 +79,7 @@ const STOCK: PackItem[] = [
 export const PACKS: Pack[] = [
   { key: "decouverte", name: "Pack Nouveau", tagline: "Pour démarrer", color: "#0ea5e9", priceTtc: 849, when: "Conseillé dès vos premières voitures : les pièces qui cassent le plus, pour dépanner tout de suite.", discount: 0.45, items: STARTER },
   { key: "distributeur", name: "Pack Médium", tagline: "1 pack pour 10 voitures", color: "#e8592a", priceTtc: 1690, when: "Obligatoire dès que vous commandez par lots : 1 Pack Médium par tranche de 10 voitures. Votre stock grandit avec votre parc.", discount: 0.5, items: STOCK },
-  { key: "volume", name: "Pack Complet", tagline: "Au-delà de 30 voitures", color: "#7c3aed", priceTtc: 7390, when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, moteur et batteries compris, pour tout réparer sur place.", discount: 0.55,
+  { key: "volume", name: "Pack Complet", tagline: "Au-delà de 30 voitures", color: "#7c3aed", priceTtc: 7390, when: "Toutes les pièces du catalogue, pour tout réparer sur place.", discount: 0.55,
     items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] },
     note: "Moteur de traction et pack batterie inclus. Porte complète sur demande." },
 ];
