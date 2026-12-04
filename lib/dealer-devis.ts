@@ -66,7 +66,7 @@ export function dealerDevisPdf(d: DevisInput): Promise<Buffer> {
     y += 6; if (y > 620) { doc.addPage(); y = 40; }
     doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text("Conditions", 40, y); y += 14;
     doc.font("Helvetica").fontSize(8.5).fillColor(ink).text([
-      "Délai : expédition rapide pour les pièces disponibles dans notre stock en France ; " + PARTS_LEAD_TIME + " pour un réassort direct usine. Le délai exact est confirmé à la commande.",
+      "Les packs sont expédiés avec vos voitures (même transport, sans frais de port). Commandés seuls, délai " + PARTS_LEAD_TIME + " (réassort direct usine). Pièces à l'unité : selon stock en France, frais d'envoi en plus.",
       "Commande ferme à réception du devis signé et du règlement par virement. Les pièces sont réservées dès réception du paiement.",
     ].join("\n"), 40, y, { width: 515 }); y = doc.y + 10;
 

@@ -31,7 +31,7 @@ export const suggestQty = (p: FactoryPart, vehicles: number, ratePct: number) =>
   p.purchase_usd == null ? 0 : Math.max(1, Math.ceil((p.qty_per_vehicle || 1) * vehicles * ratePct / 100));
 
 export type PackItem = { sku: string; qty: number };
-export type Pack = { key: string; name: string; when: string; discount: number; items: PackItem[]; note?: string; fullCatalogue?: { exclude: string[] } };
+export type Pack = { key: string; name: string; when: string; discount: number; priceTtc: number; tagline: string; color: string; items: PackItem[]; note?: string; fullCatalogue?: { exclude: string[] } };
 /** Contenu réel d'un pack : ses pièces + (pack « catalogue complet ») une pièce de chaque autre référence du catalogue. */
 export function expandPack(pack: Pack, catalogueSkus: string[]): PackItem[] {
   if (!pack.fullCatalogue) return pack.items;
@@ -77,9 +77,9 @@ const STOCK: PackItem[] = [
  * 3) ensuite il réassortit à l'avance, directement usine (3 à 4 mois), au prix le plus bas.
  */
 export const PACKS: Pack[] = [
-  { key: "decouverte", name: "Pack Nouveau", when: "Conseillé dès vos premières voitures : de quoi dépanner tout de suite", discount: 0.45, items: STARTER },
-  { key: "distributeur", name: "Pack Médium", when: "Votre stock de départ, obligatoire une seule fois quand vous passez aux lots (vers 3 mois). Ensuite, vous réassortez à l’avance.", discount: 0.5, items: STOCK },
-  { key: "volume", name: "Pack Complet", when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, moteur et batteries compris, pour tout réparer sur place.", discount: 0.55,
+  { key: "decouverte", name: "Pack Nouveau", tagline: "Pour démarrer", color: "#0ea5e9", priceTtc: 849, when: "Conseillé dès vos premières voitures : les pièces qui cassent le plus, pour dépanner tout de suite.", discount: 0.45, items: STARTER },
+  { key: "distributeur", name: "Pack Médium", tagline: "1 pack pour 10 voitures", color: "#e8592a", priceTtc: 1690, when: "Obligatoire dès que vous commandez par lots : 1 Pack Médium par tranche de 10 voitures. Votre stock grandit avec votre parc.", discount: 0.5, items: STOCK },
+  { key: "volume", name: "Pack Complet", tagline: "Au-delà de 30 voitures", color: "#7c3aed", priceTtc: 7390, when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, moteur et batteries compris, pour tout réparer sur place.", discount: 0.55,
     items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] },
     note: "Moteur de traction et pack batterie inclus. Porte complète sur demande." },
 ];
@@ -94,10 +94,10 @@ export function packTotals(pack: Pack, parts: Map<string, FactoryPart>) {
     const c = landedEur(p?.purchase_usd ?? ESTIMATED_USD[i.sku] ?? null);
     if (c == null) costKnown = false; else cost += c * i.qty;
     publicTtc += ttc * i.qty;
-    return { ...i, part: p || null, public_ttc: ttc, dealer_ttc: round2(ttc * (1 - pack.discount)), landed: c };
+    return { ...i, part: p || null, public_ttc: ttc, dealer_ttc: 0, landed: c };
   });
-  const dealerTtc = round2(publicTtc * (1 - pack.discount));
-  return { lines, publicTtc: round2(publicTtc), dealerTtc, dealerHt: round2(dealerTtc / 1.2), saving: round2(publicTtc - dealerTtc), cost: round2(cost), costKnown, marginHt: round2(dealerTtc / 1.2 - cost) };
+  const dealerTtc = pack.priceTtc;
+  return { lines, publicTtc: round2(publicTtc), discount: publicTtc ? 1 - dealerTtc / publicTtc : 0, dealerTtc, dealerHt: round2(dealerTtc / 1.2), saving: round2(publicTtc - dealerTtc), cost: round2(cost), costKnown, marginHt: round2(dealerTtc / 1.2 - cost) };
 }
 
 /** CSV (séparateur « ; », compatible Excel) d'une commande usine. */

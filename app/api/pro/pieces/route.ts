@@ -26,8 +26,8 @@ async function catalogue() {
   const packs = PACKS.map(pk => {
     const items = expandPack(pk, parts.map(p => p.sku)).filter(i => map.has(i.sku)).map(i => { const p = map.get(i.sku)!; return { sku: i.sku, qty: i.qty, name: p.name, image_url: p.image_url, public_ttc: p.sale_price }; });
     const publicTtc = round2(items.reduce((a, i) => a + i.public_ttc * i.qty, 0));
-    const dealerTtc = round2(publicTtc * (1 - pk.discount));
-    return { key: pk.key, name: pk.name, when: pk.when, note: pk.note || null, discount: pk.discount, items, publicTtc, dealerTtc, dealerHt: round2(dealerTtc / 1.2) };
+    const dealerTtc = pk.priceTtc;
+    return { key: pk.key, name: pk.name, tagline: pk.tagline, color: pk.color, when: pk.when, note: pk.note || null, discount: publicTtc ? 1 - dealerTtc / publicTtc : 0, items, publicTtc, dealerTtc, dealerHt: round2(dealerTtc / 1.2) };
   });
   return { parts, map, packs };
 }

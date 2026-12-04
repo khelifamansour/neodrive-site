@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Part = { sku: string; name: string; category: string | null; image_url: string | null; sale_price: number };
-type Pack = { key: string; name: string; when: string; note: string | null; discount: number; items: { sku: string; qty: number; name: string; image_url: string | null; public_ttc: number }[]; publicTtc: number; dealerTtc: number; dealerHt: number };
+type Pack = { key: string; name: string; tagline: string; color: string; when: string; note: string | null; discount: number; items: { sku: string; qty: number; name: string; image_url: string | null; public_ttc: number }[]; publicTtc: number; dealerTtc: number; dealerHt: number };
 const CODE_KEY = "nd_pro_code"; const FORM_KEY = "nd_pro_form";
 const eur = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
 const ORANGE = "#e8592a";
@@ -16,7 +16,7 @@ export default function ProPieces() {
   const [parts, setParts] = useState<Part[]>([]); const [packs, setPacks] = useState<Pack[]>([]); const [disc, setDisc] = useState(0.1); const [lead, setLead] = useState("environ 4 mois");
   const [qty, setQty] = useState<Record<string, number>>({}); const [pq, setPq] = useState<Record<string, number>>({});
   const [f, setF] = useState({ name: "", garage: "", phone: "", email: "", adresse: "", cp: "", city: "", siret: "", note: "" });
-  const [filter, setFilter] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState<null | { id: number; number: string; total_ttc: number; pdf: string | null }>(null);
+  const [filter, setFilter] = useState(""); const [lot, setLot] = useState(10); const [parc, setParc] = useState(0); const [busy, setBusy] = useState(false); const [done, setDone] = useState<null | { id: number; number: string; total_ttc: number; pdf: string | null }>(null);
 
   const load = async (c: string) => {
     setErr("");
@@ -66,39 +66,76 @@ export default function ProPieces() {
     <h2 style={{ marginTop: 0 }}>✅ Votre devis {done.number} est prêt</h2>
     <p>Total : <b>{eur(done.total_ttc)} TTC</b> ({eur(Math.round(done.total_ttc / 1.2 * 100) / 100)} HT). Il est établi par MK HOLDING (NeoDrive) au nom de votre entreprise. Pour valider, renvoyez-le signé avec votre cachet ; nous vous appelons pour le confirmer.</p>
     {done.pdf ? <p><a download={`Devis-${done.number}.pdf`} href={`data:application/pdf;base64,${done.pdf}`} style={{ ...primary, display: "inline-block", textDecoration: "none" }}>Télécharger le devis (PDF)</a></p> : null}
-    <p>Nous vous confirmons le délai par téléphone : rapide pour les pièces en stock en France, {lead} pour un réassort usine. Le devis vous a aussi été envoyé par e-mail.</p>
+    <p>Les packs sont expédiés avec vos voitures. Le devis vous a aussi été envoyé par e-mail.</p>
     <button style={btn} onClick={() => setDone(null)}>Retour au catalogue</button>
   </section>);
 
   return shell(<>
-    <section style={{ ...card, display: "grid", gap: 8, marginBottom: 14, borderLeft: `5px solid ${ORANGE}` }}>
-      <strong style={{ fontSize: 18 }}>Comment ça marche : 3 étapes simples</strong>
-      <div style={{ fontSize: 15, lineHeight: 1.55 }}>
-        <b>1. Vous démarrez (les 3 premiers mois, 1 à 3 voitures).</b> Besoin d’une pièce ? Vous la commandez à l’unité, <b>expédiée rapidement depuis notre stock en France</b>, avec {Math.round(disc * 100)} % de remise. Pour être tranquille dès le départ, le <b>Pack Nouveau</b> vous donne les pièces qui cassent le plus, à presque moitié prix.<br />
-        <b>2. Vous passez aux lots (9 à 13 voitures, vers 3 mois).</b> Vous prenez <b>une seule fois</b> le <b>Pack Médium</b> : c’est votre stock de départ (pare-brise, rétroviseurs, freinage, électronique, chargeurs…), à moitié prix. Vous dépannez vos clients le jour même.<br />
-        <b>Gros volume (au-delà de 30 voitures) :</b> le <b>Pack Complet</b> contient toutes les pièces du catalogue, moteur de traction et batteries compris, à −55 %.<br />
-        <b>3. Ensuite, vous réassortez à l’avance.</b> Les pièces de réassort viennent directement de l’usine, au meilleur prix, avec un délai de {lead.replace("environ ", "")}. Comme vous avez votre stock, ce délai ne bloque jamais vos clients : il suffit de recommander ce que vous avez utilisé.
+    <section style={{ background: "linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#7c2d12 140%)", color: "#fff", borderRadius: 18, padding: "22px 18px", marginBottom: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "#fdba74", letterSpacing: 0.5 }}>LE PROGRAMME PIÈCES NEODRIVE</div>
+      <h2 style={{ margin: "6px 0 8px", fontSize: 24, lineHeight: 1.2 }}>Votre stock de pièces grandit avec vos ventes.</h2>
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#e2e8f0" }}>Vous avez toujours la bonne pièce sous la main : vous dépannez vos clients le jour même, sans attendre et sans frais de port.</p>
+      <div style={{ marginTop: 14, background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 12, padding: "10px 12px", fontSize: 15 }}>
+        📦 <b>Les packs voyagent avec vos voitures</b>, dans le même transport : zéro frais de port, rien à gérer. Commandez votre pack en même temps que votre lot.
       </div>
-      <div><button style={btn} onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div>
     </section>
 
-    <h2 style={{ fontSize: 20 }}>Les packs</h2>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12, marginBottom: 18 }}>
-      {packs.map(pk => { const n = pq[pk.key] || 0; return <section key={pk.key} style={{ ...card, borderColor: n ? ORANGE : "#e5e7eb" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}><h3 style={{ margin: 0 }}>{pk.name}</h3><span style={{ background: ORANGE, color: "#fff", borderRadius: 20, padding: "2px 10px", fontWeight: 700 }}>−{Math.round(pk.discount * 100)} %</span></div>
-        <p style={{ margin: "4px 0 8px", color: "#64748b" }}>{pk.when}{pk.note ? ` ${pk.note}` : ""}</p>
-        <details open={pk.key === "decouverte"} style={{ margin: "0 0 8px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{pk.items.reduce((a, i) => a + i.qty, 0)} pièces · {pk.items.length} références : voir le contenu</summary>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 8 }}>{pk.items.map(i => <div key={i.sku} style={{ textAlign: "center", fontSize: 12, lineHeight: 1.25 }}>
-          {i.image_url ? <img src={i.image_url} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#f1f5f9", borderRadius: 8 }} /> : <div style={{ width: "100%", aspectRatio: "1", background: "#f1f5f9", borderRadius: 8 }} />}
-          <div>{i.qty > 1 ? <b>{i.qty} × </b> : null}{i.name}</div></div>)}</div></details>
-        <p style={{ margin: "0 0 8px" }}>Valeur au prix public : <s>{eur(pk.publicTtc)}</s><br /><b style={{ fontSize: 20 }}>{eur(pk.dealerTtc)} TTC</b> <span style={{ color: "#64748b" }}>({eur(pk.dealerHt)} HT)</span></p>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button style={btn} onClick={() => setP(pk.key, n - 1)} disabled={!n}>−</button><b style={{ minWidth: 24, textAlign: "center" }}>{n}</b><button style={n ? btn : primary} onClick={() => setP(pk.key, n + 1)}>{n ? "+" : "Ajouter ce pack"}</button>
+    <h2 style={{ fontSize: 20, margin: "0 0 10px" }}>Votre parcours en 3 étapes</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginBottom: 18 }}>
+      {[
+        { n: 1, c: "#0ea5e9", t: "Vous démarrez", s: "1 à 3 voitures, les 3 premiers mois", d: "Le Pack Nouveau vous donne les pièces qui cassent le plus. Une pièce en plus ? Commandez-la à l’unité depuis notre stock en France." },
+        { n: 2, c: ORANGE, t: "Vous passez aux lots", s: "Lots de 9 à 13 voitures", d: "1 Pack Médium par tranche de 10 voitures, livré avec le lot. Plus votre parc grandit, plus votre stock grandit." },
+        { n: 3, c: "#7c3aed", t: "Vous êtes autonome", s: "Au-delà de 30 voitures", d: "Le Pack Complet : toutes les pièces du catalogue, moteur et batteries compris. Vous réparez tout sur place." },
+      ].map(x => <div key={x.n} style={{ ...card, borderTop: `5px solid ${x.c}` }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}><span style={{ width: 34, height: 34, borderRadius: 17, background: x.c, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0 }}>{x.n}</span><div><b style={{ fontSize: 16 }}>{x.t}</b><div style={{ fontSize: 13, color: "#64748b" }}>{x.s}</div></div></div>
+        <p style={{ margin: "10px 0 0", fontSize: 14.5, lineHeight: 1.5 }}>{x.d}</p>
+      </div>)}
+    </div>
+
+    {(() => { const med = packs.find(p => p.key === "distributeur"), nouv = packs.find(p => p.key === "decouverte"), comp = packs.find(p => p.key === "volume"); if (!med || !nouv || !comp) return null;
+      const nMed = lot >= 4 ? Math.ceil(lot / 10) : 0; const total = parc + lot; const withComp = total > 30 && parc <= 30; const withNouv = lot > 0 && lot < 4 && parc === 0;
+      const rec: { pk: Pack; n: number }[] = [...(withNouv ? [{ pk: nouv, n: 1 }] : []), ...(nMed ? [{ pk: med, n: nMed }] : []), ...(withComp ? [{ pk: comp, n: 1 }] : [])];
+      const sum = rec.reduce((a, r) => a + r.pk.dealerTtc * r.n, 0);
+      return <section style={{ ...card, marginBottom: 18, background: "#fff7ed", borderColor: "#fed7aa" }}>
+        <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>🧮 Quel pack pour votre commande ?</h2>
+        <p style={{ margin: "0 0 10px", color: "#64748b", fontSize: 14 }}>Indiquez le nombre de voitures que vous commandez et celles que vous avez déjà vendues.</p>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
+          <label style={{ fontSize: 14 }}>Voitures commandées<br /><input type="number" min={1} max={200} value={lot} onChange={e => setLot(Math.max(0, Number(e.target.value) || 0))} style={{ ...input, width: 130 }} /></label>
+          <label style={{ fontSize: 14 }}>Déjà vendues avant<br /><input type="number" min={0} max={2000} value={parc} onChange={e => setParc(Math.max(0, Number(e.target.value) || 0))} style={{ ...input, width: 130 }} /></label>
+        </div>
+        {rec.length ? <>
+          {rec.map(r => <div key={r.pk.key} style={{ fontSize: 16, margin: "4px 0" }}>✅ <b>{r.n} × {r.pk.name}</b> : {eur(r.pk.dealerTtc * r.n)} TTC</div>)}
+          <div style={{ fontSize: 15, margin: "6px 0 10px" }}>Soit environ <b>{eur(Math.round(sum / Math.max(1, lot)))} TTC de pièces par voiture</b>, livrées avec vos voitures.</div>
+          <button style={primary} onClick={() => { setPq(q => { const x = { ...q }; rec.forEach(r => { x[r.pk.key] = r.n; }); return x; }); document.getElementById("commande")?.scrollIntoView({ behavior: "smooth" }); }}>Mettre ces packs dans mon devis</button>
+        </> : <div>Indiquez un nombre de voitures.</div>}
+      </section>; })()}
+
+    <h2 style={{ fontSize: 20, margin: "0 0 10px" }}>Les packs</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14, marginBottom: 18 }}>
+      {packs.map(pk => { const n = pq[pk.key] || 0; const pieces = pk.items.reduce((a, i) => a + i.qty, 0); return <section key={pk.key} style={{ ...card, padding: 0, overflow: "hidden", borderColor: n ? pk.color : "#e5e7eb", boxShadow: n ? `0 0 0 2px ${pk.color}` : "0 1px 3px rgba(0,0,0,.06)" }}>
+        <div style={{ background: pk.color, color: "#fff", padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <div><div style={{ fontSize: 12, fontWeight: 700, opacity: 0.9, textTransform: "uppercase", letterSpacing: 0.5 }}>{pk.tagline}</div><h3 style={{ margin: 0, fontSize: 21 }}>{pk.name}</h3></div>
+          <span style={{ background: "#fff", color: pk.color, borderRadius: 20, padding: "3px 10px", fontWeight: 800 }}>−{Math.round(pk.discount * 100)} %</span>
+        </div>
+        <div style={{ padding: 14 }}>
+          <p style={{ margin: "0 0 10px", color: "#475569", fontSize: 14.5, lineHeight: 1.45 }}>{pk.when}{pk.note ? ` ${pk.note}` : ""}</p>
+          <div style={{ display: "flex", gap: 6, overflow: "hidden", marginBottom: 8 }}>{pk.items.filter(i => i.image_url).slice(0, 5).map(i => <img key={i.sku} src={i.image_url!} alt="" loading="lazy" style={{ width: 54, height: 54, objectFit: "contain", background: "#f1f5f9", borderRadius: 8 }} />)}</div>
+          <details style={{ margin: "0 0 10px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{pieces} pièces · {pk.items.length} références : voir le contenu</summary>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 8 }}>{pk.items.map(i => <div key={i.sku} style={{ textAlign: "center", fontSize: 12, lineHeight: 1.25 }}>
+            {i.image_url ? <img src={i.image_url} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#f1f5f9", borderRadius: 8 }} /> : <div style={{ width: "100%", aspectRatio: "1", background: "#f1f5f9", borderRadius: 8 }} />}
+            <div>{i.qty > 1 ? <b>{i.qty} × </b> : null}{i.name}</div></div>)}</div></details>
+          <div style={{ color: "#64748b", fontSize: 14 }}>Valeur au prix public : <s>{eur(pk.publicTtc)}</s></div>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a" }}>{eur(pk.dealerTtc)} <span style={{ fontSize: 15, fontWeight: 600 }}>TTC</span></div>
+          <div style={{ color: "#64748b", fontSize: 14, marginBottom: 12 }}>{eur(pk.dealerHt)} HT · 📦 livré avec vos voitures</div>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button style={btn} onClick={() => setP(pk.key, n - 1)} disabled={!n}>−</button><b style={{ minWidth: 24, textAlign: "center" }}>{n}</b><button style={n ? btn : { ...primary, background: pk.color, borderColor: pk.color }} onClick={() => setP(pk.key, n + 1)}>{n ? "+" : "Ajouter au devis"}</button>
+          </div>
         </div>
       </section>; })}
     </div>
 
-    <h2 style={{ fontSize: 20 }}>Pièces à l’unité</h2>
+    <h2 style={{ fontSize: 20, marginBottom: 4 }}>Pièces à l’unité</h2>
+    <p style={{ margin: "0 0 10px", color: "#64748b", fontSize: 14 }}>Pour un dépannage ponctuel : {Math.round(disc * 100)} % de remise, envoi séparé depuis notre stock en France selon disponibilité (frais d’envoi en plus). Pour être tranquille, préférez les packs, livrés avec vos voitures.</p>
     <input placeholder="Rechercher une pièce (rétroviseur, phare…)" value={filter} onChange={e => setFilter(e.target.value)} style={{ ...input, marginBottom: 10 }} />
     {byCat.map(([cat, ps]) => <section key={cat} style={{ marginBottom: 14 }}>
       <h3 style={{ fontSize: 17, margin: "10px 0 6px" }}>{cat}</h3>
@@ -132,7 +169,7 @@ export default function ProPieces() {
         <input required type="email" placeholder="E-mail (pour recevoir le devis) *" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} style={input} />
       </div>
       <textarea placeholder="Message (facultatif)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} style={{ ...input, minHeight: 70 }} />
-      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : nous vous appelons pour confirmer la commande, le règlement et le délai (rapide pour les pièces en stock en France).</p>
+      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant. Vous recevez un devis MK HOLDING (NeoDrive) au nom de votre entreprise. Les packs sont expédiés avec vos voitures.</p>
       {err ? <p style={{ color: "#b91c1c", margin: 0 }}>{err}</p> : null}
       <button style={primary} disabled={busy}>{busy ? "Préparation du devis…" : "Recevoir mon devis"}</button>
     </form>
