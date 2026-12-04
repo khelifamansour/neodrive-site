@@ -1,0 +1,85 @@
+/**
+ * Pièces : commande à l'usine (prix d'achat en USD, liste usine CM du 07/08/2026) et packs revendeurs.
+ * Partagé client + serveur. Les prix d'achat ne doivent JAMAIS être affichés aux revendeurs ni aux clients.
+ */
+
+/** Taux de change indicatif et coefficient « coût rendu France » (fret, douane, manutention) appliqué au prix usine. */
+export const EUR_PER_USD = 0.92;
+export const LANDED_COEF = 1.6;
+/** Délai à annoncer pour toute commande de pièces (fabrication + bateau). */
+export const PARTS_LEAD_TIME = "environ 4 mois";
+export const FACTORY_EMAIL = "order@haibaoev.com";
+
+export type FactoryPart = {
+  sku: string; name: string; category: string | null; image_url: string | null;
+  sale_price: number | null; purchase_usd: number | null; factory_ref: string | null;
+  name_zh: string | null; name_en: string | null; qty_per_vehicle: number | null;
+};
+export type FactoryLine = { sku: string; qty: number; ref: string | null; name: string; name_en: string | null; name_zh: string | null; unit_usd: number | null; image_url: string | null };
+export type FactoryOrder = { id: number; created_at: string; created_by: string | null; status: string; vehicles: number | null; lines: FactoryLine[]; total_usd: number | null; note: string | null; sent_at: string | null; sent_to: string | null };
+
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Coût rendu estimé en euros (HT) d'une pièce. */
+export const landedEur = (usd: number | null) => (usd == null ? null : round2(usd * EUR_PER_USD * LANDED_COEF));
+/** Prix public HT (le catalogue est en TTC). */
+export const publicHt = (ttc: number | null) => (ttc == null ? null : round2(ttc / 1.2));
+
+/** Quantité suggérée pour une commande de N voitures : taux de pièces de rechange (en %) × quantité par voiture, au moins 1. */
+export const suggestQty = (p: FactoryPart, vehicles: number, ratePct: number) =>
+  p.purchase_usd == null ? 0 : Math.max(1, Math.ceil((p.qty_per_vehicle || 1) * vehicles * ratePct / 100));
+
+export type PackItem = { sku: string; qty: number };
+export type Pack = { key: string; name: string; when: string; discount: number; items: PackItem[]; note?: string };
+
+const STARTER: PackItem[] = [
+  { sku: "ND-115", qty: 1 }, { sku: "ND-114", qty: 1 },                     // rétroviseurs gauche / droit
+  { sku: "ND-115C", qty: 1 }, { sku: "ND-114C", qty: 1 },                   // coques de rétroviseurs
+  { sku: "131.2.45.101.0840", qty: 1 },                                     // pare-brise
+  { sku: "131.2.45.301.0460", qty: 1 },                                     // vitre de porte gauche
+  { sku: "131.2.21.300.0040", qty: 1 },                                     // convertisseur DC/DC
+  { sku: "HS20500-31120", qty: 1 },                                         // câble caméra de recul
+  { sku: "HS20400-31110", qty: 1 },                                         // compteur (écran d'affichage)
+  { sku: "131.2.32.110.0920", qty: 1 }, { sku: "131.2.32.120.0790", qty: 1 }, // phares avant
+  { sku: "131.2.32.210.0610", qty: 1 }, { sku: "131.2.32.220.0630", qty: 1 }, // feux arrière
+  { sku: "ND-119", qty: 2 },                                                // chargeurs
+];
+const WEAR: PackItem[] = [
+  { sku: "131.2.23.103.0020", qty: 2 }, { sku: "131.2.47.017.0070", qty: 2 }, { sku: "131.2.47.018.0030", qty: 2 },
+  { sku: "131.2.31.511.0010", qty: 2 }, { sku: "131.2.31.310.0110", qty: 1 }, { sku: "131.2.30.220.0450", qty: 2 },
+  { sku: "131.2.31.504.0070", qty: 2 }, { sku: "131.2.23.403.0710", qty: 1 }, { sku: "131.2.29.210.0040", qty: 1 },
+  { sku: "131.2.29.212.0010", qty: 1 }, { sku: "131.2.45.302.0490", qty: 1 }, { sku: "131.2.21.503.0400", qty: 1 },
+  { sku: "131.2.21.501.0050", qty: 1 }, { sku: "131.2.47.410.0370", qty: 1 }, { sku: "131.2.47.420.0380", qty: 1 },
+  { sku: "131.2.31.410.0020", qty: 1 }, { sku: "131.2.31.210.0320", qty: 1 }, { sku: "131.2.21.410.0410", qty: 1 },
+  { sku: "HS20400-21010", qty: 1 },
+];
+
+/** Parcours revendeur : 1 à 3 voitures pour tester, pack Découverte conseillé, puis lots de 9 à 13 voitures avec pack Distributeur obligatoire. */
+export const PACKS: Pack[] = [
+  { key: "decouverte", name: "Pack Découverte", when: "Conseillé après les premières voitures (1 à 3 voitures)", discount: 0.15, items: STARTER, note: "Barres de toit : à ajouter dès qu'elles sont au catalogue." },
+  { key: "distributeur", name: "Pack Distributeur", when: "Obligatoire avec chaque lot de 9 à 13 voitures", discount: 0.30, items: [...STARTER.map(i => ({ ...i, qty: i.qty * 2 })), ...WEAR] },
+];
+/** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */
+export const DEALER_UNIT_DISCOUNT = 0.10;
+
+export function packTotals(pack: Pack, parts: Map<string, FactoryPart>) {
+  let publicTtc = 0, cost = 0, costKnown = true;
+  const lines = pack.items.map(i => {
+    const p = parts.get(i.sku);
+    const ttc = p?.sale_price ?? 0;
+    const c = landedEur(p?.purchase_usd ?? null);
+    if (c == null) costKnown = false; else cost += c * i.qty;
+    publicTtc += ttc * i.qty;
+    return { ...i, part: p || null, public_ttc: ttc, dealer_ttc: round2(ttc * (1 - pack.discount)), landed: c };
+  });
+  const dealerTtc = round2(publicTtc * (1 - pack.discount));
+  return { lines, publicTtc: round2(publicTtc), dealerTtc, dealerHt: round2(dealerTtc / 1.2), saving: round2(publicTtc - dealerTtc), cost: round2(cost), costKnown, marginHt: round2(dealerTtc / 1.2 - cost) };
+}
+
+/** CSV (séparateur « ; », compatible Excel) d'une commande usine. */
+export function factoryCsv(o: Pick<FactoryOrder, "id" | "lines" | "total_usd" | "created_at">) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["No.", "Factory ref / 编码", "品名", "Description", "Qty", "Unit USD", "Total USD"].map(esc).join(";")];
+  o.lines.forEach((l, i) => rows.push([i + 1, l.ref || l.sku, l.name_zh || "", l.name_en || l.name, l.qty, l.unit_usd ?? "", l.unit_usd != null ? round2(l.unit_usd * l.qty) : ""].map(esc).join(";")));
+  rows.push(["", "", "", "TOTAL", o.lines.reduce((a, l) => a + l.qty, 0), "", o.total_usd ?? ""].map(esc).join(";"));
+  return "﻿" + rows.join("\r\n");
+}
