@@ -21,6 +21,8 @@ export type FactoryOrder = { id: number; created_at: string; created_by: string 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Coût rendu estimé en euros (HT) d'une pièce. */
 export const landedEur = (usd: number | null) => (usd == null ? null : round2(usd * EUR_PER_USD * LANDED_COEF));
+/** Prix usine estimés (USD) des pièces sans prix connu, pour le calcul de marge interne uniquement. À remplacer par les vrais prix de Kevin. */
+export const ESTIMATED_USD: Record<string, number> = { "ND-119": 45, "ND-114": 8, "ND-115": 8, "ND-114C": 2, "ND-115C": 2 };
 /** Prix public HT (le catalogue est en TTC). */
 export const publicHt = (ttc: number | null) => (ttc == null ? null : round2(ttc / 1.2));
 
@@ -44,20 +46,33 @@ const STARTER: PackItem[] = [
   { sku: "131.2.41.210.0150", qty: 1 },                                     // barres de toit (galerie)
   { sku: "ND-119", qty: 2 },                                                // chargeurs
 ];
-const WEAR: PackItem[] = [
-  { sku: "131.2.23.103.0020", qty: 2 }, { sku: "131.2.47.017.0070", qty: 2 }, { sku: "131.2.47.018.0030", qty: 2 },
-  { sku: "131.2.31.511.0010", qty: 2 }, { sku: "131.2.31.310.0110", qty: 1 }, { sku: "131.2.30.220.0450", qty: 2 },
-  { sku: "131.2.31.504.0070", qty: 2 }, { sku: "131.2.23.403.0710", qty: 1 }, { sku: "131.2.29.210.0040", qty: 1 },
-  { sku: "131.2.29.212.0010", qty: 1 }, { sku: "131.2.45.302.0490", qty: 1 }, { sku: "131.2.21.503.0400", qty: 1 },
-  { sku: "131.2.21.501.0050", qty: 1 }, { sku: "131.2.47.410.0370", qty: 1 }, { sku: "131.2.47.420.0380", qty: 1 },
-  { sku: "131.2.31.410.0020", qty: 1 }, { sku: "131.2.31.210.0320", qty: 1 }, { sku: "131.2.21.410.0410", qty: 1 },
-  { sku: "HS20400-21010", qty: 1 },
+/** Stock de départ du distributeur : une fois, quand il passe aux lots (après environ 3 mois), puis réassort anticipé. */
+const STOCK: PackItem[] = [
+  { sku: "ND-115", qty: 2 }, { sku: "ND-114", qty: 2 }, { sku: "ND-115C", qty: 2 }, { sku: "ND-114C", qty: 2 }, // rétroviseurs + coques
+  { sku: "131.2.45.101.0840", qty: 2 },                                     // pare-brise
+  { sku: "131.2.45.301.0460", qty: 1 }, { sku: "131.2.45.302.0490", qty: 1 }, // vitres de porte
+  { sku: "131.2.32.110.0920", qty: 1 }, { sku: "131.2.32.120.0790", qty: 1 }, // phares
+  { sku: "131.2.32.210.0610", qty: 1 }, { sku: "131.2.32.220.0630", qty: 1 }, // feux arrière
+  { sku: "131.2.21.300.0040", qty: 1 }, { sku: "HS20400-31110", qty: 1 }, { sku: "HS20400-21010", qty: 1 }, // convertisseur, écran, contrôleur
+  { sku: "ND-119", qty: 2 }, { sku: "131.2.21.503.0400", qty: 1 }, { sku: "131.2.21.501.0050", qty: 1 },   // chargeurs, prise, disjoncteur
+  { sku: "131.2.23.103.0020", qty: 4 }, { sku: "131.2.23.403.0710", qty: 1 }, { sku: "131.2.31.504.0070", qty: 2 }, // freinage
+  { sku: "131.2.29.210.0040", qty: 2 },                                     // amortisseurs avant
+  { sku: "131.2.47.017.0070", qty: 4 }, { sku: "131.2.47.018.0030", qty: 2 }, { sku: "131.2.31.410.0020", qty: 1 }, // essuie-glace
+  { sku: "131.2.47.410.0370", qty: 1 }, { sku: "131.2.47.420.0380", qty: 1 }, // moteurs lève-vitre
+  { sku: "131.2.30.220.0450", qty: 1 }, { sku: "HS20500-31120", qty: 1 },   // caméra + câble
+  { sku: "131.2.31.511.0010", qty: 2 }, { sku: "131.2.31.310.0110", qty: 1 }, { sku: "131.2.21.410.0410", qty: 1 }, // relais, klaxon, pédale
+  { sku: "131.2.41.210.0150", qty: 1 },                                     // barres de toit
 ];
 
-/** Parcours revendeur : 1 à 3 voitures pour tester, pack Découverte conseillé, puis lots de 9 à 13 voitures avec pack Distributeur obligatoire. */
+/**
+ * Parcours revendeur :
+ * 1) 1 à 3 voitures les 3 premiers mois : pièces à l'unité depuis notre stock en France (délai court), Pack Découverte conseillé ;
+ * 2) dès qu'il passe aux lots (environ 3 mois) : Pack Distributeur obligatoire UNE FOIS (son stock de départ) ;
+ * 3) ensuite il réassortit à l'avance, directement usine (3 à 4 mois), au prix le plus bas.
+ */
 export const PACKS: Pack[] = [
-  { key: "decouverte", name: "Pack Découverte", when: "Conseillé après les premières voitures (1 à 3 voitures)", discount: 0.15, items: STARTER },
-  { key: "distributeur", name: "Pack Distributeur", when: "Obligatoire avec chaque lot de 9 à 13 voitures", discount: 0.30, items: [...STARTER.map(i => ({ ...i, qty: i.qty * 2 })), ...WEAR] },
+  { key: "decouverte", name: "Pack Découverte", when: "Conseillé dès vos premières voitures : de quoi dépanner tout de suite", discount: 0.45, items: STARTER },
+  { key: "distributeur", name: "Pack Distributeur", when: "Votre stock de départ, obligatoire une seule fois quand vous passez aux lots (vers 3 mois). Ensuite, vous réassortez à l’avance.", discount: 0.5, items: STOCK },
 ];
 /** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */
 export const DEALER_UNIT_DISCOUNT = 0.10;
@@ -67,7 +82,7 @@ export function packTotals(pack: Pack, parts: Map<string, FactoryPart>) {
   const lines = pack.items.map(i => {
     const p = parts.get(i.sku);
     const ttc = p?.sale_price ?? 0;
-    const c = landedEur(p?.purchase_usd ?? null);
+    const c = landedEur(p?.purchase_usd ?? ESTIMATED_USD[i.sku] ?? null);
     if (c == null) costKnown = false; else cost += c * i.qty;
     publicTtc += ttc * i.qty;
     return { ...i, part: p || null, public_ttc: ttc, dealer_ttc: round2(ttc * (1 - pack.discount)), landed: c };

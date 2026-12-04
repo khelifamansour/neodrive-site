@@ -65,19 +65,17 @@ export default function ProPieces() {
   if (done) return shell(<section style={{ ...card, maxWidth: 560, margin: "20px auto" }}>
     <h2 style={{ marginTop: 0 }}>✅ Commande n°{done.id} bien reçue</h2>
     <p>Total : <b>{eur(done.total_ttc)} TTC</b>. Nous vous appelons pour la confirmer et vous indiquer le règlement.</p>
-    <p>Délai de livraison des pièces : <b>{lead}</b> (fabrication et transport). {f.email ? "Un récapitulatif vous a été envoyé par e-mail." : ""}</p>
+    <p>Nous vous confirmons le délai par téléphone : rapide pour les pièces en stock en France, {lead} pour un réassort usine. {f.email ? "Un récapitulatif vous a été envoyé par e-mail." : ""}</p>
     <button style={btn} onClick={() => setDone(null)}>Retour au catalogue</button>
   </section>);
 
   return shell(<>
     <section style={{ ...card, display: "grid", gap: 8, marginBottom: 14, borderLeft: `5px solid ${ORANGE}` }}>
-      <strong style={{ fontSize: 17 }}>⏳ Délai des pièces : {lead}. Anticipez vos besoins.</strong>
-      <div style={{ fontSize: 15, lineHeight: 1.5 }}>
-        <b>Comment ça marche :</b><br />
-        1. Les 3 premiers mois, vous testez avec 1 à 3 voitures. Pièces à l’unité : <b>{Math.round(disc * 100)} % de remise</b> sur le prix public.<br />
-        2. Pour être tranquille, le <b>Pack Découverte</b> est conseillé : les pièces qui servent le plus, moins cher.<br />
-        3. Ensuite, commandes par lots de 9 à 13 voitures, avec le <b>Pack Distributeur</b> à chaque lot.<br />
-        Les pièces à l’unité restent possibles, mais avec le même délai : le pack est toujours le moins cher.
+      <strong style={{ fontSize: 18 }}>Comment ça marche : 3 étapes simples</strong>
+      <div style={{ fontSize: 15, lineHeight: 1.55 }}>
+        <b>1. Vous démarrez (les 3 premiers mois, 1 à 3 voitures).</b> Besoin d’une pièce ? Vous la commandez à l’unité, <b>expédiée rapidement depuis notre stock en France</b>, avec {Math.round(disc * 100)} % de remise. Pour être tranquille dès le départ, le <b>Pack Découverte</b> vous donne les pièces qui cassent le plus, à presque moitié prix.<br />
+        <b>2. Vous passez aux lots (9 à 13 voitures, vers 3 mois).</b> Vous prenez <b>une seule fois</b> le <b>Pack Distributeur</b> : c’est votre stock de départ (pare-brise, rétroviseurs, freinage, électronique, chargeurs…), à moitié prix. Vous dépannez vos clients le jour même.<br />
+        <b>3. Ensuite, vous réassortez à l’avance.</b> Les pièces de réassort viennent directement de l’usine, au meilleur prix, avec un délai de {lead.replace("environ ", "")}. Comme vous avez votre stock, ce délai ne bloque jamais vos clients : il suffit de recommander ce que vous avez utilisé.
       </div>
       <div><button style={btn} onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div>
     </section>
@@ -127,7 +125,7 @@ export default function ProPieces() {
         <input placeholder="SIRET (facultatif)" value={f.siret} onChange={e => setF({ ...f, siret: e.target.value })} style={input} />
       </div>
       <textarea placeholder="Message (facultatif)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} style={{ ...input, minHeight: 70 }} />
-      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : nous vous appelons pour confirmer la commande et le règlement. Délai : {lead}.</p>
+      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : nous vous appelons pour confirmer la commande, le règlement et le délai (rapide pour les pièces en stock en France).</p>
       {err ? <p style={{ color: "#b91c1c", margin: 0 }}>{err}</p> : null}
       <button style={primary} disabled={busy}>{busy ? "Envoi…" : "Envoyer ma commande"}</button>
     </form>
