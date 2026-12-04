@@ -11,7 +11,7 @@ export const maxDuration = 60;
  * Jeton : admin_once_tokens.purpose « file-upload » (valable jusqu'à expires_at, plusieurs fichiers possibles).
  * Les tableurs (xlsx, xls, csv) sont lus et leurs lignes enregistrées dans admin_uploads.sheets.
  */
-const BUCKET = "erp-documents";
+const BUCKET = "admin-uploads"; // seau privé dédié, limite 250 Mo, tous types de fichiers
 const safe = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-120) || "fichier";
 
 async function tokenOk(token: string) {

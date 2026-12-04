@@ -32,7 +32,7 @@ export default function Televerser({ params }: { params: Promise<{ token: string
     <meta name="robots" content="noindex" />
     <h1 style={{ fontSize: 24 }}>Envoyer un fichier à NeoDrive</h1>
     {valid === false ? <p>Ce lien a expiré. Demandez un nouveau lien.</p> : <>
-      <p>Choisissez le fichier (Excel, PDF, images… jusqu'à 50 Mo). Il est envoyé directement et en toute sécurité.</p>
+      <p>Choisissez le fichier (Excel, PDF, images… jusqu'à 250 Mo). Il est envoyé directement et en toute sécurité.</p>
       <label style={{ display: "block", padding: 24, border: "2px dashed #94a3b8", borderRadius: 14, textAlign: "center", cursor: "pointer", background: "#f8fafc" }}>
         <input type="file" multiple disabled={busy || !valid} onChange={e => send(e.target.files)} style={{ display: "none" }} />
         <strong>{busy ? "Envoi en cours…" : "📎 Choisir le fichier"}</strong>
