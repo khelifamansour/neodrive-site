@@ -26,22 +26,34 @@ export function departmentFromPostalCode(postal: string): string | null {
   const dept = postal.slice(0,2);
   return DEPARTMENTS.has(dept) ? dept : null;
 }
+/**
+ * Grille de livraison : +100 € (zones 2 à 4) pour les commandes passées à partir du 04/12/2026 16h30 (heure de Paris).
+ * La zone 1 (autour de Toulouse) ne bouge pas. Une commande garde toujours le tarif du jour où elle a été passée.
+ */
+export const DELIVERY_GRID_2_FROM = "2026-12-04T16:30:00+01:00";
+const OLD_GRID = [450, 590, 690, 790];
+const NEW_GRID = [450, 690, 790, 890];
+export function zonePrice(zone: number, orderDate: Date | string = new Date()): number {
+  const d = typeof orderDate === "string" ? new Date(orderDate) : orderDate;
+  const grid = !Number.isNaN(d.getTime()) && d.getTime() < new Date(DELIVERY_GRID_2_FROM).getTime() ? OLD_GRID : NEW_GRID;
+  return grid[Math.min(4, Math.max(1, zone)) - 1];
+}
 export type DeliveryQuote = { status:"estimated"; department:string; price:number; zone:number } | { status:"manual"; department:string|null; reason:string };
-export function quoteDelivery(postal:string): DeliveryQuote {
+export function quoteDelivery(postal:string, orderDate: Date | string = new Date()): DeliveryQuote {
   const dept=departmentFromPostalCode(postal);
   if (!dept) return {status:"manual",department:null,reason:"Code postal à vérifier"};
   if (dept==="2A" || dept==="2B" || dept.length===3) return {status:"manual",department:dept,reason:"Transport spécifique : devis personnalisé"};
   if (!DEPARTMENTS.has(dept)) return {status:"manual",department:dept,reason:"Destination à confirmer"};
   const zone=Z1.has(dept)?1:Z2.has(dept)?2:Z3.has(dept)?3:4;
-  return {status:"estimated",department:dept,zone,price:zone===1?450:zone===2?590:zone===3?690:790};
+  return {status:"estimated",department:dept,zone,price:zonePrice(zone, orderDate)};
 }
 /** Tarif de livraison pour un département (même barème que la réservation). null = sur devis. */
-export function deliveryPriceForDepartment(dept: string): number | null {
+export function deliveryPriceForDepartment(dept: string, orderDate: Date | string = new Date()): number | null {
   const d = (dept || "").trim().toUpperCase();
   if (!d) return null;
   if (d === "2A" || d === "2B" || d === "20" || d.length === 3 || !DEPARTMENTS.has(d)) return null;
   const zone = Z1.has(d) ? 1 : Z2.has(d) ? 2 : Z3.has(d) ? 3 : 4;
-  return zone === 1 ? 450 : zone === 2 ? 590 : zone === 3 ? 690 : 790;
+  return zonePrice(zone, orderDate);
 }
 /**
  * Frais de mise à la route : offerts pour toute commande passée jusqu'au 31/12/2026 inclus (heure de Paris),
@@ -70,7 +82,7 @@ export function miseALaRoutePrice(orderDate: Date | string = new Date()): number
   return parisDay(d) <= MISE_A_LA_ROUTE_FREE_UNTIL ? 0 : MISE_A_LA_ROUTE_PRICE;
 }
 export function calculateQuote(vehicle:VehicleKey, postal:string, registration:boolean, orderDate: Date = new Date()) {
-  const delivery=quoteDelivery(postal);
+  const delivery=quoteDelivery(postal, orderDate);
   const vehiclePrice=VEHICLES[vehicle].price;
   const registrationPrice=registration?REGISTRATION_PRICE:0;
   const miseALaRoute=miseALaRoutePrice(orderDate);

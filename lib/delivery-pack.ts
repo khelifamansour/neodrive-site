@@ -101,7 +101,7 @@ export function modeNotes(r: Pick<PackReservation, "livraison_mode" | "verrouill
 export function packLines(r: PackReservation): { lines: PackLine[]; total: number | null; carteGrise: boolean } {
   const key = vehicleKey(r.modele); const q = Math.max(1, Number(r.quantite) || 1);
   const vehicle = VEHICLES[key].price * q;
-  const quote = quoteDelivery(r.code_postal || "");
+  const quote = quoteDelivery(r.code_postal || "", r.created_at);
   let delivery: number | null = r.delivery_price ?? (quote.status === "estimated" ? quote.price : null);
   const opts = `${r.options || ""} ${r.message || ""}`;
   const noCg = /sans\s+carte\s*grise/i.test(opts);

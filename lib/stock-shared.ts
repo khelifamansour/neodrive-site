@@ -81,12 +81,12 @@ export function totals(lines: InvoiceLine[]) {
   return { total_ttc: ttc, total_ht: ht, tva: r2(ttc - ht) };
 }
 
-type ResForInvoice = { modele?: string | null; total?: number | string | null; delivery_price?: number | string | null; departement?: string | null; code_postal?: string | null };
+type ResForInvoice = { created_at?: string | null; modele?: string | null; total?: number | string | null; delivery_price?: number | string | null; departement?: string | null; code_postal?: string | null };
 /** Lignes suggérées : véhicule / livraison / carte grise, d'après le total de la réservation ou, à défaut, le barème. */
 export function suggestLines(r: ResForInvoice): { lines: InvoiceLine[]; suggested: number; fromGrid: boolean } {
   const key = modelFromLabel(r.modele) || "confort";
   const dept = String(r.departement || "").trim() || String(r.code_postal || "").slice(0, 2);
-  const liv = r.delivery_price != null && r.delivery_price !== "" ? Number(r.delivery_price) : deliveryPriceForDepartment(dept) ?? 0;
+  const liv = r.delivery_price != null && r.delivery_price !== "" ? Number(r.delivery_price) : deliveryPriceForDepartment(dept, r.created_at || new Date()) ?? 0;
   const cg = REGISTRATION_PRICE; // = CG_DEBOURS + CG_FRAIS
   const total = r.total != null && r.total !== "" ? Number(r.total) : null;
   const veh = total != null && total - liv - cg > 0 ? total - liv - cg : VEHICLES[key].price;
