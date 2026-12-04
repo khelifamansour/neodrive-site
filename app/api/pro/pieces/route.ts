@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/parts-server";
+import { shippingHtFor } from "../../../../lib/parts";
 import { brevoReady, sendEmail, OWNER_EMAIL, SITE } from "../../../../lib/brevo";
 import { dealerDevisPdf, devisNumber } from "../../../../lib/dealer-devis";
 import { DEALER_STOCK_DISCOUNT, DEALER_STOCK_MIN_TTC, dealerUnitDiscount, type DealerMode, DEALER_UNIT_DISCOUNT, PACKS, expandPack, PARTS_LEAD_TIME, round2 } from "../../../../lib/parts-factory";
@@ -12,7 +13,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ ok: false, erro
 const norm = (c: unknown) => String(c ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/s$/, "");
 const esc = (t: unknown) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const eur = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-type P = { sku: string; name: string; category: string | null; image_url: string | null; sale_price: number };
+type P = { sku: string; name: string; category: string | null; image_url: string | null; sale_price: number; ship_class: string | null; weight_kg: number | null };
 
 async function checkCode(code: unknown) {
   const c = norm(code); if (!c) return null;
@@ -20,8 +21,8 @@ async function checkCode(code: unknown) {
   return (data || []).find(r => norm(r.code) === c) || null;
 }
 async function catalogue() {
-  const { data } = await db().from("parts").select("sku,name,category,image_url,sale_price,sort_order").eq("active", true).not("sale_price", "is", null).order("category").order("sort_order", { nullsFirst: false });
-  const parts: P[] = (data || []).map(p => ({ sku: p.sku, name: p.name, category: p.category, image_url: p.image_url, sale_price: Number(p.sale_price) }));
+  const { data } = await db().from("parts").select("sku,name,category,image_url,sale_price,sort_order,ship_class,weight_kg").eq("active", true).not("sale_price", "is", null).order("category").order("sort_order", { nullsFirst: false });
+  const parts: P[] = (data || []).map(p => ({ sku: p.sku, name: p.name, category: p.category, image_url: p.image_url, sale_price: Number(p.sale_price), ship_class: p.ship_class, weight_kg: p.weight_kg == null ? null : Number(p.weight_kg) }));
   const map = new Map(parts.map(p => [p.sku, p]));
   const packs = PACKS.map(pk => {
     const items = expandPack(pk, parts.map(p => p.sku)).filter(i => map.has(i.sku)).map(i => { const p = map.get(i.sku)!; return { sku: i.sku, qty: i.qty, name: p.name, image_url: p.image_url, public_ttc: p.sale_price }; });
@@ -53,6 +54,9 @@ export async function POST(req: Request) {
       .map(({ p, n }) => ({ sku: p!.sku, name: p!.name, qty: n, unit_ttc: round2(p!.sale_price * (1 - disc)) }));
     const packLines = packs.map(pk => ({ key: pk.key, name: pk.name, content: pk.items.map(i => ({ name: i.name, qty: i.qty })), qty: Math.min(99, Math.round(Number(pq[pk.key]) || 0)), unit_ttc: pk.dealerTtc })).filter(x => x.qty > 0);
     if (!lines.length && !packLines.length) return bad("Votre commande est vide.");
+    const shipHt = mode === "rapide" && lines.length ? shippingHtFor(lines.map(l => { const p = map.get(l.sku)!; return { name: p.name, qty: l.qty, ship_class: p.ship_class, weight_kg: p.weight_kg }; })) : 0;
+    const shipTtc = shipHt == null ? 0 : round2(shipHt * 1.2);
+    if (shipTtc) lines.push({ sku: "ENVOI", name: "Frais d'envoi (stock France)", qty: 1, unit_ttc: shipTtc });
     const totalTtc = round2(lines.reduce((a, l) => a + l.unit_ttc * l.qty, 0) + packLines.reduce((a, l) => a + l.unit_ttc * l.qty, 0));
     if (mode === "stock" && totalTtc < DEALER_STOCK_MIN_TTC) return bad(`Commande stock : minimum ${DEALER_STOCK_MIN_TTC} € TTC de pièces (actuellement ${eur(totalTtc)}).`);
     const totalHt = round2(totalTtc / 1.2);
