@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/parts-server";
 import { brevoReady, sendEmail, OWNER_EMAIL, SITE } from "../../../../lib/brevo";
+import { dealerDevisPdf, devisNumber } from "../../../../lib/dealer-devis";
 import { DEALER_UNIT_DISCOUNT, PACKS, expandPack, PARTS_LEAD_TIME, round2 } from "../../../../lib/parts-factory";
 
 export const dynamic = "force-dynamic";
@@ -41,25 +42,31 @@ export async function POST(req: Request) {
 
   if (b.action === "order") {
     const s = (k: string, n = 200) => String(b[k] ?? "").trim().slice(0, n);
-    const contact = s("name"), garage = s("garage"), phone = s("phone", 40), email = s("email"), city = s("city"), siret = s("siret", 40), note = s("note", 2000);
-    if (!contact || !garage || phone.replace(/\D/g, "").length < 9) return bad("Indiquez votre nom, le nom du garage et un téléphone.");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad("E-mail invalide");
+    const contact = s("name"), garage = s("garage"), phone = s("phone", 40), email = s("email"), city = s("city"), siret = s("siret", 40).replace(/\s/g, ""), note = s("note", 2000), adresse = s("adresse", 300), cp = s("cp", 10);
+    if (!contact || !garage || phone.replace(/\D/g, "").length < 9) return bad("Indiquez votre nom, le nom de l’entreprise et un téléphone.");
+    if (!/^\d{14}$/.test(siret)) return bad("Le numéro SIRET doit contenir 14 chiffres.");
+    if (!adresse || !/^\d{5}$/.test(cp) || !city) return bad("Indiquez l’adresse complète de l’entreprise (adresse, code postal, ville).");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad("Indiquez un e-mail valide pour recevoir votre devis.");
     const qty = (b.qty || {}) as Record<string, number>; const pq = (b.packs || {}) as Record<string, number>;
     const lines = Object.entries(qty).map(([sku, n]) => ({ p: map.get(sku), n: Math.min(999, Math.round(Number(n))) })).filter(x => x.p && x.n > 0)
       .map(({ p, n }) => ({ sku: p!.sku, name: p!.name, qty: n, unit_ttc: round2(p!.sale_price * (1 - DEALER_UNIT_DISCOUNT)) }));
-    const packLines = packs.map(pk => ({ key: pk.key, name: pk.name, qty: Math.min(99, Math.round(Number(pq[pk.key]) || 0)), unit_ttc: pk.dealerTtc })).filter(x => x.qty > 0);
+    const packLines = packs.map(pk => ({ key: pk.key, name: pk.name, content: pk.items.map(i => ({ name: i.name, qty: i.qty })), qty: Math.min(99, Math.round(Number(pq[pk.key]) || 0)), unit_ttc: pk.dealerTtc })).filter(x => x.qty > 0);
     if (!lines.length && !packLines.length) return bad("Votre commande est vide.");
     const totalTtc = round2(lines.reduce((a, l) => a + l.unit_ttc * l.qty, 0) + packLines.reduce((a, l) => a + l.unit_ttc * l.qty, 0));
     const totalHt = round2(totalTtc / 1.2);
-    const { data, error } = await db().from("dealer_parts_requests").insert({ code: code.code, contact_name: contact, garage, phone, email: email || null, city: city || null, siret: siret || null, lines, packs: packLines, total_ttc: totalTtc, total_ht: totalHt, note: note || null }).select("id").single();
+    const { data, error } = await db().from("dealer_parts_requests").insert({ code: code.code, contact_name: contact, garage, phone, email, city, siret, adresse, code_postal: cp, lines, packs: packLines.map(({ content: _c, ...l }) => l), total_ttc: totalTtc, total_ht: totalHt, note: note || null }).select("id").single();
     if (error || !data) return bad("Enregistrement impossible, appelez le 06 89 78 17 10.", 500);
     const rows = [...packLines.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${l.qty}</td><td>${eur(l.unit_ttc)}</td><td>${eur(l.unit_ttc * l.qty)}</td></tr>`), ...lines.map(l => `<tr><td>${esc(l.name)} <small>(${esc(l.sku)})</small></td><td>${l.qty}</td><td>${eur(l.unit_ttc)}</td><td>${eur(l.unit_ttc * l.qty)}</td></tr>`)].join("");
     const table = `<table cellpadding="6" style="border-collapse:collapse;border:1px solid #ddd"><tr style="background:#f3f4f6"><th align="left">Article</th><th>Qté</th><th>Prix revendeur TTC</th><th>Total TTC</th></tr>${rows}</table><p><b>Total : ${eur(totalTtc)} TTC (${eur(totalHt)} HT)</b></p>`;
+    const now = new Date().toISOString(); const num = devisNumber(data.id, now);
+    let pdf: Buffer | null = null;
+    try { pdf = await dealerDevisPdf({ id: data.id, date: now, company: garage, siret, contact, phone, email, address: `${adresse}, ${cp} ${city}`, packs: packLines, lines, totalTtc }); } catch (e) { console.error("[pro-pieces] pdf", e); }
+    const att = pdf ? [{ name: `Devis-${num}.pdf`, content: pdf.toString("base64") }] : undefined;
     if (brevoReady()) {
-      await sendEmail(OWNER_EMAIL, "Mansour", `Commande pièces revendeur n°${data.id} : ${garage}`, `<div style="font-family:Arial,sans-serif"><p>Nouvelle commande de pièces revendeur n°${data.id}.</p><p><b>${esc(garage)}</b>${city ? `, ${esc(city)}` : ""}<br>${esc(contact)} · ${esc(phone)}${email ? ` · ${esc(email)}` : ""}${siret ? `<br>SIRET ${esc(siret)}` : ""}<br>Code utilisé : ${esc(code.code)}</p>${note ? `<p>Note : ${esc(note)}</p>` : ""}${table}<p><a href="${SITE}/pieces/usine">Voir dans le portail pièces</a></p></div>`, undefined, email ? { replyTo: email } : undefined).catch(e => console.error("[pro-pieces] mail owner", e));
-      if (email) await sendEmail(email, contact, `NeoDrive : votre commande de pièces n°${data.id}`, `<div style="font-family:Arial,sans-serif"><p>Bonjour ${esc(contact)},</p><p>Nous avons bien reçu votre commande de pièces n°${data.id} pour <b>${esc(garage)}</b>. Nous vous appelons pour la confirmer et vous indiquer le règlement.</p><p>Délai : rapide pour les pièces en stock en France, ${PARTS_LEAD_TIME} pour un réassort direct usine. Nous vous le confirmons par téléphone.</p>${table}<p>Une question : 06 89 78 17 10.</p><p>L'équipe NeoDrive</p></div>`, undefined, { replyTo: OWNER_EMAIL }).catch(e => console.error("[pro-pieces] mail dealer", e));
+      await sendEmail(OWNER_EMAIL, "Mansour", `Commande pièces revendeur ${num} : ${garage}`, `<div style="font-family:Arial,sans-serif"><p>Nouvelle commande de pièces revendeur n°${data.id}.</p><p><b>${esc(garage)}</b>${city ? `, ${esc(city)}` : ""}<br>${esc(contact)} · ${esc(phone)}${email ? ` · ${esc(email)}` : ""}${siret ? `<br>SIRET ${esc(siret)}` : ""}<br>${esc(adresse)}, ${esc(cp)} ${esc(city)}<br>Code utilisé : ${esc(code.code)}</p>${note ? `<p>Note : ${esc(note)}</p>` : ""}${table}<p><a href="${SITE}/pieces/usine">Voir dans le portail pièces</a></p></div>`, att, { replyTo: email }).catch(e => console.error("[pro-pieces] mail owner", e));
+      await sendEmail(email, contact, `NeoDrive : votre devis ${num}`, `<div style="font-family:Arial,sans-serif"><p>Bonjour ${esc(contact)},</p><p>Merci pour votre demande. Vous trouverez en pièce jointe votre <b>devis ${num}</b> au nom de <b>${esc(garage)}</b>. Nous vous appelons pour le confirmer ; pour valider, renvoyez-le signé avec le cachet de l’entreprise.</p><p>Délai : rapide pour les pièces en stock en France, ${PARTS_LEAD_TIME} pour un réassort direct usine. Nous vous le confirmons par téléphone.</p>${table}<p>Une question : 06 89 78 17 10.</p><p>L'équipe NeoDrive</p></div>`, att, { replyTo: OWNER_EMAIL }).catch(e => console.error("[pro-pieces] mail dealer", e));
     }
-    return NextResponse.json({ ok: true, id: data.id, total_ttc: totalTtc, total_ht: totalHt });
+    return NextResponse.json({ ok: true, id: data.id, number: num, total_ttc: totalTtc, total_ht: totalHt, pdf: pdf ? pdf.toString("base64") : null });
   }
   return bad("Action inconnue");
 }

@@ -15,8 +15,8 @@ export default function ProPieces() {
   const [code, setCode] = useState(""); const [ok, setOk] = useState(false); const [err, setErr] = useState("");
   const [parts, setParts] = useState<Part[]>([]); const [packs, setPacks] = useState<Pack[]>([]); const [disc, setDisc] = useState(0.1); const [lead, setLead] = useState("environ 4 mois");
   const [qty, setQty] = useState<Record<string, number>>({}); const [pq, setPq] = useState<Record<string, number>>({});
-  const [f, setF] = useState({ name: "", garage: "", phone: "", email: "", city: "", siret: "", note: "" });
-  const [filter, setFilter] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState<null | { id: number; total_ttc: number }>(null);
+  const [f, setF] = useState({ name: "", garage: "", phone: "", email: "", adresse: "", cp: "", city: "", siret: "", note: "" });
+  const [filter, setFilter] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState<null | { id: number; number: string; total_ttc: number; pdf: string | null }>(null);
 
   const load = async (c: string) => {
     setErr("");
@@ -44,7 +44,7 @@ export default function ProPieces() {
     try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...f, note: "" })); } catch { /* ignore */ }
     const r = await fetch("/api/pro/pieces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "order", code, qty, packs: pq, ...f }) });
     const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" })); setBusy(false);
-    if (!j.ok) return setErr(j.error || "Erreur"); setDone({ id: j.id, total_ttc: j.total_ttc }); setQty({}); setPq({}); window.scrollTo(0, 0);
+    if (!j.ok) return setErr(j.error || "Erreur"); setDone({ id: j.id, number: j.number, total_ttc: j.total_ttc, pdf: j.pdf }); setQty({}); setPq({}); window.scrollTo(0, 0);
   };
 
   const shell = (children: React.ReactNode) => <main style={{ background: "#f8fafc", minHeight: "100vh", fontFamily: "system-ui, -apple-system, sans-serif", color: "#1e293b" }}>
@@ -63,9 +63,10 @@ export default function ProPieces() {
   </form>);
 
   if (done) return shell(<section style={{ ...card, maxWidth: 560, margin: "20px auto" }}>
-    <h2 style={{ marginTop: 0 }}>✅ Commande n°{done.id} bien reçue</h2>
-    <p>Total : <b>{eur(done.total_ttc)} TTC</b>. Nous vous appelons pour la confirmer et vous indiquer le règlement.</p>
-    <p>Nous vous confirmons le délai par téléphone : rapide pour les pièces en stock en France, {lead} pour un réassort usine. {f.email ? "Un récapitulatif vous a été envoyé par e-mail." : ""}</p>
+    <h2 style={{ marginTop: 0 }}>✅ Votre devis {done.number} est prêt</h2>
+    <p>Total : <b>{eur(done.total_ttc)} TTC</b> ({eur(Math.round(done.total_ttc / 1.2 * 100) / 100)} HT). Il est établi par MK HOLDING (NeoDrive) au nom de votre entreprise. Pour valider, renvoyez-le signé avec votre cachet ; nous vous appelons pour le confirmer.</p>
+    {done.pdf ? <p><a download={`Devis-${done.number}.pdf`} href={`data:application/pdf;base64,${done.pdf}`} style={{ ...primary, display: "inline-block", textDecoration: "none" }}>Télécharger le devis (PDF)</a></p> : null}
+    <p>Nous vous confirmons le délai par téléphone : rapide pour les pièces en stock en France, {lead} pour un réassort usine. Le devis vous a aussi été envoyé par e-mail.</p>
     <button style={btn} onClick={() => setDone(null)}>Retour au catalogue</button>
   </section>);
 
@@ -86,8 +87,10 @@ export default function ProPieces() {
       {packs.map(pk => { const n = pq[pk.key] || 0; return <section key={pk.key} style={{ ...card, borderColor: n ? ORANGE : "#e5e7eb" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}><h3 style={{ margin: 0 }}>{pk.name}</h3><span style={{ background: ORANGE, color: "#fff", borderRadius: 20, padding: "2px 10px", fontWeight: 700 }}>−{Math.round(pk.discount * 100)} %</span></div>
         <p style={{ margin: "4px 0 8px", color: "#64748b" }}>{pk.when}{pk.note ? ` ${pk.note}` : ""}</p>
-        <details style={{ margin: "0 0 8px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{pk.items.reduce((a, i) => a + i.qty, 0)} pièces · {pk.items.length} références : voir le contenu</summary>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{pk.items.map(i => <li key={i.sku}>{i.qty > 1 ? `${i.qty} × ` : ""}{i.name}</li>)}</ul></details>
+        <details open={pk.key === "decouverte"} style={{ margin: "0 0 8px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{pk.items.reduce((a, i) => a + i.qty, 0)} pièces · {pk.items.length} références : voir le contenu</summary>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 8 }}>{pk.items.map(i => <div key={i.sku} style={{ textAlign: "center", fontSize: 12, lineHeight: 1.25 }}>
+          {i.image_url ? <img src={i.image_url} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#f1f5f9", borderRadius: 8 }} /> : <div style={{ width: "100%", aspectRatio: "1", background: "#f1f5f9", borderRadius: 8 }} />}
+          <div>{i.qty > 1 ? <b>{i.qty} × </b> : null}{i.name}</div></div>)}</div></details>
         <p style={{ margin: "0 0 8px" }}>Valeur au prix public : <s>{eur(pk.publicTtc)}</s><br /><b style={{ fontSize: 20 }}>{eur(pk.dealerTtc)} TTC</b> <span style={{ color: "#64748b" }}>({eur(pk.dealerHt)} HT)</span></p>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <button style={btn} onClick={() => setP(pk.key, n - 1)} disabled={!n}>−</button><b style={{ minWidth: 24, textAlign: "center" }}>{n}</b><button style={n ? btn : primary} onClick={() => setP(pk.key, n + 1)}>{n ? "+" : "Ajouter ce pack"}</button>
@@ -114,25 +117,27 @@ export default function ProPieces() {
     </section>)}
 
     <form id="commande" onSubmit={submit} style={{ ...card, display: "grid", gap: 10, marginTop: 18 }}>
-      <h2 style={{ margin: 0, fontSize: 20 }}>Votre commande</h2>
+      <h2 style={{ margin: 0, fontSize: 20 }}>Votre devis</h2>
       {packLines.map(p => <div key={p.key}>{pq[p.key]} × {p.name} : {eur(p.dealerTtc * pq[p.key])}</div>)}
       {partLines.map(p => <div key={p.sku}>{qty[p.sku]} × {p.name} : {eur(unit(p) * qty[p.sku])}</div>)}
       {count ? <b>Total : {eur(total)} TTC ({eur(total / 1.2)} HT)</b> : <span style={{ color: "#64748b" }}>Ajoutez un pack ou des pièces ci-dessus.</span>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+        <input required placeholder="Nom de l’entreprise / du garage *" value={f.garage} onChange={e => setF({ ...f, garage: e.target.value })} style={input} />
+        <input required inputMode="numeric" placeholder="N° SIRET (14 chiffres) *" value={f.siret} onChange={e => setF({ ...f, siret: e.target.value })} style={input} />
+        <input required placeholder="Adresse de l’entreprise *" value={f.adresse} onChange={e => setF({ ...f, adresse: e.target.value })} style={input} />
+        <input required inputMode="numeric" placeholder="Code postal *" value={f.cp} onChange={e => setF({ ...f, cp: e.target.value })} style={input} />
+        <input required placeholder="Ville *" value={f.city} onChange={e => setF({ ...f, city: e.target.value })} style={input} />
         <input required placeholder="Votre nom et prénom *" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} style={input} />
-        <input required placeholder="Nom du garage *" value={f.garage} onChange={e => setF({ ...f, garage: e.target.value })} style={input} />
         <input required type="tel" placeholder="Téléphone *" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} style={input} />
-        <input type="email" placeholder="E-mail" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} style={input} />
-        <input placeholder="Ville" value={f.city} onChange={e => setF({ ...f, city: e.target.value })} style={input} />
-        <input placeholder="SIRET (facultatif)" value={f.siret} onChange={e => setF({ ...f, siret: e.target.value })} style={input} />
+        <input required type="email" placeholder="E-mail (pour recevoir le devis) *" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} style={input} />
       </div>
       <textarea placeholder="Message (facultatif)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} style={{ ...input, minHeight: 70 }} />
       <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : nous vous appelons pour confirmer la commande, le règlement et le délai (rapide pour les pièces en stock en France).</p>
       {err ? <p style={{ color: "#b91c1c", margin: 0 }}>{err}</p> : null}
-      <button style={primary} disabled={busy}>{busy ? "Envoi…" : "Envoyer ma commande"}</button>
+      <button style={primary} disabled={busy}>{busy ? "Préparation du devis…" : "Recevoir mon devis"}</button>
     </form>
 
     {count ? <a href="#commande" style={{ position: "fixed", left: 16, right: 16, bottom: 16, maxWidth: 520, margin: "0 auto", background: "#0f172a", color: "#fff", borderRadius: 14, padding: "12px 16px", textDecoration: "none", display: "flex", justifyContent: "space-between", boxShadow: "0 6px 20px rgba(0,0,0,.25)" }}>
-      <span>{count} article{count > 1 ? "s" : ""} · <b>{eur(total)} TTC</b></span><span style={{ color: ORANGE, fontWeight: 700 }}>Commander ↓</span></a> : null}
+      <span>{count} article{count > 1 ? "s" : ""} · <b>{eur(total)} TTC</b></span><span style={{ color: ORANGE, fontWeight: 700 }}>Mon devis ↓</span></a> : null}
   </>);
 }
