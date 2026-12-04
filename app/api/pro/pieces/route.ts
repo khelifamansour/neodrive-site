@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/parts-server";
 import { brevoReady, sendEmail, OWNER_EMAIL, SITE } from "../../../../lib/brevo";
-import { DEALER_UNIT_DISCOUNT, PACKS, PARTS_LEAD_TIME, round2 } from "../../../../lib/parts-factory";
+import { DEALER_UNIT_DISCOUNT, PACKS, expandPack, PARTS_LEAD_TIME, round2 } from "../../../../lib/parts-factory";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -23,10 +23,10 @@ async function catalogue() {
   const parts: P[] = (data || []).map(p => ({ sku: p.sku, name: p.name, category: p.category, image_url: p.image_url, sale_price: Number(p.sale_price) }));
   const map = new Map(parts.map(p => [p.sku, p]));
   const packs = PACKS.map(pk => {
-    const items = pk.items.filter(i => map.has(i.sku)).map(i => { const p = map.get(i.sku)!; return { sku: i.sku, qty: i.qty, name: p.name, image_url: p.image_url, public_ttc: p.sale_price }; });
+    const items = expandPack(pk, parts.map(p => p.sku)).filter(i => map.has(i.sku)).map(i => { const p = map.get(i.sku)!; return { sku: i.sku, qty: i.qty, name: p.name, image_url: p.image_url, public_ttc: p.sale_price }; });
     const publicTtc = round2(items.reduce((a, i) => a + i.public_ttc * i.qty, 0));
     const dealerTtc = round2(publicTtc * (1 - pk.discount));
-    return { key: pk.key, name: pk.name, when: pk.when, discount: pk.discount, items, publicTtc, dealerTtc, dealerHt: round2(dealerTtc / 1.2) };
+    return { key: pk.key, name: pk.name, when: pk.when, note: pk.note || null, discount: pk.discount, items, publicTtc, dealerTtc, dealerHt: round2(dealerTtc / 1.2) };
   });
   return { parts, map, packs };
 }

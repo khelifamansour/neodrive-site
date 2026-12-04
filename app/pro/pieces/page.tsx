@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Part = { sku: string; name: string; category: string | null; image_url: string | null; sale_price: number };
-type Pack = { key: string; name: string; when: string; discount: number; items: { sku: string; qty: number; name: string; image_url: string | null; public_ttc: number }[]; publicTtc: number; dealerTtc: number; dealerHt: number };
+type Pack = { key: string; name: string; when: string; note: string | null; discount: number; items: { sku: string; qty: number; name: string; image_url: string | null; public_ttc: number }[]; publicTtc: number; dealerTtc: number; dealerHt: number };
 const CODE_KEY = "nd_pro_code"; const FORM_KEY = "nd_pro_form";
 const eur = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
 const ORANGE = "#e8592a";
@@ -75,6 +75,7 @@ export default function ProPieces() {
       <div style={{ fontSize: 15, lineHeight: 1.55 }}>
         <b>1. Vous démarrez (les 3 premiers mois, 1 à 3 voitures).</b> Besoin d’une pièce ? Vous la commandez à l’unité, <b>expédiée rapidement depuis notre stock en France</b>, avec {Math.round(disc * 100)} % de remise. Pour être tranquille dès le départ, le <b>Pack Découverte</b> vous donne les pièces qui cassent le plus, à presque moitié prix.<br />
         <b>2. Vous passez aux lots (9 à 13 voitures, vers 3 mois).</b> Vous prenez <b>une seule fois</b> le <b>Pack Distributeur</b> : c’est votre stock de départ (pare-brise, rétroviseurs, freinage, électronique, chargeurs…), à moitié prix. Vous dépannez vos clients le jour même.<br />
+        <b>Gros volume (au-delà de 30 voitures) :</b> le <b>Pack Volume</b> contient toutes les pièces du catalogue, à −55 %.<br />
         <b>3. Ensuite, vous réassortez à l’avance.</b> Les pièces de réassort viennent directement de l’usine, au meilleur prix, avec un délai de {lead.replace("environ ", "")}. Comme vous avez votre stock, ce délai ne bloque jamais vos clients : il suffit de recommander ce que vous avez utilisé.
       </div>
       <div><button style={btn} onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div>
@@ -84,8 +85,9 @@ export default function ProPieces() {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12, marginBottom: 18 }}>
       {packs.map(pk => { const n = pq[pk.key] || 0; return <section key={pk.key} style={{ ...card, borderColor: n ? ORANGE : "#e5e7eb" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}><h3 style={{ margin: 0 }}>{pk.name}</h3><span style={{ background: ORANGE, color: "#fff", borderRadius: 20, padding: "2px 10px", fontWeight: 700 }}>−{Math.round(pk.discount * 100)} %</span></div>
-        <p style={{ margin: "4px 0 8px", color: "#64748b" }}>{pk.when}</p>
-        <ul style={{ margin: "0 0 8px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{pk.items.map(i => <li key={i.sku}>{i.qty > 1 ? `${i.qty} × ` : ""}{i.name}</li>)}</ul>
+        <p style={{ margin: "4px 0 8px", color: "#64748b" }}>{pk.when}{pk.note ? ` ${pk.note}` : ""}</p>
+        <details style={{ margin: "0 0 8px" }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>{pk.items.reduce((a, i) => a + i.qty, 0)} pièces · {pk.items.length} références : voir le contenu</summary>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{pk.items.map(i => <li key={i.sku}>{i.qty > 1 ? `${i.qty} × ` : ""}{i.name}</li>)}</ul></details>
         <p style={{ margin: "0 0 8px" }}>Valeur au prix public : <s>{eur(pk.publicTtc)}</s><br /><b style={{ fontSize: 20 }}>{eur(pk.dealerTtc)} TTC</b> <span style={{ color: "#64748b" }}>({eur(pk.dealerHt)} HT)</span></p>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <button style={btn} onClick={() => setP(pk.key, n - 1)} disabled={!n}>−</button><b style={{ minWidth: 24, textAlign: "center" }}>{n}</b><button style={n ? btn : primary} onClick={() => setP(pk.key, n + 1)}>{n ? "+" : "Ajouter ce pack"}</button>

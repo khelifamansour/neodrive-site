@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EUR_PER_USD, PACKS, PARTS_LEAD_TIME, landedEur, packTotals, publicHt, round2, suggestQty, factoryCsv, type FactoryOrder, type FactoryPart } from "../../../lib/parts-factory";
+import { EUR_PER_USD, PACKS, expandPack, PARTS_LEAD_TIME, landedEur, packTotals, publicHt, round2, suggestQty, factoryCsv, type FactoryOrder, type FactoryPart } from "../../../lib/parts-factory";
 
 const PC_KEY = "nd_pc";
 type DealerReq = { id: number; created_at: string; contact_name: string; garage: string; phone: string; email: string | null; city: string | null; total_ttc: number; status: string; note: string | null; lines: { sku: string; name: string; qty: number }[]; packs: { key: string; name: string; qty: number }[] };
@@ -49,7 +49,7 @@ export default function UsinePage() {
   const setQ = (sku: string, n: number) => setQty(q => { const x = { ...q }; if (n > 0) x[sku] = n; else delete x[sku]; return x; });
 
   const suggest = () => { const q: Record<string, number> = {}; for (const p of parts) { const n = suggestQty(p, vehicles, rate); if (n > 0) q[p.sku] = n; } setQty(q); setMsg(`Suggestion : ${rate} % de pièces de rechange pour ${vehicles} voitures. Ajustez ensuite pièce par pièce.`); };
-  const addPack = (key: string, times: number) => { const pk = PACKS.find(p => p.key === key); if (!pk) return; setQty(q => { const x = { ...q }; for (const i of pk.items) x[i.sku] = (x[i.sku] || 0) + i.qty * times; return x; }); setTab("commande"); setMsg(`${times} × ${pk.name} ajouté(s) à la commande.`); };
+  const addPack = (key: string, times: number) => { const pk = PACKS.find(p => p.key === key); if (!pk) return; setQty(q => { const x = { ...q }; for (const i of expandPack(pk, parts.filter(p => p.sale_price != null).map(p => p.sku))) x[i.sku] = (x[i.sku] || 0) + i.qty * times; return x; }); setTab("commande"); setMsg(`${times} × ${pk.name} ajouté(s) à la commande.`); };
   const download = (o: Pick<FactoryOrder, "id" | "lines" | "total_usd" | "created_at">) => {
     const blob = new Blob([factoryCsv(o)], { type: "text/csv;charset=utf-8" }); const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `NeoDrive-PO-${o.id || "brouillon"}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);

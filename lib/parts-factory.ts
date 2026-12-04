@@ -31,7 +31,13 @@ export const suggestQty = (p: FactoryPart, vehicles: number, ratePct: number) =>
   p.purchase_usd == null ? 0 : Math.max(1, Math.ceil((p.qty_per_vehicle || 1) * vehicles * ratePct / 100));
 
 export type PackItem = { sku: string; qty: number };
-export type Pack = { key: string; name: string; when: string; discount: number; items: PackItem[]; note?: string };
+export type Pack = { key: string; name: string; when: string; discount: number; items: PackItem[]; note?: string; fullCatalogue?: { exclude: string[] } };
+/** Contenu réel d'un pack : ses pièces + (pack « catalogue complet ») une pièce de chaque autre référence du catalogue. */
+export function expandPack(pack: Pack, catalogueSkus: string[]): PackItem[] {
+  if (!pack.fullCatalogue) return pack.items;
+  const seen = new Set(pack.items.map(i => i.sku)); const ex = new Set(pack.fullCatalogue.exclude);
+  return [...pack.items, ...catalogueSkus.filter(s => !seen.has(s) && !ex.has(s)).map(sku => ({ sku, qty: 1 }))];
+}
 
 const STARTER: PackItem[] = [
   { sku: "ND-115", qty: 1 }, { sku: "ND-114", qty: 1 },                     // rétroviseurs gauche / droit
@@ -73,13 +79,16 @@ const STOCK: PackItem[] = [
 export const PACKS: Pack[] = [
   { key: "decouverte", name: "Pack Découverte", when: "Conseillé dès vos premières voitures : de quoi dépanner tout de suite", discount: 0.45, items: STARTER },
   { key: "distributeur", name: "Pack Distributeur", when: "Votre stock de départ, obligatoire une seule fois quand vous passez aux lots (vers 3 mois). Ensuite, vous réassortez à l’avance.", discount: 0.5, items: STOCK },
+  { key: "volume", name: "Pack Volume", when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, pour tout réparer sur place.", discount: 0.55,
+    items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118", "ND-118-U", "131.2.21.508.0160"] },
+    note: "Porte complète et batteries sur demande." },
 ];
 /** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */
 export const DEALER_UNIT_DISCOUNT = 0.10;
 
 export function packTotals(pack: Pack, parts: Map<string, FactoryPart>) {
   let publicTtc = 0, cost = 0, costKnown = true;
-  const lines = pack.items.map(i => {
+  const lines = expandPack(pack, [...parts.values()].filter(p => p.sale_price != null).map(p => p.sku)).map(i => {
     const p = parts.get(i.sku);
     const ttc = p?.sale_price ?? 0;
     const c = landedEur(p?.purchase_usd ?? ESTIMATED_USD[i.sku] ?? null);
