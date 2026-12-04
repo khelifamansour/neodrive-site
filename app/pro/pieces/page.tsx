@@ -90,6 +90,7 @@ export default function ProPieces() {
   const count = partLines.reduce((a, p) => a + qty[p.sku], 0) + packLines.reduce((a, p) => a + pq[p.key], 0);
   const setQ = (sku: string, n: number) => setQty(q => { const x = { ...q }; if (n > 0) x[sku] = Math.min(999, n); else delete x[sku]; return x; });
   const setP = (k: string, n: number) => setPq(q => { const x = { ...q }; if (n > 0) x[k] = Math.min(99, n); else delete x[k]; return x; });
+  const filled = Boolean(f.garage && /^\d{14}$/.test(f.siret.replace(/\s/g, "")) && f.adresse && /^\d{5}$/.test(f.cp) && f.city && f.name && f.phone && /\S+@\S+\.\S+/.test(f.email));
   const maxDisc = Math.round(Math.max(0, ...packs.map(p => p.discount)) * 100);
 
   const submit = async (e: React.FormEvent) => {
@@ -119,10 +120,10 @@ export default function ProPieces() {
 
   if (done) return shell(<section className="pp-card" style={{ maxWidth: 580, margin: "20px auto", padding: 22, display: "grid", gap: 12 }}>
     <Bubble name="check" color="#059669" bg="#d1fae5" size={56} />
-    <h2 className="pp-h2">Votre devis {done.number} est prêt</h2>
-    <p style={{ margin: 0 }}>Total : <b>{eur(done.total_ttc)} TTC</b> ({eur(Math.round(done.total_ttc / 1.2 * 100) / 100)} HT). Il est établi par MK HOLDING (NeoDrive) au nom de votre entreprise. Pour valider, renvoyez-le signé avec votre cachet : nous vous appelons pour le confirmer.</p>
-    {done.pdf ? <a download={`Devis-${done.number}.pdf`} href={`data:application/pdf;base64,${done.pdf}`} className="pp-btn pp-primary" style={{ textDecoration: "none", display: "inline-flex", gap: 8, alignItems: "center", width: "fit-content" }}><Icon name="file" size={18} /> Télécharger le devis (PDF)</a> : null}
-    <p style={{ margin: 0, color: "#64748b" }}>Le devis vous a aussi été envoyé par e-mail.</p>
+    <h2 className="pp-h2">Votre pro forma {done.number} est prête</h2>
+    <p style={{ margin: 0 }}>Total : <b>{eur(done.total_ttc)} TTC</b> ({eur(Math.round(done.total_ttc / 1.2 * 100) / 100)} HT). Elle est établie par MK HOLDING (NeoDrive) au nom de votre entreprise. Pour valider, renvoyez-la signée avec votre cachet et réglez par virement : nous vous appelons pour confirmer.</p>
+    {done.pdf ? <a download={`Devis-${done.number}.pdf`} href={`data:application/pdf;base64,${done.pdf}`} className="pp-btn pp-primary" style={{ textDecoration: "none", display: "inline-flex", gap: 8, alignItems: "center", width: "fit-content" }}><Icon name="file" size={18} /> Télécharger la pro forma (PDF)</a> : null}
+    <p style={{ margin: 0, color: "#64748b" }}>Elle vous a aussi été envoyée par e-mail.</p>
     <button className="pp-btn" style={{ width: "fit-content" }} onClick={() => setDone(null)}>Retour au catalogue</button>
   </section>);
 
@@ -152,8 +153,24 @@ export default function ProPieces() {
       </div>
     </section>
 
+    {/* Coordonnées en haut */}
+    <section id="coordonnees" className="pp-card" style={{ padding: 20, marginBottom: 26, scrollMarginTop: 80, borderColor: filled ? "#a7f3d0" : "#fed7aa" }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 12 }}><Bubble name={filled ? "check" : "file"} color={filled ? "#059669" : ORANGE} bg={filled ? "#d1fae5" : "#fff1ea"} />
+        <div><h2 className="pp-h2" style={{ margin: 0 }}>1. Vos coordonnées professionnelles</h2><div style={{ fontSize: 14, color: "#64748b" }}>Remplies une seule fois : votre pro forma est éditée immédiatement à votre nom, dès que vous choisissez un pack.</div></div></div>
+      <div className="pp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+        <input form="commande" required placeholder="Nom de l’entreprise / du garage *" value={f.garage} onChange={e => setF({ ...f, garage: e.target.value })} className="pp-input" />
+        <input form="commande" required inputMode="numeric" placeholder="N° SIRET (14 chiffres) *" value={f.siret} onChange={e => setF({ ...f, siret: e.target.value })} className="pp-input" />
+        <input form="commande" required placeholder="Adresse de l’entreprise *" value={f.adresse} onChange={e => setF({ ...f, adresse: e.target.value })} className="pp-input" />
+        <input form="commande" required inputMode="numeric" placeholder="Code postal *" value={f.cp} onChange={e => setF({ ...f, cp: e.target.value })} className="pp-input" />
+        <input form="commande" required placeholder="Ville *" value={f.city} onChange={e => setF({ ...f, city: e.target.value })} className="pp-input" />
+        <input form="commande" required placeholder="Votre nom et prénom *" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className="pp-input" />
+        <input form="commande" required type="tel" placeholder="Téléphone *" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} className="pp-input" />
+        <input form="commande" required type="email" placeholder="E-mail (pour recevoir la pro forma) *" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} className="pp-input" />
+      </div>
+    </section>
+
     {/* Deux façons de commander */}
-    <h2 className="pp-h2">Deux façons de commander</h2>
+    <h2 className="pp-h2">2. Choisissez comment commander</h2>
     <p className="pp-sub">Choisissez selon votre besoin. Le stock est toujours le moins cher.</p>
     <div className="pp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", marginBottom: 26 }}>
       {modeCard("stock", "box", "#0f172a", "#e2e8f0", "Stock longue durée", `−${Math.round(stockDisc * 100)} %`, `et jusqu’à −${maxDisc} % en pack`, [`Livré avec vos voitures, sans frais de port`, `Délai ${lead} : commandez en même temps que vos voitures`, `Minimum ${eur(stockMin)} de pièces par commande`])}
@@ -161,7 +178,7 @@ export default function ProPieces() {
     </div>
 
     {mode === "stock" ? <>
-      <h2 className="pp-h2">Les packs</h2>
+      <h2 className="pp-h2">3. Les packs</h2>
       <p className="pp-sub">Le plus simple et le moins cher. Le prix par voiture vous montre ce que le pack représente sur vos ventes.</p>
       <div className="pp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", marginBottom: 26 }}>
         {packs.map(pk => { const n = pq[pk.key] || 0; const pieces = pk.items.reduce((a, i) => a + i.qty, 0); const star = pk.key === "distributeur";
@@ -189,8 +206,8 @@ export default function ProPieces() {
                 <span className="pp-chip" style={{ background: "#ecfdf5", color: "#047857" }}><Icon name="truck" size={16} /> Livré avec vos voitures</span>
               </div>
               <div className="pp-qty">
-                {n ? <><button className="pp-btn" onClick={() => setP(pk.key, n - 1)}>−</button><b>{n}</b><button className="pp-btn" onClick={() => setP(pk.key, n + 1)}>+</button><span style={{ color: "#047857", fontWeight: 700, display: "flex", gap: 4, alignItems: "center" }}><Icon name="check" size={18} /> Dans le devis</span></>
-                  : <button className="pp-btn" style={{ background: pk.color, borderColor: pk.color, color: "#fff", width: "100%" }} onClick={() => setP(pk.key, 1)}>Ajouter au devis</button>}
+                {n ? <><button className="pp-btn" onClick={() => setP(pk.key, n - 1)}>−</button><b>{n}</b><button className="pp-btn" onClick={() => setP(pk.key, n + 1)}>+</button><span style={{ color: "#047857", fontWeight: 700, display: "flex", gap: 4, alignItems: "center" }}><Icon name="check" size={18} /> Ajouté</span></>
+                  : <button className="pp-btn" style={{ background: pk.color, borderColor: pk.color, color: "#fff", width: "100%" }} onClick={() => { setP(pk.key, 1); setTimeout(() => document.getElementById(filled ? "commande" : "coordonnees")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>Commander ce pack</button>}
               </div>
             </div>
           </section>; })}
@@ -223,7 +240,7 @@ export default function ProPieces() {
 
     {/* Devis */}
     <form id="commande" onSubmit={submit} className="pp-card" style={{ display: "grid", gap: 12, marginTop: 24, padding: 20 }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Bubble name="file" color={ORANGE} bg="#fff1ea" /><div><h2 className="pp-h2" style={{ margin: 0 }}>Votre devis</h2><div style={{ fontSize: 14, color: "#64748b" }}>Établi par MK HOLDING (NeoDrive) au nom de votre entreprise</div></div></div>
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Bubble name="file" color={ORANGE} bg="#fff1ea" /><div><h2 className="pp-h2" style={{ margin: 0 }}>4. Votre pro forma</h2><div style={{ fontSize: 14, color: "#64748b" }}>Établie immédiatement par MK HOLDING (NeoDrive) au nom de {f.garage || "votre entreprise"}</div></div></div>
       <span className="pp-chip" style={{ width: "fit-content", background: mode === "stock" ? "#e2e8f0" : "#fef3c7", color: mode === "stock" ? "#0f172a" : "#92400e" }}><Icon name={mode === "stock" ? "box" : "zap"} size={15} /> {mode === "stock" ? "Stock longue durée : livré avec vos voitures" : "Envoi express : frais d’envoi en plus"}</span>
       {count ? <div style={{ display: "grid", gap: 6, background: "#f8fafc", borderRadius: 14, padding: 12 }}>
         {packLines.map(p => <div key={p.key} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span>{pq[p.key]} × <b>{p.name}</b></span><span>{eur(p.dealerTtc * pq[p.key])}</span></div>)}
@@ -233,23 +250,14 @@ export default function ProPieces() {
         <div style={{ textAlign: "right", color: "#64748b", fontSize: 14 }}>{eur(Math.round(total / 1.2 * 100) / 100)} HT</div>
       </div> : <span style={{ color: "#64748b" }}>Ajoutez un pack ou des pièces ci-dessus.</span>}
       {mode === "stock" && count && total < stockMin ? <div style={{ background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 14, padding: "10px 12px", fontSize: 14 }}>Encore <b>{eur(Math.round((stockMin - total) * 100) / 100)}</b> pour atteindre le minimum de {eur(stockMin)}.<div style={{ height: 8, background: "#fde68a", borderRadius: 4, marginTop: 8 }}><div style={{ width: `${Math.min(100, total / stockMin * 100)}%`, height: 8, background: ORANGE, borderRadius: 4 }} /></div></div> : null}
-      <div className="pp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-        <input required placeholder="Nom de l’entreprise / du garage *" value={f.garage} onChange={e => setF({ ...f, garage: e.target.value })} className="pp-input" />
-        <input required inputMode="numeric" placeholder="N° SIRET (14 chiffres) *" value={f.siret} onChange={e => setF({ ...f, siret: e.target.value })} className="pp-input" />
-        <input required placeholder="Adresse de l’entreprise *" value={f.adresse} onChange={e => setF({ ...f, adresse: e.target.value })} className="pp-input" />
-        <input required inputMode="numeric" placeholder="Code postal *" value={f.cp} onChange={e => setF({ ...f, cp: e.target.value })} className="pp-input" />
-        <input required placeholder="Ville *" value={f.city} onChange={e => setF({ ...f, city: e.target.value })} className="pp-input" />
-        <input required placeholder="Votre nom et prénom *" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className="pp-input" />
-        <input required type="tel" placeholder="Téléphone *" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} className="pp-input" />
-        <input required type="email" placeholder="E-mail (pour recevoir le devis) *" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} className="pp-input" />
-      </div>
-      <textarea placeholder="Message (facultatif)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} className="pp-input" style={{ minHeight: 70 }} />
-      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : vous recevez le devis en PDF et par e-mail.</p>
+      <textarea form="commande" placeholder="Message (facultatif)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} className="pp-input" style={{ minHeight: 70 }} />
+      {!filled ? <p style={{ margin: 0, fontSize: 14, color: "#b45309" }}>Complétez vos coordonnées tout en haut (étape 1) pour recevoir la pro forma.</p> : null}
+      <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>Rien n’est débité maintenant : vous recevez la pro forma en PDF et par e-mail, avec nos coordonnées bancaires.</p>
       {err ? <p style={{ color: "#b91c1c", margin: 0 }}>{err}</p> : null}
-      <button className="pp-btn pp-primary" style={{ padding: 14, fontSize: 17 }} disabled={busy}>{busy ? "Préparation du devis…" : "Recevoir mon devis"}</button>
+      <button className="pp-btn pp-primary" style={{ padding: 14, fontSize: 17 }} disabled={busy}>{busy ? "Préparation de la pro forma…" : "Recevoir ma pro forma maintenant"}</button>
     </form>
 
     {count ? <a href="#commande" className="pp-noprint" style={{ position: "fixed", left: 16, right: 16, bottom: 16, maxWidth: 520, margin: "0 auto", background: "#0b1220", color: "#fff", borderRadius: 18, padding: "13px 16px", textDecoration: "none", display: "flex", justifyContent: "space-between", alignItems: "center", boxShadow: "0 10px 30px rgba(0,0,0,.3)" }}>
-      <span style={{ display: "flex", gap: 8, alignItems: "center" }}><Icon name="file" size={18} /> {count} article{count > 1 ? "s" : ""} · <b>{eur(total)} TTC</b></span><span style={{ color: "#fdba74", fontWeight: 800 }}>Mon devis ↓</span></a> : null}
+      <span style={{ display: "flex", gap: 8, alignItems: "center" }}><Icon name="file" size={18} /> {count} article{count > 1 ? "s" : ""} · <b>{eur(total)} TTC</b></span><span style={{ color: "#fdba74", fontWeight: 800 }}>Ma pro forma ↓</span></a> : null}
   </>);
 }

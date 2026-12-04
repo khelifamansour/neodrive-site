@@ -28,7 +28,7 @@ export function dealerDevisPdf(d: DevisInput): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(18).fillColor(ink).text("NeoDrive", 40, 40);
     doc.font("Helvetica-Bold").fontSize(9).text(SELLER.name, 40, 64);
     doc.font("Helvetica").fontSize(9).fillColor(grey).text(SELLER.lines.join("\n"), 40, 76, { width: 250 });
-    doc.font("Helvetica-Bold").fontSize(18).fillColor(accent).text("DEVIS", 300, 40, { width: 255, align: "right" });
+    doc.font("Helvetica-Bold").fontSize(18).fillColor(accent).text("DEVIS / PRO FORMA", 300, 40, { width: 255, align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor(ink).text(`N° ${num}`, 300, 64, { width: 255, align: "right" })
       .text(`Date : ${fmt(dt)}`, 300, 76, { width: 255, align: "right" }).text(`Valable jusqu'au ${fmt(until)}`, 300, 88, { width: 255, align: "right" });
 

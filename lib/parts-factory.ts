@@ -80,7 +80,7 @@ export const PACKS: Pack[] = [
   { key: "decouverte", name: "Pack Démarrage", tagline: "Vos premières voitures", color: "#0ea5e9", priceTtc: 849, forCars: 3, when: "Les pièces qui cassent le plus, pour dépanner tout de suite vos premiers clients.", discount: 0.45, items: STARTER },
   { key: "distributeur", name: "Pack SAV", tagline: "Pour vos lots de voitures", color: "#e8592a", priceTtc: 1690, forCars: 10, when: "Votre stock de dépannage complet : vitrage, éclairage, freinage, électronique, chargeurs.", discount: 0.5, items: STOCK },
   { key: "assurance", name: "Pack Assurance", tagline: "Une pièce de chaque", color: "#059669", priceTtc: 4490, forCars: 25, when: "Une pièce de chaque référence du catalogue, moteur et batteries compris : vous êtes couvert pour toutes les pannes.", discount: 0.55,
-    items: [], fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] } },
+    items: [{ sku: "ND-119", qty: 2 }], fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] } },
   { key: "volume", name: "Pack Atelier", tagline: "Le stock des gros revendeurs", color: "#7c3aed", priceTtc: 5990, forCars: 50, when: "Toutes les pièces du catalogue, avec les pièces d’usure en double : vous réparez tout sur place, en volume.", discount: 0.55,
     items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] },
     note: "Moteur de traction et pack batterie inclus. Porte complète sur demande." },
