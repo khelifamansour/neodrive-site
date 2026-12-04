@@ -73,9 +73,9 @@ export default function ProPieces() {
     <section style={{ ...card, display: "grid", gap: 8, marginBottom: 14, borderLeft: `5px solid ${ORANGE}` }}>
       <strong style={{ fontSize: 18 }}>Comment ça marche : 3 étapes simples</strong>
       <div style={{ fontSize: 15, lineHeight: 1.55 }}>
-        <b>1. Vous démarrez (les 3 premiers mois, 1 à 3 voitures).</b> Besoin d’une pièce ? Vous la commandez à l’unité, <b>expédiée rapidement depuis notre stock en France</b>, avec {Math.round(disc * 100)} % de remise. Pour être tranquille dès le départ, le <b>Pack Découverte</b> vous donne les pièces qui cassent le plus, à presque moitié prix.<br />
-        <b>2. Vous passez aux lots (9 à 13 voitures, vers 3 mois).</b> Vous prenez <b>une seule fois</b> le <b>Pack Distributeur</b> : c’est votre stock de départ (pare-brise, rétroviseurs, freinage, électronique, chargeurs…), à moitié prix. Vous dépannez vos clients le jour même.<br />
-        <b>Gros volume (au-delà de 30 voitures) :</b> le <b>Pack Volume</b> contient toutes les pièces du catalogue, à −55 %.<br />
+        <b>1. Vous démarrez (les 3 premiers mois, 1 à 3 voitures).</b> Besoin d’une pièce ? Vous la commandez à l’unité, <b>expédiée rapidement depuis notre stock en France</b>, avec {Math.round(disc * 100)} % de remise. Pour être tranquille dès le départ, le <b>Pack Nouveau</b> vous donne les pièces qui cassent le plus, à presque moitié prix.<br />
+        <b>2. Vous passez aux lots (9 à 13 voitures, vers 3 mois).</b> Vous prenez <b>une seule fois</b> le <b>Pack Médium</b> : c’est votre stock de départ (pare-brise, rétroviseurs, freinage, électronique, chargeurs…), à moitié prix. Vous dépannez vos clients le jour même.<br />
+        <b>Gros volume (au-delà de 30 voitures) :</b> le <b>Pack Complet</b> contient toutes les pièces du catalogue, moteur de traction et batteries compris, à −55 %.<br />
         <b>3. Ensuite, vous réassortez à l’avance.</b> Les pièces de réassort viennent directement de l’usine, au meilleur prix, avec un délai de {lead.replace("environ ", "")}. Comme vous avez votre stock, ce délai ne bloque jamais vos clients : il suffit de recommander ce que vous avez utilisé.
       </div>
       <div><button style={btn} onClick={() => window.print()}>Imprimer / enregistrer en PDF</button></div>

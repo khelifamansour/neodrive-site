@@ -72,16 +72,16 @@ const STOCK: PackItem[] = [
 
 /**
  * Parcours revendeur :
- * 1) 1 à 3 voitures les 3 premiers mois : pièces à l'unité depuis notre stock en France (délai court), Pack Découverte conseillé ;
- * 2) dès qu'il passe aux lots (environ 3 mois) : Pack Distributeur obligatoire UNE FOIS (son stock de départ) ;
+ * 1) 1 à 3 voitures les 3 premiers mois : pièces à l'unité depuis notre stock en France (délai court), Pack Nouveau conseillé ;
+ * 2) dès qu'il passe aux lots (environ 3 mois) : Pack Médium obligatoire UNE FOIS (son stock de départ) ;
  * 3) ensuite il réassortit à l'avance, directement usine (3 à 4 mois), au prix le plus bas.
  */
 export const PACKS: Pack[] = [
-  { key: "decouverte", name: "Pack Découverte", when: "Conseillé dès vos premières voitures : de quoi dépanner tout de suite", discount: 0.45, items: STARTER },
-  { key: "distributeur", name: "Pack Distributeur", when: "Votre stock de départ, obligatoire une seule fois quand vous passez aux lots (vers 3 mois). Ensuite, vous réassortez à l’avance.", discount: 0.5, items: STOCK },
-  { key: "volume", name: "Pack Volume", when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, pour tout réparer sur place.", discount: 0.55,
-    items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118", "ND-118-U", "131.2.21.508.0160"] },
-    note: "Porte complète et batteries sur demande." },
+  { key: "decouverte", name: "Pack Nouveau", when: "Conseillé dès vos premières voitures : de quoi dépanner tout de suite", discount: 0.45, items: STARTER },
+  { key: "distributeur", name: "Pack Médium", when: "Votre stock de départ, obligatoire une seule fois quand vous passez aux lots (vers 3 mois). Ensuite, vous réassortez à l’avance.", discount: 0.5, items: STOCK },
+  { key: "volume", name: "Pack Complet", when: "Pour les gros revendeurs (au-delà de 30 voitures) : toutes les pièces du catalogue, moteur et batteries compris, pour tout réparer sur place.", discount: 0.55,
+    items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] },
+    note: "Moteur de traction et pack batterie inclus. Porte complète sur demande." },
 ];
 /** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */
 export const DEALER_UNIT_DISCOUNT = 0.10;

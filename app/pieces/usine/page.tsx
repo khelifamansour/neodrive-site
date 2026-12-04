@@ -134,7 +134,7 @@ export default function UsinePage() {
     </> : null}
 
     {tab === "packs" ? <div style={{ display: "grid", gap: 12 }}>
-      <p style={{ ...card, margin: 0 }}><b>Parcours revendeur.</b> 1) 1 à 3 voitures les 3 premiers mois : pièces à l’unité depuis le stock France (−10 %), Pack Découverte conseillé (−45 %). 2) Dès les lots de 9 à 13 voitures : Pack Distributeur obligatoire une seule fois, c’est son stock de départ (−50 %). 3) Ensuite réassort anticipé direct usine (3 à 4 mois). Marges calculées avec des prix usine estimés pour rétroviseurs et chargeurs tant que Kevin ne les a pas donnés.</p>
+      <p style={{ ...card, margin: 0 }}><b>Parcours revendeur.</b> 1) 1 à 3 voitures les 3 premiers mois : pièces à l’unité depuis le stock France (−10 %), Pack Nouveau conseillé (−45 %). 2) Dès les lots de 9 à 13 voitures : Pack Médium obligatoire une seule fois, c’est son stock de départ (−50 %). 3) Ensuite réassort anticipé direct usine (3 à 4 mois). Marges calculées avec des prix usine estimés pour rétroviseurs et chargeurs tant que Kevin ne les a pas donnés.</p>
       {PACKS.map(pk => { const t = packTotals(pk, partMap); return <section key={pk.key} style={card}>
         <h2 style={{ margin: "0 0 4px" }}>{pk.name} <small style={{ color: "#e8592a" }}>– {Math.round(pk.discount * 100)} %</small></h2>
         <p style={{ margin: "0 0 8px", color: "#64748b" }}>{pk.when}{pk.note ? ` · ${pk.note}` : ""}</p>
