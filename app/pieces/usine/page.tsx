@@ -14,7 +14,7 @@ export default function UsinePage() {
   const [pc, setPc] = useState(""); const [authed, setAuthed] = useState(false); const [msg, setMsg] = useState("");
   const [parts, setParts] = useState<FactoryPart[]>([]); const [orders, setOrders] = useState<FactoryOrder[]>([]);
   const [qty, setQty] = useState<Record<string, number>>({}); const [vehicles, setVehicles] = useState(100); const [rate, setRate] = useState(10);
-  const [note, setNote] = useState(""); const [to, setTo] = useState(""); const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(""); const [editId, setEditId] = useState(0); const [to, setTo] = useState(""); const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"commande" | "packs" | "historique">("commande"); const [filter, setFilter] = useState("");
 
   const call = useCallback(async (body: Record<string, unknown>, code?: string) => {
@@ -59,9 +59,9 @@ export default function UsinePage() {
     if (send && !confirm(`Envoyer la commande (${lines.length} références, ${usd(totalUsd)}) à ${to} ? Vous serez en copie.`)) return;
     setBusy(true); setMsg("");
     try {
-      const j = await call({ action: send ? "send" : "save", qty, vehicles, note, to });
+      const j = await call({ action: send ? "send" : "save", qty, vehicles, note, to, id: editId || undefined });
       setMsg(send ? `✅ Commande PO-${j.id} envoyée à ${j.sent_to} (vous êtes en copie).` : `Commande PO-${j.id} enregistrée (non envoyée).`);
-      if (send) { setQty({}); setNote(""); }
+      setEditId(j.id); if (send) { setQty({}); setNote(""); setEditId(0); }
       await load(pc);
     } catch (e) { setMsg(`❌ ${(e as Error).message}`); } finally { setBusy(false); }
   };
@@ -89,7 +89,7 @@ export default function UsinePage() {
         <label>Voitures commandées<br /><input type="number" min={1} value={vehicles} onChange={e => setVehicles(Number(e.target.value) || 0)} style={{ width: 90, padding: 8 }} /></label>
         <label>% de pièces de rechange<br /><input type="number" min={1} max={100} value={rate} onChange={e => setRate(Number(e.target.value) || 0)} style={{ width: 90, padding: 8 }} /></label>
         <button style={btn} onClick={suggest}>Préremplir la suggestion</button>
-        <button style={btn} onClick={() => { setQty({}); setMsg("Commande vidée."); }}>Tout vider</button>
+        <button style={btn} onClick={() => { setQty({}); setEditId(0); setNote(""); setMsg("Commande vidée."); }}>Tout vider</button>
         <input placeholder="Rechercher une pièce…" value={filter} onChange={e => setFilter(e.target.value)} style={{ padding: 8, flex: "1 1 180px" }} />
       </section>
       {byCat.map(([cat, ps]) => <section key={cat} style={{ marginBottom: 14 }}>
@@ -121,7 +121,7 @@ export default function UsinePage() {
       </section>)}
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "#0f172a", color: "#fff", padding: "10px 16px", boxShadow: "0 -4px 16px rgba(0,0,0,.2)" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <strong>{lines.length} références · {lines.reduce((a, p) => a + qty[p.sku], 0)} pièces · {usd(totalUsd)}</strong>
+          <strong>{editId ? `PO-${editId} · ` : ""}{lines.length} références · {lines.reduce((a, p) => a + qty[p.sku], 0)} pièces · {usd(totalUsd)}</strong>
           {missingPrice ? <span style={{ color: "#fdba74", fontSize: 13 }}>{missingPrice} sans prix usine</span> : null}
           <input placeholder="Note pour l’usine (facultatif)" value={note} onChange={e => setNote(e.target.value)} style={{ flex: "1 1 200px", padding: 8 }} />
           <input value={to} onChange={e => setTo(e.target.value)} style={{ width: 200, padding: 8 }} title="E-mail de l’usine" />
@@ -151,7 +151,7 @@ export default function UsinePage() {
           {o.vehicles ? <span>pour {o.vehicles} voitures</span> : null}
           <span style={{ fontWeight: 700, color: o.sent_at ? "#15803d" : "#b45309" }}>{o.status}{o.sent_at ? ` le ${new Date(o.sent_at).toLocaleDateString("fr-FR")} à ${o.sent_to}` : ""}</span>
           <button style={{ ...btn, marginLeft: "auto" }} onClick={() => download(o)}>Télécharger</button>
-          <button style={btn} onClick={() => { const q: Record<string, number> = {}; o.lines.forEach(l => { q[l.sku] = l.qty; }); setQty(q); setTab("commande"); setMsg(`PO-${o.id} rechargée dans la commande (elle sera enregistrée comme nouvelle commande).`); }}>Reprendre</button>
+          <button style={btn} onClick={() => { const q: Record<string, number> = {}; o.lines.forEach(l => { q[l.sku] = l.qty; }); setQty(q); setNote(o.note || ""); if (o.vehicles) setVehicles(o.vehicles); setEditId(o.sent_at ? 0 : o.id); setTab("commande"); setMsg(o.sent_at ? `PO-${o.id} rechargée : elle sera enregistrée comme nouvelle commande.` : `Brouillon PO-${o.id} ouvert : vérifiez puis « Envoyer à l’usine ».`); }}>{o.sent_at ? "Reprendre" : "Ouvrir le brouillon"}</button>
           <select value={o.status} onChange={async e => { try { await call({ action: "status", id: o.id, status: e.target.value }); await load(pc); } catch (er) { setMsg(`❌ ${(er as Error).message}`); } }}>
             {["brouillon", "envoyée", "confirmée", "expédiée", "reçue", "annulée"].map(s => <option key={s}>{s}</option>)}
           </select>
