@@ -31,7 +31,7 @@ export const suggestQty = (p: FactoryPart, vehicles: number, ratePct: number) =>
   p.purchase_usd == null ? 0 : Math.max(1, Math.ceil((p.qty_per_vehicle || 1) * vehicles * ratePct / 100));
 
 export type PackItem = { sku: string; qty: number };
-export type Pack = { key: string; name: string; when: string; discount: number; priceTtc: number; tagline: string; color: string; items: PackItem[]; note?: string; fullCatalogue?: { exclude: string[] } };
+export type Pack = { key: string; name: string; when: string; discount: number; priceTtc: number; forCars: number; tagline: string; color: string; items: PackItem[]; note?: string; fullCatalogue?: { exclude: string[] } };
 /** Contenu réel d'un pack : ses pièces + (pack « catalogue complet ») une pièce de chaque autre référence du catalogue. */
 export function expandPack(pack: Pack, catalogueSkus: string[]): PackItem[] {
   if (!pack.fullCatalogue) return pack.items;
@@ -77,14 +77,22 @@ const STOCK: PackItem[] = [
  * 3) ensuite il réassortit à l'avance, directement usine (3 à 4 mois), au prix le plus bas.
  */
 export const PACKS: Pack[] = [
-  { key: "decouverte", name: "Pack Nouveau", tagline: "Pour démarrer", color: "#0ea5e9", priceTtc: 849, when: "Conseillé dès vos premières voitures : les pièces qui cassent le plus, pour dépanner tout de suite.", discount: 0.45, items: STARTER },
-  { key: "distributeur", name: "Pack Médium", tagline: "1 pack pour 10 voitures", color: "#e8592a", priceTtc: 1690, when: "Obligatoire dès que vous commandez par lots : 1 Pack Médium par tranche de 10 voitures. Votre stock grandit avec votre parc.", discount: 0.5, items: STOCK },
-  { key: "volume", name: "Pack Complet", tagline: "Au-delà de 30 voitures", color: "#7c3aed", priceTtc: 7390, when: "Toutes les pièces du catalogue, pour tout réparer sur place.", discount: 0.55,
+  { key: "decouverte", name: "Pack Démarrage", tagline: "Vos premières voitures", color: "#0ea5e9", priceTtc: 849, forCars: 3, when: "Les pièces qui cassent le plus, pour dépanner tout de suite vos premiers clients.", discount: 0.45, items: STARTER },
+  { key: "distributeur", name: "Pack SAV", tagline: "Le plus choisi · vos lots", color: "#e8592a", priceTtc: 1690, forCars: 10, when: "Votre stock de dépannage complet : vitrage, éclairage, freinage, électronique, chargeurs.", discount: 0.5, items: STOCK },
+  { key: "assurance", name: "Pack Assurance", tagline: "Une pièce de chaque", color: "#059669", priceTtc: 4490, forCars: 25, when: "Une pièce de chaque référence du catalogue, moteur et batteries compris : vous êtes couvert pour toutes les pannes.", discount: 0.55,
+    items: [], fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] } },
+  { key: "volume", name: "Pack Atelier", tagline: "Le stock des gros revendeurs", color: "#7c3aed", priceTtc: 5990, forCars: 50, when: "Toutes les pièces du catalogue, avec les pièces d’usure en double : vous réparez tout sur place, en volume.", discount: 0.55,
     items: STOCK.map(i => ({ ...i, qty: i.qty * 2 })), fullCatalogue: { exclude: ["ND-PORTE", "ND-118-U", "131.2.21.508.0160"] },
     note: "Moteur de traction et pack batterie inclus. Porte complète sur demande." },
 ];
-/** Remise sur les pièces achetées à l'unité par un revendeur (hors pack). */
+/** Deux façons de commander pour un revendeur :
+ *  - « stock » : commande anticipée, livrée avec les voitures (≈ 4 mois) ; packs ou pièces au choix à −40 %, minimum 1 500 € TTC ;
+ *  - « rapide » : envoi depuis le stock France, −10 % seulement, frais d'envoi en plus. */
 export const DEALER_UNIT_DISCOUNT = 0.10;
+export const DEALER_STOCK_DISCOUNT = 0.40;
+export const DEALER_STOCK_MIN_TTC = 1500;
+export type DealerMode = "stock" | "rapide";
+export const dealerUnitDiscount = (mode: DealerMode) => (mode === "stock" ? DEALER_STOCK_DISCOUNT : DEALER_UNIT_DISCOUNT);
 
 export function packTotals(pack: Pack, parts: Map<string, FactoryPart>) {
   let publicTtc = 0, cost = 0, costKnown = true;

@@ -134,7 +134,7 @@ export default function UsinePage() {
     </> : null}
 
     {tab === "packs" ? <div style={{ display: "grid", gap: 12 }}>
-      <p style={{ ...card, margin: 0 }}><b>Parcours revendeur.</b> 1) 1 à 3 voitures : Pack Nouveau conseillé (849 € TTC), pièces à l’unité −10 %. 2) Lots : 1 Pack Médium par tranche de 10 voitures (1 690 € TTC), expédié avec les voitures. 3) Au-delà de 30 voitures : Pack Complet (7 390 € TTC). Coût rendu = prix usine × 1,25 ; rétroviseurs et chargeurs estimés tant que Kevin n’a pas donné leur prix.</p>
+      <p style={{ ...card, margin: 0 }}><b>Modèle grossiste.</b> Deux modes : 📦 stock longue durée (livré avec les voitures, packs ou pièces à −40 %, minimum 1 500 € TTC) ou ⚡ envoi rapide (stock France, −10 %, port en plus). Packs : Démarrage 849 €, SAV 1 690 €, Assurance 4 490 € (une pièce de chaque), Atelier 5 990 €. Coût rendu = prix usine × 1,25 ; rétroviseurs et chargeurs estimés.</p>
       {PACKS.map(pk => { const t = packTotals(pk, partMap); return <section key={pk.key} style={card}>
         <h2 style={{ margin: "0 0 4px" }}>{pk.name} <small style={{ color: "#e8592a" }}>– {Math.round(pk.discount * 100)} %</small></h2>
         <p style={{ margin: "0 0 8px", color: "#64748b" }}>{pk.when}{pk.note ? ` · ${pk.note}` : ""}</p>

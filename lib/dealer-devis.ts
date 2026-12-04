@@ -7,7 +7,7 @@ import { BANK, SELLER } from "./parts-server";
 import { PARTS_LEAD_TIME } from "./parts-factory";
 
 export type DevisInput = {
-  id: number; date: string; company: string; siret: string; contact: string; phone: string; email: string; address: string;
+  mode: "stock" | "rapide"; id: number; date: string; company: string; siret: string; contact: string; phone: string; email: string; address: string;
   packs: { name: string; qty: number; unit_ttc: number; content: { name: string; qty: number }[] }[];
   lines: { sku: string; name: string; qty: number; unit_ttc: number }[];
   totalTtc: number;
@@ -37,7 +37,7 @@ export function dealerDevisPdf(d: DevisInput): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(9).fillColor(ink).text("CLIENT PROFESSIONNEL", 310, cy + 8);
     doc.font("Helvetica").fontSize(9).text([d.company, `SIRET ${d.siret}`, d.address, `${d.contact} · Tél. ${d.phone}`, d.email].filter(Boolean).join("\n"), 310, cy + 21, { width: 235, height: 70, ellipsis: true });
     doc.font("Helvetica-Bold").fontSize(9).text("OBJET", 40, cy + 8);
-    doc.font("Helvetica").fontSize(9).text("Pièces détachées NeoDrive, tarif revendeur (remises incluses).", 40, cy + 21, { width: 240 });
+    doc.font("Helvetica").fontSize(9).text(d.mode === "stock" ? "Pièces détachées NeoDrive, tarif revendeur.\nMode : STOCK LONGUE DURÉE, livré avec vos voitures (sans frais de port)." : "Pièces détachées NeoDrive, tarif revendeur.\nMode : ENVOI RAPIDE depuis notre stock en France (frais d'envoi en plus).", 40, cy + 21, { width: 240 });
 
     const cols = [{ h: "Désignation", w: 285 }, { h: "Qté", w: 40, a: "right" }, { h: "PU HT", w: 90, a: "right" }, { h: "Total HT", w: 100, a: "right" }];
     let y = cy + 115;
@@ -61,12 +61,12 @@ export function dealerDevisPdf(d: DevisInput): Promise<Buffer> {
     y += 10; if (y > 700) { doc.addPage(); y = 40; }
     const tot = (k: string, v: string, b = false) => { doc.font(b ? "Helvetica-Bold" : "Helvetica").fontSize(b ? 11 : 9.5).fillColor(ink).text(k, 340, y, { width: 120 }).text(v, 460, y, { width: 95, align: "right" }); y += b ? 18 : 14; };
     tot("Total HT", eur(totHt)); tot("TVA 20 %", eur(Math.round((d.totalTtc - totHt) * 100) / 100)); tot("Total TTC", eur(d.totalTtc), true);
-    doc.font("Helvetica").fontSize(8.5).fillColor(grey).text("Transport non compris : confirmé avant la commande.", 300, y, { width: 255, align: "right" }); y += 18;
+    doc.font("Helvetica").fontSize(8.5).fillColor(grey).text(d.mode === "stock" ? "Livré avec vos voitures : pas de frais de port." : "Frais d'envoi en plus, confirmés avant la commande.", 300, y, { width: 255, align: "right" }); y += 18;
 
     y += 6; if (y > 620) { doc.addPage(); y = 40; }
     doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text("Conditions", 40, y); y += 14;
     doc.font("Helvetica").fontSize(8.5).fillColor(ink).text([
-      "Les packs sont expédiés avec vos voitures (même transport, sans frais de port). Commandés seuls, délai " + PARTS_LEAD_TIME + " (réassort direct usine). Pièces à l'unité : selon stock en France, frais d'envoi en plus.",
+      d.mode === "stock" ? "Commande stock : pièces expédiées avec vos voitures (même transport, sans frais de port), délai " + PARTS_LEAD_TIME + " (direct usine), minimum 1 500 € TTC." : "Envoi rapide : pièces disponibles dans notre stock en France, frais d'envoi en plus, délai confirmé à la commande.",
       "Commande ferme à réception du devis signé et du règlement par virement. Les pièces sont réservées dès réception du paiement.",
     ].join("\n"), 40, y, { width: 515 }); y = doc.y + 10;
 
