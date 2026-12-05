@@ -144,7 +144,7 @@ async function sendInviteWhatsApp(c: Row, phone: string): Promise<boolean> {
 
 // ───────── alertes SMS au fondateur ─────────
 /** Numéros du fondateur alertés pour chaque candidat intéressant (jamais le 06 76 19 22 34). */
-export const founderAlertPhones = () => [...new Set([process.env.OWNER_SMS_PHONE || "0689781710", "0628261446"].map(p => p.trim()))].filter(p => p && t9(p) !== "676192234");
+export const founderAlertPhones = () => [...new Set(["0689781710"].map(p => p.trim()))].filter(p => p && t9(p) !== "676192234");
 /** Seuls les candidats apparus après la mise en service sont alertés automatiquement (l'ancien stock n'est jamais renvoyé). */
 const ALERT_SINCE = "2026-12-05T20:00:00Z";
 export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(now)) % 24;
@@ -167,6 +167,7 @@ export async function alertFounder(db: Db, a: Row, now = new Date()): Promise<{ 
   if (!claim?.length) return { sent: 0, reason: "déjà alerté" };
   const text = founderAlertText(a); let sent = 0;
   for (const p of founderAlertPhones()) { try { await sendSms(p, text, "transactional"); sent++; } catch (e) { console.error("[RECRUT] alerte SMS fondateur", (e as Error).message); } }
+  try { const { whatsappOwner } = await import("./package-sender"); await whatsappOwner(text, "Candidat"); } catch (e) { console.error("[RECRUT] alerte WhatsApp fondateur", (e as Error).message); }
   // E-mail « URGENT » en plus des SMS (pas d'alerte WhatsApp possible tant que Meta n'a pas validé).
   let mailed = false;
   try {

@@ -11,6 +11,7 @@
  */
 import { crmDatabase } from "./crm-agent";
 import { brevoReady, OWNER_EMAIL, sendEmail, sendSms, SITE } from "./brevo";
+import { whatsappOwner } from "./package-sender";
 import { toGsm } from "./recruit-auto";
 
 type Db = ReturnType<typeof crmDatabase>;
@@ -19,7 +20,7 @@ type Row = Record<string, any>;
 
 const t9 = (p: unknown) => String(p ?? "").replace(/\D/g, "").slice(-9);
 /** Numéros du fondateur pour les alertes Hana (le numéro de Hana, 06 76 19 22 34, est exclu). */
-export const HANA_ALERT_PHONES = ["0689781710", "0628261446"].filter(p => t9(p) !== "676192234");
+export const HANA_ALERT_PHONES = ["0689781710"].filter(p => t9(p) !== "676192234");
 const MAX_PER_FLUSH = 15;
 
 export const parisHour = (d = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(d)) % 24;
@@ -62,7 +63,7 @@ function details(p: Row) {
 }
 
 /** Client ayant réservé ou acheté : Hana ne lui répond pas ; un seul SMS au 06 28 26 14 46 pour qu'il réponde lui-même. */
-export const CLIENT_COMMANDE_PHONES = ["0628261446"].filter(p => t9(p) !== "676192234");
+export const CLIENT_COMMANDE_PHONES = ["0689781710"].filter(p => t9(p) !== "676192234");
 export function clientCommandeSms(a: Row, name: string) {
   const p: Row = a.payload || {};
   const texts: string[] = Array.isArray(p.texts) && p.texts.length ? p.texts : p.text ? [p.text] : [];
@@ -123,6 +124,7 @@ export async function flushHanaAlerts(db: Db = crmDatabase(), now = new Date(), 
     if (a.kind === "client_commande") {
       const errs: string[] = []; let sms = 0;
       for (const p of CLIENT_COMMANDE_PHONES) { try { await sendSms(p, clientCommandeSms(a, name), "transactional"); sms++; } catch (e) { errs.push(`SMS ${p} : ${(e as Error).message}`); } }
+      try { if (await whatsappOwner(clientCommandeSms(a, name), "Client ayant commandé")) sms++; } catch (e) { errs.push(`WhatsApp : ${(e as Error).message}`); }
       await db.from("hana_alerts").update(sms ? { status: "sent", sent_at: new Date().toISOString(), error: null } : { status: (a.attempts || 0) + 1 >= 3 ? "failed" : "pending", error: errs.join(" ; ").slice(0, 500) }).eq("id", a.id);
       if (sms) sent++; else errors.push(...errs);
       continue;
@@ -131,6 +133,7 @@ export async function flushHanaAlerts(db: Db = crmDatabase(), now = new Date(), 
     let sms = 0, mailed = false; const errs: string[] = [];
     const text = alertSms(a, name);
     for (const p of HANA_ALERT_PHONES) { try { await sendSms(p, text, "transactional"); sms++; } catch (e) { errs.push(`SMS ${p} : ${(e as Error).message}`); } }
+    try { if (await whatsappOwner(text, "Alerte Hana")) sms++; } catch (e) { errs.push(`WhatsApp : ${(e as Error).message}`); }
     try { await sendEmail(OWNER_EMAIL, "Mansour", k.subject(name || tel(a.phone) || "Client", a.payload || {}), alertHtml(a, name)); mailed = true; } catch (e) { errs.push(`e-mail : ${(e as Error).message}`); }
     const ok = sms > 0 || mailed;
     await db.from("hana_alerts").update(ok ? { status: "sent", sent_at: new Date().toISOString(), error: errs.length ? errs.join(" ; ").slice(0, 500) : null } : { status: (a.attempts || 0) + 1 >= 3 ? "failed" : "pending", error: errs.join(" ; ").slice(0, 500) }).eq("id", a.id);

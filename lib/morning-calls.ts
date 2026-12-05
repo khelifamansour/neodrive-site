@@ -6,6 +6,7 @@
  */
 import { crmDatabase } from "./crm-agent";
 import { brevoReady, OWNER_EMAIL, sendEmail, sendSms, SITE } from "./brevo";
+import { whatsappOwner } from "./package-sender";
 import { dataClient, readJson, writeJson } from "./datastore";
 import { founderAlertPhones, parisHour, toGsm } from "./recruit-auto";
 import { MOMENTS, isMoment, last9, prettyPhone, sourceLabel } from "./callback-request";
@@ -135,6 +136,7 @@ export async function runMorningCalls(opts: { dry?: boolean; force?: boolean; no
   if (sb) await writeJson(sb, STATE_PATH, { day, at: now.toISOString() }).catch(() => {});
   let smsSent = 0, mailed = false;
   for (const p of founderAlertPhones()) { try { await sendSms(p, sms, "transactional"); smsSent++; } catch (e) { console.error("[APPELS-DU-JOUR] SMS", (e as Error).message); } }
+  try { await whatsappOwner(sms, "Appels du jour"); } catch (e) { console.error("[APPELS-DU-JOUR] WhatsApp", (e as Error).message); }
   try { await sendEmail(OWNER_EMAIL, "Mansour", `📞 ${r.top.length} appels à passer aujourd'hui`, callListHtml(r, now)); mailed = true; } catch (e) { console.error("[APPELS-DU-JOUR] e-mail", (e as Error).message); }
   return { sms: smsSent, mailed, top: r.top.length, total: r.total };
 }

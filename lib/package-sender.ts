@@ -14,7 +14,8 @@ const SITE = "https://www.easydrive-auto.fr";
 const RELAY_URL = "https://tzlsdjzcxdjaatcpwqwn.supabase.co/functions/v1/neodrive-wa-send";
 export async function relay(action: string, payload: Record<string, unknown>) {
   // Pause de sécurité : numéro WhatsApp en vérification chez Meta (7/11/2026). Aucun envoi sortant sauf si WHATSAPP_SENDING=on.
-  if ((action === "send-template" || action === "send-text") && process.env.WHATSAPP_SENDING !== "on") {
+  // Exception : les alertes vers le WhatsApp personnel du fondateur (06 28 26 14 46) restent permises.
+  if ((action === "send-template" || action === "send-text") && process.env.WHATSAPP_SENDING !== "on" && String(payload.to || "").replace(/\D/g, "").slice(-9) !== "628261446") {
     throw Object.assign(new Error("Envois WhatsApp en pause (compte en vérification)"), { fatal: true });
   }
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -288,8 +289,7 @@ export async function notifyOwner(sent: any[], copyEmail?: (type: string) => Pro
 
 /** Message WhatsApp libre au fondateur (modèle « rapport » si la fenêtre de 24 h est fermée). */
 export async function whatsappOwner(text: string, title: string) {
-  if (process.env.WHATSAPP_SENDING !== "on") return false;
-  const r = await relay("send-text", { to: OWNER_TEST_PHONE, text });
+  const r = await relay("send-text", { to: OWNER_TEST_PHONE, text }).catch(() => ({ ok: false, status: 0, j: {} as any }));
   if (r.ok) return true;
   const when = new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const t = await relay("send-template", { to: OWNER_TEST_PHONE, name: RAPPORT_TEMPLATE, language: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "fr", params: [when, `${title} — ${text}`.replace(/\s+/g, " ").slice(0, 900)] });

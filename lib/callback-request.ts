@@ -12,6 +12,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { crmDatabase, normalizePhone } from "./crm-agent";
 import { brevoReady, OWNER_EMAIL, sendEmail, sendSms, SITE } from "./brevo";
+import { whatsappOwner } from "./package-sender";
 import { alertQuiet, founderAlertPhones, toGsm } from "./recruit-auto";
 
 type Db = ReturnType<typeof crmDatabase>;
@@ -156,6 +157,7 @@ async function sendFounderAlert(l: Row, ev: CallbackEvent) {
   if (!brevoReady()) return { sms, mailed };
   const text = founderCallbackSms(l, ev);
   for (const p of founderAlertPhones()) { try { await sendSms(p, text, "transactional"); sms++; } catch (e) { console.error("[RAPPEL-CLIENT] SMS fondateur", (e as Error).message); } }
+  try { await whatsappOwner(text, "Client à rappeler"); } catch (e) { console.error("[RAPPEL-CLIENT] WhatsApp fondateur", (e as Error).message); }
   try { await sendEmail(OWNER_EMAIL, "Mansour", `URGENT : client à rappeler – ${clean(l.nom, 60) || prettyPhone(l.telephone) || "Client"}`, founderCallbackHtml(l, ev)); mailed = true; }
   catch (e) { console.error("[RAPPEL-CLIENT] e-mail fondateur", (e as Error).message); }
   return { sms, mailed };
