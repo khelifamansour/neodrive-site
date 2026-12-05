@@ -1,29 +1,10 @@
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
+import { PRIVATE_PREFIXES } from "../lib/seo-private";
 
-// Keep public commercial, local, article and video pages crawlable; keep internal tools out of search.
+// Pages publiques (commerciales, locales, articles, vidéos) explorables ; outils internes et espaces privés exclus.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: [
-        "/api/",
-        "/seo-dashboard",
-        "/social-upload",
-        "/crm",
-        "/erp",
-        "/gestion",
-        "/facturation",
-        "/dealer",
-        "/organisation",
-        "/contenu",
-        "/idees",
-        "/academy",
-        "/reservations-admin",
-        "/livreur",
-        "/livreur-admin",
-      ],
-    },
+    rules: { userAgent: "*", allow: "/", disallow: PRIVATE_PREFIXES },
     sitemap: "https://www.easydrive-auto.fr/sitemap.xml",
     host: "https://www.easydrive-auto.fr",
   };

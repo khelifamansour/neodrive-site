@@ -1,7 +1,14 @@
 
 /** @type {import('next').NextConfig} */
 
+// Zones privées (même liste que robots.txt) : en-tête X-Robots-Tag noindex, même si un lien externe y mène.
+const PRIVATE_PREFIXES = require("./lib/seo-private.json");
+const PRIVATE_SOURCE = `/:path((?:${PRIVATE_PREFIXES.filter(p => p !== "/api/").map(p => p.slice(1).replace(/[-/]/g, m => "\\" + m)).join("|")}).*)`;
+
 const nextConfig = {
+  async headers() {
+    return [{ source: PRIVATE_SOURCE, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   async rewrites() {
     // Envois en arrière-plan (Background Fetch) de la bibliothèque vidéo : même domaine → pas de requête CORS préalable.
     return [{ source: "/studio-upload/:path*", destination: "https://tzlsdjzcxdjaatcpwqwn.storage.supabase.co/storage/v1/object/upload/sign/:path*" }];
