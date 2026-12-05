@@ -6,7 +6,7 @@ RÈGLE : ce modèle ne se réécrit pas. Pour une nouvelle ville, on remplace UN
   NE JAMAIS écrire « département » ni le numéro du département dans le texte (refusé par Leboncoin).
 Tout le reste reste mot pour mot. Toute modification du modèle se fait ici, sur demande de Mansour.
 Avant de proposer une ville : vérifier la table leboncoin_villes (pas de doublon, pas de zone qui se chevauche).
-INTERDIT (bloqué par le filtre Leboncoin) : « département » + numéro, « acompte », « Google », Noël, liste de mots-clés (VSP, quadricycle, permis AM), numéro, lien ou site dans le texte.
+INTERDIT (bloqué par le filtre Leboncoin) : « département » + numéro, « acompte », « Google », Noël, numéro, lien ou site dans le texte.
 
 ---------------------------------------------------------------------
 TITRE :
