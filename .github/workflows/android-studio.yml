@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION_CODE: ${{ github.run_number }}
-      TAG: studio-v1.1.${{ github.run_number }}
+      TAG: studio-v1.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 

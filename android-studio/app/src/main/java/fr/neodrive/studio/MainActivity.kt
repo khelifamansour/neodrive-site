@@ -1,7 +1,6 @@
 package fr.neodrive.studio
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
@@ -11,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -26,7 +26,14 @@ import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.work.ExistingWorkPolicy
+import fr.neodrive.studio.shell.Home
+import fr.neodrive.studio.shell.Shell
+import fr.neodrive.studio.shell.WebActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -35,7 +42,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 
-class MainActivity : Activity() {
+/**
+ * NeoDrive Pilotage (ex-Studio) : onglets Accueil (tuiles → pages du site dans l'appli), Envois (vidéos et CV en arrière-plan), Actualités (bientôt).
+ * applicationId inchangé (fr.neodrive.studio) : mise à jour par-dessus l'ancienne appli.
+ */
+class MainActivity : ComponentActivity() {
     companion object {
         private const val REQ_PICK = 10
         private const val REQ_PERMS = 11
@@ -52,6 +63,10 @@ class MainActivity : Activity() {
     private lateinit var header: View
     private val adapter = ItemsAdapter()
     private val listener: () -> Unit = { refresh() }
+    private var tab = "home"
+
+    /** Galerie : sélecteur de photos Android (vidéos seulement). */
+    private val pickVideos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> if (uris.isNotEmpty()) addUris(uris) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +79,8 @@ class MainActivity : Activity() {
         list.adapter = adapter
         bindLogin()
         bindHeader()
+        bindTabs()
+        tab = savedInstanceState?.getString("tab") ?: "home"
         showScreen()
         if (savedInstanceState == null) handleShare(intent)
     }
@@ -72,6 +89,11 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShare(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", tab)
     }
 
     override fun onStart() {
@@ -107,7 +129,35 @@ class MainActivity : Activity() {
     private fun showScreen() {
         val authed = Prefs.passcode(this) != null
         login.visibility = if (authed) View.GONE else View.VISIBLE
-        list.visibility = if (authed) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tabs).visibility = if (authed) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.home).visibility = if (authed && tab == "home") View.VISIBLE else View.GONE
+        list.visibility = if (authed && tab == "send") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.news).visibility = if (authed && tab == "news") View.VISIBLE else View.GONE
+        for ((id, t) in listOf(R.id.tab_home to "home", R.id.tab_send to "send", R.id.tab_news to "news")) {
+            findViewById<TextView>(id).apply {
+                setTextColor(getColor(if (t == tab) R.color.orange else R.color.muted))
+                setTypeface(null, if (t == tab) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+    }
+
+    private fun showTab(t: String) { tab = t; showScreen(); if (t == "send") refresh() }
+
+    // ───────── onglets et accueil ─────────
+    private fun bindTabs() {
+        findViewById<View>(R.id.tab_home).setOnClickListener { showTab("home") }
+        findViewById<View>(R.id.tab_send).setOnClickListener { showTab("send") }
+        findViewById<View>(R.id.tab_news).setOnClickListener { showTab("news") }
+        findViewById<View>(R.id.news_day).setOnClickListener { WebActivity.open(this, "/tableau-de-bord", "Ma journée") }
+        Home.build(
+            this, findViewById<LinearLayout>(R.id.home_box), getString(R.string.app_name),
+            "Tout NeoDrive dans l’appli. Les pages s’ouvrent déjà connectées (code d’accès).",
+            listOf(
+                Home.Action("🎞️", "Envoyer des vidéos", "Galerie → bibliothèque, en arrière-plan.") { showTab("send"); pick() },
+                Home.Action("📄", "Importer des CV", "PDF, Word, photos ou ZIP → recrutement.") { showTab("send"); pickCv() },
+            ),
+            Shell.GROUPS,
+        ) { t -> WebActivity.open(this, t.path, t.title) }
     }
 
     private fun bindLogin() {
@@ -154,7 +204,7 @@ class MainActivity : Activity() {
         header.findViewById<View>(R.id.logout).setOnClickListener {
             AlertDialog.Builder(this).setTitle("Changer de code ?")
                 .setMessage("Le code d’accès enregistré sera effacé. Les vidéos en attente restent dans la liste.")
-                .setPositiveButton("Effacer le code") { _, _ -> Prefs.setPasscode(this, null); showScreen() }
+                .setPositiveButton("Effacer le code") { _, _ -> Prefs.setPasscode(this, null); WebActivity.clearData(); showScreen() }
                 .setNegativeButton("Annuler", null).show()
         }
         header.findViewById<View>(R.id.pick_btn).setOnClickListener { pick() }
@@ -261,14 +311,25 @@ class MainActivity : Activity() {
         header.findViewById<View>(R.id.xiaomi_card).visibility = if (isXiaomi && !Prefs.flag(this, "xiaomi_ok")) View.VISIBLE else View.GONE
     }
 
-    // ───────── ajout de vidéos ─────────
+    // ───────── ajout de vidéos (galerie) ─────────
+    /**
+     * Sélecteur de photos Android (galerie, vidéos seulement) ; sinon la galerie classique (ACTION_PICK sur MediaStore).
+     * L'accès durable est pris dans Media.describe (autorisation persistante, ou adresse MediaStore).
+     */
     private fun pick() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)) {
+            try { pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)); return } catch (e: Exception) { }
+        }
+        val gallery = Intent(Intent.ACTION_PICK)
+            .setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        try { startActivityForResult(gallery, REQ_PICK); return } catch (e: Exception) { }
+        val docs = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("video/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        try { startActivityForResult(i, REQ_PICK) } catch (e: Exception) { toast("Sélecteur de fichiers indisponible") }
+        try { startActivityForResult(docs, REQ_PICK) } catch (e: Exception) { toast("Galerie indisponible") }
     }
 
     // ───────── recrutement : CV et ZIP de CV ─────────
@@ -337,6 +398,7 @@ class MainActivity : Activity() {
         // Traité une seule fois (pas de nouvel ajout en tournant l'écran).
         setIntent(Intent(this, MainActivity::class.java))
         if (uris.isEmpty()) { toast("Aucun fichier reçu"); return }
+        showTab("send")
         // Vidéos → bibliothèque (comme avant) ; PDF, Word, photos, ZIP → CV du recrutement.
         val videos = mutableListOf<Uri>(); val cvs = mutableListOf<Uri>()
         for (u in uris) {

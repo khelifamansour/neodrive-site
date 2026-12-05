@@ -15,6 +15,10 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Téléchargements depuis les pages du site (Android 8 et 9 seulement). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:name=".App"
@@ -71,6 +75,13 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- Pages du site dans l'appli (non exportée : ouverte seulement depuis l'accueil). -->
+        <activity
+            android:name=".shell.WebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Service de premier plan de WorkManager : type « synchronisation de données » (Android 14+). -->
         <service

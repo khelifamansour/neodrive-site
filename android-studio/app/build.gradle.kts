@@ -16,7 +16,7 @@ android {
         // 34 et pas 35 : sous Android 15, les apps qui ciblent 35 voient leur service « dataSync » coupé après 6 h par jour.
         targetSdk = 34
         versionCode = vc
-        versionName = "1.1.$vc"
+        versionName = "1.2.$vc"
     }
 
     buildTypes {
@@ -44,6 +44,9 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

@@ -24,6 +24,19 @@ Petite appli native qui envoie les vidéos du téléphone vers la bibliothèque 
 - La suite est automatique : voir `lib/recruit-auto.ts` et l'onglet « 🤖 Automatique » de `/recrutement-admin`.
 - L'envoi des vidéos est inchangé.
 
+## Pilotage (appli de gestion) — depuis la version 1.2
+
+L'appli s'appelle « NeoDrive Pilotage » (applicationId inchangé `fr.neodrive.studio` : elle se met à jour par-dessus).
+
+- Onglets du bas : **Accueil** (tuiles de /organisation), **Envois** (file vidéos + CV, inchangée), **Actualités** (bientôt).
+- Chaque tuile ouvre la page du site dans l'appli (`shell/WebActivity.kt`) : JavaScript, envoi de fichiers, téléchargements
+  (http(s) via DownloadManager, `blob:`/`data:` via un pont réservé au site), retour arrière, tirer pour actualiser.
+- Le code d'accès (stocké chiffré) est injecté dans `sessionStorage` (`nd_pc`, …) **uniquement pour https://www.easydrive-auto.fr
+  et https://easydrive-auto.fr** (script de début de document limité à ces origines). Les liens d'autres sites s'ouvrent hors de l'appli.
+- « Changer de code » efface aussi les données et cookies des pages.
+- « Choisir des vidéos » ouvre la **galerie** (sélecteur de photos Android, vidéos seulement ; sinon la galerie classique).
+- Structure réutilisable : `shell/Shell.kt` (origine, clés, tuiles) + `shell/Home.kt` + `shell/WebActivity.kt` → autre configuration pour une future appli client ou revendeur.
+
 ## Construction
 
 GitHub Actions (`.github/workflows/android-studio.yml`) : à chaque push sur `android-studio/**` ou à la demande.

@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/white">
+    android:background="@color/white"
+    android:orientation="vertical">
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
 
     <ScrollView
         android:id="@+id/login"
@@ -32,7 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="NeoDrive Studio"
+                android:text="@string/app_name"
                 android:textColor="@color/ink"
                 android:textSize="26sp"
                 android:textStyle="bold" />
@@ -42,7 +48,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Envoi des vidéos vers la bibliothèque NeoDrive, même écran éteint.\nEntrez le code d’accès (le même que sur le site)."
+                android:text="Pilotage de NeoDrive : toutes les pages du site, envoi des vidéos et des CV en arrière-plan.\nEntrez le code d’accès (le même que sur le site)."
                 android:textColor="@color/muted"
                 android:textSize="15sp" />
 
@@ -91,4 +97,85 @@
         android:dividerHeight="0dp"
         android:paddingBottom="40dp"
         android:visibility="gone" />
-</FrameLayout>
+
+    <!-- Onglet Accueil : tuiles de l'organisation (construites par Home.kt) -->
+    <ScrollView
+        android:id="@+id/home"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/home_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="14dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="24dp" />
+    </ScrollView>
+
+    <!-- Onglet Actualités : bientôt -->
+    <LinearLayout
+        android:id="@+id/news"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🔔"
+            android:textSize="40sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Notifications et actualités"
+            android:textColor="@color/ink"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Bientôt ici : nouveaux prospects, paiements, candidats à rappeler, alertes SAV.\nEn attendant, « Ma journée » regroupe tout sur l’accueil."
+            android:textColor="@color/muted"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/news_day"
+            style="@style/ND.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="☀️ Ouvrir « Ma journée »" />
+    </LinearLayout>
+  </FrameLayout>
+
+  <!-- Onglets du bas -->
+  <View
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/line" />
+
+  <LinearLayout
+      android:id="@+id/tabs"
+      android:layout_width="match_parent"
+      android:layout_height="60dp"
+      android:background="@color/white"
+      android:orientation="horizontal"
+      android:visibility="gone">
+
+      <TextView android:id="@+id/tab_home" style="@style/ND.Tab" android:text="🏠\nAccueil" />
+      <TextView android:id="@+id/tab_send" style="@style/ND.Tab" android:text="⬆️\nEnvois" />
+      <TextView android:id="@+id/tab_news" style="@style/ND.Tab" android:text="🔔\nActualités" />
+  </LinearLayout>
+</LinearLayout>
