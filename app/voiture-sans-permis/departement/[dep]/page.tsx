@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../../lib/seo-meta";
-import { CONFORT_PRICE, CONFORT_STOCK, NOEL_ACTIVE, NOEL_NOTE, eur, totals, localFaq, seoDepartments, getSeoDepartment, departmentPath, ZONE_LABEL, inDep } from "../../../../lib/seo-local";
+import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, seoDepartments, getSeoDepartment, departmentPath, ZONE_LABEL, inDep } from "../../../../lib/seo-local";
 import { REGISTRATION_PRICE } from "../../../../lib/neodrive-pricing";
 
 export const dynamicParams = false;
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ dep: stri
   if (!d) return {};
   return pageMeta(
     departmentPath(d),
-    `Voiture sans permis ${d.name} (${d.code}) : ${eur(CONFORT_PRICE)}, ${CONFORT_STOCK}`,
+    `Voiture sans permis ${d.name} (${d.code}) : dès 3 990 €, livrée chez vous`,
     `Voiture sans permis électrique neuve livrée ${inDep(d.name)} (${d.code}) : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${eur(d.delivery)} soit ${eur(CONFORT_PRICE + d.delivery)} livrée. 0 € d'acompte, paiement à la livraison, garantie 2 ans.`,
   );
 }
@@ -48,7 +48,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
         <span style={{fontWeight:900,color:"#ef5b2a",fontSize:13,letterSpacing:1}}>DÉPARTEMENT {d.code} · LIVRAISON {eur(d.delivery)}</span>
         <h1 style={{fontSize:"clamp(36px,6vw,60px)",lineHeight:1.02,letterSpacing:-2,margin:"12px 0 18px"}}>Voiture sans permis {inPlace} ({d.code})</h1>
         <p style={{fontSize:19,color:"#555",maxWidth:860}}>NeoDrive livre ses voitures sans permis électriques neuves partout {inPlace}, directement à votre adresse. Pas de concession ni d&apos;intermédiaire : vous voyez la voiture en photos et vidéos réelles, vous réservez sans acompte et vous payez à la livraison.</p>
-        <p style={{fontSize:18,maxWidth:860,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:14,padding:"12px 16px"}}><strong>{NOEL_ACTIVE ? "Avant Noël : " : ""}Confort {eur(CONFORT_PRICE)} TTC en stock.</strong> {NOEL_NOTE}</p>
+        <p style={{fontSize:18,maxWidth:860,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:14,padding:"12px 16px"}}><strong>Confort {eur(CONFORT_PRICE)} TTC en stock.</strong> {NOEL_NOTE}</p>
         <div style={{display:"flex",gap:11,flexWrap:"wrap",marginTop:20}}>
           <a href="/reservation" style={{background:"#ef5b2a",color:"#fff",padding:"14px 18px",borderRadius:12,textDecoration:"none",fontWeight:900}}>Réserver sans acompte</a>
           <a href="/produit" style={{background:"#111",color:"#fff",padding:"14px 18px",borderRadius:12,textDecoration:"none",fontWeight:900}}>Voir la NeoDrive Confort</a>
@@ -92,7 +92,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
       <nav style={{borderTop:"1px solid #e5e5e5",paddingTop:24}}>
         <strong>Même tarif de livraison ({eur(d.delivery)}) :</strong>{" "}
         {sameZone.map((x, i) => <span key={x.code}>{i > 0 ? " · " : ""}<a href={departmentPath(x)}>{x.name}</a></span>)}
-        <p><Link href="/voiture-sans-permis">Toutes les villes et départements</Link> · <Link href="/blog/voiture-sans-permis-cadeau-noel">Offrir une voiture sans permis à Noël</Link> · <a href="/voiture-sans-permis-la-moins-chere">Comparatif des prix 2026</a></p>
+        <p><Link href="/voiture-sans-permis">Toutes les villes et départements</Link> · <Link href="/blog/voiture-sans-permis-14-ans">Voiture sans permis à 14 ans</Link> · <a href="/voiture-sans-permis-la-moins-chere">Comparatif des prix 2026</a></p>
       </nav>
     </main>
   );

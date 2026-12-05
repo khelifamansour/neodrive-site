@@ -3,11 +3,9 @@ import { DEPARTEMENTS } from "./departements";
 import { VEHICLES, REGISTRATION_PRICE, deliveryPriceForDepartment } from "./neodrive-pricing";
 import { seoCities, type SeoCity } from "./seo-cities";
 
-/**
- * Message « livrée avant Noël » : la Confort est en stock et livrée en 2 à 3 semaines.
- * Calculé à la génération des pages : après le 12 décembre, le message Noël disparaît au prochain déploiement.
- */
-export const NOEL_ACTIVE = Date.now() < new Date("2026-12-12T23:59:59+01:00").getTime();
+/** Message de disponibilité : la Confort est en stock et livrée en 2 à 3 semaines. */
+// Règle éditoriale : aucune mention de Noël sur le site. Constante conservée pour les imports existants.
+export const NOEL_ACTIVE = false;
 export const CONFORT_PRICE = VEHICLES.confort.price;
 export const CONFORT_STOCK = NOEL_ACTIVE ? "en stock, livrée avant Noël" : "en stock, livrée en 2 à 3 semaines";
 export const NOEL_NOTE = NOEL_ACTIVE

@@ -319,7 +319,7 @@ export default function LivraisonFusionPage() {
           <summary>Vous préférez récupérer votre véhicule sur un point de remise ?</summary>
           <div className="pickupContent">
             <p className="pickupIntro">
-              Nos entrepôts sont des sites logistiques et ne sont pas ouverts directement au public. Lorsque cela est possible,
+              Nos sites logistiques ne sont pas ouverts directement au public. Lorsque cela est possible,
               nous pouvons cependant organiser une remise sur un point adapté, uniquement sur rendez-vous et selon disponibilité.
             </p>
             <div className="pickupGrid">
@@ -344,7 +344,7 @@ export default function LivraisonFusionPage() {
       <section className="faq section">
         <div className="heading"><span className="eyebrow">QUESTIONS FRÉQUENTES</span><h2>Les réponses simples.</h2></div>
         <div className="faqList">
-          <details><summary>Puis-je venir directement à l’entrepôt ?</summary><p>Non. Nos entrepôts sont des sites logistiques avec circulation de véhicules, remorques et opérations de manutention ; ils ne sont pas conçus pour recevoir le public. Une remise sur un point adapté peut être proposée selon la région.</p></details>
+          <details><summary>Puis-je venir chercher le véhicule sur place ?</summary><p>Non. Nos sites logistiques, avec circulation de véhicules, remorques et opérations de manutention, ne sont pas conçus pour recevoir le public. Une remise sur un point adapté peut être proposée selon la région.</p></details>
           <details><summary>Pourquoi le tarif ne dépend-il pas uniquement des kilomètres ?</summary><p>Parce que chaque livraison mobilise une personne, du matériel de transport et un créneau dédié, avec préparation du véhicule, contrôles, chargement, transport, déchargement, remise des clés, inspection et prise en main.</p></details>
           <details><summary>Que comprennent les 150 € de carte grise ?</summary><p>Le forfait couvre la préparation et le traitement du dossier d’immatriculation, l’établissement du certificat provisoire d’immatriculation (CPI), les formalités carte grise et la taxe d’immatriculation incluse dans le forfait.</p></details>
           <details><summary>Puis-je voir le véhicule avant l’achat ?</summary><p>Oui. Selon les disponibilités, nous pouvons organiser une présentation en visio, envoyer des photos et vidéos, ou proposer une démonstration locale sur rendez-vous.</p></details>

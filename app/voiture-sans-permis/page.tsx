@@ -6,7 +6,7 @@ import SocialLinks from "../_components/SocialLinks";
 
 export const metadata: Metadata = pageMeta(
   "/voiture-sans-permis",
-  `Voiture sans permis électrique neuve : ${eur(CONFORT_PRICE)}, ${CONFORT_STOCK}`,
+  "Voiture sans permis près de chez vous : prix livré par ville",
   `Voiture sans permis électrique neuve NeoDrive livrée partout en France : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison de 450 à 790 € selon le département, 0 € d'acompte, paiement à la livraison.`,
 );
 
@@ -56,7 +56,7 @@ export default function VoitureSansPermisHub() {
           {[
             ["Voiture sans permis électrique","/voiture-sans-permis-electrique"],
             ["Voiture sans permis pas chère","/prix-voiture-sans-permis"],
-            ["Offrir une voiture sans permis à Noël","/blog/voiture-sans-permis-cadeau-noel"],
+            ["Voiture sans permis à 14 ans","/blog/voiture-sans-permis-14-ans"],
             ["Prix total livré","/blog/prix-voiture-sans-permis-neuve-livree"],
             ["Neuve en stock","/offres/voiture-sans-permis-neuve-en-stock"],
             ["Voiture sans permis d'occasion","/voiture-sans-permis-occasion"],

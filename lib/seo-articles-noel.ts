@@ -111,7 +111,7 @@ export const ARTICLE_PRIX_LIVRE: Landing = {
     { label: "Voiture sans permis neuve à moins de 5 000 €", href: "/offres/voiture-sans-permis-moins-de-5000-euros" },
     { label: "Coût de la recharge d'une voiture sans permis électrique", href: "/blog/cout-recharge-voiture-sans-permis-electrique" },
     { label: "Carte grise d'une voiture sans permis électrique", href: "/blog/carte-grise-voiture-sans-permis-electrique" },
-    { label: "Offrir une voiture sans permis à Noël", href: "/blog/voiture-sans-permis-cadeau-noel" },
+    { label: "Voiture sans permis à 14 ans : permis AM, budget, assurance", href: "/blog/voiture-sans-permis-14-ans" },
     { label: "Prix livré dans votre département", href: "/voiture-sans-permis" },
   ],
   breadcrumb: BLOG,
