@@ -112,7 +112,7 @@ export const PILLARS: Record<string, Landing> = {
 };
 
 type Rival = { slug: string; name: string; price: string; priceNote?: string; sources: Array<{ label: string; url: string }>; network: string };
-const RIVALS: Rival[] = [
+export const RIVALS: Rival[] = [
   { slug: "mobilize-duo-ou-neodrive", name: "Mobilize Duo", price: "9 990 €", sources: [S.motor1], network: "Réseau Renault / Mobilize" },
   { slug: "aixam-ou-neodrive", name: "Aixam (e-Aixam / Minauto)", price: "dès 8 999 €", priceNote: "selon version", sources: [S.mondial], network: "Concessions Aixam" },
   { slug: "ligier-myli-ou-neodrive", name: "Ligier Myli", price: "12 499 €", priceNote: "selon version", sources: [S.iziBest], network: "Concessions Ligier" },

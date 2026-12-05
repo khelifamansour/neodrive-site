@@ -3,9 +3,21 @@ import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { commercialPages } from "../../../../lib/seo-commercial";
 import { TOPIC_PLAN, isDuplicateTopic, pillarFor, DUPLICATE_THRESHOLD, topicSimilarity } from "../../../../lib/seo-topic-plan";
+import { OFFER_CANONICAL, isConsolidatedArticle } from "../../../../lib/seo-canonicals";
+import { STATIC_GUIDES } from "../../../../lib/seo-blog-static";
+import { PILLARS, RIVALS } from "../../../../lib/seo-pillars";
+import { seoCities } from "../../../../lib/seo-cities";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
+
+/** Moins d'articles, plus complets : au plus un article automatique tous les 3 jours. */
+const MIN_DAYS_BETWEEN_AUTO = 3;
+/** En dessous de ce volume de texte (hors balises), l'article est refusé : ≈ 1 200 mots minimum, on vise 2 000 et plus. */
+const MIN_TEXT_CHARS = 7500;
+/** Règles éditoriales du fondateur : termes interdits dans tout contenu publié. */
+const FORBIDDEN = [/no[eë]l/i, /r[ée]gion parisienne/i, /entrep[ôo]t/i, /moins ch[èe]re de france/i, /prix (usine|revendeur|d'usine|de gros)/i, /tarif (usine|revendeur)/i];
+const textLength = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length;
 
 const URL = "https://tzlsdjzcxdjaatcpwqwn.supabase.co";
 
@@ -39,10 +51,10 @@ export async function GET(req: Request) {
   const triggerSource = requestUrl.searchParams.get("source") === "manual" ? "manual" : "auto";
   const startedMs = Date.now();
   if (triggerSource === "auto") {
-    const today = new Date().toISOString().slice(0, 10);
-    const { data: published, error: dailyError } = await sb.from("seo_articles").select("id,slug").eq("status", "published").eq("publish_source", "auto").gte("published_at", `${today}T00:00:00Z`).limit(1);
+    const since = new Date(Date.now() - (MIN_DAYS_BETWEEN_AUTO * 24 - 2) * 3600 * 1000).toISOString();
+    const { data: published, error: dailyError } = await sb.from("seo_articles").select("id,slug").eq("status", "published").eq("publish_source", "auto").gte("published_at", since).limit(1);
     if (dailyError) return NextResponse.json({ ok: false, error: dailyError.message }, { status: 500 });
-    if (published?.length) return NextResponse.json({ ok: true, skipped: true, reason: "Article quotidien déjà publié", article: published[0] });
+    if (published?.length) return NextResponse.json({ ok: true, skipped: true, reason: `Un article automatique a déjà été publié ces ${MIN_DAYS_BETWEEN_AUTO} derniers jours`, article: published[0] });
   }
 
 
@@ -62,24 +74,38 @@ export async function GET(req: Request) {
     ]);
 
     // Anti-doublon : on compare chaque sujet candidat à TOUS les titres et mots-clés déjà publiés (similarité de mots, pas seulement égalité exacte).
-    const existingSubjects = (recentArticles || []).flatMap((item: any) => [String(item.title || ""), String(item.target_keyword || "")]).filter(Boolean);
-    const availableTopics = (topics || []).filter((item: any) => !isDuplicateTopic(String(item.topic || ""), existingSubjects) && !isDuplicateTopic(String(item.primary_keyword || item.topic || ""), existingSubjects));
+    // Anti-cannibalisation : sujets déjà couverts par un article OU par une page du site (piliers, comparatifs, guides, offres).
+    const siteSubjects = [
+      ...Object.values(PILLARS).flatMap(p => [p.title, p.metaTitle]),
+      ...RIVALS.map(r => `${r.name} ou NeoDrive`),
+      ...STATIC_GUIDES.map(g => g.title),
+      ...commercialPages.map(p => p.title),
+      "Citroën Ami ou NeoDrive", "Fiat Topolino ou NeoDrive", "Prix d'une voiture sans permis", "Voiture sans permis électrique",
+      "Voiture sans permis d'occasion ou neuve", "Quelle voiture sans permis choisir", "Meilleure voiture sans permis électrique",
+      "Assurance voiture sans permis", "Batterie lithium ou plomb voiture sans permis", "Budget voiture sans permis 2026", "Livraison voiture sans permis",
+    ];
+    const existingSubjects = [...(recentArticles || []).flatMap((item: any) => [String(item.title || ""), String(item.target_keyword || "")]), ...siteSubjects].filter(Boolean);
+    const cityNames = seoCities.map(c => keyOf(c.city));
+    const isCityTopic = (t: string) => { const k = ` ${keyOf(t)} `; return cityNames.some(c => c.length > 3 && k.includes(` ${c} `)); };
+    const isNew = (t: string) => !isDuplicateTopic(t, existingSubjects) && !isCityTopic(t);
+    const availableTopics = (topics || []).filter((item: any) => isNew(String(item.topic || "")) && isNew(String(item.primary_keyword || item.topic || "")));
+    // Priorité au plan éditorial (intentions de recherche réelles), puis aux idées de marketing_topics.
+    const planned = !requestedTopic ? TOPIC_PLAN.find(t => isNew(t.topic) && isNew(t.keyword)) : undefined;
     const chosen = requestedTopic
       ? topics?.find((item: any) => keyOf(String(item.topic || "")) === keyOf(requestedTopic) || keyOf(String(item.primary_keyword || "")) === keyOf(requestedTopic))
-      : availableTopics[0];
-    // Sinon : premier sujet du plan éditorial par clusters qui n'a pas encore été traité.
-    const planned = !requestedTopic && !chosen ? TOPIC_PLAN.find(t => !isDuplicateTopic(t.topic, existingSubjects) && !isDuplicateTopic(t.keyword, existingSubjects)) : undefined;
+      : planned ? undefined : availableTopics[0];
     if (!requestedTopic && !chosen && !planned) return fail("Aucun sujet nouveau : tous les sujets disponibles sont déjà traités. Ajoutez des idées dans marketing_topics.", 409);
 
     const topic = requestedTopic || chosen?.topic || planned!.topic;
     const pillar = planned ? { pillar: planned.pillar, pillarLabel: planned.pillarLabel } : pillarFor(topic + " " + (chosen?.primary_keyword || ""));
     if (run?.id && !requestedTopic) await sb.from("seo_publish_runs").update({ topic }).eq("id", run.id);
 
-    const offerLinks = commercialPages.map(page => `/offres/${page.slug} (${page.title})`).join("; ");
+    const offerLinks = commercialPages.filter(page => !OFFER_CANONICAL[page.slug]).map(page => `/offres/${page.slug} (${page.title})`).join("; ");
     const existingTitles = (recentArticles || []).map((item: any) => item.title).join(" | ");
-    const prompt = `Rédige un article SEO français très détaillé de 1800 à 2600 mots pour un acheteur réel de voiture sans permis. Sujet: ${topic}. Angle: ${chosen?.angle || "guide d'achat concret"}. Public: ${chosen?.target_audience || "acheteurs en France"}. Mot-clé principal: ${chosen?.primary_keyword || planned?.keyword || topic}. Lien interne OBLIGATOIRE dans le premier tiers de l'article vers la page pilier ${pillar.pillar} (ancre naturelle autour de « ${pillar.pillarLabel} »). Mots-clés secondaires: ${(chosen?.secondary_keywords || []).join(", ")}. Articles récents à ne pas dupliquer: ${existingTitles || "aucun"}.
+    const relatedPool = (recentArticles || []).filter((item: any) => !isConsolidatedArticle(String(item.slug)));
+    const prompt = `Rédige un article SEO français approfondi de 2000 à 2800 mots (jamais moins de 1800) pour un acheteur réel de voiture sans permis. L'article doit répondre complètement à UNE intention de recherche précise, mieux que les premiers résultats Google : données vérifiables, cas concrets, chiffres sourcés, pas de remplissage. Sujet: ${topic}. Angle: ${chosen?.angle || "guide d'achat concret"}. Public: ${chosen?.target_audience || "acheteurs en France"}. Mot-clé principal: ${chosen?.primary_keyword || planned?.keyword || topic}. Lien interne OBLIGATOIRE dans le premier tiers de l'article vers la page pilier ${pillar.pillar} (ancre naturelle autour de « ${pillar.pillarLabel} »). Mots-clés secondaires: ${(chosen?.secondary_keywords || []).join(", ")}. Articles et pages déjà publiés à NE PAS dupliquer ni paraphraser (choisir un angle différent, et renvoyer vers eux par lien si utile): ${existingTitles || "aucun"}. Ne jamais écrire d'article centré sur une ville ou un département : ces requêtes ont leurs pages dédiées sous /voiture-sans-permis (y faire un lien si pertinent).
 
-Positionnement NeoDrive à intégrer quand pertinent: VSP électrique 2 places; Essentielle à partir de 3 990 € TTC sur commande avec délai confirmé par devis; Confort 4 990 € TTC; immatriculation et mise en route 150 €, livraison en supplément selon adresse; ne jamais présenter la version Essentielle comme disponible immédiatement; recharge sur prise 220 V; livraison en France; organisation centralisée à Toulouse; distribution directe sans réseau de concessions/showrooms; approvisionnement direct fabricant; modèle économique visant à réduire les intermédiaires et les coûts fixes; paiement du véhicule à la livraison selon les modalités commerciales en vigueur; un agent livre le véhicule, présente son fonctionnement et répond aux questions; châssis acier; philosophie de conception simple visant la maintenabilité et l'absence de complexité inutile. Présenter le prix bas comme la conséquence du modèle de distribution et de la simplicité, jamais comme une baisse de qualité non démontrée.
+Positionnement NeoDrive à intégrer quand pertinent: VSP électrique 2 places; gamme dès 3 990 € TTC (toujours écrire « dès 3 990 € »); Essentielle 3 990 € TTC sur commande avec délai confirmé par devis; Confort 4 990 € TTC en stock, livrée en 2 à 3 semaines; immatriculation et mise en route 150 €, livraison en supplément selon adresse; ne jamais présenter la version Essentielle comme disponible immédiatement; recharge sur prise 220 V; livraison en France; entreprise basée à Muret, près de Toulouse; distribution directe sans réseau de concessions/showrooms; approvisionnement direct auprès du fabricant (ne jamais citer de prix d'achat, prix usine ou prix revendeur); modèle économique visant à réduire les intermédiaires et les coûts fixes; paiement du véhicule à la livraison selon les modalités commerciales en vigueur; un agent livre le véhicule, présente son fonctionnement et répond aux questions; châssis acier; philosophie de conception simple visant la maintenabilité et l'absence de complexité inutile. Présenter le prix bas comme la conséquence du modèle de distribution et de la simplicité, jamais comme une baisse de qualité non démontrée.
 
 Réparabilité/acier: expliquer que l'acier est bien connu des professionnels et peut, selon le dommage, être redressé ou soudé. Ne jamais affirmer qu'un châssis acier rend automatiquement NeoDrive plus sûre qu'une Citroën Ami ou qu'un véhicule aluminium/plastique/composite. La sécurité dépend de la conception globale, de l'homologation et des essais. Si des tests internes NeoDrive sont évoqués, les qualifier explicitement de tests internes et ne pas les présenter comme un crash-test indépendant ou une certification comparative.
 
@@ -87,25 +113,38 @@ Comparaison Citroën Ami: c'est un concurrent important, donc comparer utilement
 
 Leasing/LOA/LLD: expliquer que la mensualité n'est pas le coût total; rappeler de vérifier apport, kilométrage, assurance exigée par le contrat, état de restitution et éventuels frais de remise en état. Ne jamais dire que l'assurance tous risques est universellement obligatoire pour tous les leasings. Ne jamais annoncer 2 000 ou 3 000 € de frais de restitution comme montant automatique ou moyen sans source: dire seulement que des frais peuvent devenir importants selon le contrat et l'état du véhicule. Comparer avec l'achat où le client conserve le véhicule.
 
-Exigences éditoriales: les photos et témoignages doivent être authentiques; pas de fausses livraisons, faux avis ou financement supposé. Inclure les mots-clés alternative Citroën Ami, Aixam, Ligier, Fiat Topolino seulement si utiles au sujet et vérifier les affirmations. Répondre précisément à l'intention; titre distinctif; introduction courte; H2/H3; exemples/scénarios pratiques; tableau comparatif HTML si pertinent; checklist; FAQ 5 questions; ton rassurant et transparent; expliquer les objections réelles des clients; intégrer naturellement 4 à 7 liens internes pertinents parmi /produit, /contact, /guide-voiture-sans-permis, /prix-voiture-sans-permis, /voiture-sans-permis, /videos, /voiture-sans-permis-occasion, /citroen-ami-ou-neodrive, /fiat-topolino-ou-neodrive, /blog et les pages commerciales suivantes: ${offerLinks}; conclusion utile avec appel à demander photos, vidéos et devis. Comparaisons Fiat Topolino, Aixam, Ligier: factuelles, nuancées, sans inventer prix/caractéristiques/défauts. Réglementation: quadricycle léger à partir de 14 ans avec catégorie AM lorsque requise; jamais avant 14 ans; personnes nées avant 1988: exception à vérifier; formation AM minimum 8 heures; citer Service-Public https://www.service-public.gouv.fr/particuliers/vosdroits/F2890. Pour assurance, suspension/retrait de permis: situation dépend de la catégorie et de la décision administrative/judiciaire, recommander vérification officielle; ne jamais promettre le droit de conduire. Aucun faux avis, fausse ville, faux stock, fausse autonomie, faux test ou fausse garantie. Pas de bourrage de mots-clés. Retour JSON strict {title,description,content,keywords}; content HTML simple sans H1.`;
+Exigences éditoriales: les photos et témoignages doivent être authentiques; pas de fausses livraisons, faux avis ou financement supposé. Inclure les mots-clés alternative Citroën Ami, Aixam, Ligier, Fiat Topolino seulement si utiles au sujet et vérifier les affirmations. Répondre précisément à l'intention; titre distinctif; introduction courte; H2/H3; exemples/scénarios pratiques; tableau comparatif HTML si pertinent; checklist; FAQ 5 questions; ton rassurant et transparent; expliquer les objections réelles des clients; intégrer naturellement 4 à 7 liens internes pertinents parmi /produit, /contact, /guide-voiture-sans-permis, /prix-voiture-sans-permis, /voiture-sans-permis, /videos, /voiture-sans-permis-occasion, /citroen-ami-ou-neodrive, /fiat-topolino-ou-neodrive, /blog et les pages commerciales suivantes: ${offerLinks}; conclusion utile avec appel à demander photos, vidéos et devis. Comparaisons Fiat Topolino, Aixam, Ligier: factuelles, nuancées, sans inventer prix/caractéristiques/défauts. Réglementation: quadricycle léger à partir de 14 ans avec catégorie AM lorsque requise; jamais avant 14 ans; personnes nées avant 1988: exception à vérifier; formation AM minimum 8 heures; citer Service-Public https://www.service-public.gouv.fr/particuliers/vosdroits/F2890. Pour assurance, suspension/retrait de permis: situation dépend de la catégorie et de la décision administrative/judiciaire, recommander vérification officielle; ne jamais promettre le droit de conduire. Aucun faux avis, fausse ville, faux stock, fausse autonomie, faux test ou fausse garantie. Pas de bourrage de mots-clés. Interdits absolus: les mots « Noël », « région parisienne », « entrepôt »; l'expression « la moins chère de France »; tout prix usine, prix revendeur ou marge; toute note, avis client, témoignage ou statistique de ventes NeoDrive inventés. Liens internes OBLIGATOIRES (ancres naturelles, chacun une fois): /produit, /catalogue, /comparatif, /livraison, plus la page pilier ci-dessus. Titre (balise title) de 60 caractères maximum contenant le mot-clé principal; description de 140 à 155 caractères avec le mot-clé et « dès 3 990 € » si pertinent. Retour JSON strict {title,description,content,keywords}; content HTML simple sans H1.`;
 
-    const r = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${oa}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_SEO_MODEL || "gpt-4o-mini", response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }], temperature: 0.45 }),
-    });
-    const j = await r.json();
-    if (!r.ok) return fail(j, 500);
-
-    const out = JSON.parse(j.choices?.[0]?.message?.content || "{}");
-    if (!out.title || !out.content) return fail("Le moteur SEO n'a pas retourné un article complet", 500);
+    // Jusqu'à 2 essais : si l'article est trop court ou contient un terme interdit, on redemande une version corrigée.
+    const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
+    let out: any = {};
+    let problem = "";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${oa}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: process.env.OPENAI_SEO_MODEL || "gpt-4o-mini", response_format: { type: "json_object" }, messages, temperature: 0.45 }),
+      });
+      const j = await r.json();
+      if (!r.ok) return fail(j, 500);
+      const raw = j.choices?.[0]?.message?.content || "{}";
+      out = JSON.parse(raw);
+      const all = `${out.title || ""} ${out.description || ""} ${out.content || ""}`;
+      const banned = FORBIDDEN.find(re => re.test(all));
+      const len = textLength(String(out.content || ""));
+      problem = !out.title || !out.content ? "article incomplet" : banned ? `terme interdit (${banned.source})` : len < MIN_TEXT_CHARS ? `article trop court (${len} caractères de texte, minimum ${MIN_TEXT_CHARS})` : "";
+      if (!problem) break;
+      messages.push({ role: "assistant", content: raw }, { role: "user", content: `Problème : ${problem}. Réécris l'article complet en corrigeant ce point (développe chaque partie avec des exemples concrets et chiffrés si l'article est trop court), même format JSON.` });
+    }
+    if (problem) return fail(`Article refusé par le contrôle qualité : ${problem}`, 422);
     const near = existingSubjects.find(e => topicSimilarity(String(out.title), e) >= DUPLICATE_THRESHOLD + 0.15);
     if (near && !requestedTopic) return fail(`Article refusé : titre trop proche d'un article existant (« ${near} »)`, 409);
     if (!String(out.content).includes(`href="${pillar.pillar}"`)) out.content = `${out.content}\n<p><strong>À lire aussi :</strong> <a href="${pillar.pillar}">${pillar.pillarLabel}</a></p>`;
 
-    const baseSlug = slugify(out.title || topic) + "-" + new Date().toISOString().slice(0, 10);
+    // URL stable et lisible, sans date (un guide de fond est mis à jour, pas daté) ; date ajoutée seulement en cas de collision.
+    const baseSlug = slugify(chosen?.primary_keyword || planned?.keyword || out.title || topic);
     const { data: already } = await sb.from("seo_articles").select("id").eq("slug", baseSlug).limit(1).maybeSingle();
-    const slug = already ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+    const slug = already ? `${baseSlug}-${new Date().toISOString().slice(0, 10)}` : baseSlug;
     const now = new Date().toISOString();
     const description = String(out.description || "").trim();
 
@@ -118,7 +157,8 @@ Exigences éditoriales: les photos et témoignages doivent être authentiques; p
     const image = photo?.public_url ? `<figure><img src="${safeHtml(String(photo.public_url))}" alt="${safeHtml(String(photo.title || "Voiture sans permis électrique NeoDrive"))}" loading="lazy" style="max-width:100%;height:auto;border-radius:16px"><figcaption>Photo réelle NeoDrive.</figcaption></figure>` : "";
     const video = (videos || []).find((v: any) => searchTerms.some(t => keyOf((v.title||"") + " " + (v.context||"")).includes(t))) || null;
     const videoBlock = video?.public_url && video?.id ? `<section><h2>Voir une NeoDrive réelle en vidéo</h2><p>Cette vidéo provient de notre bibliothèque réelle de véhicules et complète les informations du guide.</p><video controls preload="metadata" playsinline style="width:100%;max-height:650px;background:#000;border-radius:16px"><source src="${safeHtml(String(video.public_url))}" type="video/mp4"></video><p><a href="/videos/${safeHtml(String(video.id))}">Ouvrir la page dédiée à cette vidéo</a> · <a href="/videos">Voir toutes les vidéos NeoDrive</a></p></section>` : "";
-    const relatedArticles = (recentArticles || []).slice(0, 4).map((item: any) => `<li><a href="/blog/${safeHtml(String(item.slug))}">${safeHtml(String(item.title))}</a></li>`).join("");
+    const subject = `${out.title} ${chosen?.primary_keyword || planned?.keyword || topic}`;
+    const relatedArticles = [...relatedPool].sort((a: any, b: any) => topicSimilarity(subject, `${b.title} ${b.target_keyword || ""}`) - topicSimilarity(subject, `${a.title} ${a.target_keyword || ""}`)).slice(0, 4).map((item: any) => `<li><a href="/blog/${safeHtml(String(item.slug))}">${safeHtml(String(item.title))}</a></li>`).join("");
     const links = relatedArticles ? `<section><h2>Autres guides NeoDrive</h2><ul>${relatedArticles}</ul></section>` : "";
     const content = `${image}${String(out.content || "")}${videoBlock}${links}<p><a href="https://wa.me/33676192234">Demander les photos, vidéos et tarifs NeoDrive sur WhatsApp</a></p>`;
 
