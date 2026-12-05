@@ -94,7 +94,7 @@ export async function hanaRelances(opts: { limit?: number; dry?: boolean } = {})
     db.from("whatsapp_blacklist").select("phone"),
     db.from("leads").select("telephone,statut,nom,opted_out_at").or("opted_out_at.not.is.null,statut.in.(Client,Perdu,Livré,Vendu),relance_wa_step.gt.0").limit(5000),
     // Clients ayant commandé ou déjà livrés : jamais de message commercial proactif.
-    db.from("reservations").select("telephone").neq("statut", "Annulée").limit(5000),
+    db.from("reservations").select("telephone").or("statut.is.null,statut.neq.Annulée").limit(5000),
   ]);
   const blocked = new Set([...(black || []).map((b: any) => normalizePhone(b.phone)), ...(optout || []).map((l: any) => normalizePhone(l.telephone)), ...(ordered || []).map((r: any) => normalizePhone(r.telephone)), OWNER, "33676192234", "33689781710"]);
   const byPhone = new Map<string, { step: number; at: string }[]>();

@@ -35,7 +35,7 @@ Deno.test("qualification", () => {
   eq(isHot(b.q), false, "pas chaud");
   const c = mergeQualif(b.q, { budget_ok: true, delai_moins_1_mois: true, delai: "dès que possible" });
   eq(isHot(c.q), true, "chaud");
-  eq(missing(c.q), ["qui va conduire (âge, permis AM)", "modèle qui l'intéresse"], "manquants");
+  eq(missing(c.q), ["pour qui et quel usage", "combien de km par jour"], "manquants");
   eq(parseModelOut('{"reponse":"Bonjour","infos":{"ville":"Lyon"},"rappel":"oui","creneau_rappel":"soir","jour_rappel":null,"besoin_humain":false,"resume":"x"}').creneau_rappel, "soir", "json");
   eq(parseModelOut("texte libre").reponse, "texte libre", "texte");
 });

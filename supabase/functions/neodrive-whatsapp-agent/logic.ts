@@ -90,8 +90,9 @@ export type Qualif = {
   prenom?: string | null; ville?: string | null; code_postal?: string | null; budget?: string | null; paiement_comptant?: string | null;
   conducteur?: string | null; age_conducteur?: string | null; permis_am?: string | null; delai?: string | null; modele?: string | null;
   budget_ok?: boolean | null; delai_moins_1_mois?: boolean | null;
+  usage?: string | null; km_jour?: string | null; temperature?: string | null;
 };
-const QKEYS: (keyof Qualif)[] = ["prenom", "ville", "code_postal", "budget", "paiement_comptant", "conducteur", "age_conducteur", "permis_am", "delai", "modele", "budget_ok", "delai_moins_1_mois"];
+const QKEYS: (keyof Qualif)[] = ["prenom", "ville", "code_postal", "budget", "paiement_comptant", "conducteur", "age_conducteur", "permis_am", "delai", "modele", "budget_ok", "delai_moins_1_mois", "usage", "km_jour", "temperature"];
 const empty = (v: unknown) => v === null || v === undefined || (typeof v === "string" && (!v.trim() || /^(inconnu|null|n\/a|non précisé|non precise)$/i.test(v.trim())));
 
 /** Fusionne les informations extraites dans la fiche ; changed = au moins une information nouvelle ou modifiée. */
@@ -110,19 +111,22 @@ export function mergeQualif(old: Qualif, add: Partial<Qualif> | null | undefined
 /** Informations encore manquantes (pour guider Hana, une question à la fois). */
 export function missing(q: Qualif): string[] {
   const m: string[] = [];
+  if (empty(q.usage) && empty(q.conducteur)) m.push("pour qui et quel usage");
+  if (empty(q.km_jour)) m.push("combien de km par jour");
+  if (empty(q.budget) && empty(q.paiement_comptant) && typeof q.budget_ok !== "boolean") m.push("budget");
   if (empty(q.ville) && empty(q.code_postal)) m.push("ville ou code postal");
-  if (empty(q.budget) && empty(q.paiement_comptant) && typeof q.budget_ok !== "boolean") m.push("budget ou paiement en une fois à la livraison");
-  if (empty(q.conducteur) && empty(q.age_conducteur)) m.push("qui va conduire (âge, permis AM)");
   if (empty(q.delai)) m.push("pour quand");
-  if (empty(q.modele)) m.push("modèle qui l'intéresse");
   return m;
 }
 export const qualified = (q: Qualif) => missing(q).length <= 1 && (!empty(q.ville) || !empty(q.code_postal));
 /** Client chaud : budget OK, besoin sous un mois, ville connue. */
-export const isHot = (q: Qualif) => q.budget_ok === true && q.delai_moins_1_mois === true && (!empty(q.ville) || !empty(q.code_postal));
+export const isHot = (q: Qualif) => (q.budget_ok === true && q.delai_moins_1_mois === true && (!empty(q.ville) || !empty(q.code_postal))) || (q.temperature === "chaud" && (!empty(q.ville) || !empty(q.code_postal)) && q.budget_ok !== false);
 
 export function qualifLine(q: Qualif): string {
   const parts: string[] = [];
+  if (!empty(q.temperature)) parts.push(`température : ${q.temperature}`);
+  if (!empty(q.usage)) parts.push(`usage : ${q.usage}`);
+  if (!empty(q.km_jour)) parts.push(`km par jour : ${q.km_jour}`);
   if (!empty(q.ville) || !empty(q.code_postal)) parts.push(`ville : ${[q.ville, q.code_postal].filter(x => !empty(x)).join(" ")}`);
   if (!empty(q.budget)) parts.push(`budget : ${q.budget}`);
   if (!empty(q.paiement_comptant)) parts.push(`paiement en une fois : ${q.paiement_comptant}`);
@@ -148,6 +152,7 @@ export const REPLY_SCHEMA = {
         prenom: ns, ville: ns, code_postal: ns, budget: ns, paiement_comptant: { type: ["string", "null"], enum: ["oui", "non", null] },
         conducteur: ns, age_conducteur: ns, permis_am: { type: ["string", "null"], enum: ["oui", "non", "pas nécessaire", null] }, delai: ns, modele: ns,
         budget_ok: { type: ["boolean", "null"] }, delai_moins_1_mois: { type: ["boolean", "null"] },
+        usage: ns, km_jour: ns, temperature: { type: ["string", "null"], enum: ["chaud", "tiède", "froid", null] },
       },
     },
     rappel: { type: "string", enum: ["oui", "non", "inconnu"] },

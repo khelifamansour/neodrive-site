@@ -49,3 +49,6 @@ create index if not exists whatsapp_ai_processed_phone_created_idx on public.wha
 
 -- Mode recruteur de Hana : branché dans la fonction WhatsApp (accord du fondateur « Déploie HANA »).
 update public.recruit_auto_settings set hana_recruiter = true, updated_at = now() where id = 1;
+
+-- Température du prospect évaluée par Hana (chaud / tiède / froid).
+alter table public.leads add column if not exists temperature text;

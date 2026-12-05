@@ -5,7 +5,8 @@
  * (due_at reporté à 8 h quand elle arrive entre 22 h et 8 h, heure de Paris), puis appelle POST /api/crm/hana-alerts.
  * La tâche planifiée (GET, toutes les 15 min) rattrape ce qui reste et envoie le résumé du jour vers 19 h.
  *
- * Chaque alerte : 1 SMS transactionnel à chacun des numéros du fondateur (jamais le 06 76 19 22 34) + 1 e-mail.
+ * Chaque alerte : 1 SMS transactionnel à chacun des numéros du fondateur (jamais le 06 76 19 22 34) + 1 e-mail,
+ * sauf « client_commande » (client ayant réservé ou acheté, auquel Hana ne répond pas) : 1 seul SMS au 06 28 26 14 46.
  * Rien n'est jamais envoyé au client ici.
  */
 import { crmDatabase } from "./crm-agent";
@@ -46,7 +47,7 @@ const KIND: Record<string, { sms: string; subject: (n: string, p: Row) => string
   recrutement: { sms: "Candidat (WhatsApp) a traiter", subject: n => `Candidat à traiter (WhatsApp) – ${n}`, title: "Un candidat a écrit à Hana (mode recruteur) : question à traiter par le fondateur." },
 };
 /** Alertes enregistrées seulement (pas d'envoi) : elles figurent dans le résumé du soir. */
-const LOG_ONLY = new Set(["panne_silencieuse"]);
+const LOG_ONLY = new Set(["panne_silencieuse", "transfert_info"]);
 
 function details(p: Row) {
   const q: Row = p.qualif || {};
@@ -55,11 +56,22 @@ function details(p: Row) {
     budget: [q.budget, q.paiement_comptant ? `paiement en une fois : ${q.paiement_comptant}` : "", q.budget_ok === true ? "budget OK" : q.budget_ok === false ? "budget insuffisant" : ""].filter(Boolean).join(", "),
     modele: q.modele || p.resa?.modele || "",
     delai: q.delai || "",
+    usage: [q.usage, q.km_jour ? `${q.km_jour} km/jour` : "", q.temperature ? `prospect ${q.temperature}` : ""].filter(Boolean).join(", "),
     conducteur: [q.conducteur, q.age_conducteur ? `${q.age_conducteur}` : "", q.permis_am ? `permis AM : ${q.permis_am}` : ""].filter(Boolean).join(", "),
   };
 }
 
+/** Client ayant réservé ou acheté : Hana ne lui répond pas ; un seul SMS au 06 28 26 14 46 pour qu'il réponde lui-même. */
+export const CLIENT_COMMANDE_PHONES = ["0628261446"].filter(p => t9(p) !== "676192234");
+export function clientCommandeSms(a: Row, name: string) {
+  const p: Row = a.payload || {};
+  const texts: string[] = Array.isArray(p.texts) && p.texts.length ? p.texts : p.text ? [p.text] : [];
+  const msg = clean(texts.join(" / "), 160);
+  return toGsm(`CLIENT (a commande) ${clean(name, 40) || tel(a.phone) || "Client"} : « ${msg} » Repondre : ${wa(a.phone)}`).slice(0, 300);
+}
+
 export function alertSms(a: Row, name: string) {
+  if (a.kind === "client_commande") return clientCommandeSms(a, name);
   const p: Row = a.payload || {}; const k = KIND[a.kind] || KIND.transfert; const d = details(p);
   return toGsm([
     `${k.sms}${a.kind === "rappel" && p.chaud ? " - CLIENT CHAUD" : ""} : ${clean(name, 30) || "Client"} ${tel(a.phone)}`,
@@ -81,7 +93,7 @@ export function alertHtml(a: Row, name: string) {
   const digits = String(a.phone || "").replace(/\D/g, "");
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
 <p style="font-size:17px"><b>${esc(k.title)}</b>${a.kind === "rappel" && p.chaud ? ` <b style="color:#c0392b">CLIENT CHAUD</b>` : ""}</p>
-<table>${row("Nom", name || "Client")}${row("Téléphone", tel(a.phone))}${row("Ville", d.ville)}${row("Budget", d.budget)}${row("Modèle", d.modele)}${row("Pour quand", d.delai)}${row("Conducteur", d.conducteur)}${a.kind === "rappel" ? row("Moment préféré", p.creneau || "non précisé") : ""}${p.resa ? row("Commande", `n° ${p.resa.id} · ${p.resa.statut || ""}${p.resa.modele ? " · " + p.resa.modele : ""}`) : ""}${row("Raison", p.reason)}${row("Résumé", p.resume)}${row("Dernier message", p.text)}${row("Erreur", p.error)}</table>
+<table>${row("Nom", name || "Client")}${row("Téléphone", tel(a.phone))}${row("Ville", d.ville)}${row("Budget", d.budget)}${row("Modèle", d.modele)}${row("Pour quand", d.delai)}${row("Usage", d.usage)}${row("Conducteur", d.conducteur)}${a.kind === "rappel" ? row("Moment préféré", p.creneau || "non précisé") : ""}${p.resa ? row("Commande", `n° ${p.resa.id} · ${p.resa.statut || ""}${p.resa.modele ? " · " + p.resa.modele : ""}`) : ""}${row("Raison", p.reason)}${row("Résumé", p.resume)}${row("Dernier message", p.text)}${row("Erreur", p.error)}</table>
 <p>${digits ? `<a href="tel:+${digits}" style="display:inline-block;background:#f05a28;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Appeler ${esc(tel(a.phone))}</a> &nbsp; ` : ""}<a href="https://${wa(a.phone)}">Ouvrir WhatsApp (${esc(wa(a.phone))})</a></p>
 <p><a href="${SITE}/crm">Ouvrir le CRM</a></p>
 <p style="color:#888;font-size:12px">Alerte envoyée par Hana · L'équipe NeoDrive</p></div>`;
@@ -108,6 +120,13 @@ export async function flushHanaAlerts(db: Db = crmDatabase(), now = new Date(), 
     if (!claim?.length) continue;
     if (LOG_ONLY.has(a.kind)) { await db.from("hana_alerts").update({ status: "sent", sent_at: new Date().toISOString(), error: "enregistrée seulement (résumé du soir)" }).eq("id", a.id); continue; }
     const name = clean(a.payload?.name, 60) || await leadName(db, a.phone) || "";
+    if (a.kind === "client_commande") {
+      const errs: string[] = []; let sms = 0;
+      for (const p of CLIENT_COMMANDE_PHONES) { try { await sendSms(p, clientCommandeSms(a, name), "transactional"); sms++; } catch (e) { errs.push(`SMS ${p} : ${(e as Error).message}`); } }
+      await db.from("hana_alerts").update(sms ? { status: "sent", sent_at: new Date().toISOString(), error: null } : { status: (a.attempts || 0) + 1 >= 3 ? "failed" : "pending", error: errs.join(" ; ").slice(0, 500) }).eq("id", a.id);
+      if (sms) sent++; else errors.push(...errs);
+      continue;
+    }
     const k = KIND[a.kind] || KIND.transfert;
     let sms = 0, mailed = false; const errs: string[] = [];
     const text = alertSms(a, name);
@@ -122,7 +141,7 @@ export async function flushHanaAlerts(db: Db = crmDatabase(), now = new Date(), 
 
 // ───────── résumé du soir ─────────
 const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
-const isQualified = (q: Row) => (filled(q.ville) || filled(q.code_postal)) && [filled(q.budget) || filled(q.paiement_comptant) || typeof q.budget_ok === "boolean", filled(q.conducteur) || filled(q.age_conducteur), filled(q.delai), filled(q.modele)].filter(Boolean).length >= 3;
+const isQualified = (q: Row) => (filled(q.ville) || filled(q.code_postal)) && [filled(q.budget) || filled(q.paiement_comptant) || typeof q.budget_ok === "boolean", filled(q.usage) || filled(q.conducteur) || filled(q.age_conducteur), filled(q.km_jour), filled(q.delai), filled(q.modele)].filter(Boolean).length >= 3;
 
 export async function buildHanaDigest(db: Db = crmDatabase(), now = new Date()) {
   const since = parisMidnightIso(now);
@@ -150,14 +169,14 @@ export async function buildHanaDigest(db: Db = crmDatabase(), now = new Date()) 
     qualifies: qualified,
     rappels: by("rappel"),
     chauds: [...by("chaud"), ...by("rappel").filter(a => a.payload?.chaud)],
-    escalades: [...by("escalade_client"), ...by("transfert"), ...by("recrutement"), ...by("panne"), ...by("panne_silencieuse")],
+    escalades: [...by("client_commande"), ...by("escalade_client"), ...by("transfert"), ...by("transfert_info"), ...by("recrutement"), ...by("panne"), ...by("panne_silencieuse")],
   };
 }
 
 export function digestHtml(d: Awaited<ReturnType<typeof buildHanaDigest>>) {
   const line = (a: Row) => { const p = a.payload || {}; const q = p.qualif || {}; return `<li><b>${esc(p.name || "Client")}</b> ${esc(tel(a.phone))} — ${esc([q.ville || q.code_postal, q.modele, q.delai, p.creneau ? "rappel : " + p.creneau : "", p.reason].filter(Boolean).join(" · "))}${p.resume ? `<br><span style="color:#555">${esc(p.resume)}</span>` : ""} — <a href="https://${wa(a.phone)}">WhatsApp</a></li>`; };
   const list = (rows: Row[], f: (r: Row) => string) => rows.length ? `<ul>${rows.slice(0, 40).map(f).join("")}</ul>` : `<p style="color:#888">Aucun.</p>`;
-  const KL: Record<string, string> = { escalade_client: "déjà client", transfert: "Hana passe la main", recrutement: "candidat", panne: "panne", panne_silencieuse: "panne" };
+  const KL: Record<string, string> = { client_commande: "a commandé (SMS au fondateur, Hana muette)", escalade_client: "déjà client", transfert: "Hana passe la main", transfert_info: "Hana passe la main (prospect non chaud, sans alerte)", recrutement: "candidat", panne: "panne", panne_silencieuse: "panne" };
   const silent = Object.entries(d.sansReponse).map(([k, v]) => `${esc(k)} : ${v}`).join(" · ") || "aucun";
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
 <h2 style="margin:0 0 8px">Hana — résumé du ${esc(d.day.split("-").reverse().join("/"))}</h2>
@@ -166,7 +185,7 @@ Clients ayant commandé : ${d.clients} · candidats : ${d.candidats}.<br>
 Messages sans réponse volontaire : ${silent}.</p>
 <h3>📞 Rappels demandés (${d.rappels.length})</h3>${list(d.rappels, line)}
 <h3>🔥 Clients chauds (${d.chauds.length})</h3>${list(d.chauds, line)}
-<h3>✅ Prospects qualifiés (${d.qualifies.length})</h3>${list(d.qualifies, c => { const q = c.qualif || {}; return `<li><b>${esc(q.prenom || c.name || "Client")}</b> ${esc(tel(c.phone))} — ${esc([q.ville || q.code_postal, q.budget || (q.budget_ok ? "budget OK" : ""), q.modele, q.delai].filter(Boolean).join(" · "))}${c.resume ? `<br><span style="color:#555">${esc(c.resume)}</span>` : ""}</li>`; })}
+<h3>✅ Prospects qualifiés (${d.qualifies.length})</h3>${list(d.qualifies, c => { const q = c.qualif || {}; return `<li><b>${esc(q.prenom || c.name || "Client")}</b> ${esc(tel(c.phone))} — ${esc([q.temperature, q.ville || q.code_postal, q.usage, q.km_jour ? q.km_jour + " km/j" : "", q.budget || (q.budget_ok ? "budget OK" : ""), q.modele, q.delai].filter(Boolean).join(" · "))}${c.resume ? `<br><span style="color:#555">${esc(c.resume)}</span>` : ""}</li>`; })}
 <h3>⚠️ Escalades (${d.escalades.length})</h3>${list(d.escalades, a => line(a).replace("<li>", `<li>[${esc(KL[a.kind] || a.kind)}] `))}
 <p><a href="${SITE}/crm">Ouvrir le CRM</a></p>
 <p style="color:#888;font-size:12px">L'équipe NeoDrive · résumé automatique de Hana</p></div>`;

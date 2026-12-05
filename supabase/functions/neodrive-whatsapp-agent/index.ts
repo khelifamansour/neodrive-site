@@ -120,7 +120,8 @@ async function deliveredPrice(allText: string): Promise<string> {
   const d = cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2);
   if (d === "20" || d.startsWith("97")) return `Code postal ${cp} : Corse ou outre-mer, la livraison est sur devis (un conseiller rappelle).`;
   const Z450 = ["31", "81", "82", "32", "09"], Z590 = ["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"], Z690 = ["75", "77", "78", "91", "92", "93", "94", "95", "13", "69", "63", "16", "17", "86"];
-  const fee = Z450.includes(d) ? 450 : Z590.includes(d) ? 590 : Z690.includes(d) ? 690 : 790;
+  // Grille de lib/neodrive-pricing.ts (commandes à partir du 04/12/2026) : 450 / 690 / 790 / 890 €.
+  const fee = Z450.includes(d) ? 450 : Z590.includes(d) ? 690 : Z690.includes(d) ? 790 : 890;
   const f = (n: number) => n.toLocaleString("fr-FR").replace(/ | /g, " ");
   let dist = "";
   try {
@@ -224,12 +225,32 @@ async function handle(m: Row, v: Row) {
     const [cf, rs] = await Promise.all([
       // Tables courtes et numéros parfois saisis avec des espaces : on compare les 9 derniers chiffres ici.
       restJson("customers_followup?select=id,first_name,last_name,phone,status,delivered_at,last_sent_at,sav_ticket_ref,history&limit=5000"),
-      restJson("reservations?statut=neq.Annul%C3%A9e&select=id,nom,prenom,telephone,statut,modele,ville,code_postal,date_promise,livre_at,created_at&order=created_at.desc&limit=5000"),
+      restJson("reservations?or=(statut.is.null,statut.neq.Annul%C3%A9e)&select=id,nom,prenom,telephone,statut,modele,ville,code_postal,date_promise,livre_at,created_at&order=created_at.desc&limit=5000"),
     ]);
     cli = cf.find(c => t9(c.phone) === t9(from)) || null;
     resa = activeReservation(rs, from);
   }
   const isClient = !!(resa || cli);
+
+  // ── 2 bis. Client ayant réservé ou acheté (réservation non annulée) : Hana ne répond JAMAIS (règle du fondateur).
+  // Le fondateur reçoit un SMS (nom, message, lien wa.me) pour répondre lui-même ; une alerte au plus par client et par 2 h,
+  // les messages suivants sont regroupés dans l'alerte encore en attente ; de 22 h à 8 h, envoi à 8 h.
+  if (resa) {
+    await patchProcessed(m.id, { status: "skipped", skip_reason: "client ayant commandé : pas de réponse, fondateur prévenu" });
+    const resaName = [resa.prenom, resa.nom].filter(Boolean).join(" ").trim() || String(cli?.first_name || "") || profileName;
+    await saveConv({ mode: "client", name: conv.name || resaName || null, last_user_at: nowIso });
+    const since = new Date(now.getTime() - 2 * 3600_000).toISOString();
+    const prev = (await restJson("hana_alerts?phone=eq." + encodeURIComponent(from) + "&kind=eq.client_commande&created_at=gt." + encodeURIComponent(since) + "&select=id,status,payload&order=id.desc&limit=1"))[0];
+    if (prev) {
+      if (prev.status === "pending") {
+        const texts = [...(Array.isArray(prev.payload?.texts) ? prev.payload.texts : []), text.slice(0, 200)].slice(-5);
+        await rest("hana_alerts?id=eq." + prev.id + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ payload: { ...prev.payload, texts } }) }).catch(() => null);
+      }
+      return;
+    }
+    await queueAlert(from, "client_commande", { name: resaName, phone: from, texts: [text.slice(0, 200)], resa: { id: resa.id, statut: resa.statut, modele: resa.modele } });
+    return;
+  }
 
   // ── 3. Silence après transfert à l'équipe, et messages de clôture ──
   if (conv.handed_over_at && now.getTime() - new Date(conv.handed_over_at).getTime() < HANDOVER_SILENCE_MS) { await skip("transféré à l'équipe : Hana se tait 24 h"); return; }
@@ -239,7 +260,7 @@ async function handle(m: Row, v: Row) {
     await sendText(m.from, HANDOVER_TEXT).catch(err => console.error("Handover send", String(err)));
     await patchProcessed(m.id, { status: "sent", assistant_text: HANDOVER_TEXT, skip_reason: "transfert : " + reason });
     await saveConv({ handed_over_at: nowIso, handover_reason: reason, bot_streak: 0, last_user_at: nowIso, last_bot_at: new Date().toISOString() });
-    await queueAlert(from, "transfert", { name: name(), phone: from, mode: isClient ? "client" : "prospect", reason, qualif: conv.qualif || {}, resume: conv.resume || "", text: text.slice(0, 300), resa: resa ? { id: resa.id, statut: resa.statut, modele: resa.modele } : null });
+    await queueAlert(from, isClient || isHot(conv.qualif || {}) ? "transfert" : "transfert_info", { name: name(), phone: from, mode: isClient ? "client" : "prospect", reason, qualif: conv.qualif || {}, resume: conv.resume || "", text: text.slice(0, 300) });
   };
 
   // ── 4. Trop d'échanges sans information nouvelle ──
@@ -253,8 +274,7 @@ async function handle(m: Row, v: Row) {
     if (logi) { instructions = logiPrompt(logi); json = false; }
     else if (isClient) {
       const fiche = [
-        resa ? `commande n° ${resa.id}, statut « ${resa.statut} »${resa.modele ? ", modèle " + resa.modele : ""}${resa.ville ? ", ville " + resa.ville : ""}${resa.livre_at ? ", livrée le " + String(resa.livre_at).slice(0, 10) : ""}` : "",
-        cli ? `fiche suivi : prénom ${cli.first_name || "?"}${cli.delivered_at ? ", livré le " + cli.delivered_at : ""}${cli.last_sent_at ? ", message « comment ça se passe ? » envoyé le " + String(cli.last_sent_at).slice(0, 10) : ""}, statut ${cli.status}${cli.sav_ticket_ref ? ", ticket SAV " + cli.sav_ticket_ref : ""}${cli.delivered_at || resa?.livre_at ? " (CLIENT DÉJÀ LIVRÉ)" : ""}` : "",
+        cli ? `fiche suivi : prénom ${cli.first_name || "?"}${cli.delivered_at ? ", livré le " + cli.delivered_at : ""}${cli.last_sent_at ? ", message « comment ça se passe ? » envoyé le " + String(cli.last_sent_at).slice(0, 10) : ""}, statut ${cli.status}${cli.sav_ticket_ref ? ", ticket SAV " + cli.sav_ticket_ref : ""}${cli.delivered_at ? " (CLIENT DÉJÀ LIVRÉ)" : ""}` : "",
       ].filter(Boolean).join(" ; ");
       instructions = P_CLIENT + P_SAV + P_MEDIA + P_RULES + P_FORMAT + "\n\nFICHE (à ne jamais montrer) : " + fiche + ".";
     } else {
@@ -294,7 +314,7 @@ async function handle(m: Row, v: Row) {
       const progress = merged.changed.length > 0 || (out.rappel === "oui" && !conv.rappel_demande_at) || (!!out.creneau_rappel && !conv.rappel_creneau);
       const patch: Row = { mode: isClient ? "client" : "prospect", qualif: merged.q, bot_streak: progress ? 0 : streak + 1, last_user_at: nowIso, last_bot_at: new Date().toISOString(), name: conv.name || profileName || null };
       if (out.resume) patch.resume = out.resume.slice(0, 300);
-      const alertBase = () => ({ name: String(merged.q.prenom || profileName || "").trim(), phone: from, qualif: merged.q, resume: patch.resume || conv.resume || "", text: text.slice(0, 300), mode: isClient ? "client" : "prospect", resa: resa ? { id: resa.id, statut: resa.statut, modele: resa.modele } : null });
+      const alertBase = () => ({ name: String(merged.q.prenom || profileName || "").trim(), phone: from, qualif: merged.q, resume: patch.resume || conv.resume || "", text: text.slice(0, 300), mode: isClient ? "client" : "prospect" });
       const leadPatch: Row = {}; const leadEvents: Row[] = [];
       if (!isClient) {
         if (/[eê]tre rappel[ée]/i.test(clean) && !conv.rappel_propose_at) patch.rappel_propose_at = nowIso;
@@ -332,6 +352,7 @@ async function handle(m: Row, v: Row) {
           if (merged.q.ville && !lead.ville) leadPatch.ville = String(merged.q.ville).slice(0, 80);
           if (/^\d{5}$/.test(cp) && !lead.departement) leadPatch.departement = cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2);
           if (merged.q.modele) leadPatch.modele_interesse = String(merged.q.modele).slice(0, 60);
+          if (merged.q.temperature && !isClient) { leadPatch.temperature = merged.q.temperature; if (merged.q.temperature === "chaud") leadPatch.statut = "Chaud"; }
           if (lead.statut === "Client") delete leadPatch.statut;
           if (merged.changed.length) leadEvents.push({ type: "hana_qualif", at: nowIso, qualif: merged.q, resume: patch.resume || null });
           const h = Array.isArray(lead.history) ? lead.history : [];
