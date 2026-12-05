@@ -58,10 +58,10 @@ export async function sendNewsletterBatch(limit = Number(process.env.NEWSLETTER_
   if (edition < (process.env.NEWSLETTER_FIRST_EDITION || "2026-11-b")) return { skipped: "première newsletter le 16 novembre", sent: 0 };
   const ed = await getOrCreateEdition(edition);
   const db = crmDatabase();
-  const { data, error } = await db.from("leads").select("id,nom,email,history,last_contact_at").is("opted_out_at", null).not("email", "is", null).order("id", { ascending: true }).limit(10000);
+  const { data, error } = await db.from("leads").select("id,nom,email,history,last_contact_at,source").is("opted_out_at", null).not("email", "is", null).order("id", { ascending: true }).limit(10000);
   if (error) throw new Error(error.message);
   const recent = Date.now() - 14 * 86400000;
-  const todo = (data || []).filter((l: any) => validEmail(l.email) && !hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition) && !(l.last_contact_at && new Date(l.last_contact_at).getTime() > recent)).slice(0, limit);
+  const todo = (data || []).filter((l: any) => validEmail(l.email) && l.source !== "site_prix_livre" && !hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition) && !(l.last_contact_at && new Date(l.last_contact_at).getTime() > recent)).slice(0, limit);
   const firstBatch = !(data || []).some((l: any) => hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition));
   const gate = marketingEmailGate("newsletter");
   // Pas de budget du jour : on ne fait rien (ni copie, ni envoi), tout repart au prochain passage.
