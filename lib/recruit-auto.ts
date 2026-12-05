@@ -9,8 +9,10 @@
  *    « top » (≥ top_min) : statut « à appeler » + message proposant des créneaux d'appel ;
  *    « écarté » (< reject_below, copier-coller, prétention hors grille) : message de refus poli 24 h après, une seule fois.
  * 5. Un seul e-mail par jour au fondateur (résumé des nouveaux tops et des créneaux choisis), entre 18 h et 22 h (Alger).
+ * 6. Alerte SMS immédiate au fondateur (2 numéros) pour chaque candidat intéressant (formulaire ≥ 75 ou décision « top »),
+ *    une seule fois par candidat (job_applications.alerted_at), jamais de 22 h à 8 h (Paris) : envoyée à 8 h.
  *
- * Messages aux candidats : uniquement de 9 h à 20 h, heure d'Alger. Jamais l'ancien stock : seules les lignes
+ * Messages aux candidats : uniquement de 8 h à 20 h 30, heure d'Alger. Jamais l'ancien stock : seules les lignes
  * « auto = true » (nouvelles par défaut) sont traitées ; le bouton « Inviter les candidats en attente » de
  * /recrutement-admin en ajoute. Pause par candidat (auto_paused) et interrupteur général (recruit_auto_settings.enabled).
  * Tout est journalisé dans recruit_log (type « auto »).
@@ -35,7 +37,7 @@ export type AutoSettings = {
   /** Rapport complet (classement de tous les candidats) à envoyer une fois les imports terminés. */
   report_pending?: boolean;
 };
-export const DEFAULT_SETTINGS: AutoSettings = { enabled: true, whatsapp: false, invite_min: 45, top_min: 65, reject_below: 45, max_per_run: 15, contact_wa: null, hana_recruiter: false, last_digest_on: null };
+export const DEFAULT_SETTINGS: AutoSettings = { enabled: true, whatsapp: false, invite_min: 45, top_min: 65, reject_below: 45, max_per_run: 25, contact_wa: null, hana_recruiter: false, last_digest_on: null };
 
 export async function readSettings(db: Db = crmDatabase()): Promise<AutoSettings> {
   const { data } = await db.from("recruit_auto_settings").select("*").eq("id", 1).maybeSingle();
@@ -70,7 +72,8 @@ const validEmail = (e: unknown) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e ??
 /** Heure d'Alger (UTC+1 toute l'année). */
 export const algiersHour = (now = new Date()) => (now.getUTCHours() + 1) % 24;
 export const algiersDay = (now = new Date()) => new Date(now.getTime() + H).toISOString().slice(0, 10);
-export const quietHours = (now = new Date()) => { const h = algiersHour(now); return h < 9 || h >= 20; };
+/** Messages aux candidats : de 8 h à 20 h 30, heure d'Alger. */
+export const quietHours = (now = new Date()) => { const m = algiersHour(now) * 60 + now.getUTCMinutes(); return m < 8 * 60 || m >= 20 * 60 + 30; };
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** SMS en alphabet GSM (1 SMS = 160 caractères) : on garde é è à ù, on remplace le reste. */
 export const toGsm = (s: string) => s.replace(/[êë]/g, "e").replace(/[âä]/g, "a").replace(/[îï]/g, "i").replace(/[ôö]/g, "o").replace(/[ûü]/g, "u").replace(/ç/g, "c").replace(/[Ê]/g, "E").replace(/[«»“”]/g, "\"").replace(/[’‘]/g, "'").replace(/œ/g, "oe").replace(/…/g, "...").replace(/[  ]/g, " ").replace(/[–—]/g, "-");
@@ -139,6 +142,49 @@ async function sendInviteWhatsApp(c: Row, phone: string): Promise<boolean> {
   return true;
 }
 
+// ───────── alertes SMS au fondateur ─────────
+/** Numéros du fondateur alertés pour chaque candidat intéressant (jamais le 06 76 19 22 34). */
+export const founderAlertPhones = () => [...new Set([process.env.OWNER_SMS_PHONE || "0689781710", "0628261446"].map(p => p.trim()))].filter(p => p && t9(p) !== "676192234");
+/** Seuls les candidats apparus après la mise en service sont alertés automatiquement (l'ancien stock n'est jamais renvoyé). */
+const ALERT_SINCE = "2026-12-05T20:00:00Z";
+export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(now)) % 24;
+/** Pas d'alerte de 22 h à 8 h (Paris) : les candidats trouvés la nuit sont alertés à 8 h par la tâche planifiée. */
+export const alertQuiet = (now = new Date()) => { const h = parisHour(now); return h >= 22 || h < 8; };
+/** Candidat intéressant : formulaire noté ≥ 75 (sauf verdict « à écarter ») ou décision automatique « top ». */
+export const alertWorthy = (a: Row) => ((a.final_score ?? 0) >= 75 && a.ai_verdict !== "à écarter") || a.auto_decision === "top";
+const alertScore = (a: Row) => a.auto_decision === "top" && a.auto_note != null ? Math.max(a.auto_note, a.final_score ?? 0) : a.final_score ?? a.auto_note ?? "?";
+export const founderAlertText = (a: Row) => toGsm(`TOP candidat ${short(a.poste)} : ${String(a.full_name || "?").trim().slice(0, 40)}, ${alertScore(a)}/100. Tel : ${a.phone || "?"}. easydrive-auto.fr/recrutement-admin`);
+
+/**
+ * Alerte SMS (transactionnel) aux numéros du fondateur, une seule fois par candidat : alerted_at est posé AVANT l'envoi
+ * (verrou atomique, aucun doublon entre le formulaire et la tâche planifiée), puis remis à zéro si aucun SMS n'est parti.
+ */
+export async function alertFounder(db: Db, a: Row, now = new Date()): Promise<{ sent: number; reason?: string }> {
+  if (a.alerted_at || !alertWorthy(a)) return { sent: 0, reason: "pas concerné" };
+  if (alertQuiet(now)) return { sent: 0, reason: "heures calmes (22 h – 8 h à Paris) : alerte à 8 h" };
+  if (!brevoReady()) return { sent: 0, reason: "Brevo non connecté" };
+  const { data: claim } = await db.from("job_applications").update({ alerted_at: new Date().toISOString() }).eq("id", a.id).is("alerted_at", null).select("id");
+  if (!claim?.length) return { sent: 0, reason: "déjà alerté" };
+  const text = founderAlertText(a); let sent = 0;
+  for (const p of founderAlertPhones()) { try { await sendSms(p, text, "transactional"); sent++; } catch (e) { console.error("[RECRUT] alerte SMS fondateur", (e as Error).message); } }
+  if (!sent) await db.from("job_applications").update({ alerted_at: null }).eq("id", a.id);
+  else await logAuto(db, a, `Alerte SMS envoyée au fondateur (${sent} numéro(s)) : « ${text} »`);
+  return { sent };
+}
+
+/** Tâche planifiée : alerte les candidats intéressants pas encore alertés (trouvés la nuit, ou décision « top » automatique). */
+export async function founderAlerts(db: Db, now = new Date(), dry = false) {
+  const { data } = await db.from("job_applications").select("id,created_at,poste,full_name,phone,final_score,ai_verdict,auto_decision,auto_note,auto_decided_at,alerted_at").is("alerted_at", null).or("final_score.gte.75,auto_decision.eq.top").order("id").limit(200);
+  const since = new Date(ALERT_SINCE).getTime(); const after = (t: unknown) => !!t && new Date(String(t)).getTime() >= since;
+  const due = ((data || []) as Row[]).filter(a => ((a.final_score ?? 0) >= 75 && a.ai_verdict !== "à écarter" && after(a.created_at)) || (a.auto_decision === "top" && after(a.auto_decided_at)));
+  if (!due.length) return { pending: 0 };
+  if (dry) return { pending: due.length, dry: true, sms: due.map(founderAlertText) };
+  if (alertQuiet(now)) return { pending: due.length, reason: "heures calmes (22 h – 8 h à Paris) : alerte à 8 h" };
+  let sent = 0;
+  for (const a of due.slice(0, 10)) if ((await alertFounder(db, a, now)).sent) sent++;
+  return { pending: due.length, alerted: sent };
+}
+
 // ───────── envoi ─────────
 type Ctx = { db: Db; dry: boolean; gate: MarketingGate; s: AutoSettings; actions: Row[] };
 
@@ -198,7 +244,8 @@ async function runLocked(opts: RunOptions, db: Db, s: AutoSettings, out: Row, t0
     out.rescored = scored.length;
   }
   if (!dry && s.report_pending) out.report = await fullReport(db).catch(e => ({ error: (e as Error).message }));
-  if (!s.enabled) return { ...out, skipped: "automatisation coupée (interrupteur général)" };
+  // Alertes SMS au fondateur (même si l'automatisation est coupée : candidats intéressants restés en attente, ex. la nuit).
+  if (!s.enabled) return { ...out, alerts: await founderAlerts(db, now, dry).catch(e => ({ error: (e as Error).message })), skipped: "automatisation coupée (interrupteur général)" };
 
   const [{ data: invsRaw }, { data: appsRaw }] = await Promise.all([
     db.from("job_invitations").select("*").order("id").limit(5000),
@@ -236,10 +283,11 @@ async function runLocked(opts: RunOptions, db: Db, s: AutoSettings, out: Row, t0
     }
   }
   out.decisions = decisions;
+  out.alerts = await founderAlerts(db, now, dry).catch(e => ({ error: (e as Error).message }));
 
-  // D. Messages aux candidats (9 h – 20 h, heure d'Alger ; plafond par passage).
+  // D. Messages aux candidats (8 h – 20 h 30, heure d'Alger ; plafond par passage).
   const ctx: Ctx = { db, dry, gate: marketingEmailGate("recrutement-auto"), s, actions: [] };
-  if (quietHours(now)) out.messages = "heures calmes (9 h – 20 h à Alger) : aucun message";
+  if (quietHours(now)) out.messages = "heures calmes (8 h – 20 h 30 à Alger) : aucun message";
   else if (!dry && !brevoReady()) out.messages = "Brevo non connecté";
   else {
     let budget = s.max_per_run;
@@ -377,13 +425,13 @@ export async function fullReport(db: Db, force = false) {
     if ((i.cv_score || 0) < s.invite_min) continue;
     const invited = i.auto_invited_at || i.sms_sent_at || i.email_sent_at || i.whatsapp_at;
     const reach = mobileIntl(i.phone) || validEmail(i.email);
-    lines.push({ name: i.full_name, poste: i.poste, score: i.cv_score, summary: String(i.cv_summary || "").replace(/\s*\(Notes :.*\)$/, ""), phone: i.phone, status: invited ? "invité (test pas encore fait)" : !reach ? "⚠️ sans téléphone ni e-mail" : i.auto && !i.auto_paused ? "invitation automatique (9 h – 20 h, Alger)" : "pas encore invité", rank: 2 });
+    lines.push({ name: i.full_name, poste: i.poste, score: i.cv_score, summary: String(i.cv_summary || "").replace(/\s*\(Notes :.*\)$/, ""), phone: i.phone, status: invited ? "invité (test pas encore fait)" : !reach ? "⚠️ sans téléphone ni e-mail" : i.auto && !i.auto_paused ? "invitation automatique (8 h – 20 h 30, Alger)" : "pas encore invité", rank: 2 });
   }
   lines.sort((a, b) => a.rank - b.rank || b.score - a.score);
   const wa = (p: unknown) => { const m = mobileIntl(p); return m ? `<a href="https://wa.me/${m}">WhatsApp</a> · <a href="tel:+${m}">+${m}</a>` : esc(p || "—"); };
   const row = (l: L, n: number) => `<tr><td style="padding:6px;border-bottom:1px solid #eee;vertical-align:top">${n}</td><td style="padding:6px;border-bottom:1px solid #eee"><b>${esc(l.name)}</b> — ${esc(short(l.poste))} · <b style="color:${l.score >= 65 ? "#15803d" : l.score >= 50 ? "#b45309" : "#555"}">${l.score}/100</b><br><span style="color:#555">${esc(l.summary.slice(0, 160))}</span><br>${wa(l.phone)} · <i>${esc(l.status)}</i></td></tr>`;
   const prio = lines.filter(l => l.rank === 0).length; const tested = lines.filter(l => l.rank === 1).length; const rest = lines.filter(l => l.rank === 2);
-  const html = `<div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;color:#111;font-size:14px;line-height:1.45"><h2 style="margin:0 0 6px">Recrutement : classement complet (${lines.length} candidats)</h2><p style="margin:0 0 12px;color:#444">Tous les ZIP sont importés et tous les CV notés. <b>${prio}</b> à rappeler en priorité · ${tested} ont fait le test · ${rest.length} bons CV (note ≥ ${s.invite_min}) dont ${rest.filter(l => l.status.startsWith("invitation automatique")).length} recevront l'invitation au test automatiquement (SMS + e-mail, de 9 h à 20 h à Alger), puis 2 relances au maximum.</p><table style="width:100%;border-collapse:collapse">${lines.slice(0, 200).map((l, i) => row(l, i + 1)).join("")}</table>${lines.length > 200 ? `<p>… et ${lines.length - 200} autres dans l'espace recrutement.</p>` : ""}<p style="margin:18px 0"><a href="${SITE}/recrutement-admin" style="background:#f05a28;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir le recrutement</a></p><p style="color:#888;font-size:12px">Ensuite : un seul résumé par jour avec les nouveaux tops.</p></div>`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;color:#111;font-size:14px;line-height:1.45"><h2 style="margin:0 0 6px">Recrutement : classement complet (${lines.length} candidats)</h2><p style="margin:0 0 12px;color:#444">Tous les ZIP sont importés et tous les CV notés. <b>${prio}</b> à rappeler en priorité · ${tested} ont fait le test · ${rest.length} bons CV (note ≥ ${s.invite_min}) dont ${rest.filter(l => l.status.startsWith("invitation automatique")).length} recevront l'invitation au test automatiquement (SMS + e-mail, de 8 h à 20 h 30 à Alger), puis 2 relances au maximum.</p><table style="width:100%;border-collapse:collapse">${lines.slice(0, 200).map((l, i) => row(l, i + 1)).join("")}</table>${lines.length > 200 ? `<p>… et ${lines.length - 200} autres dans l'espace recrutement.</p>` : ""}<p style="margin:18px 0"><a href="${SITE}/recrutement-admin" style="background:#f05a28;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir le recrutement</a></p><p style="color:#888;font-size:12px">Ensuite : un seul résumé par jour avec les nouveaux tops.</p></div>`;
   await sendEmail(OWNER_EMAIL, "Mansour", `🧑‍💼 Recrutement : ${prio} à rappeler, ${lines.length} candidats classés`, html);
   await db.from("recruit_auto_settings").update({ report_pending: false }).eq("id", 1);
   await db.from("recruit_log").insert({ poste: "", phone9: "", full_name: "—", kind: "auto", note: `Rapport complet envoyé au fondateur (${lines.length} candidats, ${prio} à rappeler en priorité).` });

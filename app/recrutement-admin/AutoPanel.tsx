@@ -21,7 +21,7 @@ export default function AutoPanel({ call, logs, onChange }: { call: Call; logs: 
   const num = (k: string, label: string) => <label style={{ display: "inline-flex", gap: 6, alignItems: "center", marginRight: 14 }}>{label}<input type="number" defaultValue={st[k]} style={{ width: 70 }} onBlur={e => Number(e.target.value) !== st[k] && save({ [k]: Number(e.target.value) })} /></label>;
   const backlog = async () => {
     if (!d.backlog) return;
-    if (!confirm(`Inviter automatiquement ${d.backlog} candidat(s) en attente (CV ≥ ${st.invite_min}, jamais invités, formulaire non rempli) ?\n\nIls recevront l'invitation par SMS + e-mail, puis 2 relances au maximum, de 9 h à 20 h (Alger), ${st.max_per_run} messages par passage de 5 min.`)) return;
+    if (!confirm(`Inviter automatiquement ${d.backlog} candidat(s) en attente (CV ≥ ${st.invite_min}, jamais invités, formulaire non rempli) ?\n\nIls recevront l'invitation par SMS + e-mail, puis 2 relances au maximum, de 8 h à 20 h 30 (Alger), ${st.max_per_run} messages par passage de 5 min.`)) return;
     setBusy(true); try { const j = await call("/api/candidatures/auto", "PUT", { action: "backlog_invite" }); setMsg(`✅ ${j.activated} candidat(s) passés en automatique : les invitations partent au prochain passage.`); load(); onChange(); } catch (e) { setMsg((e as Error).message); } setBusy(false);
   };
   const preview = async () => { setBusy(true); try { setPrev(await call("/api/candidatures/auto", "PUT", { action: "preview" })); } catch (e) { setMsg((e as Error).message); } setBusy(false); };
@@ -31,7 +31,7 @@ export default function AutoPanel({ call, logs, onChange }: { call: Call; logs: 
 
   return <section className={s.card} style={{ borderColor: st.enabled ? "#86efac" : "#fca5a5" }}>
     <h2>🤖 Recrutement automatique — {st.enabled ? "ACTIVÉ" : "COUPÉ"}</h2>
-    <p className={s.muted}>Toutes les 5 min : les CV reçus (appli Android, ZIP) sont notés ; les bons profils reçoivent l'invitation au formulaire, puis 2 relances au maximum ; les formulaires remplis sont analysés et notés ; les tops reçoivent une proposition d'appel ; les profils écartés un refus poli. Messages aux candidats uniquement de 9 h à 20 h (heure d'Alger). Vous recevez <b>un seul e-mail par jour</b> (entre 18 h et 22 h, Alger) avec les nouveaux tops. L'ancien stock n'est jamais contacté sans votre bouton ci-dessous.</p>
+    <p className={s.muted}>Toutes les 5 min : les CV reçus (appli Android, ZIP) sont notés ; les bons profils reçoivent l'invitation au formulaire, puis 2 relances au maximum ; les formulaires remplis sont analysés et notés ; les tops reçoivent une proposition d'appel ; les profils écartés un refus poli. Messages aux candidats uniquement de 8 h à 20 h 30 (heure d'Alger). Vous recevez <b>un seul e-mail par jour</b> (entre 18 h et 22 h, Alger) avec les nouveaux tops, et <b>un SMS immédiat</b> pour chaque candidat intéressant (formulaire ≥ 75 ou top automatique ; de 22 h à 8 h à Paris, envoyé à 8 h). L'ancien stock n'est jamais contacté sans votre bouton ci-dessous.</p>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "8px 0" }}>
       <button className={st.enabled ? s.ghost : s.primary} onClick={() => save({ enabled: !st.enabled })}>{st.enabled ? "⏸ Tout couper" : "▶️ Activer l'automatisation"}</button>
       <button className={s.primary} disabled={busy || !d.backlog} onClick={backlog}>📨 Inviter les candidats en attente ({d.backlog})</button>

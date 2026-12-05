@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { applyStoredSecrets } from "../../../lib/integrations";
 import { authorizeSection } from "../../../lib/access";
 import { crmDatabase } from "../../../lib/crm-agent";
-import { brevoReady, sendEmail, sendSms, OWNER_EMAIL } from "../../../lib/brevo";
+import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { COMMON, POSTES, isPoste, type PosteKey } from "../../../lib/hiring";
 import { BAC_SUBJECTS, BAC_OPTIONAL } from "../../../lib/hiring";
-import { readSettings } from "../../../lib/recruit-auto";
+import { alertFounder, readSettings } from "../../../lib/recruit-auto";
 import { grade as gradeTest, linkApplication, loadSession, mcqDone, phoneTail, scenarioText } from "../../../lib/recruit-test";
 
 export const dynamic = "force-dynamic";
@@ -93,8 +93,9 @@ export async function POST(req: Request) {
   const inv = (invs || []).find(i => String(i.phone || "").replace(/\D/g, "").slice(-9) === tail);
   const final = ai ? (inv?.cv_score != null ? Math.round(0.3 * inv.cv_score + 0.7 * ai.ai_score) : ai.ai_score) : null;
   if (ai) await db.from("job_applications").update({ ...ai, final_score: final, cv_prescore: inv?.cv_score ?? null, ...(!row.cv_path && inv?.cv_path ? { cv_path: inv.cv_path, cv_name: "CV (Emploitic)" } : {}), status: ai.ai_verdict === "à écarter" ? "écarté (IA)" : (final ?? 0) >= 70 && ai.ai_verdict !== "à revoir" ? "à appeler" : "nouveau" }).eq("id", data.id);
-  if (brevoReady() && ai && (final ?? 0) >= 75 && ai.ai_verdict !== "à écarter") {
-    try { await sendSms(process.env.OWNER_SMS_PHONE || "0689781710", `TOP candidat ${POSTES[poste].short} : ${row.full_name} ${final}/100 - a appeler vite : ${row.phone}. Fiche : easydrive-auto.fr/recrutement-admin`); await db.from("job_applications").update({ alerted_at: new Date().toISOString() }).eq("id", data.id); } catch (e) { console.error("[CANDIDATURE] sms", e); }
+  // Alerte SMS immédiate au fondateur (2 numéros, une seule fois ; de 22 h à 8 h à Paris, envoyée à 8 h par la tâche planifiée).
+  if (ai && (final ?? 0) >= 75 && ai.ai_verdict !== "à écarter") {
+    try { await alertFounder(db, { id: data.id, poste, full_name: row.full_name, phone: row.phone, final_score: final, ai_verdict: ai.ai_verdict, alerted_at: null }); } catch (e) { console.error("[CANDIDATURE] sms", e); }
   }
   // Recrutement automatique activé : l'e-mail par candidat est remplacé par le résumé quotidien (un seul e-mail par jour, lib/recruit-auto.ts).
   const autoOn = await readSettings(db).then(x => x.enabled).catch(() => false);

@@ -53,7 +53,7 @@ export async function PUT(req: Request) {
       const s = await readSettings(db); const list = await backlog(db, s);
       const ids = list.slice(0, Math.max(1, Math.min(500, Number(b.limit) || list.length))).map(i => i.id);
       for (let k = 0; k < ids.length; k += 200) await db.from("job_invitations").update({ auto: true }).in("id", ids.slice(k, k + 200));
-      await db.from("recruit_log").insert({ poste: "", phone9: "", full_name: "—", kind: "auto", note: `${ids.length} candidat(s) en attente passés en automatique (bouton « Inviter les candidats en attente ») : invitation puis 2 relances max, de 9 h à 20 h (Alger), ${s.max_per_run} messages par passage au plus.` });
+      await db.from("recruit_log").insert({ poste: "", phone9: "", full_name: "—", kind: "auto", note: `${ids.length} candidat(s) en attente passés en automatique (bouton « Inviter les candidats en attente ») : invitation puis 2 relances max, de 8 h à 20 h 30 (Alger), ${s.max_per_run} messages par passage au plus.` });
       return NextResponse.json({ ok: true, activated: ids.length });
     }
     if (b.action === "preview") { await applyStoredSecrets(); return NextResponse.json({ ok: true, ...(await runAuto({ dry: true, work: false, now: b.at ? new Date(String(b.at)) : undefined })) }); }
