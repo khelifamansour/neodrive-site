@@ -1,0 +1,68 @@
+MODÈLE OFFICIEL D'ANNONCE LEBONCOIN – NeoDrive (validé par Mansour le 05/12/2026)
+=====================================================================
+RÈGLE : ce modèle ne se réécrit pas. Pour une nouvelle ville, on remplace UNIQUEMENT :
+  {VILLE}     ex. Nancy
+  {COMMUNES}  4 communes voisines, ex. Vandœuvre-lès-Nancy, Lunéville, Toul, Pont-à-Mousson
+  {DEP}       numéro du département, ex. 54
+Tout le reste reste mot pour mot. Toute modification du modèle se fait ici, sur demande de Mansour.
+Avant de proposer une ville : vérifier la table leboncoin_villes (pas de doublon, pas de zone qui se chevauche).
+Si Leboncoin refuse le texte : enlever d'abord les 2 lignes 🔎, puis réessayer.
+
+---------------------------------------------------------------------
+TITRE :
+Voiture sans permis électrique neuve dès 3 990 € – {VILLE}
+
+PRIX : 3990
+VILLE : {VILLE}
+TÉLÉPHONE (champ téléphone uniquement) : 06 89 78 17 10
+
+TEXTE :
+
+🚗 VOITURE SANS PERMIS ÉLECTRIQUE NEUVE, À PARTIR DE 3 990 € TTC
+
+🇫🇷 NeoDrive, marque française basée à Toulouse.
+
+💳 Vous ne payez rien à la commande, aucun acompte : le paiement se fait uniquement à la livraison, voiture devant vous.
+
+🏠 Livraison directement chez vous, à {VILLE}, {COMMUNES} et dans tous les villages du département ({DEP}).
+
+━━━━━━━━━━━━━━━
+
+💰 POURQUOI NOUS SOMMES LES MOINS CHERS ?
+
+Vente directe, sans intermédiaire : pas de concessionnaire, pas de revendeur. Vous achetez directement à l'usine, au juste prix.
+
+━━━━━━━━━━━━━━━
+
+📋 3 VERSIONS AU CHOIX
+
+• ESSENTIELLE – 3 990 € : version simple, sans équipements, délai de livraison plus long
+• CONFORT – 4 990 € : la plus demandée, tout équipée, disponible rapidement
+• CONFORT PLUS – 5 990 € : la version la plus complète
+
+Livraison en supplément selon votre ville.
+
+⭐ ÉQUIPEMENT DE LA CONFORT :
+• Vrais sièges rembourrés
+• Chauffage et ventilation
+• Caméra + radar de recul
+• USB, radio, Bluetooth
+• Toit ouvrant, alarme antivol
+• Aide au démarrage en côte
+• Grand coffre
+• Jusqu'à 70 km d'autonomie, recharge sur une prise de maison
+
+━━━━━━━━━━━━━━━
+
+🛡️ EN TÔLE D'ACIER, PAS EN PLASTIQUE
+
+Châssis et carrosserie en acier : plus solide, plus sûre, réparable chez n'importe quel carrossier.
+
+✅ NEUVE ET GARANTIE 2 ANS
+
+Moteur électrique : pas de vidange, pas d'embrayage, quasiment pas d'entretien.
+
+━━━━━━━━━━━━━━━
+
+🔎 Alternative neuve et moins chère aux voitures sans permis Aixam, Ligier, Microcar, Chatenet, Citroën Ami, Fiat Topolino.
+🔎 Voiturette, VSP, quadricycle léger, dès 14 ans avec permis AM.
