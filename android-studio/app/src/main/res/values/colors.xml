@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="orange">#F05A28</color>
+    <color name="orange_light">#FFF7F2</color>
+    <color name="ink">#111111</color>
+    <color name="muted">#666666</color>
+    <color name="ok">#067647</color>
+    <color name="err">#B42318</color>
+    <color name="warn_bg">#FFFAEB</color>
+    <color name="warn_ink">#93370D</color>
+    <color name="line">#E5E7EB</color>
+    <color name="white">#FFFFFF</color>
+</resources>

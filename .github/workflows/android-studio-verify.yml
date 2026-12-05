@@ -1,0 +1,33 @@
+name: Android - NeoDrive Studio (vérification de l'APK publié)
+
+# Vérifie l'APK servi sur le site (public/downloads/neodrive-studio.apk) avec les outils officiels Android :
+# signature (apksigner), alignement (zipalign), manifeste (aapt2).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/downloads/neodrive-studio.apk"
+      - ".github/workflows/android-studio-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: public/downloads
+      - name: Vérifier
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=public/downloads/neodrive-studio.apk
+          ls -la "$APK"
+          sha256sum "$APK"
+          "$BT/zipalign" -c -P 16 4 "$APK" && echo "zipalign OK"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/apksigner" verify --min-sdk-version 26 "$APK" && echo "signature OK des Android 8"
+          "$BT/aapt2" dump badging "$APK" | head -25
