@@ -1,5 +1,6 @@
 export const metadata = {
   title: "Politique de confidentialité | NeoDrive",
+  alternates: { canonical: "https://www.easydrive-auto.fr/politique-de-confidentialite" },
   description: "Politique de confidentialité et traitement des données personnelles NeoDrive.",
 };
 

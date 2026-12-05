@@ -1,5 +1,6 @@
 export const metadata = {
   title: "Suppression des données | NeoDrive",
+  alternates: { canonical: "https://www.easydrive-auto.fr/suppression-des-donnees" },
   description: "Instructions pour demander la suppression de vos données personnelles NeoDrive.",
 };
 

@@ -21,17 +21,62 @@ export function pageMeta(path: string, title: string, description: string): Meta
   };
 }
 
+/** Pages publiques : titre, description et canonical, mais exclues de l'index (formulaires, tunnels, pages légales). */
+export function noindexMeta(path: string, title: string, description: string): Metadata {
+  return { ...pageMeta(path, title, description), robots: { index: false, follow: true } };
+}
+
+/**
+ * Entreprise : vente directe en ligne, base logistique à Muret (Haute-Garonne), sans showroom ouvert au public.
+ * Type AutoDealer (sous-type de LocalBusiness et d'Organization) : adresse réelle du siège, zone desservie France.
+ * Pas d'AggregateRating : aucune note n'est stockée en base, on n'en publie pas.
+ */
 export const organizationLd = {
-  "@type": "Organization",
+  "@type": ["Organization", "AutoDealer"],
   "@id": `${SITE}/#organization`,
   name: "NeoDrive",
   legalName: "MK HOLDING SAS",
   url: SITE,
-  logo: `${SITE}/hero.png`,
+  logo: { "@type": "ImageObject", url: `${SITE}/hero.png` },
+  image: `${SITE}/hero.png`,
+  description: "Vente directe de voitures sans permis électriques neuves, dès 3 990 €, livrées partout en France métropolitaine depuis Muret, près de Toulouse.",
+  telephone: "+33676192234",
+  email: "contact.neodrivefrance@gmail.com",
+  priceRange: "3 990 € – 5 990 €",
   sameAs: SOCIALS,
-  address: { "@type": "PostalAddress", addressLocality: "Muret", postalCode: "31600", addressRegion: "Occitanie", addressCountry: "FR" },
+  address: { "@type": "PostalAddress", streetAddress: "31 rue Jean Nougaro", addressLocality: "Muret", postalCode: "31600", addressRegion: "Occitanie", addressCountry: "FR" },
+  geo: { "@type": "GeoCoordinates", latitude: 43.4614, longitude: 1.3270 },
   areaServed: { "@type": "Country", name: "France" },
+  contactPoint: { "@type": "ContactPoint", telephone: "+33676192234", contactType: "sales", areaServed: "FR", availableLanguage: ["French"] },
 };
+
+/** Article de blog (Article + éditeur NeoDrive). */
+export const articleLd = (a: { path: string; title: string; description?: string | null; published?: string | null; modified?: string | null; image?: string | null }) => ({
+  "@type": "Article",
+  "@id": `${SITE}${a.path}#article`,
+  headline: a.title.slice(0, 110),
+  description: a.description || undefined,
+  image: [a.image || OG_IMAGE],
+  datePublished: a.published || undefined,
+  dateModified: a.modified || a.published || undefined,
+  mainEntityOfPage: `${SITE}${a.path}`,
+  inLanguage: "fr-FR",
+  author: { "@type": "Organization", name: "NeoDrive", url: SITE },
+  publisher: { "@id": `${SITE}/#organization` },
+});
+
+/** Vidéo réelle hébergée par NeoDrive. Sans vignette dédiée, l'image de marque sert de miniature. */
+export const videoLd = (v: { name: string; description: string; contentUrl: string; uploadDate?: string | null; thumbnail?: string | null; pageUrl?: string }) => ({
+  "@type": "VideoObject",
+  name: v.name,
+  description: v.description,
+  contentUrl: v.contentUrl.startsWith("http") ? v.contentUrl : `${SITE}${v.contentUrl}`,
+  thumbnailUrl: [v.thumbnail || OG_IMAGE],
+  uploadDate: v.uploadDate || undefined,
+  inLanguage: "fr-FR",
+  publisher: { "@id": `${SITE}/#organization` },
+  ...(v.pageUrl ? { url: v.pageUrl } : {}),
+});
 
 const offer = (price: number, availability: "InStock" | "PreOrder", name: string) => ({
   "@type": "Offer",

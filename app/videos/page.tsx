@@ -4,6 +4,7 @@ import { getGalleryVideos } from "./data";
 import { SECTIONS } from "./selection";
 import VideoGallery from "./VideoGallery";
 import styles from "./videos.module.css";
+import { graph, videoLd, breadcrumbLd, ldJson, OG_IMAGE } from "../../lib/seo-meta";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   title: "Vidéos réelles NeoDrive | Livraisons, essais et arrivages",
   description: "Nos vraies vidéos de voitures sans permis électriques NeoDrive : livraisons chez nos clients, essais, habitacle, arrivages de conteneurs et stock.",
   alternates: { canonical: "https://www.easydrive-auto.fr/videos" },
+  openGraph: { title: "Vidéos réelles NeoDrive : livraisons, essais et stock", description: "Livraisons chez nos clients, essais, habitacle et stock : les vraies vidéos des voitures sans permis électriques NeoDrive.", url: "https://www.easydrive-auto.fr/videos", type: "website", siteName: "NeoDrive", locale: "fr_FR", images: [{ url: OG_IMAGE }] },
 };
 
 const WHATSAPP_TEXT = "Bonjour, j'ai vu vos vidéos NeoDrive et je souhaite plus d'informations.";
@@ -20,8 +22,14 @@ export default async function VideosPage() {
   const sections = SECTIONS.filter(s => videos.some(v => v.section === s.key));
   const whatsapp = `${SOCIAL.whatsapp}?text=${encodeURIComponent(WHATSAPP_TEXT)}`;
 
+  const ld = graph(
+    breadcrumbLd([["Accueil", "/"], ["Vidéos", "/videos"]]),
+    ...videos.map(v => videoLd({ name: v.title, description: v.description, contentUrl: v.src, uploadDate: v.createdAt, pageUrl: `https://www.easydrive-auto.fr/videos#v-${v.key}` })),
+  );
+
   return (
     <main className={styles.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />
       <section className={styles.hero}>
         <span className={styles.eyebrow}>VIDÉOS RÉELLES · NEODRIVE</span>
         <h1>Nos voitures, <em>en vrai.</em></h1>

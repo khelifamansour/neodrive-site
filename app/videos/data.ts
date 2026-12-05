@@ -4,7 +4,7 @@ import { CURATED, type CuratedVideo } from "./selection";
 
 const SB = "https://tzlsdjzcxdjaatcpwqwn.supabase.co";
 
-export type GalleryVideo = Omit<CuratedVideo, "match"> & { id: string; src: string };
+export type GalleryVideo = Omit<CuratedVideo, "match"> & { id: string; src: string; createdAt?: string | null };
 
 type Row = { id: string; title: string | null; public_url: string | null; storage_path: string | null; created_at: string | null };
 
@@ -45,7 +45,7 @@ export async function getGalleryVideos(): Promise<GalleryVideo[]> {
   const rows = await readyVideos();
   return CURATED.flatMap(({ match, ...item }) => {
     const row = rows.find(r => r.title === match && playableUrl(r));
-    return row ? [{ ...item, id: row.id, src: playableUrl(row)! }] : [];
+    return row ? [{ ...item, id: row.id, src: playableUrl(row)!, createdAt: row.created_at }] : [];
   });
 }
 

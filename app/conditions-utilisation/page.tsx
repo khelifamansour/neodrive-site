@@ -1,5 +1,6 @@
 export const metadata = {
   title: "Conditions d'utilisation | NeoDrive",
+  alternates: { canonical: "https://www.easydrive-auto.fr/conditions-utilisation" },
   description: "Conditions d'utilisation du site NeoDrive.",
 };
 
