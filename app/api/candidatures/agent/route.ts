@@ -7,9 +7,9 @@ import { recruiterReply } from "../../../../lib/recruit-agent";
 export const dynamic = "force-dynamic";
 
 /**
- * Agent recruteur WhatsApp (persona recruteur de Hana). NON BRANCHÉ : aucun flux WhatsApp n'appelle cette route aujourd'hui.
- * Réponse { handled: false } tant que l'option « Agent recruteur Hana » (recruit_auto_settings.hana_recruiter) est décochée.
- * Branchement prévu (seulement après « OK, déploie Hana ») dans supabase/functions/neodrive-whatsapp-agent :
+ * Agent recruteur WhatsApp (persona recruteur de Hana), appelé par supabase/functions/neodrive-whatsapp-agent
+ * pour tout message venant d'un numéro de candidat (job_applications / job_invitations).
+ * Réponse { handled: false } quand l'option « Agent recruteur Hana » (recruit_auto_settings.hana_recruiter) est décochée.
  *   POST https://www.easydrive-auto.fr/api/candidatures/agent  (Authorization: Bearer <clé service Supabase>)
  *   { phone, text, history? }  →  { handled: true, reply, escalate }  : Hana envoie `reply` au lieu de sa réponse commerciale.
  */

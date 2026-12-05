@@ -1,14 +1,11 @@
 /**
- * « Agent recruteur » pour WhatsApp (persona recruteur de Hana) — DÉSACTIVÉ et NON BRANCHÉ.
+ * « Agent recruteur » pour WhatsApp (persona recruteur de Hana) — BRANCHÉ (accord du fondateur : « Déploie HANA »).
  *
- * Règle du fondateur : tout changement du comportement en direct de Hana exige qu'il écrive exactement « OK, déploie Hana ».
- * Ce module n'est donc appelé par AUCUN flux WhatsApp entrant. Il sert :
- *  - à tester les réponses depuis /recrutement-admin (« Tester l'agent recruteur », rien n'est envoyé) ;
- *  - à /api/candidatures/agent, qui répond { handled: false } tant que recruit_auto_settings.hana_recruiter est faux.
- *
- * Pour l'activer (après « OK, déploie Hana ») : voir le rapport / la documentation de /api/candidatures/agent :
- * cocher l'option dans /recrutement-admin ET ajouter l'appel à cette route dans supabase/functions/neodrive-whatsapp-agent
- * (avant la réponse commerciale ; si handled = true, Hana envoie `reply` au lieu de sa réponse habituelle).
+ * La fonction supabase/functions/neodrive-whatsapp-agent appelle /api/candidatures/agent quand le numéro correspond à
+ * job_applications ou job_invitations ; si handled = true, Hana envoie `reply` à la place de sa réponse commerciale,
+ * et une escalade ([ESCALADE] ou montant détecté) déclenche une alerte au fondateur (file hana_alerts).
+ * Interrupteur : recruit_auto_settings.hana_recruiter (case « Agent recruteur Hana » dans /recrutement-admin).
+ * Sert aussi à tester les réponses depuis /recrutement-admin (« Tester l'agent recruteur », rien n'est envoyé).
  */
 import { crmDatabase } from "./crm-agent";
 import { COMMON, POSTES, isPoste } from "./hiring";

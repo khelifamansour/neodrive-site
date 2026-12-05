@@ -4,7 +4,7 @@
  *   - Fenêtre de 24 h encore ouverte : message libre (gratuit, sans modèle).
  *   - Fenêtre fermée : modèle Meta « neodrive_relance_conseiller » (créé automatiquement, doit être approuvé).
  * Étape 2 (3 jours après l'étape 1, toujours sans réponse) : modèle catalogue, puis plus rien.
- * Jamais : liste noire, STOP, clients ayant déjà réservé ou refusé, dimanche. Plafond quotidien.
+ * Jamais : liste noire, STOP, clients ayant déjà réservé ou refusé (réservation non annulée), dimanche. Plafond quotidien.
  * Quand le client répond « oui / rappelez-moi », le fondateur est prévenu (WhatsApp) et le contact passe en « Chaud ».
  *
  * Les contacts déjà relancés par lib/prospect-relance.ts (leads.relance_wa_step > 0) sont ignorés ici, pour ne jamais dépasser 2 relances.
@@ -88,13 +88,15 @@ export async function hanaRelances(opts: { limit?: number; dry?: boolean } = {})
   const daily = Number(process.env.HANA_RELANCE_DAILY || 12);
   const limit = Math.max(0, Math.min(opts.limit ?? Number(process.env.HANA_RELANCE_PER_RUN || 6), daily - (doneToday || 0)));
   const paris = (d: Date) => d.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" });
-  const [convs, { data: sent }, { data: black }, { data: optout }] = await Promise.all([
+  const [convs, { data: sent }, { data: black }, { data: optout }, { data: ordered }] = await Promise.all([
     conversations(),
     db.from(T).select("phone,step,sent_at,kind").order("sent_at", { ascending: true }).limit(5000),
     db.from("whatsapp_blacklist").select("phone"),
     db.from("leads").select("telephone,statut,nom,opted_out_at").or("opted_out_at.not.is.null,statut.in.(Client,Perdu,Livré,Vendu),relance_wa_step.gt.0").limit(5000),
+    // Clients ayant commandé ou déjà livrés : jamais de message commercial proactif.
+    db.from("reservations").select("telephone").neq("statut", "Annulée").limit(5000),
   ]);
-  const blocked = new Set([...(black || []).map((b: any) => normalizePhone(b.phone)), ...(optout || []).map((l: any) => normalizePhone(l.telephone)), OWNER, "33676192234", "33689781710"]);
+  const blocked = new Set([...(black || []).map((b: any) => normalizePhone(b.phone)), ...(optout || []).map((l: any) => normalizePhone(l.telephone)), ...(ordered || []).map((r: any) => normalizePhone(r.telephone)), OWNER, "33676192234", "33689781710"]);
   const byPhone = new Map<string, { step: number; at: string }[]>();
   for (const s of sent || []) { const p = normalizePhone((s as any).phone); byPhone.set(p, [...(byPhone.get(p) || []), { step: (s as any).step, at: (s as any).sent_at }]); }
 
