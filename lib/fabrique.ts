@@ -15,6 +15,7 @@ import { relay, LIB_MODEL } from "./video-analysis";
 import { getItem, listItems, type LibItem } from "./video-library";
 import { pickTemplates, templatesPrompt } from "./fabrique-templates";
 import { FAMILY_IDS, HOOK_FAMILIES, PRICE_FROM, familyOf, publicCheck } from "./social-rules";
+import { insightsPrompt, socialInsights } from "./social-metrics";
 
 const run = promisify(execFile);
 type Db = ReturnType<typeof crmDatabase>;
@@ -214,7 +215,10 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
     captions: { facebook: s(j.facebook, 1200) || undefined, instagram: s(j.instagram, 1500) || undefined },
     hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null, tiktok_pick: false, tiktok_rank: null,
   };
-  if (p.voice === "tts" && p.script.split(/\s+/).length < 12) return { reject: "script trop court" };
+  // Voix off de 20 à 40 s (environ 2,5 mots par seconde).
+  const nWords = p.script.split(/\s+/).filter(Boolean).length;
+  if (p.voice === "tts" && nWords < 45) return { reject: "voix off trop courte (moins de 20 s)" };
+  if (p.voice === "tts" && nWords > 110) return { reject: "voix off trop longue (plus de 40 s)" };
   const bad = checkText(p.hook, p.script, p.caption, p.title, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || "");
   if (bad) return { reject: bad };
   if (/financ|€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.caption} ${p.hook} ${p.captions?.facebook || ""} ${p.captions?.instagram || ""}`)) {
@@ -240,14 +244,24 @@ ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) 
 - Ne promets rien hors des faits (pas d'autre garantie que les 2 ans, pas de délai autre que ceux donnés, pas d'économie chiffrée).
 - Jamais de nom, d'adresse ou de ville d'un client.
 - "voice" : "tts" (voix off lue sur les images, le son d'origine est baissé) ou "original" (on garde la parole du fondateur face caméra, le script = ce qu'il dit dans les extraits).
-- "segments" : avec "original" (plan continu) 1 à 3 extraits qui se suivent, 15 à 40 s au total ; avec "tts", 2 à 6 extraits [{"clip":"id","start":s,"end":s,"why":"…"}] pris dans les clips listés, 1,5 à 12 s chacun, total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; commence par l'image la plus forte ; évite les passages marqués ⚠️ ; varie les clips ; un clip « déjà utilisé » seulement si nécessaire.
+- "segments" : avec "original" (plan continu) 1 à 3 extraits qui se suivent, 15 à 40 s au total ; avec "tts", 5 à 10 extraits de 2 à 4 s (coupes rapides), sinon 2 à 6 extraits [{"clip":"id","start":s,"end":s,"why":"…"}] pris dans les clips listés, 1,5 à 12 s chacun, total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; commence par l'image la plus forte ; évite les passages marqués ⚠️ ; varie les clips ; un clip « déjà utilisé » seulement si nécessaire.
 - "caption" : légende TikTok (2 à 4 lignes, une question pour les commentaires) ; "hashtags" : 4 à 6 hashtags en français (#voituresanspermis…).
 - "facebook" : post Facebook (2 à 4 phrases, ton conversationnel, termine par « Prix livré en 1 minute : easydrive-auto.fr », 1 ou 2 hashtags) ; "instagram" : légende Instagram (2 à 3 phrases, 1 à 3 emojis, puis 5 à 8 hashtags sur une ligne). Chaque texte a sa propre première phrase (pas un copier-coller de la légende TikTok).
 Ce qui marche sur NOTRE compte (priorité absolue) :
 - Le fondateur face caméra à côté de la voiture, SANS montage : "voice":"original" et un extrait continu (15 à 40 s) d'un clip « fondateur face caméra », du début d'une phrase à la fin d'une idée. C'est le format de la majorité des propositions quand de tels clips existent.
 - Préfère les rushes les plus récents (en tête de liste).
 - Les vraies livraisons et les témoignages de clients (seulement les clips avec accord) : aussi en plan continu avec la voix d'origine dès que la parole est bonne.
-- Le montage avec voix off ("tts", plusieurs extraits) seulement pour les coulisses (arrivage, déchargement, remorque) ou quand aucun plan continu ne convient.
+- Vidéos « voix off débat » ("tts") : environ la moitié des propositions (au moins 4). Une voix off française lit le script sur un montage
+  rapide de rushes (coulisses, voiture, route, livraisons avec accord) ; les sous-titres suivent la voix. Script de 50 à 100 mots (20 à 40 s),
+  construit selon les principes des vidéos courtes qui font réagir :
+  1. Rupture dès la 1re seconde : l'accroche contredit ce que le spectateur croit (« Tout le monde pense que… », « Ils disent que c'est un jouet »),
+     car sur TikTok la décision de rester se joue en 1 à 2 s.
+  2. Boucle ouverte : annonce une réponse qui arrive plus tard (« … et la raison va vous surprendre », « attendez la fin »),
+     l'envie de connaître la suite fait regarder jusqu'au bout (taux de visionnage complet = premier signal de l'algorithme).
+  3. Mythe puis réalité : « Le mythe : … / La réalité : … » avec UN seul fait vérifié ci-dessus ; une seule idée par vidéo, pour rester clair en 30 s.
+  4. Images qui changent toutes les 2 à 4 s (coupes rapides) pour garder l'attention.
+  5. Fin sur « Vous en pensez quoi ? » (ou une question qui divise) : les commentaires sont le signal le plus fort pour la diffusion.
+  La voix off ne cite jamais un client, n'invente aucun témoignage, aucun chiffre, aucune anecdote vécue.
 - Ne jamais inventer de paroles : avec "original", "script" = ce qui est réellement dit dans l'extrait (transcription), et l'accroche colle à ce qui est dit.`;
 
 /** Prépare les propositions du jour (complète jusqu'à PER_DAY). */
@@ -275,6 +289,8 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
   for (const p of existing) for (const sg of p.segments) used.set(sg.clip, (used.get(sg.clip) || 0) + 1);
   const clips = new Map(items.map(i => [i.id, i]));
   const angles = Object.entries(ANGLES).map(([k, v]) => `"${k}" : ${v}`).join("\n");
+  // Ce qui marche sur nos réseaux (scores relevés chaque nuit sur Facebook et Instagram) : réinjecté dans la consigne.
+  const perf = insightsPrompt(await socialInsights(db).catch(() => ({ topHooks: [], weakHooks: [], pillars: {}, styles: {}, scored: 0 })));
   const r = await client.responses.create({
     model: LIB_MODEL(), max_output_tokens: 9000, text: { format: { type: "json_object" } },
     instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Tu fabriques ${missing + 2} propositions de vidéos courtes (9:16) à partir des rushes du fondateur.
@@ -284,7 +300,8 @@ ${RULES}${templatesPrompt(pickTemplates(day, checkText))}
 Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
     input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.
 Angles déjà publiés sur TikTok ces 3 derniers jours (à éviter, prends d'autres angles) : ${[...recentAngles.keys()].join(", ") || "aucun"}.
-Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
+Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.
+${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
   });
   const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
   const rejected: string[] = []; const created: Proposal[] = [];
@@ -472,7 +489,7 @@ export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PE
   if (picked.length >= wanted) return { picked, added: 0 };
   const recent = new Map<string, number>();
   for (let i = 1; i <= 3; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) if (p.tiktok_pick) recent.set(p.angle, (recent.get(p.angle) || 0) + 1);
-  const score = (p: Proposal) => (familyOf(p.hook_family)?.debate ? 3 : 0) + (p.hook_family ? 1 : 0) - 2 * (recent.get(p.angle) || 0)
+  const score = (p: Proposal) => (p.voice === "tts" && picked.filter(x => x.voice === "tts").length < 2 ? 3 : 0) + (familyOf(p.hook_family)?.debate ? 3 : 0) + (p.hook_family ? 1 : 0) - 2 * (recent.get(p.angle) || 0)
     + ((p.duration || 0) >= 15 && (p.duration || 0) <= 40 ? 2 : 0) + (p.voice === "original" ? 1 : 0);
   const pool = list.filter(p => !p.tiktok_pick && publishable(p)).sort((a, b) => score(b) - score(a) || a.created_at.localeCompare(b.created_at));
   const angles = new Set(picked.map(p => p.angle)); const fams = new Set(picked.map(p => p.hook_family).filter(Boolean));

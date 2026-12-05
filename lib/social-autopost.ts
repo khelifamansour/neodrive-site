@@ -19,6 +19,7 @@ import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
 import { DEBATE_QUOTE, HOOK_FAMILIES, PRICE_FROM, publicCheck, themesOf } from "./social-rules";
+import { insightsPrompt, socialInsights, type Insights } from "./social-metrics";
 
 type Db = ReturnType<typeof crmDatabase>;
 export type Platform = "facebook" | "instagram";
@@ -282,6 +283,8 @@ export type History = {
   recentHooks: string[];
   /** Sujets publiés ces PILLAR_GAP_DAYS derniers jours, familles d'accroche des 6 dernières publications, thèmes des 3 dernières accroches. */
   recentPillars: Set<PillarId>; recentStyles: number[]; recentThemes: string[];
+  /** Ce qui marche (scores relevés sur Meta) : sujets et familles forts remontés, faibles descendus. */
+  perf?: Insights;
 };
 
 export function parseBrief(b: string | null) {
@@ -346,7 +349,9 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
   };
   const pickStyle = (p: Pillar) => {
     const natural = (PILLAR_STYLES[p.id] || []).map(id => STYLE_IDS.indexOf(id)).filter(i => i >= 0);
-    const free = (xs: number[]) => xs.filter(i => !h.recentStyles.includes(i));
+    // Familles d'accroche mesurées comme faibles (moins de 0,6 × la moyenne) écartées tant qu'il reste d'autres choix.
+    const weak = (i: number) => (h.perf?.styles[String(i)] ?? 1) < 0.6;
+    const free = (xs: number[]) => { const f = xs.filter(i => !h.recentStyles.includes(i)); return f.filter(i => !weak(i)).length ? f.filter(i => !weak(i)) : f; };
     // Une publication sur deux au moins en accroche « débat » quand la précédente ne l'était pas.
     const lastDebate = DEBATE_STYLES.has(h.recentStyles[0] ?? -1);
     const candidates = [free(natural), lastDebate ? [] : free([...DEBATE_STYLES]), free(STYLES.map((_, i) => i).filter(i => i !== 4)), natural].find(x => x.length) || [0];
@@ -356,8 +361,9 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
   for (const strict of [true, false]) {
     const options = order.filter(p => !strict || !h.recentPillars.has(p.id)).map(p => ({ p, m: poolFor(p)[0] })).filter(x => x.m);
     if (!options.length) continue;
-    // Parmi les 3 sujets les moins récents, celui qui a la vidéo réelle la plus récente.
-    const top = options.slice(0, 3).sort((a, b) => newest(a.m!, b.m!))[0];
+    // Parmi les 3 sujets les moins récents : le mieux noté sur nos réseaux (scores Meta), puis celui qui a la vidéo réelle la plus récente.
+    const perf = (id: PillarId) => { const v = h.perf?.pillars[id] ?? 1; return v >= 1.3 ? 0 : v < 0.6 ? 2 : 1; };
+    const top = options.slice(0, 3).sort((a, b) => perf(a.p.id) - perf(b.p.id) || newest(a.m!, b.m!))[0];
     return { pillar: top.p, media: top.m!, style: pickStyle(top.p) };
   }
   return null;
@@ -412,7 +418,7 @@ ${facts()}
 Style d'accroche imposé : ${STYLES[c.style]}.${debate ? `\nC'est une accroche « débat » : elle contredit une idée reçue ou une objection pour faire réagir, mais elle reste VRAIE (seulement les faits ci-dessous) et n'insulte personne. Termine la légende par une question qui invite à commenter.` : ""}
 ${bank ? `Accroches qui marchent sur notre compte (inspire-toi, ne recopie pas) :\n${bank}\n` : ""}Les 20 dernières accroches publiées (NE PAS les répéter, ni leur idée, ni leur début) :
 ${avoid || "- aucune"}
-${h.recentThemes.length ? `Thèmes interdits pour l'accroche (déjà utilisés juste avant) : ${h.recentThemes.join(", ")}. Parle d'autre chose dans la première phrase.\n` : ""}
+${h.perf ? insightsPrompt(h.perf, { style: id => STYLE_IDS[Number(id)] || id }) + "\n" : ""}${h.recentThemes.length ? `Thèmes interdits pour l'accroche (déjà utilisés juste avant) : ${h.recentThemes.join(", ")}. Parle d'autre chose dans la première phrase.\n` : ""}
 ${why ? `\nTa proposition précédente a été refusée : ${why}. Corrige.\n` : ""}
 Règles : interdits : Noël, Google, région parisienne, entrepôt, numéro de téléphone, prix revendeur ou usine, « la moins chère de France », tout autre montant que « ${PRICE_FROM} » ; français naturel et chaleureux, phrases courtes ; ${platform === "instagram" ? "50 à 90 mots, 1 à 3 emojis" : "50 à 110 mots, 0 à 2 emojis"} ; aucune marque concurrente ; ne parle jamais du type de batterie ; n'invente ni client, ni prénom, ni ville, ni avis, ni citation, ni chiffre ; pas de « le moins cher » ; pas de hashtags ni de lien (ajoutés automatiquement) ; pas de mots anxiogènes (panne, arnaque).
 Réponds uniquement en JSON : {"hook":"première phrase (max 12 mots)","caption":"texte complet, qui commence par l'accroche"}`;
@@ -436,6 +442,7 @@ export async function planAutoPost(platform: Platform, opts: { manual?: boolean 
   // Anciens créneaux de l'ancien planificateur (4 par jour) : on les retire pour qu'ils ne repassent jamais.
   await db.from("social_content_queue").delete().eq("platform", platform).eq("status", "scheduled").like("media_brief", "real-upload:%");
   const h = await loadHistory(db, platform);
+  h.perf = await socialInsights(db).catch(() => undefined);
   if (!opts.manual && h.today >= PER_DAY) return { skip: `Déjà ${h.today} publications aujourd'hui sur ${platform} (${PER_DAY} par jour maximum).` };
   if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 2 h 30 : on attend le prochain créneau.` };
   const media = [...await libraryMedia(db), ...await fabriqueMedia(db)];
