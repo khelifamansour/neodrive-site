@@ -246,7 +246,8 @@ class MainActivity : ComponentActivity() {
         else if (!batteryOk()) askBattery()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    @Deprecated("Activity API")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshCards()
         if (Media.hasVideoPermission(this)) upgradeTemporary()
