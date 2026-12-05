@@ -167,8 +167,17 @@ export async function alertFounder(db: Db, a: Row, now = new Date()): Promise<{ 
   if (!claim?.length) return { sent: 0, reason: "déjà alerté" };
   const text = founderAlertText(a); let sent = 0;
   for (const p of founderAlertPhones()) { try { await sendSms(p, text, "transactional"); sent++; } catch (e) { console.error("[RECRUT] alerte SMS fondateur", (e as Error).message); } }
+  // E-mail « URGENT » en plus des SMS (pas d'alerte WhatsApp possible tant que Meta n'a pas validé).
+  let mailed = false;
+  try {
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch] as string));
+    const score = a.final_score ?? a.auto_note ?? "?";
+    await sendEmail(OWNER_EMAIL, "Mansour", `URGENT : candidat à appeler - ${String(a.full_name || "").slice(0, 60)} (${score}/100)`,
+      `<p><b>URGENT : un bon candidat vient d'arriver, à appeler vite.</b></p><p>${esc(text)}</p><p><a href="https://www.easydrive-auto.fr/recrutement-admin">Ouvrir la fiche dans Recrutement admin</a></p>`);
+    mailed = true; sent++;
+  } catch (e) { console.error("[RECRUT] alerte e-mail fondateur", (e as Error).message); }
   if (!sent) await db.from("job_applications").update({ alerted_at: null }).eq("id", a.id);
-  else await logAuto(db, a, `Alerte SMS envoyée au fondateur (${sent} numéro(s)) : « ${text} »`);
+  else await logAuto(db, a, `Alerte envoyée au fondateur (SMS : ${sent - (mailed ? 1 : 0)} numéro(s)${mailed ? " + e-mail URGENT" : ""}) : « ${text} »`);
   return { sent };
 }
 
