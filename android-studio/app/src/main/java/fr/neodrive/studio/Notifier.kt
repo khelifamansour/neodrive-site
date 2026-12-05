@@ -41,7 +41,7 @@ object Notifier {
         val text = s.line + (if (s.errors > 0) " · ${s.errors} erreur(s)" else "")
         return NotificationCompat.Builder(ctx, CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_stat_upload)
-            .setContentTitle(state ?: "Envoi des vidéos NeoDrive")
+            .setContentTitle(state ?: "Envoi NeoDrive Studio")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setProgress(1000, s.permille, s.total == 0)

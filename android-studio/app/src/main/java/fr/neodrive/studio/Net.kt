@@ -49,15 +49,17 @@ class Api(private val passcode: String?) {
     companion object {
         const val BASE = "https://www.easydrive-auto.fr"
         const val ENDPOINT = "$BASE/api/studio/library"
+        /** Recrutement : envoi de CV / ZIP de CV (même procédure : init → TUS → register). */
+        const val CV_ENDPOINT = "$BASE/api/candidatures/upload"
         /** Envoi reprenable Supabase (TUS signé), comme la page web. */
         const val TUS_ENDPOINT = "https://tzlsdjzcxdjaatcpwqwn.storage.supabase.co/storage/v1/upload/resumable/sign"
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 
     /** POST JSON. `withPasscode` = false pour register/retoken (ticket signé). Lève ApiException si ok != true. */
-    suspend fun post(body: JSONObject, withPasscode: Boolean = true): JSONObject {
+    suspend fun post(body: JSONObject, withPasscode: Boolean = true, url: String = ENDPOINT): JSONObject {
         if (withPasscode) body.put("passcode", passcode ?: "")
-        val req = Request.Builder().url(ENDPOINT)
+        val req = Request.Builder().url(url)
             .header("User-Agent", Http.UA)
             .post(body.toString().toRequestBody(JSON_TYPE))
             .build()

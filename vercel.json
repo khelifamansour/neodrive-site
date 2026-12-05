@@ -124,6 +124,10 @@
     {
       "path": "/api/crm/pedagogie-wa",
       "schedule": "30 9 * * 2,5"
+    },
+    {
+      "path": "/api/candidatures/auto",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

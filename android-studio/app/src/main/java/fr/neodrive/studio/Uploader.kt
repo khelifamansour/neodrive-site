@@ -101,8 +101,8 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         if (QueueStore.hasPending()) return Result.retry()
         val s = QueueStore.summary()
         if (s.total > 0) {
-            if (s.errors > 0) Notifier.finished(app, "Envoi terminé avec ${s.errors} erreur(s)", "${s.finished}/${s.total} vidéos envoyées. Ouvrez l’appli pour réessayer les erreurs.")
-            else Notifier.finished(app, "✅ Toutes les vidéos sont envoyées", "${s.finished}/${s.total} vidéos · ${Fmt.bytes(s.bytesTotal)}. L’analyse se fera automatiquement.")
+            if (s.errors > 0) Notifier.finished(app, "Envoi terminé avec ${s.errors} erreur(s)", "${s.finished}/${s.total} fichiers envoyés. Ouvrez l’appli pour réessayer les erreurs.")
+            else Notifier.finished(app, "✅ Tout est envoyé", "${s.finished}/${s.total} fichiers · ${Fmt.bytes(s.bytesTotal)}. L’analyse se fera automatiquement.")
         }
         return Result.success()
     }
@@ -204,7 +204,7 @@ class Processor(private val ctx: Context, private val api: Api, private val id: 
 
             // 1. Ticket + chemin (et vignette) : par vidéo, juste avant son envoi (les tickets du serveur expirent après 48 h).
             if (it.ticket == null || now() - it.ticketAt > TICKET_MAX_AGE || !it.metaDone) {
-                if (!initSlot()) return Step.NEXT
+                if (!(if (item().isCv) initCv() else initSlot())) return Step.NEXT
             }
             // 2. Jeton de signature TUS frais.
             if (item().token == null || now() - item().tokenAt > TOKEN_MAX_AGE) refreshToken()
@@ -320,7 +320,7 @@ class Processor(private val ctx: Context, private val api: Api, private val id: 
     private suspend fun refreshToken() {
         val ticket = item().ticket ?: throw RestartException()
         try {
-            val j = api.post(JSONObject().put("action", "retoken").put("ticket", ticket), withPasscode = false)
+            val j = api.post(JSONObject().put("action", "retoken").put("ticket", ticket), withPasscode = false, url = endpoint())
             val token = j.optString("token")
             if (token.isEmpty()) throw SoftException("Jeton d’envoi manquant")
             QueueStore.update(id) { x -> x.copy(token = token, tokenAt = now()) }
@@ -340,8 +340,47 @@ class Processor(private val ctx: Context, private val api: Api, private val id: 
         }
     }
 
+    /** CV / ZIP de CV → route du recrutement ; vidéo → bibliothèque vidéo (inchangé). */
+    private fun endpoint() = if (item().isCv) Api.CV_ENDPOINT else Api.ENDPOINT
+
+    /** `init` du recrutement pour un CV ou un ZIP (reprise du même chemin grâce au ticket précédent). */
+    private suspend fun initCv(): Boolean {
+        val it = item()
+        val body = JSONObject().put("action", "init").put("name", it.name).put("size", it.size).put("type", it.mime).put("poste", it.poste)
+        if (it.ticket != null) body.put("resume", it.ticket)
+        val j = try { api.post(body, url = Api.CV_ENDPOINT) } catch (e: ApiException) {
+            if (e.status == 400) { fail(e.message ?: "Refusé par le serveur"); return false }
+            throw e
+        }
+        val path = j.getString("path")
+        val samePath = path == it.path
+        QueueStore.update(id) { x ->
+            x.copy(
+                path = path, bucket = j.optString("bucket", "job-applications"),
+                ticket = j.getString("ticket"), ticketAt = now(),
+                token = j.optString("token").ifEmpty { null }, tokenAt = now(),
+                uploadUrl = if (samePath) x.uploadUrl else null, sent = if (samePath) x.sent else 0,
+                metaDone = true, error = null,
+            )
+        }
+        return true
+    }
+
     private suspend fun register() {
         val it = item()
+        if (it.isCv) {
+            try { api.post(JSONObject().put("action", "register").put("ticket", it.ticket), withPasscode = false, url = Api.CV_ENDPOINT) }
+            catch (e: ApiException) {
+                when (e.status) {
+                    409 -> { QueueStore.update(id) { x -> x.copy(uploadUrl = null, sent = 0) }; throw SoftException(e.message ?: "Envoi incomplet") }
+                    401 -> { QueueStore.update(id) { x -> x.copy(ticket = null) }; throw RestartException() }
+                    else -> throw e
+                }
+            }
+            val done = QueueStore.update(id) { x -> x.copy(status = Status.DONE, sent = x.size, error = null, doneAt = now(), token = null, retryAt = 0) }
+            if (done != null) Media.release(ctx, done)
+            return
+        }
         val body = JSONObject()
             .put("action", "register")
             .put("ticket", it.ticket)

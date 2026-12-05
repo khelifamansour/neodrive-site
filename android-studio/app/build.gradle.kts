@@ -16,7 +16,7 @@ android {
         // 34 et pas 35 : sous Android 15, les apps qui ciblent 35 voient leur service « dataSync » coupé après 6 h par jour.
         targetSdk = 34
         versionCode = vc
-        versionName = "1.0.$vc"
+        versionName = "1.1.$vc"
     }
 
     buildTypes {

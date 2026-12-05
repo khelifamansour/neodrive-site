@@ -39,6 +39,11 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK = 10
         private const val REQ_PERMS = 11
+        private const val REQ_PICK_CV = 12
+        private val CV_MIMES = arrayOf(
+            "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "image/*", "application/zip", "application/x-zip-compressed",
+        )
     }
 
     private val scope = MainScope()
@@ -153,6 +158,7 @@ class MainActivity : Activity() {
                 .setNegativeButton("Annuler", null).show()
         }
         header.findViewById<View>(R.id.pick_btn).setOnClickListener { pick() }
+        header.findViewById<View>(R.id.cv_btn).setOnClickListener { pickCv() }
         header.findViewById<View>(R.id.notif_btn).setOnClickListener {
             if (Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) && Prefs.flag(this, "asked_notif")) openAppSettings()
             else if (Build.VERSION.SDK_INT >= 33) { Prefs.setFlag(this, "asked_notif"); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMS) }
@@ -265,14 +271,57 @@ class MainActivity : Activity() {
         try { startActivityForResult(i, REQ_PICK) } catch (e: Exception) { toast("Sélecteur de fichiers indisponible") }
     }
 
+    // ───────── recrutement : CV et ZIP de CV ─────────
+    private fun pickCv() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, CV_MIMES)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivityForResult(i, REQ_PICK_CV) } catch (e: Exception) { toast("Sélecteur de fichiers indisponible") }
+    }
+
+    /** Poste des CV reçus (ou choix automatique par l'IA), puis copie dans l'appli et envoi en arrière-plan. */
+    private fun askPoste(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val labels = CvFiles.POSTES.map { it.second }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("${uris.size} CV pour quel poste ?")
+            .setItems(labels) { _, which -> addCvs(uris, CvFiles.POSTES[which].first) }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    private fun addCvs(uris: List<Uri>, poste: String) {
+        toast("Ajout de ${uris.size} CV…")
+        scope.launch {
+            val items = withContext(Dispatchers.IO) { uris.map { u -> CvFiles.copy(this@MainActivity, u, poste) } }
+            val existing = QueueStore.all().filter { it.isCv && !it.finished }
+            val add = items.filter { n -> n.status == Status.ERROR || existing.none { it.name == n.name && it.size == n.size } }
+            items.filter { it !in add }.forEach { CvFiles.delete(it) }
+            QueueStore.add(add)
+            val ok = add.count { it.status == Status.PENDING }
+            val bad = add.size - ok
+            toast(buildString {
+                append(if (ok > 0) "$ok CV ajouté(s) à l’envoi" else "Aucun nouveau CV")
+                if (bad > 0) append(" · $bad refusé(s)")
+                if (items.size > add.size) append(" · ${items.size - add.size} déjà dans la liste")
+            })
+            if (Prefs.passcode(this@MainActivity) == null) toast("Entrez le code d’accès pour lancer l’envoi")
+            else if (ok > 0 || QueueStore.hasPending()) Uploader.start(this@MainActivity)
+            refresh()
+        }
+    }
+
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return
+        if ((requestCode != REQ_PICK && requestCode != REQ_PICK_CV) || resultCode != RESULT_OK || data == null) return
         val uris = mutableListOf<Uri>()
         data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { uris += it } }
         data.data?.let { if (it !in uris) uris += it }
-        addUris(uris)
+        if (requestCode == REQ_PICK_CV) askPoste(uris) else addUris(uris)
     }
 
     @Suppress("DEPRECATION")
@@ -287,8 +336,17 @@ class MainActivity : Activity() {
         intent.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { if (it !in uris) uris += it } }
         // Traité une seule fois (pas de nouvel ajout en tournant l'écran).
         setIntent(Intent(this, MainActivity::class.java))
-        if (uris.isEmpty()) { toast("Aucune vidéo reçue"); return }
-        addUris(uris)
+        if (uris.isEmpty()) { toast("Aucun fichier reçu"); return }
+        // Vidéos → bibliothèque (comme avant) ; PDF, Word, photos, ZIP → CV du recrutement.
+        val videos = mutableListOf<Uri>(); val cvs = mutableListOf<Uri>()
+        for (u in uris) {
+            val type = try { contentResolver.getType(u) } catch (e: Exception) { null }
+            if (type == null || type.startsWith("video/")) videos += u
+            else if (CvFiles.accepts(this, u)) cvs += u
+            else videos += u
+        }
+        if (videos.isNotEmpty()) addUris(videos)
+        if (cvs.isNotEmpty()) askPoste(cvs)
     }
 
     /** Ajoute à la file (lecture du nom/taille et prise d'accès durable en tâche de fond, tant que l'autorisation du partage est valable). */
@@ -373,10 +431,10 @@ class MainActivity : Activity() {
             val pct = if (it.size > 0) (it.sent * 100 / it.size).toInt().coerceIn(0, 100) else 0
             v.findViewById<TextView>(R.id.name).text = it.name
             val detail = v.findViewById<TextView>(R.id.detail)
-            detail.text = "${Fmt.bytes(it.size)} · " + when (it.status) {
+            detail.text = (if (it.isCv) "📄 ${if (it.name.lowercase().endsWith(".zip")) "ZIP de CV" else "CV"} · ${CvFiles.posteLabel(it.poste)} · " else "") + "${Fmt.bytes(it.size)} · " + when (it.status) {
                 Status.UPLOADING -> "$pct %"
                 Status.PENDING -> it.error ?: if (it.sent > 0) "en attente ($pct % déjà envoyés)" else "en attente"
-                Status.DONE -> "✅ envoyée"
+                Status.DONE -> if (it.isCv) "✅ envoyé : noté par l’IA sur le site" else "✅ envoyée"
                 Status.DUPLICATE -> "✅ déjà dans la bibliothèque"
                 else -> "❌ ${it.error ?: "erreur"}"
             }
@@ -400,9 +458,9 @@ class MainActivity : Activity() {
                 visibility = if (it.status == Status.UPLOADING) View.INVISIBLE else View.VISIBLE
                 setOnClickListener { _ ->
                     if (it.finished) { QueueStore.remove(listOf(it.id)); return@setOnClickListener }
-                    AlertDialog.Builder(this@MainActivity).setTitle("Retirer cette vidéo ?")
+                    AlertDialog.Builder(this@MainActivity).setTitle(if (it.isCv) "Retirer ce fichier ?" else "Retirer cette vidéo ?")
                         .setMessage("« ${it.name} » ne sera pas envoyée.")
-                        .setPositiveButton("Retirer") { _, _ -> Media.release(this@MainActivity, it); QueueStore.remove(listOf(it.id)) }
+                        .setPositiveButton("Retirer") { _, _ -> Media.release(this@MainActivity, it); CvFiles.delete(it); QueueStore.remove(listOf(it.id)) }
                         .setNegativeButton("Annuler", null).show()
                 }
             }

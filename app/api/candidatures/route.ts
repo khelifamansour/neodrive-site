@@ -5,6 +5,7 @@ import { crmDatabase } from "../../../lib/crm-agent";
 import { brevoReady, sendEmail, sendSms, OWNER_EMAIL } from "../../../lib/brevo";
 import { COMMON, POSTES, isPoste, type PosteKey } from "../../../lib/hiring";
 import { BAC_SUBJECTS, BAC_OPTIONAL } from "../../../lib/hiring";
+import { readSettings } from "../../../lib/recruit-auto";
 import { grade as gradeTest, linkApplication, loadSession, mcqDone, phoneTail, scenarioText } from "../../../lib/recruit-test";
 
 export const dynamic = "force-dynamic";
@@ -95,7 +96,9 @@ export async function POST(req: Request) {
   if (brevoReady() && ai && (final ?? 0) >= 75 && ai.ai_verdict !== "à écarter") {
     try { await sendSms(process.env.OWNER_SMS_PHONE || "0689781710", `TOP candidat ${POSTES[poste].short} : ${row.full_name} ${final}/100 - a appeler vite : ${row.phone}. Fiche : easydrive-auto.fr/recrutement-admin`); await db.from("job_applications").update({ alerted_at: new Date().toISOString() }).eq("id", data.id); } catch (e) { console.error("[CANDIDATURE] sms", e); }
   }
-  if (brevoReady() && ai && (final ?? 0) >= 70) {
+  // Recrutement automatique activé : l'e-mail par candidat est remplacé par le résumé quotidien (un seul e-mail par jour, lib/recruit-auto.ts).
+  const autoOn = await readSettings(db).then(x => x.enabled).catch(() => false);
+  if (brevoReady() && ai && (final ?? 0) >= 70 && !autoOn) {
     try { await sendEmail(OWNER_EMAIL, "Mansour", `Bon candidat ${POSTES[poste].short} : ${row.full_name} (${final}/100)`, `<p><b>${esc(row.full_name)}</b> – ${esc(row.city)} – ${esc(row.phone)}</p><p>${esc(ai.ai_summary)}</p><p>Points forts : ${esc(ai.ai_strengths)}</p><p>Risques : ${esc(ai.ai_risks)}</p><p>Tests : français ${row.test_french}/10 · logique ${row.test_logic}/8 · rédaction ${ai.test_writing}/20 · bac ${row.bac_average ?? "?"}/20</p><p>Voir tous les candidats : https://www.easydrive-auto.fr/recrutement-admin</p>`); } catch (e) { console.error("[CANDIDATURE] email", e); }
   }
   return NextResponse.json({ ok: true, id: data.id });

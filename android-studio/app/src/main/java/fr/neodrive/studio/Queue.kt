@@ -39,7 +39,12 @@ data class Item(
     val retryAt: Long = 0,
     val addedAt: Long = System.currentTimeMillis(),
     val doneAt: Long = 0,
+    /** video (bibliothèque vidéo) · cv (CV ou ZIP de CV vers le recrutement). */
+    val kind: String = "video",
+    /** Recrutement : poste choisi (closer, coordinateur, social) ou vide = choix automatique par l'IA. */
+    val poste: String = "",
 ) {
+    val isCv get() = kind == "cv"
     val finished get() = status == Status.DONE || status == Status.DUPLICATE
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -50,6 +55,7 @@ data class Item(
         putOpt("uploadUrl", uploadUrl); putOpt("posterPath", posterPath); put("metaDone", metaDone)
         putOpt("duration", duration); putOpt("width", width); putOpt("height", height)
         put("attempts", attempts); put("retryAt", retryAt); put("addedAt", addedAt); put("doneAt", doneAt)
+        put("kind", kind); put("poste", poste)
     }
 
     companion object {
@@ -66,6 +72,7 @@ data class Item(
             height = if (o.has("height") && !o.isNull("height")) o.optInt("height") else null,
             attempts = o.optInt("attempts"), retryAt = o.optLong("retryAt"),
             addedAt = o.optLong("addedAt", System.currentTimeMillis()), doneAt = o.optLong("doneAt"),
+            kind = o.optString("kind", "video"), poste = o.optString("poste", ""),
         )
         fun newId(): String = UUID.randomUUID().toString()
     }

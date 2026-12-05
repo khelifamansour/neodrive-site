@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION_CODE: ${{ github.run_number }}
-      TAG: studio-v1.0.${{ github.run_number }}
+      TAG: studio-v1.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,6 +83,6 @@ jobs:
         run: |
           gh release create "$TAG" out/*.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "NeoDrive Studio 1.0.${VERSION_CODE}" \
-            --notes "Appli Android NeoDrive Studio (envoi des vidéos en arrière-plan). Build ${GITHUB_SHA::7}." \
+            --title "NeoDrive Studio 1.1.${VERSION_CODE}" \
+            --notes "Appli Android NeoDrive Studio (envoi des vidéos et des CV en arrière-plan). Build ${GITHUB_SHA::7}." \
             --prerelease

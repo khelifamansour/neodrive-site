@@ -13,10 +13,21 @@ Petite appli native qui envoie les vidéos du téléphone vers la bibliothèque 
   MediaStore (permission « vidéos ») ; sinon accès temporaire au partage, signalé dans l'appli.
 - Code d'accès stocké dans EncryptedSharedPreferences, jamais journalisé.
 
+## Recrutement (CV) — depuis la version 1.1
+
+- Bouton « Importer des CV » ou Partager › NeoDrive Studio depuis Gmail, WhatsApp, Fichiers : PDF, Word, photos, ZIP Emploitic.
+  Le poste est demandé (ou « choix automatique », l'IA choisit).
+- Le fichier est **copié dans l'appli** (un partage ne donne qu'un accès temporaire), puis envoyé par la même file
+  WorkManager (TUS reprenable, nouvelles tentatives) vers `/api/candidatures/upload` : `init` (code d'accès) → TUS vers
+  le bucket privé `job-applications` → `register` (ticket signé). CV seul → `job_invitations` noté par l'IA ;
+  ZIP → file `recruit_import_jobs`, traitée sur le serveur (plus besoin de garder Chrome ouvert).
+- La suite est automatique : voir `lib/recruit-auto.ts` et l'onglet « 🤖 Automatique » de `/recrutement-admin`.
+- L'envoi des vidéos est inchangé.
+
 ## Construction
 
 GitHub Actions (`.github/workflows/android-studio.yml`) : à chaque push sur `android-studio/**` ou à la demande.
-`versionCode` = numéro d'exécution, release `studio-v1.0.N`.
+`versionCode` = numéro d'exécution, release `studio-v1.1.N` (avant la 1.1 : `studio-v1.0.N`).
 
 ## Signature
 

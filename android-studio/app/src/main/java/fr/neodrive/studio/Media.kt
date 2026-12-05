@@ -93,6 +93,8 @@ object Media {
     }
 
     fun release(ctx: Context, item: Item) {
+        // CV copié dans l'appli : supprimé une fois envoyé (gardé en cas d'erreur, pour « Réessayer »).
+        if (item.access == "copy") { if (item.finished) CvFiles.delete(item); return }
         if (item.access != "persisted") return
         try { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(item.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { }
     }
