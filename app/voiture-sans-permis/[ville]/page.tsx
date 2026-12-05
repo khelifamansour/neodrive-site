@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSeoCity, seoCities } from "../../../lib/seo-cities";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../lib/seo-meta";
-import { CONFORT_PRICE, CONFORT_STOCK, NOEL_ACTIVE, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, ZONE_LABEL, inDep, atCity } from "../../../lib/seo-local";
+import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, ZONE_LABEL, inDep, atCity } from "../../../lib/seo-local";
 import { REGISTRATION_PRICE } from "../../../lib/neodrive-pricing";
 import SocialLinks from "../../_components/SocialLinks";
+import { CITY_DETAILS, distanceFromMuret } from "../../../lib/seo-city-details";
 
 export function generateStaticParams() {
   return seoCities.map((city) => ({ ville: city.slug }));
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
   const delivery = dep ? ` Livraison ${eur(dep.delivery)} ${inDep(city.department)}.` : "";
   return pageMeta(
     `/voiture-sans-permis/${city.slug}`,
-    `Voiture sans permis ${city.city} : ${eur(CONFORT_PRICE)}, ${CONFORT_STOCK}`,
+    `Voiture sans permis ${city.city} : dès 3 990 €, livrée chez vous`,
     `Voiture sans permis électrique neuve ${atCity(city.city)} (${city.departmentCode}) : NeoDrive Confort ${eur(CONFORT_PRICE)} TTC en stock, livrée chez vous en 2 à 3 semaines.${delivery} 0 € d'acompte, paiement à la livraison.`,
   );
 }
@@ -36,6 +37,8 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
   const rows = totals(delivery);
   const faq = localFaq(`${atCity(city.city)}`, delivery);
   const path = `/voiture-sans-permis/${city.slug}`;
+  const detail = CITY_DETAILS[city.slug];
+  const km = detail ? distanceFromMuret(detail) : null;
 
   const service = {
     "@type": "Service",
@@ -68,7 +71,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
         <h1 style={{fontSize:"clamp(38px,6vw,64px)",lineHeight:1,letterSpacing:-2,margin:"12px 0 18px"}}>Voiture sans permis {atCity(city.city)}</h1>
         <p style={{fontSize:19,color:"#555",maxWidth:850}}>{city.intro}</p>
         <p style={{fontSize:18,maxWidth:850,background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:14,padding:"12px 16px"}}>
-          <strong>{NOEL_ACTIVE ? "Avant Noël : " : ""}NeoDrive Confort {eur(CONFORT_PRICE)} TTC, en stock.</strong> {NOEL_NOTE}
+          <strong>NeoDrive Confort {eur(CONFORT_PRICE)} TTC, en stock.</strong> {NOEL_NOTE}
         </p>
         <div style={{display:"flex",gap:11,flexWrap:"wrap",marginTop:24}}>
           <a href="/reservation" style={{background:"#ef5b2a",color:"#fff",padding:"14px 18px",borderRadius:12,textDecoration:"none",fontWeight:900}}>Réserver sans acompte</a>
@@ -100,6 +103,17 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
         <p style={{fontSize:13,color:"#666"}}>Prix TTC. Le total exact est recalculé avec votre code postal sur la page de réservation.</p>
       </section>
 
+      {detail ? <section style={{marginBottom:44}}>
+        <h2 style={h2}>Livraison {atCity(city.city)} depuis Muret</h2>
+        <p style={{fontSize:17}}>{detail.local}</p>
+        <ul style={{fontSize:16,paddingLeft:22}}>
+          {km ? <li><strong>Distance :</strong> environ {km} km à vol d&apos;oiseau entre notre base de Muret (Haute-Garonne) et {city.city}. La voiture est préparée à Muret puis livrée sur remorque, sans rouler.</li> : <li><strong>Départ :</strong> {city.city} est livrée directement depuis notre base de Muret.</li>}
+          <li><strong>Tarif :</strong> {eur(delivery)} pour {city.city} comme pour {city.nearby.slice(0, 3).join(", ")}, {dep ? ZONE_LABEL[dep.zone] : "selon le département"}.</li>
+          <li><strong>Délai :</strong> Confort en stock livrée en 2 à 3 semaines environ ; la date est fixée avec vous selon la tournée.</li>
+          {detail.roads ? <li><strong>Sur la route :</strong> comme toute voiture sans permis (45 km/h), elle ne peut pas emprunter {detail.roads}. Prévoyez des itinéraires par les boulevards et routes départementales.</li> : null}
+        </ul>
+      </section> : null}
+
       <section style={{marginBottom:44}}>
         <h2 style={h2}>Comment acheter une NeoDrive {atCity(city.city)} ?</h2>
         <ol style={{paddingLeft:22,fontSize:17}}>
@@ -126,7 +140,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
           {[
             ["Voiture sans permis la moins chère (2026)","/voiture-sans-permis-la-moins-chere"],
             ["Voiture sans permis neuve en stock","/offres/voiture-sans-permis-neuve-en-stock"],
-            ["Offrir une voiture sans permis à Noël","/blog/voiture-sans-permis-cadeau-noel"],
+            ["Voiture sans permis à 14 ans","/blog/voiture-sans-permis-14-ans"],
             ["Prix total livré, carte grise comprise","/blog/prix-voiture-sans-permis-neuve-livree"],
             ["Citroën Ami ou NeoDrive","/citroen-ami-ou-neodrive"],
             ["Voiture sans permis d'occasion","/voiture-sans-permis-occasion"],
