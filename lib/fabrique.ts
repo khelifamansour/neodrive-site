@@ -399,7 +399,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     }
     segs.forEach((x, i) => {
       const len = (x.end - x.start).toFixed(2);
-      inputs.push("-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!);
+      // Rushes 4K très lourds (nouvelle appli) : décodage allégé (filtre de boucle sauté, invisible après réduction en 1080x1920), sinon l'assemblage dépasse le délai.
+      inputs.push("-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!);
       f.push(`[${i}:v]fps=30,split[b${i}][m${i}]`, `[b${i}]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg${i}]`,
         `[m${i}]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg${i}]`, `[bg${i}][fg${i}]overlay=(W-w)/2:(H-h)/2,format=yuv420p,trim=duration=${len},setpts=PTS-STARTPTS[v${i}]`);
       f.push(hasAudio.get(x.clip) ? `[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=duration=${len}[a${i}]` : `anullsrc=r=48000:cl=stereo,atrim=duration=${len}[a${i}]`);
