@@ -253,8 +253,8 @@ export default function Bibliotheque() {
     <h1>Bibliothèque vidéo</h1>
     <p className="sub">Envoyez tous vos rushes d’un coup. L’IA les analysera ensuite pour fabriquer les vidéos TikTok.</p>
     <a className="apk" href="/downloads/neodrive-studio.apk" download="neodrive-studio.apk">
-      <b>📲 Sur Android, installez l’appli NeoDrive Studio : l’envoi continue en arrière-plan, même écran éteint</b>
-      <small>Télécharger l’appli (APK) · puis dans la Galerie : Partager → NeoDrive Studio</small>
+      <b>📲 Sur Android, installez l’appli NeoDrive Pilotage : tout le site + envoi des vidéos en arrière-plan, même écran éteint</b>
+      <small>Télécharger l’appli (APK) · puis « Choisir des vidéos » (galerie) ou Partager → NeoDrive Pilotage</small>
     </a>
 
     <label className={`file${prep || active.length ? " dim" : ""}`}>
