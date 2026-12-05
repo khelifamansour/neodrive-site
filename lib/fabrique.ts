@@ -14,6 +14,7 @@ import type { Analysis } from "./video-analysis";
 import { relay, LIB_MODEL } from "./video-analysis";
 import { getItem, listItems, type LibItem } from "./video-library";
 import { pickTemplates, templatesPrompt } from "./fabrique-templates";
+import { FAMILY_IDS, HOOK_FAMILIES, PRICE_FROM, familyOf, publicCheck } from "./social-rules";
 
 const run = promisify(execFile);
 type Db = ReturnType<typeof crmDatabase>;
@@ -28,18 +29,14 @@ const FROM_MONTHLY = Math.round(monthlyPayment(VEHICLES.essentielle.price, MONTH
 /** Mention obligatoire, à l'écran et dans la légende, dès qu'une mensualité est citée (règle de la stratégie contenu). */
 export const CREDIT_ONSCREEN = `Exemple, sous réserve d'acceptation, TAEG à préciser. Un crédit vous engage et doit être remboursé.`;
 export const CREDIT_MENTION = `${CREDIT_ONSCREEN} Vérifiez vos capacités de remboursement avant de vous engager.`;
-/** « Livrée avant Noël » seulement si 3 semaines de livraison tombent avant le 23 décembre. */
-function christmas(now = new Date()) {
-  return AVAILABILITY.confort.inStock && now.getMonth() >= 9 && now.getTime() + 21 * 86400000 <= new Date(now.getFullYear(), 11, 23).getTime();
-}
 export const FACTS = [
   `Marque NeoDrive : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, accessibles dès 14 ans avec le permis AM. Société MK HOLDING (Muret, Haute-Garonne), vente directe en ligne et par téléphone.`,
-  `Prix : NeoDrive Confort à ${eur(VEHICLES.confort.price)} € TTC (${AVAILABILITY.confort.short.toLowerCase()})${christmas() ? " : commandée maintenant, elle est livrée avant Noël" : ""}. On peut citer aussi l'Essentielle à ${eur(VEHICLES.essentielle.price)} € TTC (${AVAILABILITY.essentielle.short.toLowerCase()}). Aucun autre prix de voiture.`,
+  `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
   `Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
   `Financement : « dès ${FROM_MONTHLY} €/mois » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
-  `Livraison à domicile partout en France continentale : 450 € (Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège), puis 590 €, 690 € ou 790 € selon le département ; Corse et outre-mer sur devis.`,
+  `Livraison à domicile partout en France continentale (tarif selon le département, calculé sur le site) ; Corse et outre-mer sur devis.`,
   `Réservation sans acompte, paiement à la livraison. Recharge sur une prise 220 V classique (environ 6 heures). Autonomie indicative 50 à 70 km selon conditions et version.`,
-  `Pas de concession : import direct depuis le fabricant (conteneurs), vente directe, livrée chez le client par l'équipe NeoDrive.`,
+  `Pas de concession : import direct (conteneurs), vente directe, livrée chez le client par l'équipe NeoDrive. Site : www.easydrive-auto.fr.`,
 ].join("\n");
 const ALLOWED = new Set<number>([
   VEHICLES.confort.price, VEHICLES.essentielle.price, FROM_MONTHLY,
@@ -49,7 +46,7 @@ const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citr
 
 export const ANGLES: Record<string, string> = {
   face_voiture: "Le fondateur face caméra à côté de la voiture, sans montage : un seul plan continu, sa vraie voix (le format qui marche le mieux sur notre TikTok)",
-  prix_velo: "Le prix d'un bon vélo électrique… et t'as une voiture (Confort 4 990 € TTC)",
+  prix_velo: `Le prix d'un bon vélo électrique… et t'as une voiture (${PRICE_FROM})`,
   pourquoi_prix: "Pourquoi nos prix sont bas : vente directe, pas de concession, livrée chez vous (sans se dire « les moins chers » ni chiffrer les autres)",
   electrique: "Électrique : pas de station-service, recharge sur une prise 220 V (qualitatif, aucun coût d'énergie chiffré)",
   concession: "Ce que les concessionnaires ne vous disent pas (questions à poser avant d'acheter, sans attaquer personne)",
@@ -59,7 +56,13 @@ export const ANGLES: Record<string, string> = {
   coulisses: "Coulisses : arrivage, préparation, remorque, l'équipe sur la route",
   permis_am: "Dès 14 ans avec le permis AM : liberté pour les ados et les parents",
   faq: "Réponse à une question qu'on nous pose tout le temps",
+  idees_recues: "Idées reçues / débat : « Tout le monde pense que… mais », « Ils disent que c'est un jouet », « Unpopular opinion » (toujours vrai, jamais insultant), finir par « Vous en pensez quoi ? »",
+  lifestyle: "Liberté et mode de vie : un ado qui va au lycée seul, un senior qui garde son autonomie, la vie à la campagne sans bus (sans inventer de client)",
+  avant_apres: "Avant / après : la voiture qui arrive (conteneur, remorque) puis prête à rouler ou livrée, seulement avec les images qui le montrent",
+  reponse_commentaire: "Réponse aux commentaires : une question qu'on lit souvent sous nos vidéos (« ça roule à combien ? », « il faut une borne ? »), sans pseudo ni commentaire inventé",
 };
+/** Angles écartés de la sélection TikTok et des réseaux (mention légale du crédit). */
+const NOT_PUBLIC = new Set(["financement"]);
 
 export type Segment = { clip: string; start: number; end: number; why: string };
 export type ProposalStatus = "draft" | "rendering" | "rendered" | "error";
@@ -68,6 +71,8 @@ export type Proposal = {
   segments: Segment[]; caption: string; hashtags: string[]; status: ProposalStatus;
   render_path: string | null; duration: number | null; error: string | null; feedback: string | null; published: boolean;
   attempts: number; created_at: string; updated_at: string;
+  /** Famille d'accroche (anti-répétition, voir social-rules) et sélection quotidienne « À publier sur TikTok ». */
+  hook_family?: string | null; tiktok_pick?: boolean; tiktok_rank?: number | null;
   /** Légendes prêtes à publier sur Facebook et Instagram (colonne captions, facultative). */
   captions?: { facebook?: string; instagram?: string } | null;
 };
@@ -162,6 +167,8 @@ function numbersIn(t: string) {
 }
 export function checkText(...texts: string[]) {
   const t = texts.join(" \n ");
+  // Seule exception au « dès 3 990 € » : la mensualité de l'angle financement (mention légale ajoutée), jamais sélectionné pour la publication.
+  const pub = publicCheck(t.replace(new RegExp(`(dès\\s+)?${FROM_MONTHLY}\\s*€\\s*(/|par)\\s*mois`, "gi"), "")); if (pub) return pub;
   const bad = numbersIn(t).filter(n => n > 10 && !ALLOWED.has(n));
   if (bad.length) return `chiffre non vérifié : ${bad.slice(0, 3).join(", ")}`;
   const c = COMPETITORS.exec(t); if (c) return `concurrent cité : ${c[0]}`;
@@ -182,7 +189,7 @@ function cleanSegments(raw: unknown, clips: Map<string, LibItem>, maxSeg = 15): 
     if (b - a > maxSeg) b = a + maxSeg;
     const vis = (A(it).pii || []).filter(p => p.visual);
     if (vis.some(p => a < p.end + 0.5 && b > p.start - 0.5)) continue; // plaque, document visible : on n'utilise pas ce passage
-    if (total + (b - a) > 45) b = a + Math.max(0, 45 - total);
+    if (total + (b - a) > 40) b = a + Math.max(0, 40 - total);
     if (b - a < 1.2) break;
     a = Math.round(a * 10) / 10; b = Math.round(b * 10) / 10;
     out.push({ clip: it.id, start: a, end: b, why: s(r.why, 140) }); total += b - a;
@@ -194,8 +201,10 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
   const angle = ANGLES[String(j.angle)] ? String(j.angle) : "faq";
   const voice = j.voice === "original" ? "original" : "tts";
   // Plan continu face caméra (voix d'origine) : un extrait peut durer jusqu'à 45 s, sans découpage.
-  const segments = cleanSegments(j.segments, clips, voice === "original" ? 45 : 15);
+  const segments = cleanSegments(j.segments, clips, voice === "original" ? 40 : 15);
   if (!segments.length) return { reject: "aucun extrait valide" };
+  // Vidéos de 15 à 40 s : avec la voix d'origine, la durée est celle des extraits.
+  if (voice === "original" && segments.reduce((n, x) => n + x.end - x.start, 0) < 14) return { reject: "vidéo trop courte (moins de 15 s)" };
   if (angle === "temoignage" && !segments.some(x => clips.get(x.clip)?.has_client)) { /* témoignage sans client : on garde, l'angle reste factuel */ }
   const p: Proposal = {
     id: pid(), day, angle, title: s(j.title, 90) || ANGLES[angle], hook: s(j.hook, 120), script: s(j.script, 700), voice,
@@ -203,6 +212,7 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
     status: "draft", render_path: null, duration: null, error: null, feedback: null, published: false, attempts: 0,
     created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     captions: { facebook: s(j.facebook, 1200) || undefined, instagram: s(j.instagram, 1500) || undefined },
+    hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null, tiktok_pick: false, tiktok_rank: null,
   };
   if (p.voice === "tts" && p.script.split(/\s+/).length < 12) return { reject: "script trop court" };
   const bad = checkText(p.hook, p.script, p.caption, p.title, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || "");
@@ -217,8 +227,12 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
 const RULES = `Faits vérifiés (SEULE source de chiffres ; n'invente aucun autre chiffre, aucun pourcentage, aucune économie chiffrée, aucune statistique) :
 ${FACTS}
 Règles :
-- Accroche provocante mais vraie, en français oral de TikTok (tutoiement possible), moins de 12 mots.
-- Script de voix off : 15 à 40 secondes (40 à 100 mots), phrases courtes, termine par un appel simple (lien en bio, réservation sans acompte, livraison partout en France).
+- Accroche provocante mais vraie, en français oral de TikTok (tutoiement possible), moins de 12 mots : elle s'affiche en gros pendant les 3 premières secondes, elle doit donner envie de commenter.
+- "hook_family" : la famille d'accroche, parmi :
+${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) : ${f.how}`).join("\n")}
+  Au moins la moitié des propositions utilisent une famille « débat ». Une accroche débat contredit une idée reçue ou une objection, elle reste VRAIE (que des faits ci-dessus) et n'insulte personne (ni clients, ni concurrents, ni métiers).
+- Vidéo de 15 à 40 secondes. Script de voix off : 40 à 100 mots, phrases courtes, termine par un appel simple (www.easydrive-auto.fr, réservation sans acompte, livraison partout en France).
+- Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Un prix s'écrit uniquement « ${PRICE_FROM} ».
 - Publicité comparative : ne cite AUCUNE marque ni aucun concurrent ; ne dis jamais « les moins chers » ; parle des concessionnaires en général seulement par des questions ou des faits vérifiables, sans dénigrer.
 - Permis suspendu ou annulé : ne dis JAMAIS que la personne peut conduire une voiture sans permis ; dis « vérifie ta décision de justice » (le juge peut interdire tout véhicule à moteur).
 - La polémique vise des pratiques (acompte, prix hors taxes, délais), jamais une marque nommée.
@@ -226,11 +240,12 @@ Règles :
 - Ne promets rien hors des faits (pas d'autre garantie que les 2 ans, pas de délai autre que ceux donnés, pas d'économie chiffrée).
 - Jamais de nom, d'adresse ou de ville d'un client.
 - "voice" : "tts" (voix off lue sur les images, le son d'origine est baissé) ou "original" (on garde la parole du fondateur face caméra, le script = ce qu'il dit dans les extraits).
-- "segments" : avec "original" (plan continu) UN extrait de 8 à 45 s ; avec "tts", 2 à 6 extraits [{"clip":"id","start":s,"end":s,"why":"…"}] pris dans les clips listés, 1,5 à 12 s chacun, total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; commence par l'image la plus forte ; évite les passages marqués ⚠️ ; varie les clips ; un clip « déjà utilisé » seulement si nécessaire.
+- "segments" : avec "original" (plan continu) 1 à 3 extraits qui se suivent, 15 à 40 s au total ; avec "tts", 2 à 6 extraits [{"clip":"id","start":s,"end":s,"why":"…"}] pris dans les clips listés, 1,5 à 12 s chacun, total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; commence par l'image la plus forte ; évite les passages marqués ⚠️ ; varie les clips ; un clip « déjà utilisé » seulement si nécessaire.
 - "caption" : légende TikTok (2 à 4 lignes, une question pour les commentaires) ; "hashtags" : 4 à 6 hashtags en français (#voituresanspermis…).
 - "facebook" : post Facebook (2 à 4 phrases, ton conversationnel, termine par « Prix livré en 1 minute : easydrive-auto.fr », 1 ou 2 hashtags) ; "instagram" : légende Instagram (2 à 3 phrases, 1 à 3 emojis, puis 5 à 8 hashtags sur une ligne). Chaque texte a sa propre première phrase (pas un copier-coller de la légende TikTok).
 Ce qui marche sur NOTRE compte (priorité absolue) :
-- Le fondateur face caméra à côté de la voiture, SANS montage : "voice":"original" et UN SEUL extrait continu (8 à 45 s) d'un clip « fondateur face caméra », du début d'une phrase à la fin d'une idée. C'est le format de la majorité des propositions (au moins 6 sur 10) quand de tels clips existent.
+- Le fondateur face caméra à côté de la voiture, SANS montage : "voice":"original" et un extrait continu (15 à 40 s) d'un clip « fondateur face caméra », du début d'une phrase à la fin d'une idée. C'est le format de la majorité des propositions quand de tels clips existent.
+- Préfère les rushes les plus récents (en tête de liste).
 - Les vraies livraisons et les témoignages de clients (seulement les clips avec accord) : aussi en plan continu avec la voix d'origine dès que la parole est bonne.
 - Le montage avec voix off ("tts", plusieurs extraits) seulement pour les coulisses (arrivage, déchargement, remorque) ou quand aucun plan continu ne convient.
 - Ne jamais inventer de paroles : avec "original", "script" = ce qui est réellement dit dans l'extrait (transcription), et l'accroche colle à ce qui est dit.`;
@@ -241,16 +256,22 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
   const missing = wanted - existing.length;
   if (missing <= 0) return { created: 0, rejected: [] as string[], proposals: existing };
   // Les clips qui marchent passent devant : fondateur face caméra, livraisons et témoignages (avec accord), puis les plus récents.
-  const boost = (it: LibItem) => { const a = A(it); const sc = (a.scenes || []).join(" "); return (a.founder_on_camera ? 2 : 0) + (it.has_client && it.consent ? 2 : 0) + (/livraison|remise-des-cles|client/.test(sc) ? 1 : 0) + (a.quality || 3); };
+  // Les rushes récents (moins de 10 jours) passent aussi devant : la bibliothèque grossit, on veut des images neuves.
+  const fresh = (it: LibItem) => Date.now() - new Date(it.created_at).getTime() < 10 * 86400000 ? 3 : 0;
+  const boost = (it: LibItem) => { const a = A(it); const sc = (a.scenes || []).join(" "); return (a.founder_on_camera ? 2 : 0) + (it.has_client && it.consent ? 2 : 0) + (/livraison|remise-des-cles|client/.test(sc) ? 1 : 0) + (a.quality || 3) + fresh(it); };
   const items = (await listItems(db, { status: ["analysed"], limit: 300 })).filter(usable)
     .sort((a, b) => boost(b) - boost(a) || b.created_at.localeCompare(a.created_at)).slice(0, 45);
   if (!items.length) throw new Error("Aucune vidéo analysée et utilisable dans la bibliothèque (pensez à « Accord du client » pour les clips avec client).");
   const used = new Map<string, number>();
-  const pastHooks: string[] = [];
+  const pastHooks: string[] = []; const recentAngles = new Map<string, number>(); const recentFamilies = new Map<string, number>();
   for (let i = 1; i <= 14; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) {
     if (i <= 3) for (const sg of p.segments) used.set(sg.clip, (used.get(sg.clip) || 0) + 1);
+    // Anti-répétition sur le thème : angles et familles d'accroche des vidéos retenues pour TikTok ces derniers jours.
+    if (i <= 3 && p.tiktok_pick) recentAngles.set(p.angle, (recentAngles.get(p.angle) || 0) + 1);
+    if (i <= 7 && p.hook_family) recentFamilies.set(p.hook_family, (recentFamilies.get(p.hook_family) || 0) + 1);
     if (p.hook) pastHooks.push(p.hook);
   }
+  for (const p of existing) { if (p.hook_family) recentFamilies.set(p.hook_family, (recentFamilies.get(p.hook_family) || 0) + 1); }
   for (const p of existing) for (const sg of p.segments) used.set(sg.clip, (used.get(sg.clip) || 0) + 1);
   const clips = new Map(items.map(i => [i.id, i]));
   const angles = Object.entries(ANGLES).map(([k, v]) => `"${k}" : ${v}`).join("\n");
@@ -260,8 +281,10 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
 Angles possibles (varie, au moins 6 angles différents) :
 ${angles}
 ${RULES}${templatesPrompt(pickTemplates(day, checkText))}
-Réponds en json : {"proposals":[{"angle":"clé","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
-    input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
+Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
+    input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.
+Angles déjà publiés sur TikTok ces 3 derniers jours (à éviter, prends d'autres angles) : ${[...recentAngles.keys()].join(", ") || "aucun"}.
+Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
   });
   const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
   const rejected: string[] = []; const created: Proposal[] = [];
@@ -282,13 +305,13 @@ export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await client.responses.create({
       model: LIB_MODEL(), max_output_tokens: 2500, text: { format: { type: "json_object" } },
-      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","title":"…","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
+      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","title":"…","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
       input: `Angles : ${Object.keys(ANGLES).join(", ")}.\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
     });
     const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as Record<string, unknown>;
     const n = toProposal(p.day, j, clips);
     if ("reject" in n) { lastErr = n.reject; continue; }
-    return saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0 });
+    return saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0, tiktok_pick: p.tiktok_pick, tiktok_rank: p.tiktok_rank });
   }
   throw new Error("La nouvelle version ne respecte pas les règles (" + lastErr + "). Reformulez la remarque.");
 }
@@ -380,9 +403,12 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       off += x.end - x.start;
     }
     const useVoice = !!voice;
-    const overlays: { text: string; start: number; end: number | null; position: "top" | "bottom" }[] = [];
+    const overlays: { text: string; start: number; end: number | null; position: "top" | "center" | "bottom" }[] = [];
     if (p.hook) overlays.push({ text: p.hook, start: 0, end: Math.min(3.5, D), position: "top" });
-    if (/financ|€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.hook}`)) overlays.push({ text: CREDIT_ONSCREEN, start: 0, end: null, position: "bottom" });
+    const credit = /financ|€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.hook}`);
+    if (credit) overlays.push({ text: CREDIT_ONSCREEN, start: 0, end: null, position: "bottom" });
+    // Carton de fin : l'adresse du site pendant les 2,5 dernières secondes.
+    if (D > 8) overlays.push({ text: "www.easydrive-auto.fr", start: Math.max(3.6, D - 2.5), end: D, position: "center" });
     const plan = sanitizePlan({
       ...defaultPlan(), cuts: [], subtitles: true, frame: "auto", maskMode: useVoice ? "silence" : "beep",
       masks: masks.map((m, i) => ({ id: `p${i}`, ...m, kind: "autre", source: "ia", on: true })),
@@ -426,3 +452,47 @@ export async function renderNext(db: Db, client: OpenAI, day = parisDay()) {
     throw e;
   }
 }
+
+// ───────────── sélection quotidienne « À publier sur TikTok » ─────────────
+export const TIKTOK_PER_DAY = 4;
+const pubText = (p: Proposal) => [p.hook, p.script, p.caption, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || ""].join("\n");
+/** Vidéo publiable telle quelle : fabriquée, 15 à 40 s (tolérance), hors financement, textes conformes aux règles du fondateur. */
+export function publishable(p: Proposal) {
+  if (p.status !== "rendered" || !p.render_path || NOT_PUBLIC.has(p.angle)) return false;
+  if ((p.duration || 0) < 12 || (p.duration || 0) > 45) return false;
+  if (/€\s*\/\s*mois|par mois|mensualit|financ/i.test(pubText(p))) return false;
+  return !publicCheck(pubText(p)) && !checkText(pubText(p));
+}
+
+/** Choisit 3 à 4 vidéos du jour à publier sur TikTok (puis Facebook / Instagram) : angles et familles d'accroche tous différents,
+ * angles peu publiés ces 3 derniers jours d'abord, accroches « débat » privilégiées. Ne retire jamais une vidéo déjà choisie. */
+export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PER_DAY) {
+  const list = await listProposals(db, day);
+  const picked = list.filter(p => p.tiktok_pick).sort((a, b) => (a.tiktok_rank || 0) - (b.tiktok_rank || 0));
+  if (picked.length >= wanted) return { picked, added: 0 };
+  const recent = new Map<string, number>();
+  for (let i = 1; i <= 3; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) if (p.tiktok_pick) recent.set(p.angle, (recent.get(p.angle) || 0) + 1);
+  const score = (p: Proposal) => (familyOf(p.hook_family)?.debate ? 3 : 0) + (p.hook_family ? 1 : 0) - 2 * (recent.get(p.angle) || 0)
+    + ((p.duration || 0) >= 15 && (p.duration || 0) <= 40 ? 2 : 0) + (p.voice === "original" ? 1 : 0);
+  const pool = list.filter(p => !p.tiktok_pick && publishable(p)).sort((a, b) => score(b) - score(a) || a.created_at.localeCompare(b.created_at));
+  const angles = new Set(picked.map(p => p.angle)); const fams = new Set(picked.map(p => p.hook_family).filter(Boolean));
+  let added = 0;
+  for (const pass of [0, 1]) for (const p of pool) {
+    if (picked.length >= wanted) break;
+    if (picked.some(x => x.id === p.id) || angles.has(p.angle)) continue;
+    if (pass === 0 && p.hook_family && fams.has(p.hook_family)) continue;
+    const n = await saveProposal(db, { ...p, tiktok_pick: true, tiktok_rank: picked.length + 1 });
+    picked.push(n); angles.add(p.angle); if (p.hook_family) fams.add(p.hook_family); added++;
+  }
+  return { picked, added };
+}
+
+/** Vidéos choisies pour TikTok sur les derniers jours (page « À publier sur TikTok »). */
+export async function listTikTokPicks(db: Db, days = 7) {
+  const out: Proposal[] = [];
+  for (let i = 0; i < days; i++) out.push(...(await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])).filter(p => p.tiktok_pick && p.render_path));
+  return out.sort((a, b) => b.day.localeCompare(a.day) || (a.tiktok_rank || 0) - (b.tiktok_rank || 0));
+}
+
+/** Légende TikTok complète (texte + hashtags) prête à coller. */
+export const tiktokCaption = (p: Proposal) => `${p.caption.trim()}${p.hashtags.length ? "\n\n" + p.hashtags.join(" ") : ""}`;

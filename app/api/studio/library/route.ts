@@ -262,6 +262,10 @@ export async function GET(req: Request) {
     catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 200), 500); }
   }
   const key = process.env.OPENAI_API_KEY; if (!key) return fail("Clé IA absente", 503);
-  try { return NextResponse.json({ ok: true, ...(await processQueue(db, new OpenAI({ apiKey: key }), 4, 60000)) }); }
+  // Une fois par jour (premier passage de 5 h UTC) : les vraies vidéos de la bibliothèque réseaux sociaux absentes de la bibliothèque vidéo
+  // y sont copiées pour être analysées, puis montées par la Fabrique (et publiées sur TikTok, Facebook, Instagram).
+  const now = new Date();
+  const imported = !onceDo && now.getUTCHours() === 5 && now.getUTCMinutes() < 10 ? await importSocialVideos(db, { max: 20, budgetMs: 60000 }).catch(() => null) : null;
+  try { return NextResponse.json({ ok: true, imported, ...(await processQueue(db, new OpenAI({ apiKey: key }), 4, 60000)) }); }
   catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 200), 500); }
 }

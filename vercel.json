@@ -119,7 +119,7 @@
     },
     {
       "path": "/api/studio/fabrique",
-      "schedule": "*/10 4-6 * * *"
+      "schedule": "*/10 4-6,20-21 * * *"
     },
     {
       "path": "/api/crm/pedagogie-wa",

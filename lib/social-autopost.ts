@@ -2,10 +2,13 @@
  * photos et vidéos de la bibliothèque réseaux sociaux (social_media_assets, envoyées depuis /social-upload ou /studio)
  * et vidéos de la Fabrique que le fondateur a validées (« Publiée sur TikTok »).
  *
- * - Rotation des types de contenu (livraison client, témoignage, question fréquente, prix / stock, comparaison, coulisses).
+ * - Vidéos montées par la Fabrique et choisies pour TikTok (« À publier sur TikTok ») : elles viennent des rushes de la bibliothèque vidéo.
+ * - Rotation des types de contenu (livraison client, témoignage, question fréquente, prix / stock, comparaison, coulisses, idées reçues / débat,
+ *   liberté au quotidien, avant / après, réponses aux commentaires) : un même sujet n'est pas repris sur un réseau pendant 2 jours,
+ *   une même famille d'accroche pendant les 6 dernières publications, un même thème d'accroche (prix, acompte, recharge…) pendant les 3 dernières.
  * - Jamais le même média ni la même accroche sur un réseau pendant 14 jours (historique : social_content_queue), y compris
  *   une même vidéo envoyée deux fois (même nom de fichier de la galerie). Pas assez de médias neufs : on publie moins, jamais une répétition.
- * - Les médias les plus récents passent en premier.
+ * - Les vidéos réelles les plus récentes passent en premier.
  * - Légende écrite par l'IA avec contraintes de variété, contrôlée (chiffres, concurrents, type de batterie, citations),
  *   sinon modèle de secours. Serveur uniquement. */
 import "server-only";
@@ -15,13 +18,16 @@ import { listDays, listProposals, parisDay, type Proposal } from "./fabrique";
 import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
+import { DEBATE_QUOTE, HOOK_FAMILIES, PRICE_FROM, publicCheck, themesOf } from "./social-rules";
 
 type Db = ReturnType<typeof crmDatabase>;
 export type Platform = "facebook" | "instagram";
-export type PillarId = "livraison" | "temoignage" | "faq" | "prix_stock" | "comparaison" | "coulisses";
+export type PillarId = "livraison" | "temoignage" | "faq" | "prix_stock" | "comparaison" | "coulisses" | "debat" | "lifestyle" | "avant_apres" | "reponse_commentaire";
 type Kind = "image" | "video";
 
 export const NO_REPEAT_DAYS = 14;
+/** Un même sujet n'est pas repris sur un réseau pendant ce nombre de jours (sauf s'il ne reste aucun autre sujet avec un média neuf). */
+export const PILLAR_GAP_DAYS = 2;
 /** Publications automatiques par jour et par réseau, et écart minimal entre deux (évite un doublon si la tâche repasse). */
 export const PER_DAY = 3;
 const MIN_GAP_MS = 150 * 60000;
@@ -43,28 +49,16 @@ type Pillar = {
   fallback: { hook: string; body: string }[];
 };
 
-const eur = (n: number) => `${n.toLocaleString("fr-FR").replace(/\s/g, " ")} €`;
-const CONFORT = eur(VEHICLES.confort.price), ESS = eur(VEHICLES.essentielle.price), PLUS = eur(VEHICLES.confortPlus.price);
-
-/** « Livrée avant Noël » seulement si la livraison annoncée (3 semaines au plus) tombe avant le 23 décembre. */
-export function beforeChristmas(now = new Date()) {
-  if (!AVAILABILITY.confort.inStock || now.getMonth() < 9) return false;
-  const limit = new Date(now.getFullYear(), 11, 23);
-  return now.getTime() + 21 * 86400000 <= limit.getTime();
-}
-
-function facts(now = new Date()) {
+function facts() {
   return [
     `NeoDrive (MK HOLDING, Muret près de Toulouse) : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, dès 14 ans avec le permis AM. Vente directe, sans concession.`,
-    `Prix TTC : Essentielle ${ESS} (${AVAILABILITY.essentielle.short.toLowerCase()}), Confort ${CONFORT} (${AVAILABILITY.confort.short.toLowerCase()}), Confort Plus ${PLUS} (sur commande).`,
+    `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC), aucun autre montant. La Confort est ${AVAILABILITY.confort.short.toLowerCase()}.`,
     `Confort : caméra de recul, chauffage, Bluetooth, alarme.`,
     `Livraison à domicile partout en France. 0 € d'acompte : on paie à la livraison. Garantie 2 ans.`,
     `Recharge sur une prise 220 V classique (environ 6 heures). Autonomie indicative jusqu'à 70 km selon conditions.`,
-    beforeChristmas(now) ? `Commandée maintenant, la Confort en stock est livrée avant Noël.` : "",
-  ].filter(Boolean).join("\n");
+  ].join("\n");
 }
 
-/** Recalculé à chaque appel (la mention « avant Noël » dépend de la date). */
 const pillars = (): Pillar[] => [
   {
     id: "livraison", label: "Livraison client", prefer: "video", path: "/livraison",
@@ -99,42 +93,86 @@ const pillars = (): Pillar[] => [
   {
     id: "prix_stock", label: "Prix et stock", prefer: null, path: "/produit",
     match: null, angles: ["prix_velo"], bank: ["prix", "choc/prix"],
-    brief: `Message prix et disponibilité : NeoDrive Confort à ${CONFORT} TTC, en stock, livrée en 2 à 3 semaines${beforeChristmas() ? " (donc avant Noël si commandée maintenant)" : ""}, 0 € d'acompte, paiement à la livraison. Tu peux citer l'Essentielle (${ESS}, sur commande 6 à 8 mois) en complément. Direct et concret.`,
+    brief: `Message prix et disponibilité : voiture sans permis neuve ${PRICE_FROM} TTC (écris le prix exactement ainsi), la Confort est en stock et livrée en 2 à 3 semaines, 0 € d'acompte, paiement à la livraison. Direct et concret.`,
     fallback: [
-      { hook: `Confort à ${CONFORT}, en stock.`, body: `Neuve, 100 % électrique, livrée chez vous en 2 à 3 semaines${beforeChristmas() ? ", donc avant Noël" : ""}. 0 € d'acompte, vous payez à la livraison.` },
-      { hook: `Une voiture sans permis neuve à ${CONFORT}.`, body: "Caméra de recul, chauffage, Bluetooth, alarme, garantie 2 ans. En stock, livrée partout en France, payée à la livraison." },
+      { hook: `Une voiture sans permis neuve, ${PRICE_FROM}.`, body: "100 % électrique, livrée chez vous partout en France. La Confort est en stock : caméra de recul, chauffage, Bluetooth, alarme. 0 € d'acompte, vous payez à la livraison." },
+      { hook: `Neuve, électrique, ${PRICE_FROM}. Et en stock.`, body: "Garantie 2 ans, livraison à domicile partout en France, paiement seulement à la livraison." },
     ],
   },
   {
     id: "comparaison", label: "Comparaison", prefer: null, path: "/comparatif",
     match: null, angles: ["pourquoi_prix", "concession"], bank: ["concession", "comparatif", "data"],
-    brief: `Comparaison honnête : les voitures sans permis neuves des marques traditionnelles dépassent souvent 10 000 €, la NeoDrive Confort est à ${CONFORT} TTC. Explique pourquoi : vente directe, pas de concession ni d'intermédiaire. Ne nomme aucune marque concurrente, ne dénigre personne, ne dis pas « la moins chère de France ».`,
+    brief: `Comparaison honnête : vente directe, pas de concession ni d'intermédiaire, livrée chez vous, ${PRICE_FROM}. Ne chiffre pas les prix des autres vendeurs, ne nomme aucune marque concurrente, ne dénigre personne, ne dis pas « la moins chère de France ».`,
     fallback: [
-      { hook: "Plus de 10 000 € pour une voiture sans permis neuve ? Pas chez nous.", body: `La NeoDrive Confort est à ${CONFORT} TTC. La différence : vente directe, sans concession ni intermédiaire, livrée chez vous.` },
-      { hook: "Pourquoi une telle différence de prix ?", body: `Beaucoup de voitures sans permis neuves dépassent 10 000 €. Nous vendons en direct, sans réseau de concessions : la Confort est à ${CONFORT} TTC, garantie 2 ans.` },
+      { hook: "Pas de concession, pas d'intermédiaire.", body: `Nous vendons en direct et livrons chez vous : voiture sans permis neuve ${PRICE_FROM}, garantie 2 ans.` },
+      { hook: "Pourquoi acheter en direct change tout ?", body: `Sans réseau de concessions, pas de marge en plus à payer : ${PRICE_FROM}, livrée chez vous partout en France, payée à la livraison.` },
     ],
   },
   {
     id: "coulisses", label: "Coulisses", prefer: "video", path: "/videos",
     match: /d[eé]charg|d[eé]pot|conteneur|container|camion|remorque|arrivage|sangle|quai|chargement|pr[eé]paration|atelier|entrep[oô]t|coulisse|transport/i,
     angles: ["coulisses"], bank: ["coulisses", "coulisses import Chine"],
-    brief: "Les coulisses : arrivage des voitures, déchargement du conteneur ou du camion, préparation, remorque, route. Montre que c'est une vraie entreprise avec une vraie logistique. Décris seulement ce que le contexte indique.",
+    brief: "Les coulisses : arrivage des voitures, déchargement du conteneur ou du camion, préparation, remorque, route. Montre que c'est une vraie entreprise avec une vraie logistique. Décris seulement ce que le contexte indique (n'écris jamais « entrepôt »).",
     fallback: [
       { hook: "Les coulisses avant qu'une NeoDrive arrive chez vous.", body: "Arrivage, déchargement, préparation, transport : chaque voiture passe entre nos mains avant d'être livrée." },
       { hook: "Ce que vous ne voyez pas sur le site.", body: "Avant la livraison, il y a l'arrivage, le déchargement et la préparation. Une vraie équipe, de vraies voitures, depuis Muret près de Toulouse." },
     ],
   },
+  {
+    id: "debat", label: "Idées reçues / débat", prefer: "video", path: "/faq",
+    match: null, angles: ["idees_recues", "concession"], bank: ["objection/réponse", "faq"],
+    brief: "Une idée reçue sur les voitures sans permis, renversée avec des faits vrais (ex. « c'est un jouet », « c'est hors de prix », « il faut une borne », « c'est pour ceux qui ont perdu le permis »). Ton qui fait réagir mais jamais insultant, ni envers les clients, ni envers d'autres vendeurs. Termine par une question qui invite à commenter (ex. « Vous en pensez quoi ? »).",
+    fallback: [
+      { hook: "« Ils disent que c'est un jouet. » Vraiment ?", body: "2 places, 45 km/h, chauffage, caméra de recul, Bluetooth et garantie 2 ans sur la Confort. Un jouet, ça ? Vous en pensez quoi ?" },
+      { hook: "Tout le monde pense qu'il faut une borne. Faux.", body: "Une prise 220 V classique suffit, environ 6 heures, par exemple la nuit. Et vous, vous pensiez quoi avant de le savoir ?" },
+      { hook: "Unpopular opinion : à 14 ans, c'est une vraie liberté.", body: "Avec le permis AM, dès 14 ans : 2 places, 45 km/h, au sec et au chaud pour aller au lycée. Liberté ou mauvaise idée ? Dites-le en commentaire." },
+    ],
+  },
+  {
+    id: "lifestyle", label: "Liberté au quotidien", prefer: null, path: "/produit",
+    match: null, angles: ["lifestyle", "permis_am"], bank: ["permis_am", "electrique"],
+    brief: "La liberté que donne une voiture sans permis, au choix : un ado (dès 14 ans avec le permis AM) qui va au lycée sans dépendre de personne, un senior qui garde son autonomie pour ses courses et ses rendez-vous, la vie à la campagne là où il n'y a pas de bus. Parle à la personne concernée ou à sa famille. N'invente ni client, ni prénom, ni histoire vécue.",
+    fallback: [
+      { hook: "À la campagne, sans bus, comment on fait ?", body: "Une voiture sans permis électrique : 2 places, 45 km/h, au chaud, rechargée sur une prise 220 V. Pour les courses, le travail, les rendez-vous." },
+      { hook: "Garder son autonomie, à tout âge.", body: "Pas besoin du permis B : la voiture sans permis permet de continuer à se déplacer seul, au sec et au chaud. Livrée chez vous, payée à la livraison." },
+    ],
+  },
+  {
+    id: "avant_apres", label: "Avant / après", prefer: "video", path: "/livraison",
+    match: /livr|d[eé]charg|conteneur|container|remorque|arrivage|emball|carton|pr[eé]paration|remise|cl[eé]s/i,
+    angles: ["avant_apres", "livraison", "coulisses"], bank: ["livraison", "coulisses"],
+    brief: "Format avant / après, seulement à partir de ce que montre le média : par exemple la voiture qui arrive (conteneur, remorque, préparation) puis prête à rouler ou livrée. N'invente aucune étape qui n'est pas dans le contexte.",
+    fallback: [
+      { hook: "Avant : un conteneur. Après : prête à rouler.", body: "Entre les deux : déchargement, préparation, contrôle, puis livraison chez vous partout en France." },
+      { hook: "Avant / après : le chemin d'une NeoDrive.", body: "Arrivage, préparation, livraison à domicile : vous ne payez qu'au moment où la voiture est chez vous." },
+    ],
+  },
+  {
+    id: "reponse_commentaire", label: "Réponse aux commentaires", prefer: null, path: "/faq",
+    match: null, angles: ["reponse_commentaire", "faq", "electrique"], bank: ["faq", "objection/réponse"],
+    brief: "Réponds à une question qu'on lit souvent sous nos vidéos (ça roule à combien ? il faut une borne ? dès quel âge ? on paie quand ? c'est garanti ?). Présente-la comme une question fréquente en commentaire, sans pseudo et sans prétendre citer un commentaire précis. Réponse claire avec les faits, puis invite à poser sa question en commentaire.",
+    fallback: [
+      { hook: "On nous demande souvent : ça roule à combien ?", body: "45 km/h maximum, c'est la règle des voitures sans permis. Parfait pour la ville, les routes de campagne et les trajets du quotidien. Une autre question ? Posez-la en commentaire." },
+      { hook: "On nous demande souvent : on paie quand ?", body: "À la livraison. 0 € d'acompte : vous réservez, on livre chez vous, vous voyez la voiture, puis vous payez. D'autres questions ? En commentaire." },
+    ],
+  },
 ];
 export const PILLAR_IDS = pillars().map(p => p.id);
 
-const STYLES = [
-  "commence par une question directe au lecteur",
-  "commence par un fait concret tiré du média",
-  "liste courte de 3 points avec des tirets",
-  "ton conversationnel, comme un message du fondateur",
-  "commence par le chiffre clé, puis explique",
-  "mini-histoire en 3 phrases (avant / pendant / après)",
-];
+/** Familles d'accroche (le numéro est gardé dans media_brief : auto|sujet|famille|média). Les 6 premières sont les anciens styles. */
+const STYLE_IDS = ["question", "fait", "liste", "fondateur", "fait", "histoire", "idee_recue", "unpopular", "contradiction", "jouet", "question_debat", "reponse_commentaire", "avant_apres"];
+const STYLES = STYLE_IDS.map(id => HOOK_FAMILIES.find(f => f.id === id)!.how);
+const DEBATE_STYLES = new Set(STYLE_IDS.map((id, i) => HOOK_FAMILIES.find(f => f.id === id)!.debate ? i : -1).filter(i => i >= 0));
+/** Familles naturelles par sujet (les autres restent possibles). */
+const PILLAR_STYLES: Partial<Record<PillarId, string[]>> = {
+  debat: ["idee_recue", "unpopular", "contradiction", "jouet", "question_debat"],
+  reponse_commentaire: ["reponse_commentaire", "question"],
+  avant_apres: ["avant_apres", "histoire"],
+  lifestyle: ["question_debat", "histoire", "question", "unpopular"],
+  prix_stock: ["contradiction", "idee_recue", "fait", "question"],
+  comparaison: ["idee_recue", "question_debat", "liste", "question"],
+  faq: ["question", "reponse_commentaire", "idee_recue", "liste"],
+};
 
 const HASHTAGS: Record<PillarId, string[]> = {
   livraison: ["#Livraison", "#LivraisonADomicile", "#NouvelleVoiture", "#VoitureNeuve"],
@@ -143,6 +181,10 @@ const HASHTAGS: Record<PillarId, string[]> = {
   prix_stock: ["#EnStock", "#PrixDirect", "#VoitureNeuve", "#BonPlan"],
   comparaison: ["#VenteDirecte", "#Comparatif", "#PrixDirect", "#SansIntermediaire"],
   coulisses: ["#Coulisses", "#Logistique", "#Arrivage", "#Toulouse"],
+  debat: ["#IdeesRecues", "#Debat", "#VraiOuFaux", "#VoitureElectrique"],
+  lifestyle: ["#Liberte", "#PermisAM", "#Autonomie", "#Campagne"],
+  avant_apres: ["#AvantApres", "#Livraison", "#Coulisses", "#VoitureNeuve"],
+  reponse_commentaire: ["#VosQuestions", "#Questions", "#Conseils", "#PermisAM"],
 };
 
 // ───────────── contrôle des textes ─────────────
@@ -159,7 +201,8 @@ function jaccard(a: string, b: string) {
 }
 const firstLine = (s: string) => s.split("\n").map(x => x.trim()).find(Boolean) || "";
 
-export function checkCaption(text: string, evidence: string, recent: string[]) {
+export function checkCaption(text: string, evidence: string, recent: string[], recentThemes: string[] = []) {
+  const pub = publicCheck(text); if (pub) return pub;
   const nums = (text.match(/\d[\d\s  .]*\d|\d/g) || []).map(x => Number(x.replace(/[\s  .]/g, ""))).filter(Number.isFinite);
   const bad = nums.filter(n => !ALLOWED.has(n));
   if (bad.length) return `chiffre non vérifié : ${bad.slice(0, 3).join(", ")}`;
@@ -169,9 +212,12 @@ export function checkCaption(text: string, evidence: string, recent: string[]) {
   const ev = norm(evidence);
   for (const q of text.match(/«([^»]{6,})»|"([^"]{6,})"/g) || []) {
     const inner = norm(q.replace(/[«»"]/g, ""));
-    if (inner && !ev.includes(inner) && !/^(il faut|faut il|est ce|on paie|je peux|peut on|combien)/.test(inner)) return "citation absente du contexte";
+    if (inner && !ev.includes(inner) && !/^(il faut|faut il|est ce|on paie|je peux|peut on|combien|ca roule)/.test(inner) && !DEBATE_QUOTE.test(inner)) return "citation absente du contexte";
   }
   const head = firstLine(text);
+  // Même idée d'accroche que les dernières publications (prix, acompte, recharge, comparaison…) : refusée.
+  const same = themesOf(head).filter(t => recentThemes.includes(t));
+  if (same.length) return `accroche sur le même thème que les dernières publications (${same.join(", ")})`;
   for (const r of recent) {
     if (jaccard(head, firstLine(r)) > 0.5) return "accroche trop proche d'une publication récente";
     if (jaccard(text, r) > 0.45) return "légende trop proche d'une publication récente";
@@ -206,17 +252,21 @@ async function libraryMedia(db: Db): Promise<Media[]> {
 async function fabriqueMedia(db: Db): Promise<Media[]> {
   const out: Proposal[] = [];
   try {
-    const { data, error } = await db.from("video_proposals").select("*").eq("published", true).eq("status", "rendered").order("created_at", { ascending: false }).limit(60);
+    // Vidéos cochées « Publiée sur TikTok » ou choisies chaque jour pour TikTok (« À publier sur TikTok ») : montées à partir des rushes de la bibliothèque.
+    const { data, error } = await db.from("video_proposals").select("*").eq("status", "rendered").or("published.eq.true,tiktok_pick.eq.true").order("created_at", { ascending: false }).limit(80);
     if (!error) out.push(...((data || []) as Proposal[]));
-    else for (const d of (await listDays(db)).slice(0, 21)) out.push(...(await listProposals(db, d)).filter(p => p.published && p.status === "rendered"));
+    else for (const d of (await listDays(db)).slice(0, 21)) out.push(...(await listProposals(db, d)).filter(p => (p.published || p.tiktok_pick) && p.status === "rendered"));
   } catch { return []; }
-  const ok = out.filter(p => p.render_path && p.angle !== "financement" && !/€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.caption} ${p.hook}`));
+  // Pas de vidéo de plus de 21 jours choisie automatiquement (prix, disponibilités) ; mêmes règles de texte que les légendes.
+  const old = Date.now() - 21 * 86400000;
+  const ok = out.filter(p => p.render_path && p.angle !== "financement" && !/€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.caption} ${p.hook}`)
+    && (p.published || new Date(p.created_at).getTime() >= old) && !publicCheck(`${p.hook}\n${p.script}`));
   if (!ok.length) return [];
   const { data: signed } = await db.storage.from(BUCKET).createSignedUrls(ok.map(p => p.render_path as string), 6 * 3600);
   const urls = new Map((signed || []).map(s => [s.path, s.signedUrl]));
   return ok.flatMap(p => {
     const url = urls.get(p.render_path as string); if (!url) return [];
-    const evidence = [`Vidéo montée à partir de nos rushes réels, validée par le fondateur.`, `Accroche à l'écran : ${clean(p.hook, 160)}`, `Texte de la vidéo : ${clean(p.script, 700)}`].join("\n");
+    const evidence = [`Vidéo montée à partir de nos rushes réels${p.published ? ", validée par le fondateur" : ""}.`, `Accroche à l'écran : ${clean(p.hook, 160)}`, `Texte de la vidéo : ${clean(p.script, 700)}`].join("\n");
     return [{ key: `fabrique:${p.id}`, sig: `fabrique:${p.id}`, source: "fabrique" as const, assetId: null, url, kind: "video" as const, created_at: p.created_at, title: clean(p.title, 120), evidence, text: `${p.title} ${p.hook} ${p.script}`, angle: p.angle, timesUsed: 0, prewritten: { facebook: p.captions?.facebook, instagram: p.captions?.instagram } }];
   });
 }
@@ -226,7 +276,13 @@ const specific = (m: Media) => pillars().some(p => p.match && matches(p, m));
 
 // ───────────── historique ─────────────
 type HistRow = { media_url: string | null; media_brief: string | null; hook: string | null; caption: string | null; updated_at: string };
-export type History = { rows: HistRow[]; usedKeys: Set<string>; usedUrls: Set<string>; usedSigs: Set<string>; recentTexts: string[]; pillarsOrder: PillarId[]; lastTags: string; today: number; lastAt: number };
+export type History = {
+  rows: HistRow[]; usedKeys: Set<string>; usedUrls: Set<string>; usedSigs: Set<string>; recentTexts: string[]; pillarsOrder: PillarId[]; lastTags: string; today: number; lastAt: number;
+  /** 20 dernières accroches publiées sur le réseau (injectées dans la consigne « à ne pas reprendre »). */
+  recentHooks: string[];
+  /** Sujets publiés ces PILLAR_GAP_DAYS derniers jours, familles d'accroche des 6 dernières publications, thèmes des 3 dernières accroches. */
+  recentPillars: Set<PillarId>; recentStyles: number[]; recentThemes: string[];
+};
 
 export function parseBrief(b: string | null) {
   const m = /^auto\|([a-z_]+)\|(\d+)\|(.+)$/.exec(b || "");
@@ -246,8 +302,14 @@ export async function loadHistory(db: Db, platform: Platform, now = new Date()):
   const usedUrls = new Set(recent.map(r => (r.media_url || "").split("?")[0]).filter(Boolean));
   const pillarsOrder = rows.map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x);
   const today = parisDay(now);
+  const gap = now.getTime() - PILLAR_GAP_DAYS * 86400000;
+  const heads = rows.map(r => (r.hook || firstLine(r.caption || "")).trim()).filter(Boolean);
   return {
     rows, usedKeys, usedUrls, usedSigs: new Set<string>(), pillarsOrder, lastAt: rows[0] ? new Date(rows[0].updated_at).getTime() : 0,
+    recentHooks: heads.slice(0, 20),
+    recentPillars: new Set(rows.filter(r => new Date(r.updated_at).getTime() >= gap).map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x)),
+    recentStyles: rows.slice(0, 6).map(r => parseBrief(r.media_brief)?.style).filter((x): x is number => typeof x === "number"),
+    recentThemes: Array.from(new Set(heads.slice(0, 3).flatMap(themesOf))),
     recentTexts: recent.map(r => `${r.hook || ""}\n${r.caption || ""}`.trim()).filter(Boolean).slice(0, 30),
     lastTags: rows[0]?.caption?.match(/#\w+/g)?.join(" ") || "",
     today: rows.filter(r => parisDay(new Date(r.updated_at)) === today).length,
@@ -271,19 +333,32 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
   const order = all.map((p, i) => ({ p, i: (i + offset) % all.length }))
     .filter(x => x.p.id !== "prix_stock" || AVAILABILITY.confort.inStock)
     .sort((a, b) => since(b.p.id) - since(a.p.id) || a.i - b.i).map(x => x.p);
-  const newest = (a: Media, b: Media) => b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
-  for (const p of order) {
+  // Vraies vidéos récentes (moins de 10 jours) d'abord, puis les plus récentes, puis les moins utilisées.
+  const recentVideo = (m: Media) => m.kind === "video" && Date.now() - new Date(m.created_at).getTime() < 10 * 86400000 ? 0 : 1;
+  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
+  const poolFor = (p: Pillar) => {
     let pool = fresh.filter(m => matches(p, m));
-    // Sujets généraux (question, prix, comparaison) : n'importe quelle vraie photo / vidéo, en gardant les livraisons et témoignages pour leur sujet.
+    // Sujets généraux (question, prix, comparaison, débat…) : n'importe quelle vraie photo / vidéo, en gardant les livraisons et témoignages pour leur sujet.
     if (!p.match) pool = [...pool.sort(newest), ...fresh.filter(m => !m.angle && !specific(m)).sort(newest)];
     else pool.sort(newest);
     if (p.prefer) pool.sort((a, b) => (a.kind === p.prefer ? 0 : 1) - (b.kind === p.prefer ? 0 : 1));
-    const m = pool[0];
-    if (m) {
-      const lastStyle = h.rows.map(r => parseBrief(r.media_brief)?.style).filter((x): x is number => typeof x === "number").slice(0, 3);
-      const styles = STYLES.map((_, i) => i).filter(i => !lastStyle.includes(i));
-      return { pillar: p, media: m, style: styles[Math.floor(Math.random() * styles.length)] ?? 0 };
-    }
+    return pool;
+  };
+  const pickStyle = (p: Pillar) => {
+    const natural = (PILLAR_STYLES[p.id] || []).map(id => STYLE_IDS.indexOf(id)).filter(i => i >= 0);
+    const free = (xs: number[]) => xs.filter(i => !h.recentStyles.includes(i));
+    // Une publication sur deux au moins en accroche « débat » quand la précédente ne l'était pas.
+    const lastDebate = DEBATE_STYLES.has(h.recentStyles[0] ?? -1);
+    const candidates = [free(natural), lastDebate ? [] : free([...DEBATE_STYLES]), free(STYLES.map((_, i) => i).filter(i => i !== 4)), natural].find(x => x.length) || [0];
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  };
+  // Pas le même sujet sur ce réseau pendant PILLAR_GAP_DAYS jours ; s'il ne reste rien, le sujet le moins récent.
+  for (const strict of [true, false]) {
+    const options = order.filter(p => !strict || !h.recentPillars.has(p.id)).map(p => ({ p, m: poolFor(p)[0] })).filter(x => x.m);
+    if (!options.length) continue;
+    // Parmi les 3 sujets les moins récents, celui qui a la vidéo réelle la plus récente.
+    const top = options.slice(0, 3).sort((a, b) => newest(a.m!, b.m!))[0];
+    return { pillar: top.p, media: top.m!, style: pickStyle(top.p) };
   }
   return null;
 }
@@ -300,8 +375,10 @@ function cta(p: Pillar, platform: Platform) {
   return platform === "instagram" ? "Prix livré chez vous en 1 minute : lien en bio (easydrive-auto.fr)." : `Prix livré chez vous en 1 minute : ${url}`;
 }
 
-function fallbackCaption(c: Choice, platform: Platform, recent: string[]) {
-  const options = c.pillar.fallback.filter(f => !recent.some(r => jaccard(f.hook, firstLine(r)) > 0.5));
+function fallbackCaption(c: Choice, platform: Platform, recent: string[], themes: string[] = []) {
+  const fresh = c.pillar.fallback.filter(f => !recent.some(r => jaccard(f.hook, firstLine(r)) > 0.5));
+  const noTheme = fresh.filter(f => !themesOf(f.hook).some(t => themes.includes(t)));
+  const options = noTheme.length ? noTheme : fresh;
   const f = (options.length ? options : c.pillar.fallback)[Math.floor(Math.random() * (options.length || c.pillar.fallback.length))];
   return { hook: f.hook, text: `${f.hook}\n\n${f.body}`, ai: false };
 }
@@ -312,14 +389,15 @@ export async function writeCaption(c: Choice, platform: Platform, h: History) {
   const finish = (x: { hook: string; text: string; ai: boolean }, why: string | null = null) =>
     ({ hook: x.hook.slice(0, 180), caption: `${x.text.trim()}\n\n${cta(c.pillar, platform)}\n\n${tags}`, ai: x.ai, rejected: why });
   const pre = c.media.prewritten?.[platform]?.trim();
-  if (pre && !checkCaption(pre, c.media.evidence + "\n" + pre, recent)) {
+  if (pre && !checkCaption(pre, c.media.evidence + "\n" + pre, recent, h.recentThemes)) {
     const hook = firstLine(pre);
     return { hook: hook.slice(0, 180), caption: /easydrive-auto\.fr/.test(pre) ? pre : `${pre}\n\n${cta(c.pillar, platform)}`, ai: false, rejected: null };
   }
   const key = process.env.OPENAI_API_KEY;
-  if (!key) return finish(fallbackCaption(c, platform, recent), "IA non configurée");
+  if (!key) return finish(fallbackCaption(c, platform, recent, h.recentThemes), "IA non configurée");
   const bank = (TEMPLATES.hooks || []).filter(x => c.pillar.bank.includes(x.type) && !/\[[^\]]*\]/.test(x.text) && !checkCaption(x.text, "", [])).map(x => `- ${x.text}`).slice(0, 6).join("\n");
-  const avoid = recent.slice(0, 20).map(t => `- ${firstLine(t).slice(0, 140)}`).join("\n");
+  const avoid = (h.recentHooks.length ? h.recentHooks : recent.map(firstLine)).slice(0, 20).map(t => `- ${t.slice(0, 140)}`).join("\n");
+  const debate = DEBATE_STYLES.has(c.style);
   const client = new OpenAI({ apiKey: key });
   let why: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -331,22 +409,23 @@ ${c.media.evidence || "Aucune description : reste général, ne décris pas l'im
 Faits autorisés (aucun autre chiffre, aucune autre promesse) :
 ${facts()}
 
-Style imposé : ${STYLES[c.style]}.
-${bank ? `Accroches qui marchent sur notre compte (inspire-toi, ne recopie pas) :\n${bank}\n` : ""}Accroches déjà publiées ces ${NO_REPEAT_DAYS} derniers jours (interdit de les reprendre ou de commencer pareil) :
+Style d'accroche imposé : ${STYLES[c.style]}.${debate ? `\nC'est une accroche « débat » : elle contredit une idée reçue ou une objection pour faire réagir, mais elle reste VRAIE (seulement les faits ci-dessous) et n'insulte personne. Termine la légende par une question qui invite à commenter.` : ""}
+${bank ? `Accroches qui marchent sur notre compte (inspire-toi, ne recopie pas) :\n${bank}\n` : ""}Les 20 dernières accroches publiées (NE PAS les répéter, ni leur idée, ni leur début) :
 ${avoid || "- aucune"}
+${h.recentThemes.length ? `Thèmes interdits pour l'accroche (déjà utilisés juste avant) : ${h.recentThemes.join(", ")}. Parle d'autre chose dans la première phrase.\n` : ""}
 ${why ? `\nTa proposition précédente a été refusée : ${why}. Corrige.\n` : ""}
-Règles : français naturel et chaleureux, phrases courtes ; ${platform === "instagram" ? "50 à 90 mots, 1 à 3 emojis" : "50 à 110 mots, 0 à 2 emojis"} ; aucune marque concurrente ; ne parle jamais du type de batterie ; n'invente ni client, ni prénom, ni ville, ni avis, ni citation, ni chiffre ; pas de « le moins cher » ; pas de hashtags ni de lien (ajoutés automatiquement) ; pas de mots anxiogènes (panne, arnaque).
+Règles : interdits : Noël, Google, région parisienne, entrepôt, numéro de téléphone, prix revendeur ou usine, « la moins chère de France », tout autre montant que « ${PRICE_FROM} » ; français naturel et chaleureux, phrases courtes ; ${platform === "instagram" ? "50 à 90 mots, 1 à 3 emojis" : "50 à 110 mots, 0 à 2 emojis"} ; aucune marque concurrente ; ne parle jamais du type de batterie ; n'invente ni client, ni prénom, ni ville, ni avis, ni citation, ni chiffre ; pas de « le moins cher » ; pas de hashtags ni de lien (ajoutés automatiquement) ; pas de mots anxiogènes (panne, arnaque).
 Réponds uniquement en JSON : {"hook":"première phrase (max 12 mots)","caption":"texte complet, qui commence par l'accroche"}`;
     try {
       const r = await client.responses.create({ model: process.env.OPENAI_SOCIAL_MODEL || "gpt-4.1-mini", input: prompt, max_output_tokens: 600 });
       const j = JSON.parse((r.output_text || "").trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim()) as { hook?: unknown; caption?: unknown };
       const hook = clean(j.hook, 180), text = String(j.caption || "").replace(/#\w+/g, "").replace(/https?:\/\/\S+/g, "").trim();
       if (!hook || text.length < 40 || text.length > 1500) { why = "réponse incomplète"; continue; }
-      why = checkCaption(`${hook}\n${text}`, c.media.evidence, recent);
+      why = checkCaption(`${hook}\n${text}`, c.media.evidence, recent, h.recentThemes);
       if (!why) return finish({ hook, text: text.toLowerCase().startsWith(hook.toLowerCase().slice(0, 20)) ? text : `${hook}\n\n${text}`, ai: true });
     } catch (e) { why = "IA indisponible : " + (e as Error).message.slice(0, 80); }
   }
-  return finish(fallbackCaption(c, platform, recent), why);
+  return finish(fallbackCaption(c, platform, recent, h.recentThemes), why);
 }
 
 // ───────────── point d'entrée ─────────────

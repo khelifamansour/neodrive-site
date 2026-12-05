@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
-import { ANGLES, getProposal, listDays, listProposals, parisDay, planDay, redoProposal, renderNext, renderProposal, saveProposal, usable, type Proposal } from "../../../../lib/fabrique";
+import {
+  ANGLES, PER_DAY, TIKTOK_PER_DAY, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, renderNext, renderProposal,
+  saveProposal, tiktokCaption, usable, type Proposal,
+} from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
 import { listItems } from "../../../../lib/video-library";
 
@@ -41,6 +44,13 @@ export async function POST(req: Request) {
         library: { total: lib.length, usable: lib.filter(usable).length, pending: lib.filter(i => i.status === "uploaded" || i.status === "analysing").length, needConsent: lib.filter(i => i.status === "analysed" && i.has_client && !i.consent).length },
       });
     }
+    if (action === "tiktok_list") {
+      // Page « À publier sur TikTok » : la sélection du jour est complétée si besoin (sans IA), puis les 7 derniers jours.
+      await pickForTikTok(db).catch(() => null);
+      const picks = await listTikTokPicks(db, 7);
+      const today = parisDay();
+      return NextResponse.json({ ok: true, today, perDay: TIKTOK_PER_DAY, picks: (await withUrls(db, picks)).map(p => ({ ...p, tiktok: tiktokCaption(p) })), waiting: picks.filter(p => p.day === today).length < 3 });
+    }
     const client = ai(); if (!client) return fail("Clé IA absente", 503);
     if (action === "plan") {
       const r = await planDay(db, client, day, Math.min(12, Math.max(1, Number(b.count) || 10)));
@@ -77,6 +87,14 @@ export async function POST(req: Request) {
       if (!j.ok) return fail(j.error || "Envoi TikTok impossible", 502);
       return NextResponse.json({ ok: true, note: j.note || "Envoyée dans vos brouillons TikTok." });
     }
+    if (action === "pick") {
+      // Ajouter / retirer une vidéo de la liste « À publier sur TikTok » (elle alimente aussi Facebook et Instagram).
+      if (b.pick === true && !publishable(p)) return fail("Cette vidéo ne respecte pas les règles de publication (durée, prix, mots interdits, financement).");
+      const rank = b.pick === true ? (await listProposals(db, p.day)).filter(x => x.tiktok_pick).length + 1 : null;
+      const n = await saveProposal(db, { ...p, tiktok_pick: b.pick === true, tiktok_rank: rank });
+      await logSection(acc, "fabrique_tiktok_pick", { id, pick: b.pick === true });
+      return NextResponse.json({ ok: true, proposal: (await withUrls(db, [n]))[0] });
+    }
     if (action === "update") {
       const n = await saveProposal(db, { ...p, published: b.published === true });
       return NextResponse.json({ ok: true, proposal: (await withUrls(db, [n]))[0] });
@@ -109,6 +127,13 @@ export async function GET(req: Request) {
     const ps = await listProposals(db, day);
     if (!ps.length) { const r = await planDay(db, client, day); return NextResponse.json({ ok: true, step: "plan", created: r.created, rejected: r.rejected }); }
     const r = await renderNext(db, client, day);
-    return NextResponse.json({ ok: true, step: "render", rendered: r.rendered?.id || null, remaining: r.remaining });
+    if (r.rendered) return NextResponse.json({ ok: true, step: "render", rendered: r.rendered.id, remaining: r.remaining });
+    // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour). Pas assez de vidéos conformes : une série de plus.
+    const pk = await pickForTikTok(db, day);
+    if (pk.picked.length < 3 && ps.length < PER_DAY + 8) {
+      const more = await planDay(db, client, day, ps.length + 4);
+      return NextResponse.json({ ok: true, step: "plan_more", picked: pk.picked.length, created: more.created, rejected: more.rejected });
+    }
+    return NextResponse.json({ ok: true, step: "pick", picked: pk.picked.map(p => p.id), added: pk.added });
   } catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 250), 500); }
 }
