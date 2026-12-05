@@ -2,11 +2,12 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { commercialPages,commercialPageBySlug } from "../../../lib/seo-commercial";
+import { OFFER_CANONICAL } from "../../../lib/seo-canonicals";
 
 const site="https://www.easydrive-auto.fr";
 
 export function generateStaticParams(){return commercialPages.map(page=>({slug:page.slug}));}
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const {slug}=await params;const page=commercialPageBySlug(slug);return page?{title:`${page.title} | NeoDrive`,description:page.description,alternates:{canonical:`${site}/offres/${slug}`},openGraph:{title:page.title,description:page.description,url:`${site}/offres/${slug}`,images:[`${site}/hero.png`]}}:{};}
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const {slug}=await params;const page=commercialPageBySlug(slug);return page?{title:`${page.title} | NeoDrive`,description:page.description,alternates:{canonical:`${site}${OFFER_CANONICAL[slug]||`/offres/${slug}`}`},openGraph:{title:page.title,description:page.description,url:`${site}/offres/${slug}`,images:[`${site}/hero.png`]}}:{};}
 
 export default async function CommercialPage({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;const page=commercialPageBySlug(slug);if(!page)notFound();
