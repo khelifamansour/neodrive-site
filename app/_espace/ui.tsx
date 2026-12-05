@@ -50,12 +50,13 @@ export function useAccount(api: Api) {
   return { account, setAccount, support, reload: load };
 }
 
-export function Header({ kind, account, api, support }: { kind: Kind; account?: Account | null; api?: Api; support?: boolean }) {
+export function Header({ kind, account, api, support, children }: { kind: Kind; account?: Account | null; api?: Api; support?: boolean; children?: React.ReactNode }) {
   const logout = async () => { try { if (api && !support) await api("logout"); } catch { /* déjà déconnecté */ } location.href = HOME[kind]; };
   const who = account ? (kind === "pro" ? [account.company, account.name].filter(Boolean).join(" · ") : account.name) || account.phone : "";
   return <header className={s.top}>
     <a className={`${s.logo} ${kind === "pro" ? s.logoPro : ""}`} href={HOME[kind]} aria-label="Accueil">N</a>
     <div className={s.brand}><strong>{kind === "pro" ? "NeoDrive Pro" : "Mon espace NeoDrive"}</strong><small>{who || (kind === "pro" ? "Espace revendeurs" : "Votre voiture, vos documents")}</small></div>
+    {children}
     {account && !support && <button className={s.ghost} onClick={logout}>Déconnexion</button>}
   </header>;
 }
@@ -63,7 +64,7 @@ export function Header({ kind, account, api, support }: { kind: Kind; account?: 
 export function Loading({ kind }: { kind: Kind }) { return <main className={s.page}><Header kind={kind} /><p className={s.muted}>Chargement…</p></main>; }
 
 /** Connexion : numéro de portable → code à 6 chiffres par SMS. Message neutre : on ne dit jamais si le numéro existe. */
-export function Login({ kind, api, onDone }: { kind: Kind; api: Api; onDone: (a: Account) => void }) {
+export function Login({ kind, api, onDone, footer }: { kind: Kind; api: Api; onDone: (a: Account) => void; footer?: React.ReactNode }) {
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [info, setInfo] = useState("");
@@ -78,6 +79,7 @@ export function Login({ kind, api, onDone }: { kind: Kind; api: Api; onDone: (a:
   });
   const verify = () => run(async () => { const j = await api<{ account: Account }>("verify", { phone, code }); onDone(j.account); });
   return <main className={s.page}>
+    <UpdateBanner kind={kind} />
     <Header kind={kind} />
     <InstallCard kind={kind} />
     <h1 className={s.h1}>Connexion</h1>
@@ -101,6 +103,7 @@ export function Login({ kind, api, onDone }: { kind: Kind; api: Api; onDone: (a:
         <button type="button" className={s.ghost} onClick={ask} disabled={busy}>Renvoyer le code</button>
       </div>
     </form>}
+    {footer}
     <p className={s.sep}>Besoin d&apos;aide ? <a className={s.ghost} href={`tel:${CONTACT_TEL}`}>{CONTACT_PHONE}</a></p>
     <p className={s.muted} style={{ textAlign: "center" }}>Vos documents sont stockés dans un espace privé et chiffré, visible seulement par vous et l&apos;équipe NeoDrive. <a href="/politique-de-confidentialite" className={s.ghost} style={{ padding: 0, fontSize: 13 }}>Confidentialité</a></p>
   </main>;
@@ -114,7 +117,6 @@ export function InstallCard({ kind }: { kind: Kind }) {
   const [ios, setIos] = useState(false); const [hidden, setHidden] = useState(true); const [done, setDone] = useState(false);
   const xKey = `nd_espace_${kind}_install_x`;
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register(SW[kind], { scope: HOME[kind] }).catch(() => null);
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     let dismissed = false; try { dismissed = Date.now() - Number(localStorage.getItem(xKey) || 0) < 7 * 86400e3; } catch { /* privé */ }
     if (standalone || dismissed) return;
@@ -284,4 +286,93 @@ export function ContactCard({ kind }: { kind: Kind }) {
     </div>
     <p className={s.muted} style={{ marginTop: 10 }}>L&apos;équipe NeoDrive</p>
   </section>;
+}
+
+/**
+ * Mises à jour de l'application : le service worker est versionné à chaque déploiement.
+ * Quand une nouvelle version est prête : bandeau « Mettre à jour » → skipWaiting → rechargement.
+ */
+export function UpdateBanner({ kind }: { kind: Kind }) {
+  const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let reg: ServiceWorkerRegistration | null = null; let reloading = false;
+    const watch = (r: ServiceWorkerRegistration) => {
+      if (r.waiting && navigator.serviceWorker.controller) setWaiting(r.waiting);
+      r.addEventListener("updatefound", () => {
+        const w = r.installing; if (!w) return;
+        w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) setWaiting(w); });
+      });
+    };
+    navigator.serviceWorker.register(SW[kind], { scope: HOME[kind] }).then(r => { reg = r; watch(r); }).catch(() => null);
+    const onCtrl = () => { if (!reloading) { reloading = true; location.reload(); } };
+    const onVis = () => { if (document.visibilityState === "visible") reg?.update().catch(() => null); };
+    navigator.serviceWorker.addEventListener("controllerchange", onCtrl); document.addEventListener("visibilitychange", onVis);
+    return () => { navigator.serviceWorker.removeEventListener("controllerchange", onCtrl); document.removeEventListener("visibilitychange", onVis); };
+  }, [kind]);
+  if (!waiting) return null;
+  return <div className={s.update} role="status">
+    <span>✨ Une nouvelle version est disponible</span>
+    <button className={`${s.btn} ${s.small}`} onClick={() => waiting.postMessage("SKIP_WAITING")}>Mettre à jour</button>
+  </div>;
+}
+
+export type NewsItem = { id: number; type: string; type_label: string; icon: string; title: string; body: string; url: string | null; created_at: string; requires_ack: boolean; read: boolean; ack_status: "rdv" | "fait" | null };
+
+/** Bouton « Actualités » avec pastille du nombre de messages non lus. */
+export function NewsBell({ count, onClick }: { count: number; onClick: () => void }) {
+  return <button className={s.bell} onClick={onClick} aria-label={`Actualités${count ? ` : ${count} non lue(s)` : ""}`}>🔔{count > 0 && <span className={s.dot}>{count > 9 ? "9+" : count}</span>}</button>;
+}
+
+/** Actualités, mises à jour et rappels (dans l'application seulement). Rappel : « J'ai pris rendez-vous » / « C'est fait ». */
+export function NewsList({ api, support, onRead }: { api: Api; support: boolean; onRead: () => void }) {
+  const [items, setItems] = useState<NewsItem[] | null>(null); const [err, setErr] = useState("");
+  const load = useCallback(async () => { try { const j = await api<{ items: NewsItem[] }>("news"); setItems(j.items); onRead(); } catch (e) { setErr((e as Error).message); } }, [api, onRead]);
+  useEffect(() => { load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- chargement depuis l'API
+  const ack = async (id: number, status: "rdv" | "fait") => { try { await api("news_ack", { id, status }); await load(); } catch (e) { setErr((e as Error).message); } };
+  return <>
+    <h1 className={s.h1}>Actualités</h1>
+    <p className={s.sub}>Nouveautés, pièces, offres et rappels concernant votre NeoDrive.</p>
+    {err && <div className={s.err}>{err}</div>}
+    {!items ? <p className={s.muted}>Chargement…</p> : !items.length ? <section className={s.card}><p className={s.muted}>Aucune actualité pour le moment.</p></section> : items.map(n => <section key={n.id} className={s.card} style={n.type === "rappel" ? { borderColor: "#f5b38a" } : undefined}>
+      <div className={s.between}><span className={`${s.badge} ${n.type === "rappel" ? s.bLive : ""}`}>{n.icon} {n.type_label}</span><span className={s.muted}>{frDate(n.created_at)}{!n.read ? " · nouveau" : ""}</span></div>
+      <h2 className={s.h2} style={{ marginTop: 10 }}>{n.title}</h2>
+      {n.body && <p style={{ whiteSpace: "pre-wrap", margin: "0 0 10px", lineHeight: 1.5 }}>{n.body}</p>}
+      {n.url && <a className={s.linkBtn} href={n.url} target={n.url.startsWith("http") ? "_blank" : undefined} rel="noreferrer">En savoir plus</a>}
+      {n.requires_ack && <div style={{ marginTop: 12 }}>
+        {n.ack_status === "fait" ? <div className={s.ok}>✅ Vous avez indiqué que c&apos;est fait. Merci !</div> : <>
+          {n.ack_status === "rdv" && <div className={s.info}>📅 Rendez-vous pris : indiquez-le quand c&apos;est fait.</div>}
+          {!support && <div className={s.row}>
+            {n.ack_status !== "rdv" && <button className={`${s.btn} ${s.btnLight} ${s.small}`} onClick={() => ack(n.id, "rdv")}>J&apos;ai pris rendez-vous</button>}
+            <button className={`${s.btn} ${s.small}`} onClick={() => ack(n.id, "fait")}>C&apos;est fait</button>
+          </div>}
+        </>}
+      </div>}
+    </section>)}
+  </>;
+}
+
+export type ContentItem = { id: number; kind: string; icon: string; title: string; body: string; url: string | null; has_video: boolean };
+
+/** Corps d'une fiche du guide : 1re ligne = introduction, « - … » = étapes, « 💡 … » = conseil. */
+export function GuideBody({ body }: { body: string }) {
+  const lines = body.split("\n").map(l => l.trim()).filter(Boolean);
+  const steps = lines.filter(l => l.startsWith("- ")).map(l => l.slice(2));
+  const tips = lines.filter(l => l.startsWith("💡"));
+  const text = lines.filter(l => !l.startsWith("- ") && !l.startsWith("💡"));
+  return <>{text.map((t, i) => <p key={i} style={{ margin: "0 0 6px" }}>{t}</p>)}{steps.length > 0 && <ol>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}{tips.map((t, i) => <p key={i} className={s.muted}>{t}</p>)}</>;
+}
+
+/** Vidéo de la bibliothèque : lien signé demandé au moment de la lecture (jamais public). */
+export function VideoButton({ api, id }: { api: Api; id: number }) {
+  const [url, setUrl] = useState(""); const [err, setErr] = useState("");
+  if (url) return <video src={url} controls playsInline style={{ width: "100%", borderRadius: 12, marginTop: 8 }} />;
+  return <span><button className={s.linkBtn} onClick={async () => { try { setUrl((await api<{ url: string }>("video_url", { id })).url); } catch (e) { setErr((e as Error).message); } }}>▶ Voir la vidéo</button>{err && <span className={s.muted}> {err}</span>}</span>;
+}
+
+export type CarEvent = { id: number; type: string; type_label: string; title: string; note: string | null; date: string };
+/** Carnet d'entretien d'une voiture (livraison, SAV, pièces, rappels, entretien). */
+export function Carnet({ events }: { events: CarEvent[] }) {
+  if (!events.length) return <p className={s.muted}>Aucun événement pour le moment.</p>;
+  return <ul className={s.list}>{events.map(e => <li key={e.id}><div style={{ minWidth: 0 }}><b>{e.title}</b>{e.note && <div className={s.muted}>{e.note}</div>}</div><div style={{ textAlign: "right" }}><span className={s.badge}>{e.type_label}</span><div className={s.muted}>{frDate(e.date)}</div></div></li>)}</ul>;
 }

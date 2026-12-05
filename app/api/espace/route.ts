@@ -14,6 +14,8 @@ import { addEvent } from "../../../lib/sav-server";
 import { PRO_OFFERS, RESALE, REGISTRATION_OPTION_TTC } from "../../../lib/pro-pricing";
 import { DEALER_STOCK_DISCOUNT, DEALER_STOCK_MIN_TTC, DEALER_UNIT_DISCOUNT, round2 } from "../../../lib/parts-factory";
 import { devisNumber } from "../../../lib/dealer-devis";
+import { cleanVin } from "../../../lib/vin";
+import { CONTENT_KINDS, EVENT_TYPES, NEWS_TYPES, activateVin, activatedVehicles, addVehicleEvent, newsFor, newsVisible, publishedContents, warranty } from "../../../lib/espace-content";
 
 /**
  * API des espaces sécurisés : « NeoDrive — Mon espace » (kind=client) et « NeoDrive Pro » (kind=pro). Une action par appel.
@@ -24,6 +26,7 @@ import { devisNumber } from "../../../lib/dealer-devis";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
+const STUDIO_BUCKET = "studio-video"; // bibliothèque vidéo (privée), voir lib/studio-video.ts
 const ERP_BUCKET = "erp-documents"; // factures de vente (factures-ventes/…) et dossiers carte grise (carte-grise/…) : bucket privé existant
 const SIGNED_TTL = 300; // liens de téléchargement valables 5 minutes
 const NEUTRAL = "Si ce numéro est bien associé à votre compte NeoDrive, vous allez recevoir un code par SMS dans quelques instants. Rien reçu après quelques minutes ? Réessayez plus tard ou appelez-nous au 06 89 78 17 10.";
@@ -95,21 +98,42 @@ async function mySav(db: SupabaseClient, v: Viewer) {
 async function clientOverview(db: SupabaseClient, v: Viewer) {
   const l = await lookup(db, "client", v.account.phone);
   const resIds = l.reservations || [], invIds = l.invoices || [], cgIds = l.carte_grise || [];
-  const [{ data: res }, { data: inv }, { data: cg }] = await Promise.all([
+  const [{ data: res }, { data: inv }, { data: cg }, vehicles] = await Promise.all([
     resIds.length ? db.from("reservations").select("id,created_at,modele,couleur,options,quantite,statut,date_promise,creneau,livraison_mode,ville,code_postal,livre_at,prenom").in("id", resIds) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     invIds.length ? db.from("sales_invoices").select("id,number,issued_at,total_ttc,status,pdf_path,reservation_id").in("id", invIds) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    cgIds.length ? db.from("carte_grise_dossiers").select("id,ref,status,created_at,updated_at,files,reservation_id").in("id", cgIds) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    cgIds.length ? db.from("carte_grise_dossiers").select("id,ref,status,created_at,updated_at,files,reservation_id,vin").in("id", cgIds) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    activatedVehicles(db, v.account.id),
   ]);
   const orders = (res || []).map(r => {
     const s = STATUT_CLIENT[String(r.statut)] || { label: "Commande en cours", step: 1 };
-    return { id: r.id, created_at: r.created_at, model: r.modele || "NeoDrive", color: r.couleur || "", options: r.options || "", quantity: r.quantite || 1, status: s.label, step: s.step, promised: r.date_promise || null, slot: r.creneau || null, delivery: LIVRAISON_LABEL[String(r.livraison_mode)] || "Livraison à domicile", city: [r.code_postal, r.ville].filter(Boolean).join(" "), delivered_at: r.livre_at || null };
+    return { id: r.id, created_at: r.created_at, model: r.modele || "NeoDrive", color: r.couleur || "", options: r.options || "", quantity: r.quantite || 1, status: s.label, step: s.step, promised: r.date_promise || null, slot: r.creneau || null, delivery: LIVRAISON_LABEL[String(r.livraison_mode)] || "Livraison à domicile", city: [r.code_postal, r.ville].filter(Boolean).join(" "), delivered_at: r.livre_at || null, activated: vehicles.some(x => x.reservation_id === r.id) };
   });
-  const invoices = (inv || []).filter(i => i.pdf_path).map(i => ({ id: i.id, number: i.number, issued_at: i.issued_at, total_ttc: i.total_ttc }));
+  // Factures et certificat de conformité : seulement pour une voiture ACTIVÉE par son VIN.
+  const activeIds = new Set(vehicles.map(x => x.reservation_id));
+  const invoices = (inv || []).filter(i => i.pdf_path && activeIds.has(Number(i.reservation_id))).map(i => ({ id: i.id, number: i.number, issued_at: i.issued_at, total_ttc: i.total_ttc, reservation_id: i.reservation_id }));
   const cartes = (cg || []).map(c => {
     const files = Array.isArray(c.files) ? c.files as { key?: string }[] : [];
-    return { id: c.id, ref: c.ref, status: CG_LABEL(c.status as string), updated_at: c.updated_at || c.created_at, coc: files.some(f => f.key === "coc") };
+    return { id: c.id, ref: c.ref, status: CG_LABEL(c.status as string), updated_at: c.updated_at || c.created_at, coc: files.some(f => f.key === "coc") && activeIds.has(Number(c.reservation_id)), reservation_id: c.reservation_id };
   });
-  return { orders, invoices, cartes, first_name: String((res || [])[0]?.prenom || v.account.name || "").split(" ")[0] };
+  const vins = vehicles.map(x => x.vin);
+  const { data: ev } = vins.length ? await db.from("espace_vehicle_events").select("id,vin,type,title,note,event_date").in("vin", vins).order("event_date", { ascending: false }).limit(200) : { data: [] };
+  const cars = vehicles.map(x => {
+    const r = (res || []).find(o => o.id === x.reservation_id);
+    const invoice = invoices.find(i => Number(i.reservation_id) === x.reservation_id) || null;
+    const carte = cartes.find(c => Number(c.reservation_id) === x.reservation_id) || null;
+    return { reservation_id: x.reservation_id, vin: x.vin, model: r?.modele || "NeoDrive", color: r?.couleur || "", activated_at: x.activated_at, delivered_at: x.delivered_at, warranty: warranty(x), invoice, invoice_pending: !invoice, carte, events: (ev || []).filter(e => e.vin === x.vin).map(e => ({ id: e.id, type: e.type, type_label: EVENT_TYPES[e.type] || e.type, title: e.title, note: e.note, date: e.event_date })) };
+  });
+  const news = await newsFor(db, v.account, vins, (res || []).map(r => String(r.modele || "")));
+  return { orders, invoices, cartes, cars, activable: orders.some(o => o.delivered_at && !o.activated) || (res || []).some(r => r.statut === "Livrée" && !activeIds.has(Number(r.id))), news_unread: news.filter(n => !n.read).length, first_name: String((res || [])[0]?.prenom || v.account.name || "").split(" ")[0] };
+}
+
+/** VIN et modèles du client (voitures activées + VIN connus sur ses réservations), pour cibler les rappels. */
+async function clientVins(db: SupabaseClient, v: Viewer) {
+  if (v.account.kind !== "client") return { vins: [] as string[], models: [] as string[] };
+  const l = await lookup(db, "client", v.account.phone);
+  const [{ data: res }, cars] = await Promise.all([(l.reservations || []).length ? db.from("reservations").select("id,vin,modele").in("id", l.reservations!) : Promise.resolve({ data: [] as { id: number; vin: string | null; modele: string | null }[] }), activatedVehicles(db, v.account.id)]);
+  const vins = [...new Set([...cars.map(c => c.vin), ...(res || []).map(r => cleanVin(r.vin)).filter(x => x.length === 17)])];
+  return { vins, models: (res || []).map(r => String(r.modele || "")), cars };
 }
 
 async function partsCatalogue(db: SupabaseClient) {
@@ -135,6 +159,7 @@ async function proOverview(db: SupabaseClient, v: Viewer) {
     offers: PRO_OFFERS.map(o => ({ key: o.key, label: o.label, qty: o.qty, priceHT: o.priceHT, note: o.note })),
     resale: RESALE, registration_option_ttc: REGISTRATION_OPTION_TTC,
     parts_discount: { rapide: DEALER_UNIT_DISCOUNT, stock: DEALER_STOCK_DISCOUNT, stock_min_ttc: DEALER_STOCK_MIN_TTC },
+    news_unread: (await newsFor(db, v.account, [], [])).filter(n => !n.read).length,
   };
 }
 
@@ -176,6 +201,91 @@ async function admin(req: Request, db: SupabaseClient, b: Record<string, unknown
     if (error) return fail(error.message, 500);
     return ok();
   }
+  // ── Voitures activées par VIN : facture manquante signalée (la facture reste créée et validée par le fondateur).
+  if (b.action === "admin_vehicles") {
+    const { data: cars } = await db.from("espace_vehicles").select("id,account_id,reservation_id,vin,activated_at,delivered_at").order("activated_at", { ascending: false }).limit(500);
+    const rids = (cars || []).map(c => c.reservation_id);
+    const [{ data: inv }, { data: acc }, { data: res }] = await Promise.all([
+      rids.length ? db.from("sales_invoices").select("reservation_id,number,status,pdf_path").in("reservation_id", rids) : Promise.resolve({ data: [] as { reservation_id: number; number: string | null; status: string; pdf_path: string | null }[] }),
+      db.from("espace_accounts").select("id,name,phone").in("id", [...new Set((cars || []).map(c => c.account_id))]),
+      rids.length ? db.from("reservations").select("id,prenom,nom,modele,ville").in("id", rids) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    ]);
+    return ok({ vehicles: (cars || []).map(c => {
+      const i = (inv || []).find(x => x.reservation_id === c.reservation_id && x.status !== "brouillon" && x.pdf_path);
+      const draft = (inv || []).find(x => x.reservation_id === c.reservation_id && x.status === "brouillon");
+      const r = (res || []).find(x => x.id === c.reservation_id); const a = (acc || []).find(x => x.id === c.account_id);
+      return { ...c, client: r ? `${r.prenom || ""} ${r.nom || ""}`.trim() : a?.name || "", model: r?.modele || "", ville: r?.ville || "", invoice: i ? i.number : null, invoice_missing: !i, invoice_draft: !!draft, warranty_end: warranty(c).end };
+    }) });
+  }
+
+  // ── Contenus (guide, vidéos, FAQ, documents) : liste, création, modification, suppression.
+  if (b.action === "admin_contents") {
+    const [{ data: items }, { data: vids }] = await Promise.all([
+      db.from("espace_contents").select("*").order("kind").order("sort").order("id"),
+      db.from("video_library").select("id,name,has_client,consent,status,created_at").order("created_at", { ascending: false }).limit(300),
+    ]);
+    // Vidéo avec un client sans accord : jamais proposée.
+    return ok({ items: items || [], videos: (vids || []).filter(x => !(x.has_client && !x.consent)).map(x => ({ id: x.id, name: x.name, created_at: x.created_at })) });
+  }
+  if (b.action === "admin_content_save") {
+    const kindC = String(b.content_kind); const aud = String(b.audience || "both");
+    if (!(CONTENT_KINDS as readonly string[]).includes(kindC)) return fail("Type de contenu inconnu.");
+    if (!["client", "pro", "both"].includes(aud)) return fail("Public inconnu.");
+    const title = clean(b.title, 160); if (!title) return fail("Titre obligatoire.");
+    const url = clean(b.url, 500); if (url && !/^(https:\/\/|\/)/.test(url)) return fail("Lien : https://… ou /chemin du site.");
+    const video_id = clean(b.video_id, 40) || null;
+    if (video_id) { const { data: vid } = await db.from("video_library").select("has_client,consent").eq("id", video_id).maybeSingle(); if (!vid || (vid.has_client && !vid.consent)) return fail("Vidéo indisponible (client sans accord)."); }
+    const row = { kind: kindC, audience: aud, icon: clean(b.icon, 8) || null, title, body: String(b.body ?? "").replace(/[<>]/g, "").slice(0, 6000) || null, url: url || null, video_id, sort: Math.round(Number(b.sort) || 100), published: b.published !== false, updated_at: new Date().toISOString() };
+    const id = Number(b.id) || 0;
+    const { error } = id ? await db.from("espace_contents").update(row).eq("id", id) : await db.from("espace_contents").insert(row);
+    if (error) return fail(error.message, 500);
+    return ok();
+  }
+  if (b.action === "admin_content_delete") { await db.from("espace_contents").delete().eq("id", Number(b.id) || 0); return ok(); }
+
+  // ── Actualités / rappels : publication dans les applications (aucun SMS ni e-mail).
+  if (b.action === "admin_news") {
+    const { data: items } = await db.from("espace_news").select("*").order("created_at", { ascending: false }).limit(200);
+    const ids = (items || []).map(n => n.id);
+    const { data: reads } = ids.length ? await db.from("espace_news_reads").select("news_id,account_id,read_at,ack_status,ack_at").in("news_id", ids) : { data: [] };
+    const accIds = [...new Set((reads || []).map(r => r.account_id))];
+    const { data: accs } = accIds.length ? await db.from("espace_accounts").select("id,name,company,phone").in("id", accIds) : { data: [] };
+    const who = (id: number) => { const a = (accs || []).find(x => x.id === id); return a ? `${a.name || ""}${a.company ? ` · ${a.company}` : ""}`.trim() || String(a.phone).replace(/^33/, "0") : "?"; };
+    return ok({ types: NEWS_TYPES, items: (items || []).map(n => { const r = (reads || []).filter(x => x.news_id === n.id); return { ...n, reads: r.length, acks: r.filter(x => x.ack_status).map(x => ({ account: who(x.account_id), status: x.ack_status, at: x.ack_at })) }; }) });
+  }
+  if (b.action === "admin_news_save") {
+    const type = String(b.type || "info"); if (!NEWS_TYPES[type]) return fail("Type inconnu.");
+    const audience = String(b.audience || "all"); if (!["all", "client", "pro", "account", "vin"].includes(audience)) return fail("Public inconnu.");
+    const title = clean(b.title, 160); if (!title) return fail("Titre obligatoire.");
+    const url = clean(b.url, 500); if (url && !/^(https:\/\/|\/)/.test(url)) return fail("Lien : https://… ou /chemin du site.");
+    const account_id = audience === "account" ? Number(b.account_id) || null : null;
+    if (audience === "account" && !account_id) return fail("Choisissez le compte.");
+    const vin_prefix = audience === "vin" ? cleanVin(b.vin_prefix).slice(0, 17) || null : null; const model = audience === "vin" ? clean(b.model, 60) || null : null;
+    if (audience === "vin" && !vin_prefix && !model) return fail("Indiquez le début des VIN concernés et/ou le modèle.");
+    const row = { type, title, body: String(b.body ?? "").replace(/[<>]/g, "").slice(0, 4000) || null, url: url || null, audience, account_id, vin_prefix, model, requires_ack: type === "rappel" || b.requires_ack === true, published: b.published !== false };
+    const id = Number(b.id) || 0;
+    const { error } = id ? await db.from("espace_news").update(row).eq("id", id) : await db.from("espace_news").insert(row);
+    if (error) return fail(error.message, 500);
+    return ok();
+  }
+  if (b.action === "admin_news_delete") { await db.from("espace_news").delete().eq("id", Number(b.id) || 0); return ok(); }
+
+  // ── Carnet d'entretien par VIN : lecture, ajout, suppression.
+  if (b.action === "admin_events") {
+    const vin = cleanVin(b.vin);
+    const q = db.from("espace_vehicle_events").select("*").order("event_date", { ascending: false }).limit(200);
+    const { data } = vin ? await q.eq("vin", vin) : await q;
+    return ok({ items: data || [], types: EVENT_TYPES });
+  }
+  if (b.action === "admin_event_save") {
+    const vin = cleanVin(b.vin); if (vin.length !== 17) return fail("VIN de 17 caractères.");
+    const title = clean(b.title, 160); if (!title) return fail("Titre obligatoire.");
+    const { data: car } = await db.from("espace_vehicles").select("reservation_id").eq("vin", vin).maybeSingle();
+    await addVehicleEvent(db, { vin, reservation_id: car?.reservation_id ?? null, type: String(b.type || "entretien"), title, note: clean(b.note, 1000) || null, event_date: /^\d{4}-\d{2}-\d{2}$/.test(String(b.date)) ? String(b.date) : undefined, created_by: "fondateur" });
+    return ok();
+  }
+  if (b.action === "admin_event_delete") { await db.from("espace_vehicle_events").delete().eq("id", Number(b.id) || 0); return ok(); }
+
   if (b.action === "admin_account_save") {
     const id = Number(b.id) || 0;
     if (id) {
@@ -248,18 +358,64 @@ export async function POST(req: Request) {
     if (b.action === "invoice_url") {
       const id = Number(b.id); const l = await lookup(db, kind, v.account.phone);
       if (!id || !(l.invoices || []).includes(id)) return fail("Facture introuvable.", 404);
-      const { data } = await db.from("sales_invoices").select("number,pdf_path").eq("id", id).maybeSingle();
+      const { data } = await db.from("sales_invoices").select("number,pdf_path,reservation_id").eq("id", id).maybeSingle();
       if (!data?.pdf_path) return fail("Facture pas encore disponible.", 404);
+      if (kind === "client" && !(await activatedVehicles(db, v.account.id)).some(x => x.reservation_id === Number(data.reservation_id))) return fail("Activez d'abord votre voiture dans « Ma voiture ».", 403);
       return ok({ url: await signed(db, ERP_BUCKET, data.pdf_path, `Facture-${data.number || id}.pdf`) });
     }
     if (b.action === "coc_url" && kind === "client") {
       const id = Number(b.id); const l = await lookup(db, kind, v.account.phone);
       if (!id || !(l.carte_grise || []).includes(id)) return fail("Document introuvable.", 404);
-      const { data } = await db.from("carte_grise_dossiers").select("files").eq("id", id).maybeSingle();
+      const { data } = await db.from("carte_grise_dossiers").select("files,reservation_id").eq("id", id).maybeSingle();
+      if (!(await activatedVehicles(db, v.account.id)).some(x => x.reservation_id === Number(data?.reservation_id))) return fail("Activez d'abord votre voiture dans « Ma voiture ».", 403);
       const f = (Array.isArray(data?.files) ? data!.files as { key?: string; path?: string; name?: string }[] : []).find(x => x.key === "coc" && x.path);
       if (!f?.path) return fail("Certificat de conformité pas encore disponible.", 404);
       return ok({ url: await signed(db, ERP_BUCKET, f.path) });
     }
+    // ── Ma voiture : activation par le numéro de châssis (VIN) d'une voiture livrée à ce client.
+    if (b.action === "vin_activate" && kind === "client") {
+      if (v.support) return fail("Mode support : activation désactivée.", 403);
+      const r = await activateVin(db, v.account, await lookup(db, "client", v.account.phone), b.vin, meta.ip);
+      if (!r.ok) return fail(r.error, r.status);
+      return ok({ vin: r.vin });
+    }
+
+    // ── Actualités, mises à jour et rappels (dans l'application seulement, aucun envoi).
+    if (b.action === "news") {
+      const { vins, models } = await clientVins(db, v);
+      const items = await newsFor(db, v.account, vins, models);
+      if (!v.support && b.mark_read !== false) {
+        const unread = items.filter(n => !n.read).map(n => ({ news_id: n.id, account_id: v.account.id }));
+        if (unread.length) await db.from("espace_news_reads").upsert(unread, { onConflict: "news_id,account_id", ignoreDuplicates: true });
+      }
+      return ok({ items });
+    }
+    if (b.action === "news_ack") {
+      if (v.support) return fail("Mode support : réponse désactivée.", 403);
+      const id = Number(b.id); const status = b.status === "fait" ? "fait" : b.status === "rdv" ? "rdv" : "";
+      if (!status) return fail("Réponse inconnue.");
+      const cv = await clientVins(db, v);
+      const n = await newsVisible(db, v.account, cv.vins, cv.models, id);
+      if (!n || !n.requires_ack) return fail("Message introuvable.", 404);
+      const now = new Date().toISOString();
+      await db.from("espace_news_reads").upsert({ news_id: id, account_id: v.account.id, read_at: now, ack_status: status, ack_at: now }, { onConflict: "news_id,account_id" });
+      if (status === "fait") for (const c of cv.cars || []) await addVehicleEvent(db, { vin: c.vin, reservation_id: c.reservation_id, type: "rappel", title: `Rappel effectué : ${n.title}`, created_by: "client", ref: `rappel:${id}` });
+      await audit(db, v.account.id, "titulaire", "rappel_reponse", { id, status }, meta.ip);
+      return ok();
+    }
+
+    // ── Contenus (guide, vidéos, FAQ, documents) : gérés par le fondateur dans /espaces-admin.
+    if (b.action === "contents") return ok({ items: await publishedContents(db, kind) });
+    if (b.action === "video_url") {
+      const { data: c } = await db.from("espace_contents").select("video_id,audience,published").eq("id", Number(b.id) || 0).maybeSingle();
+      if (!c?.video_id || !c.published || (c.audience !== "both" && c.audience !== kind)) return fail("Vidéo introuvable.", 404);
+      const { data: vid } = await db.from("video_library").select("path,has_client,consent").eq("id", c.video_id).maybeSingle();
+      if (!vid?.path || (vid.has_client && !vid.consent)) return fail("Vidéo indisponible.", 404);
+      const { data: su } = await db.storage.from(STUDIO_BUCKET).createSignedUrl(vid.path, 3600);
+      if (!su?.signedUrl) return fail("Vidéo indisponible.", 404);
+      return ok({ url: su.signedUrl });
+    }
+
     if (b.action === "doc_url") {
       const { data: d } = await db.from("espace_documents").select("storage_path,status").eq("id", clean(b.id, 40)).eq("account_id", v.account.id).maybeSingle();
       if (!d || d.status === "en_attente") return fail("Document introuvable.", 404);
@@ -358,6 +514,7 @@ export async function POST(req: Request) {
       await db.from("espace_sav").insert({ account_id: v.account.id, ticket_id: t.id, reference: ref });
       await addEvent(db, t.id, { kind: "created", to: "nouveau", author: who, note: kind === "pro" ? "Demande créée depuis NeoDrive Pro" : "Demande créée depuis Mon espace" }).catch(() => null);
       await audit(db, v.account.id, "titulaire", "sav_cree", { ref }, meta.ip);
+      if (kind === "client") { const cars = await activatedVehicles(db, v.account.id); const car = cars.find(c => c.vin === cleanVin(vin)) || (cars.length === 1 && !vin ? cars[0] : null); if (car) await addVehicleEvent(db, { vin: car.vin, reservation_id: car.reservation_id, type: "sav", title: `Demande SAV ${ref} : ${category}`, note: description.slice(0, 300), created_by: "client", ref: `sav:${ref}` }); }
       await savAlert({ _subject: `🔧 SAV ${ref} — ${who} (${kind === "pro" ? "NeoDrive Pro" : "Mon espace"})`, reference: ref, client: who, client_final: endCustomer || "", telephone: phone, vin: vin || "non renseigné", categorie: category, description, photos: String(attachments.length), suivi_admin: "https://www.easydrive-auto.fr/sav/admin" });
       return ok({ reference: ref });
     }

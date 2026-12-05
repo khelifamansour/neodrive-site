@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import s from "../_espace/espace.module.css";
-import { BottomNav, ContactCard, DocsUpload, Header, InstallCard, Loading, Login, OpenFile, SavForm, eur, frDate, makeApi, useAccount, useSection, type DocRow, type DocType, type SavRow } from "../_espace/ui";
+import { BottomNav, ContactCard, DocsUpload, GuideBody, Header, InstallCard, Loading, Login, NewsBell, NewsList, OpenFile, SavForm, UpdateBanner, VideoButton, eur, frDate, makeApi, useAccount, useSection, type ContentItem, type DocRow, type DocType, type SavRow } from "../_espace/ui";
 import { PRO_MARKETING } from "../../lib/espace-guide";
 
 /** « NeoDrive Pro » : l'application des revendeurs. Les prix revendeur ne s'affichent qu'après connexion ; jamais de prix d'achat usine. */
@@ -13,11 +13,11 @@ type Offer = { key: string; label: string; qty: number; priceHT: number; note: s
 type Overview = {
   account: { name: string; company: string }; quotes: Quote[]; parts_requests: PartsReq[]; invoices: Invoice[]; contracts: { id: number; company: string; signed: boolean }[];
   offers: Offer[]; resale: { lowTTC: number; highTTC: number }; registration_option_ttc: number; parts_discount: { rapide: number; stock: number; stock_min_ttc: number };
-  docs: DocRow[]; sav: SavRow[]; doc_types: DocType[]; support: boolean;
+  docs: DocRow[]; sav: SavRow[]; doc_types: DocType[]; support: boolean; news_unread: number;
 };
 type Part = { sku: string; name: string; category: string; image_url: string | null; public_ttc: number; rapide_ttc: number; stock_ttc: number };
 
-const SECTIONS = ["accueil", "commandes", "catalogue", "documents", "sav", "plus"];
+const SECTIONS = ["accueil", "commandes", "catalogue", "documents", "sav", "plus", "actus"];
 const NAV = [
   { key: "accueil", icon: "🏠", label: "Accueil" },
   { key: "commandes", icon: "🧾", label: "Commandes" },
@@ -118,10 +118,16 @@ function Catalogue({ o }: { o: Overview }) {
 }
 
 function Plus() {
+  const [items, setItems] = useState<ContentItem[] | null>(null);
+  useEffect(() => { api<{ items: ContentItem[] }>("contents").then(j => setItems(j.items)).catch(() => setItems([])); }, []);
+  // Contenus gérés dans /espaces-admin ; à défaut, le kit de départ (lib/espace-guide.ts).
+  const docs = items && items.some(c => c.kind === "pro_doc") ? items.filter(c => c.kind === "pro_doc").map(c => ({ key: String(c.id), icon: c.icon, label: c.title, hint: c.body, href: c.url })) : PRO_MARKETING.map(m => ({ key: m.href, icon: m.icon, label: m.label, hint: m.hint, href: m.href as string | null }));
+  const guide = (items || []).filter(c => c.kind === "guide" || c.kind === "video" || c.kind === "faq");
   return <>
     <h1 className={s.h1}>Kit marketing</h1>
     <p className={s.sub}>Tout ce qu&apos;il faut pour vendre NeoDrive : catalogue, photos, vidéos, manuels.</p>
-    <section className={s.card}><ul className={s.list}>{PRO_MARKETING.map(m => <li key={m.href}><div><b>{m.icon} {m.label}</b><div className={s.muted}>{m.hint}</div></div><a className={s.linkBtn} href={m.href} target="_blank" rel="noreferrer">Ouvrir</a></li>)}</ul></section>
+    <section className={s.card}><ul className={s.list}>{docs.map(m => <li key={m.key}><div><b>{m.icon} {m.label}</b>{m.hint && <div className={s.muted}>{m.hint}</div>}</div>{m.href && <a className={s.linkBtn} href={m.href} target="_blank" rel="noreferrer">Ouvrir</a>}</li>)}</ul></section>
+    {guide.length > 0 && <><h2 className={s.h2}>📘 Guide et vidéos</h2>{guide.map(g => <details key={g.id} className={s.details}><summary>{g.icon} {g.title}</summary><div className={s.detailsBody}>{g.body && <GuideBody body={g.body} />}{g.has_video && <VideoButton api={api} id={g.id} />}{g.url && <a className={s.linkBtn} href={g.url}>Ouvrir</a>}</div></details>)}</>}
     <ContactCard kind="pro" />
   </>;
 }
@@ -134,11 +140,13 @@ export default function EspaceRevendeur() {
     try { setO(await api<Overview>("overview")); setErr(""); }
     catch (e) { if ((e as { logout?: boolean }).logout) setAccount(null); else setErr((e as Error).message); }
   }, [setAccount]);
+  const markRead = useCallback(() => setO(x => x ? { ...x, news_unread: 0 } : x), []);
   useEffect(() => { if (account) load(); }, [account, load]); // eslint-disable-line react-hooks/set-state-in-effect -- données du compte
   if (account === undefined) return <Loading kind="pro" />;
   if (account === null) return <Login kind="pro" api={api} onDone={a => setAccount(a)} />;
   return <main className={s.page}>
-    <Header kind="pro" account={account} api={api} support={support} />
+    <UpdateBanner kind="pro" />
+    <Header kind="pro" account={account} api={api} support={support}><NewsBell count={o?.news_unread || 0} onClick={() => go("actus")} /></Header>
     {support && <div className={s.support}>Mode support (fondateur) : vous voyez l&apos;espace de ce revendeur, en lecture.</div>}
     {err && <div className={s.err}>{err}</div>}
     {!o ? (!err && <p className={s.muted}>Chargement…</p>) : <>
@@ -148,6 +156,7 @@ export default function EspaceRevendeur() {
       {cur === "documents" && <><h1 className={s.h1}>Mes documents</h1><p className={s.sub}>Envoyez ici les documents de votre société (Kbis, pièce d&apos;identité du gérant, RIB…).</p><DocsUpload api={api} docs={o.docs} types={o.doc_types} support={o.support} onChange={load} kind="pro" /></>}
       {cur === "sav" && <><h1 className={s.h1}>SAV de vos clients</h1><p className={s.sub}>Un client a un souci ? Décrivez-le avec des photos : notre équipe technique vous rappelle.</p><SavForm api={api} list={o.sav} support={o.support} onDone={load} kind="pro" /></>}
       {cur === "plus" && <Plus />}
+      {cur === "actus" && <NewsList api={api} support={o.support} onRead={markRead} />}
     </>}
     <BottomNav items={NAV} cur={cur} onGo={go} kind="pro" />
   </main>;

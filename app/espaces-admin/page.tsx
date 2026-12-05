@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import s from "../_espace/espace.module.css";
+import { CarnetAdmin, Contents, NewsAdmin, Vehicles } from "./Panels";
 
 /** Administration des espaces « Mon espace » (clients) et « NeoDrive Pro » (revendeurs) : comptes, documents reçus, demandes SAV. Code fondateur. */
 type Acc = { id: number; kind: "client" | "pro"; phone: string; name: string; company: string; active: boolean; source: string; created_at: string; last_login_at: string | null };
@@ -8,12 +9,14 @@ type Doc = { id: string; account_id: number; account: string; kind: string; labe
 type Sav = { id: number; reference: string; created_at: string; kind: string; account: string; category: string; description: string; status: string; customer: string };
 const fr = (d: string | null) => d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : "—";
 const KIND = { client: "Client", pro: "Revendeur" } as Record<string, string>;
+type Tab = "docs" | "accounts" | "sav" | "cars" | "news" | "contents" | "carnet";
+const TABS: [Tab, string][] = [["docs", "📄 Documents"], ["cars", "🚗 Voitures"], ["news", "📣 Actualités"], ["contents", "📘 Contenus"], ["carnet", "📒 Carnet"], ["accounts", "👥 Comptes"], ["sav", "🛠️ SAV"]];
 const DOC_ST: Record<string, string> = { recu: "Reçu", valide: "Validé", refuse: "Refusé" };
 
 export default function EspacesAdmin() {
   const [code, setCode] = useState(""); const [state, setState] = useState<"loading" | "login" | "ready">("loading");
   const [accounts, setAccounts] = useState<Acc[]>([]); const [docs, setDocs] = useState<Doc[]>([]); const [sav, setSav] = useState<Sav[]>([]);
-  const [tab, setTab] = useState<"docs" | "accounts" | "sav">("docs"); const [msg, setMsg] = useState(""); const [q, setQ] = useState("");
+  const [tab, setTab] = useState<Tab>("docs"); const [carnetVin, setCarnetVin] = useState(""); const [msg, setMsg] = useState(""); const [q, setQ] = useState("");
   const [np, setNp] = useState({ phone: "", name: "", company: "" });
 
   const api = async (body: object, pc = code) => {
@@ -23,6 +26,8 @@ export default function EspacesAdmin() {
     if (!j.ok) throw new Error(j.error || "Erreur");
     return j;
   };
+  // Appel stable pour les panneaux (sinon ils rechargeraient à chaque rendu).
+  const call = useCallback((body: object) => api(body, code), [code]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = async (pc = code, remember = false) => {
     try {
       const j = await api({ action: "admin_list" }, pc);
@@ -61,11 +66,15 @@ export default function EspacesAdmin() {
     <h1 className={s.h1} style={{ marginTop: 20 }}>🔐 Espaces clients et revendeurs</h1>
     <p className={s.sub}>Applications : <a href="/mon-espace" target="_blank" rel="noreferrer">/mon-espace</a> (clients) · <a href="/espace-revendeur" target="_blank" rel="noreferrer">/espace-revendeur</a> (NeoDrive Pro). Connexion par SMS ; un client entre seulement si son portable correspond à une réservation.</p>
     <div className={s.row} style={{ marginBottom: 12 }}>
-      {(["docs", "accounts", "sav"] as const).map(t => <button key={t} className={s.linkBtn} style={tab === t ? { background: "#15120f", color: "#fff" } : undefined} onClick={() => setTab(t)}>{t === "docs" ? `📄 Documents (${docs.length})` : t === "accounts" ? `👥 Comptes (${accounts.length})` : `🛠️ SAV (${sav.length})`}</button>)}
+      {TABS.map(([t, l]) => <button key={t} className={s.linkBtn} style={tab === t ? { background: "#15120f", color: "#fff" } : undefined} onClick={() => setTab(t)}>{l}{t === "docs" ? ` (${docs.length})` : t === "accounts" ? ` (${accounts.length})` : t === "sav" ? ` (${sav.length})` : ""}</button>)}
       <input className={s.input} style={{ maxWidth: 260, margin: 0, fontSize: 15, padding: 9 }} value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher…" />
     </div>
     {msg && <p className={s.info} onClick={() => setMsg("")}>{msg}</p>}
 
+    {tab === "cars" && <Vehicles call={call} onCarnet={v => { setCarnetVin(v); setTab("carnet"); }} />}
+    {tab === "news" && <NewsAdmin call={call} accounts={accounts} />}
+    {tab === "contents" && <Contents call={call} />}
+    {tab === "carnet" && <CarnetAdmin key={carnetVin} call={call} vin={carnetVin} />}
     {tab === "docs" && <section className={s.card} style={{ overflowX: "auto" }}>
       {!docs.length ? <p className={s.muted}>Aucun document reçu pour le moment.</p> : <table className={s.table}><thead><tr><th>Reçu le</th><th>Compte</th><th>Document</th><th>Statut</th><th></th></tr></thead><tbody>
         {docs.filter(d => f(`${d.account} ${d.label} ${d.file_name}`)).map(d => <tr key={d.id}>
