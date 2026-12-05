@@ -252,6 +252,10 @@ export default function Bibliotheque() {
     <p className="nav"><a href="/studio/video">← Studio vidéo</a> · <a href="/studio/fabrique">🏭 Fabrique TikTok</a></p>
     <h1>Bibliothèque vidéo</h1>
     <p className="sub">Envoyez tous vos rushes d’un coup. L’IA les analysera ensuite pour fabriquer les vidéos TikTok.</p>
+    <a className="apk" href="/downloads/neodrive-studio.apk" download="neodrive-studio.apk">
+      <b>📲 Sur Android, installez l’appli NeoDrive Studio : l’envoi continue en arrière-plan, même écran éteint</b>
+      <small>Télécharger l’appli (APK) · puis dans la Galerie : Partager → NeoDrive Studio</small>
+    </a>
 
     <label className={`file${prep || active.length ? " dim" : ""}`}>
       <input type="file" multiple accept="video/*" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ""; sendFiles(fs); }} />
@@ -341,6 +345,7 @@ input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d4d7db;bor
 button{font:inherit;cursor:pointer}.login button{padding:15px;border:0;border-radius:14px;background:#111;color:#fff;font-weight:900;font-size:16px}
 .file{position:relative;display:grid;gap:4px;padding:28px 18px;border:2px dashed #f0a07f;border-radius:18px;text-align:center;background:#fff7f2;font-size:19px}.file.dim{opacity:.85}.file input{position:absolute;inset:0;opacity:0;width:100%}.file small{color:#777;font-size:14px}
 .hint{font-size:14px;border-radius:12px;padding:9px 12px;margin:8px 0}.ok2{background:#ecfdf3;color:#067647}.warn{background:#fffaeb;color:#93370d}
+.apk{display:grid;gap:3px;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#ff8a00,#f05a28);color:#fff;text-decoration:none;font-size:15px;line-height:1.35}.apk small{opacity:.92;font-size:13px;text-decoration:underline}
 .ghost{padding:13px;border:1px solid #d4d7db;border-radius:14px;background:#fff;font-weight:800;font-size:15px;color:#111}.full{width:100%;margin:6px 0}
 .busy{background:#fff7ed;border:1px solid #fde3c8;border-radius:14px;padding:12px;margin:8px 0}
 .bar{height:8px;background:#f1f1f3;border-radius:9px;overflow:hidden;margin-top:6px}.bar.big{height:12px}.bar i{display:block;height:100%;background:#f05a28;transition:width .3s}.pulse i{width:35%;animation:p 1.4s infinite ease-in-out}@keyframes p{0%{margin-left:-35%}100%{margin-left:100%}}

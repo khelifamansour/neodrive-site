@@ -122,6 +122,9 @@ export async function POST(req: Request) {
   if (!acc) return fail("Code incorrect", 401);
 
   try {
+    // Vérification du code par l'appli Android NeoDrive Studio.
+    if (action === "ping") return NextResponse.json({ ok: true });
+
     if (action === "init") {
       const files = (Array.isArray(b.files) ? b.files as Body[] : []).slice(0, 50);
       if (!files.length) return fail("Aucun fichier");

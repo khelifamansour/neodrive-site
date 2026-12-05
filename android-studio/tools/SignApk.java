@@ -9,8 +9,8 @@ import java.security.cert.X509Certificate;
 import java.util.Collections;
 
 /**
- * Signe un APK (v1 + v2) avec une clé PKCS12, puis vérifie la signature.
- * Usage : KS_PASS=... java -cp apksig.jar SignApk.java keystore.p12 alias in.apk out.apk
+ * Signe un APK (schéma v2 ; minSdk 26 donc v1 inutile) avec une clé PKCS12, puis vérifie la signature.
+ * Usage : KS_PASS=... java --add-exports java.base/sun.security.x509=ALL-UNNAMED -cp apksig.jar SignApk.java keystore.p12 alias in.apk out.apk
  * Le mot de passe est lu dans la variable d'environnement KS_PASS (jamais en argument ni affiché).
  */
 public class SignApk {
@@ -24,7 +24,7 @@ public class SignApk {
         ApkSigner.SignerConfig sc = new ApkSigner.SignerConfig.Builder("NEODRIVE", key, Collections.singletonList(cert)).build();
         new ApkSigner.Builder(Collections.singletonList(sc))
                 .setInputApk(new File(a[2])).setOutputApk(new File(a[3]))
-                .setV1SigningEnabled(true).setV2SigningEnabled(true)
+                .setV1SigningEnabled(false).setV2SigningEnabled(true)
                 .build().sign();
         ApkVerifier.Result r = new ApkVerifier.Builder(new File(a[3])).build().verify();
         System.out.println("verified=" + r.isVerified() + " v1=" + r.isVerifiedUsingV1Scheme() + " v2=" + r.isVerifiedUsingV2Scheme());

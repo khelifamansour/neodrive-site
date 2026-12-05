@@ -21,13 +21,16 @@ GitHub Actions (`.github/workflows/android-studio.yml`) : à chaque push sur `an
 ## Signature
 
 L'API des secrets GitHub Actions n'est pas accessible depuis les sessions Claude Code : la clé de signature n'est donc
-**pas** dans GitHub. La release contient `neodrive-studio-unsigned.apk`, signé ensuite hors de GitHub avec la clé
-de l'appli (PKCS12, alias `neodrive-studio`), conservée dans la base Supabase (schéma `private`, table
-`app_signing_keys`, ligne `neodrive-studio`, non exposée à l'API publique). Outil : `tools/SignApk.java`
-(bibliothèque `com.android.tools.build:apksig`, signatures v1 + v2). L'APK signé est publié dans
-`public/downloads/neodrive-studio.apk` (servi sur https://www.easydrive-auto.fr/downloads/neodrive-studio.apk) et
-vérifié par `.github/workflows/android-studio-verify.yml` (apksigner, zipalign, aapt2).
+**pas** dans GitHub. La release contient `neodrive-studio-unsigned.apk`, signé ensuite hors de GitHub avec la clé de
+l'appli (PKCS12, alias `neodrive-studio`, empreinte SHA-256 du certificat
+`30:A3:19:A1:3F:0E:55:50:2A:83:31:F0:C0:47:D4:86:66:65:DB:A9:CC:0A:18:B2:4B:D5:72:43:BA:9B:F9:E5`) avec
+`tools/SignApk.java` (bibliothèque `com.android.tools.build:apksig` 2.3.0 de Maven Central, signature v2 — minSdk 26) :
+
+    KS_PASS=… java --add-exports java.base/sun.security.x509=ALL-UNNAMED -cp apksig.jar tools/SignApk.java cle.p12 neodrive-studio in.apk out.apk
+
+L'APK signé est publié dans `public/downloads/neodrive-studio.apk` (https://www.easydrive-auto.fr/downloads/neodrive-studio.apk)
+et vérifié par `.github/workflows/android-studio-verify.yml` (apksigner, zipalign, aapt2).
 
 Toujours signer avec **la même clé** : sinon Android refuse la mise à jour (il faudrait désinstaller l'appli).
-Si un jour les secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` sont ajoutés au dépôt
-(avec cette même clé), le workflow signe lui-même.
+La clé ne doit jamais être commitée. Si les secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` (même clé) sont ajoutés au dépôt, le workflow signe lui-même.
