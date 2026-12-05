@@ -13,7 +13,7 @@ export const maxDuration = 300;
  * Envoi de CV depuis l'appli Android NeoDrive Studio (sans navigateur ouvert) :
  * init (code d'accès) → envoi TUS reprenable direct vers le stockage privé « job-applications » → register (ticket signé).
  * - CV seul (PDF, Word, photo) : ligne job_invitations sans note → noté par l'IA juste après (puis par la tâche automatique).
- * - ZIP de CV : file recruit_import_jobs, traitée juste après puis par la tâche /api/candidatures/auto (toutes les 15 min).
+ * - ZIP de CV : file recruit_import_jobs, traitée juste après puis par la tâche /api/candidatures/auto (toutes les 5 min).
  * Actions : ping, init, retoken, register.
  */
 type Ticket = { p: string; n: string; s: number; po: string; k: "cv" | "zip"; exp: number };

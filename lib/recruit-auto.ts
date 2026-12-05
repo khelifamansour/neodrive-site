@@ -1,5 +1,5 @@
 /**
- * Recrutement automatique (Alger) — tâche planifiée /api/candidatures/auto, toutes les 15 min.
+ * Recrutement automatique (Alger) — tâche planifiée /api/candidatures/auto, toutes les 5 min.
  *
  * 1. CV importés (appli Android, ZIP, page web) → note IA (lib/recruit-import.ts).
  * 2. Note CV ≥ invite_min → invitation au formulaire + tests (SMS + e-mail ; WhatsApp seulement si activé).
@@ -32,6 +32,8 @@ const H = 3600_000;
 export type AutoSettings = {
   enabled: boolean; whatsapp: boolean; invite_min: number; top_min: number; reject_below: number; max_per_run: number;
   contact_wa: string | null; hana_recruiter: boolean; last_digest_on: string | null; updated_at?: string;
+  /** Rapport complet (classement de tous les candidats) à envoyer une fois les imports terminés. */
+  report_pending?: boolean;
 };
 export const DEFAULT_SETTINGS: AutoSettings = { enabled: true, whatsapp: false, invite_min: 45, top_min: 65, reject_below: 45, max_per_run: 15, contact_wa: null, hana_recruiter: false, last_digest_on: null };
 
@@ -176,15 +178,26 @@ export async function runAuto(opts: RunOptions = {}) {
   const out: Row = { dry, at: now.toISOString(), algiers_hour: algiersHour(now) };
   const s = await readSettings(db);
   out.enabled = s.enabled;
+  // Verrou global (5 min) : deux passages ne tournent jamais en même temps (aucun message en double).
+  if (!dry) {
+    const { data: lock } = await db.from("recruit_auto_settings").update({ run_lock_until: new Date(Date.now() + 290_000).toISOString() }).eq("id", 1).or(`run_lock_until.is.null,run_lock_until.lt.${new Date().toISOString()}`).select("id");
+    if (!lock?.length) return { ...out, skipped: "passage précédent encore en cours" };
+  }
+  try { return await runLocked(opts, db, s, out, t0, now, dry); }
+  finally { if (!dry) await db.from("recruit_auto_settings").update({ run_lock_until: null }).eq("id", 1); }
+}
+
+async function runLocked(opts: RunOptions, db: Db, s: AutoSettings, out: Row, t0: number, now: Date, dry: boolean) {
 
   // A. Travail de fond (même si l'automatisation est coupée : import et notes des CV envoyés depuis l'appli).
   if (!dry && opts.work !== false) {
     const budget = opts.budgetMs ?? 150_000;
-    out.imports = await runImportJobs(Math.max(30_000, budget - 60_000)).catch(e => ({ error: (e as Error).message }));
+    out.imports = await runImportJobs(Math.max(30_000, budget - 40_000)).catch(e => ({ error: (e as Error).message }));
     const scored: Row[] = [];
     for (let i = 0; i < 6 && Date.now() - t0 < budget; i++) { const r = await rescoreCvs(8).catch(() => null); if (!r) break; scored.push(...r.results); if (!r.remaining || !r.results.length) break; }
     out.rescored = scored.length;
   }
+  if (!dry && s.report_pending) out.report = await fullReport(db).catch(e => ({ error: (e as Error).message }));
   if (!s.enabled) return { ...out, skipped: "automatisation coupée (interrupteur général)" };
 
   const [{ data: invsRaw }, { data: appsRaw }] = await Promise.all([
@@ -331,4 +344,48 @@ export async function backlog(db: Db, s: AutoSettings) {
     if (k) { if (seen.has(k)) return false; seen.add(k); }
     return true;
   });
+}
+
+/**
+ * Rapport complet, envoyé UNE fois au fondateur quand tous les ZIP sont importés et tous les CV notés :
+ * classement de tous les candidats (note, poste, résumé, téléphone + WhatsApp, statut).
+ */
+export async function fullReport(db: Db, force = false) {
+  const [{ count: jobs }, { count: unscored }] = await Promise.all([
+    db.from("recruit_import_jobs").select("id", { count: "exact", head: true }).in("status", ["en attente", "en cours"]),
+    db.from("job_invitations").select("id", { count: "exact", head: true }).is("cv_score", null).not("cv_path", "is", null),
+  ]);
+  if (!force && ((jobs || 0) > 0 || (unscored || 0) > 0)) return { sent: false, reason: `en attente : ${jobs || 0} ZIP, ${unscored || 0} CV à noter` };
+  if (!brevoReady()) return { sent: false, reason: "Brevo non connecté" };
+  const s = await readSettings(db);
+  const [{ data: invs }, { data: apps }] = await Promise.all([
+    db.from("job_invitations").select("id,poste,full_name,phone,email,cv_score,cv_summary,auto,auto_paused,auto_invited_at,sms_sent_at,email_sent_at,whatsapp_at").gte("cv_score", 0).limit(5000),
+    db.from("job_applications").select("id,poste,full_name,phone,status,final_score,ai_score,auto_note,auto_decision,ai_summary").limit(5000),
+  ]);
+  type L = { name: string; poste: string; score: number; summary: string; phone: unknown; status: string; rank: number };
+  const lines: L[] = []; const seen = new Set<string>();
+  for (const a of (apps || []) as Row[]) {
+    const k = t9(a.phone); if (k) seen.add(k);
+    if (/^(écarté|recruté|indisponible)/.test(a.status || "")) continue;
+    const sc = a.auto_note ?? a.final_score ?? a.ai_score ?? 0;
+    const prio = a.auto_decision === "top" || a.status === "à appeler" || sc >= s.top_min;
+    lines.push({ name: a.full_name, poste: a.poste, score: sc, summary: String(a.ai_summary || ""), phone: a.phone, status: prio ? "🔥 à rappeler en priorité" : "test fait", rank: prio ? 0 : 1 });
+  }
+  const byScore = ((invs || []) as Row[]).sort((x, y) => (y.cv_score || 0) - (x.cv_score || 0));
+  for (const i of byScore) {
+    const k = t9(i.phone); if (k && seen.has(k)) continue; if (k) seen.add(k);
+    if ((i.cv_score || 0) < s.invite_min) continue;
+    const invited = i.auto_invited_at || i.sms_sent_at || i.email_sent_at || i.whatsapp_at;
+    const reach = mobileIntl(i.phone) || validEmail(i.email);
+    lines.push({ name: i.full_name, poste: i.poste, score: i.cv_score, summary: String(i.cv_summary || "").replace(/\s*\(Notes :.*\)$/, ""), phone: i.phone, status: invited ? "invité (test pas encore fait)" : !reach ? "⚠️ sans téléphone ni e-mail" : i.auto && !i.auto_paused ? "invitation automatique (9 h – 20 h, Alger)" : "pas encore invité", rank: 2 });
+  }
+  lines.sort((a, b) => a.rank - b.rank || b.score - a.score);
+  const wa = (p: unknown) => { const m = mobileIntl(p); return m ? `<a href="https://wa.me/${m}">WhatsApp</a> · <a href="tel:+${m}">+${m}</a>` : esc(p || "—"); };
+  const row = (l: L, n: number) => `<tr><td style="padding:6px;border-bottom:1px solid #eee;vertical-align:top">${n}</td><td style="padding:6px;border-bottom:1px solid #eee"><b>${esc(l.name)}</b> — ${esc(short(l.poste))} · <b style="color:${l.score >= 65 ? "#15803d" : l.score >= 50 ? "#b45309" : "#555"}">${l.score}/100</b><br><span style="color:#555">${esc(l.summary.slice(0, 160))}</span><br>${wa(l.phone)} · <i>${esc(l.status)}</i></td></tr>`;
+  const prio = lines.filter(l => l.rank === 0).length; const tested = lines.filter(l => l.rank === 1).length; const rest = lines.filter(l => l.rank === 2);
+  const html = `<div style="font-family:Arial,sans-serif;max-width:700px;margin:auto;color:#111;font-size:14px;line-height:1.45"><h2 style="margin:0 0 6px">Recrutement : classement complet (${lines.length} candidats)</h2><p style="margin:0 0 12px;color:#444">Tous les ZIP sont importés et tous les CV notés. <b>${prio}</b> à rappeler en priorité · ${tested} ont fait le test · ${rest.length} bons CV (note ≥ ${s.invite_min}) dont ${rest.filter(l => l.status.startsWith("invitation automatique")).length} recevront l'invitation au test automatiquement (SMS + e-mail, de 9 h à 20 h à Alger), puis 2 relances au maximum.</p><table style="width:100%;border-collapse:collapse">${lines.slice(0, 200).map((l, i) => row(l, i + 1)).join("")}</table>${lines.length > 200 ? `<p>… et ${lines.length - 200} autres dans l'espace recrutement.</p>` : ""}<p style="margin:18px 0"><a href="${SITE}/recrutement-admin" style="background:#f05a28;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir le recrutement</a></p><p style="color:#888;font-size:12px">Ensuite : un seul résumé par jour avec les nouveaux tops.</p></div>`;
+  await sendEmail(OWNER_EMAIL, "Mansour", `🧑‍💼 Recrutement : ${prio} à rappeler, ${lines.length} candidats classés`, html);
+  await db.from("recruit_auto_settings").update({ report_pending: false }).eq("id", 1);
+  await db.from("recruit_log").insert({ poste: "", phone9: "", full_name: "—", kind: "auto", note: `Rapport complet envoyé au fondateur (${lines.length} candidats, ${prio} à rappeler en priorité).` });
+  return { sent: true, total: lines.length, prio, tested, invited_or_planned: rest.length };
 }

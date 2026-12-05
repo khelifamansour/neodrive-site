@@ -9,8 +9,9 @@ import { crmDatabase } from "./crm-agent";
 import { POSTES, type PosteKey } from "./hiring";
 
 export const CV_BUCKET = "job-applications";
-const BATCH = 6;
+const BATCH = 10;
 const clean = (v: unknown, max = 600) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, max);
+const normName = (n: unknown) => String(n ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim().split(" ").sort().join(" ");
 export const t9 = (p: unknown) => String(p ?? "").replace(/\D/g, "").slice(-9);
 const GRIDS: Record<PosteKey, string> = {
   closer: "vente par téléphone à des clients français (30) · niveau de français visible dans le CV (20) · administratif / back-office / CRM (10) · STABILITÉ (25 : durée moyenne par poste ≥ 18 mois = 25 ; 12-18 mois = 12 ; < 12 mois = 0) · habite Alger (10) · bonus pertinent : automobile, centre d'appels (5). RÈGLE ÉLIMINATOIRE : si la plupart des postes (hors stages) ont duré moins d'un an, la note de ce poste ne dépasse pas 40",
@@ -87,14 +88,20 @@ export async function processZipBatch(path: string, poste: PosteKey, offset: num
   let files: [string, Uint8Array][];
   try { files = Object.entries(unzipSync(new Uint8Array(await blob.arrayBuffer()))).filter(([n, d]) => !n.endsWith("/") && d.length > 0 && !/(^|\/)(__MACOSX|\.)/.test(n) && CV_EXT.test(n)).sort(([a], [c]) => a.localeCompare(c)); }
   catch { return { ok: false as const, error: "Fichier ZIP illisible", status: 400 }; }
-  const { data: existing } = await db.from("job_invitations").select("cv_file,phone");
-  const known = new Set((existing || []).map(e => e.cv_file)); const phones = new Set((existing || []).map(e => t9(e.phone)).filter(Boolean));
+  const [{ data: existing }, { data: apps }] = await Promise.all([db.from("job_invitations").select("cv_file,phone,email,full_name"), db.from("job_applications").select("phone,email")]);
+  const known = new Set((existing || []).map(e => e.cv_file));
+  const phones = new Set([...(existing || []), ...(apps || [])].map(e => t9(e.phone)).filter(Boolean));
+  const emails = new Set([...(existing || []), ...(apps || [])].map(e => String(e.email || "").trim().toLowerCase()).filter(Boolean));
+  const names = new Set((existing || []).map(e => normName(e.full_name)).filter(n => n.length > 6));
   const slice = files.slice(offset, offset + BATCH);
   const results = await Promise.all(slice.map(async ([full, data]) => {
     const name = full.split("/").pop()!.slice(0, 120);
     if (known.has(name)) return { name, status: "déjà importé" };
     const ai = await scoreCv(poste, name, data).catch(() => null);
     if (ai?.phone && phones.has(t9(ai.phone))) return { name, status: "déjà importé (même téléphone)" };
+    if (ai?.email && emails.has(String(ai.email).trim().toLowerCase())) return { name, status: "déjà importé (même e-mail)" };
+    // Même nom ET même fichier d'origine sans coordonnées : doublon probable d'un ancien import.
+    if (!ai?.phone && !ai?.email && ai?.full_name && names.has(normName(ai.full_name))) return { name, status: "déjà importé (même nom)" };
     const target: PosteKey = ai?.best || poste;
     const p = `cvs/${target}/${name.replace(/[^\w.-]+/g, "_")}`;
     await db.storage.from(CV_BUCKET).upload(p, data, { contentType: mimeOf(name), upsert: true });
@@ -113,6 +120,11 @@ export async function runImportJobs(budgetMs = 120_000) {
   const t0 = Date.now(); const db = crmDatabase(); const done: Record<string, unknown>[] = [];
   const { data: jobs } = await db.from("recruit_import_jobs").select("*").in("status", ["en attente", "en cours"]).order("id").limit(5);
   for (const j of jobs || []) {
+    // Verrou par ZIP (4 min) : la tâche planifiée et l'envoi depuis l'appli ne traitent jamais le même ZIP en même temps.
+    const nowIso = new Date().toISOString();
+    const { data: got } = await db.from("recruit_import_jobs").update({ locked_until: new Date(Date.now() + 240_000).toISOString() }).eq("id", j.id).or(`locked_until.is.null,locked_until.lt.${nowIso}`).select("id,next,imported");
+    if (!got?.length) continue;
+    Object.assign(j, got[0]);
     let offset = Number(j.next) || 0;
     while (Date.now() - t0 < budgetMs) {
       const r = await processZipBatch(j.path, (POSTES[j.poste as PosteKey] ? j.poste : "closer") as PosteKey, offset, "appli");
@@ -124,6 +136,7 @@ export async function runImportJobs(budgetMs = 120_000) {
       done.push({ id: j.id, next: offset, total: r.total, imported });
       if (r.done) break;
     }
+    await db.from("recruit_import_jobs").update({ locked_until: null }).eq("id", j.id);
     if (Date.now() - t0 >= budgetMs) break;
   }
   return done;

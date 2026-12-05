@@ -127,7 +127,7 @@
     },
     {
       "path": "/api/candidatures/auto",
-      "schedule": "*/15 * * * *"
+      "schedule": "*/5 * * * *"
     }
   ]
 }

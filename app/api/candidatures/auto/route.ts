@@ -10,14 +10,14 @@ export const maxDuration = 300;
 
 /**
  * Recrutement automatique (voir lib/recruit-auto.ts).
- * GET : tâche planifiée (CRON_SECRET), toutes les 15 min. ?dry=1 : calcule les décisions et les messages prévus sans rien écrire ni envoyer.
+ * GET : tâche planifiée (CRON_SECRET), toutes les 5 min. ?dry=1 : calcule les décisions et les messages prévus sans rien écrire ni envoyer.
  * PUT : réglages depuis /recrutement-admin (code d'accès, section « recrutement »).
  */
 export async function GET(req: Request) {
   if (!isAuthorized(req)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   await applyStoredSecrets();
   const dry = new URL(req.url).searchParams.get("dry") === "1";
-  try { return NextResponse.json({ ok: true, ...(await runAuto({ dry, budgetMs: 170_000 })) }); }
+  try { return NextResponse.json({ ok: true, ...(await runAuto({ dry, budgetMs: 230_000 })) }); }
   catch (e) { console.error("[recrutement-auto]", e); return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
 }
 
