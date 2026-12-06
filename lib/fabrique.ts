@@ -542,12 +542,12 @@ export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: Lib
     .sort((x, y) => h(x.it.id + x.a) - h(y.it.id + y.a));
   let bi = Math.min(out.length, beats.length - 1);
   const distinct = () => new Set(out.map(x => x.clip)).size;
-  for (let guard = 0; guard < 40 && (total < need || distinct() < 3); guard++) {
+  for (let guard = 0; guard < 40 && out.length < 10 && (total < need || distinct() < 3); guard++) {
     // Temps de la structure dans l'ordre, puis les temps du milieu en boucle (le plan de fin reste le dernier).
     const beat = bi < beats.length - 1 ? beats[bi] : beats[1 + ((bi - 1) % Math.max(1, beats.length - 2))];
     const last = out[out.length - 1];
     // 3 à 6 rushes différents par vidéo : au-delà de 6, on reprend un rush déjà présent, à un autre moment.
-    const inVideo = new Set(out.map(x => x.clip)); const full = inVideo.size >= 6;
+    const inVideo = new Set(out.map(x => x.clip)); const full = inVideo.size >= 5;
     const ok = (c: typeof cands[number]) => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b) && (!full || inVideo.has(c.it.id));
     const c = cands.find(c => ok(c) && c.beats.includes(beat) && !out.slice(-3).some(x => x.clip === c.it.id)) || cands.find(ok)
       || cands.find(c => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b));
@@ -598,7 +598,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       const { data } = await db.storage.from(BUCKET).createSignedUrl(it.path, 3600);
       if (!data?.signedUrl) throw new Error("Vidéo introuvable : " + it.name);
       const rl = await relay(data.signedUrl); relays.push(rl); urls.set(id, rl.local);
-      hasAudio.set(id, (await probe(rl.local)).hasAudio);
+      // Lecture légère (5 Mo) : seule la présence du son est utile, les dimensions sont déjà dans la bibliothèque.
+      hasAudio.set(id, (await probe(rl.local, "5M")).hasAudio);
     }
     lap(`relais ${urls.size} rushes`);
     const parts: string[] = []; const kept: Segment[] = []; const segErr: string[] = [];
@@ -624,6 +625,9 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     const joined = path.join(dir, "assemble.mp4");
     await ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", joined], 60000);
     lap("collage");
+    // Le rendu final prend 1 à 2 minutes : au-delà de 3 minutes déjà passées, on s'arrête proprement (erreur notée, nouvel essai plus tard)
+    // plutôt que d'être coupé par la limite de 5 minutes de la fonction sans rien enregistrer.
+    if (Date.now() - T0 > 180000) throw new Error(`Rendu trop long (${laps.join(" · ")})`);
     const D = (await probe(joined)).duration || segs.reduce((a, x) => a + x.end - x.start, 0);
 
     // Ligne de temps assemblée : parole d'origine et infos personnelles parlées à masquer.

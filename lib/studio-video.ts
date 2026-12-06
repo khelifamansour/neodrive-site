@@ -163,10 +163,10 @@ export const fontsDir = () => path.join(process.cwd(), "lib", "studio-fonts");
 export const musicFile = () => path.join(process.cwd(), "public", "neodrive-background.mp3");
 
 /** Lit durée, dimensions (après rotation) et présence du son, à partir des informations d'ffmpeg. */
-export async function probe(file: string) {
+export async function probe(file: string, probesize = "20M") {
   const ff = await ffmpegPath();
   let err = "";
-  try { await run(ff, ["-hide_banner", "-probesize", "20M", "-analyzeduration", "20M", "-i", file], { maxBuffer: 16 * 1024 * 1024, timeout: 120000 }); }
+  try { await run(ff, ["-hide_banner", "-probesize", probesize, "-analyzeduration", probesize, "-i", file], { maxBuffer: 16 * 1024 * 1024, timeout: 120000 }); }
   catch (e) { const x = e as { stderr?: string; message?: string }; err = String(x.stderr || x.message || ""); }
   const d = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(err);
   const duration = d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0;
