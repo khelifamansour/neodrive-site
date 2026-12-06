@@ -308,8 +308,9 @@ export async function renderVideo(r: RenderInput) {
   }
   let a = `[${aLast}]${sel ? `aselect='${sel}',` : ""}asetpts=N/SR/TB`;
   if (sp !== 1) a += `,atempo=${sp}`;
-  const vs = 0.3, ve = r.voice ? vs + r.voice.duration : 0;
-  a += r.voice ? `,volume='if(between(t,${vs},${(ve + 0.2).toFixed(2)}),${plan.voiceover.duck},${plan.originalVolume})':eval=frame` : `,volume=${plan.originalVolume}`;
+  const vs = 0.3;
+  // Voix off : le son d'origine est entièrement coupé (sinon on entend la parole d'origine sous la voix). Restent voix off + musique.
+  a += r.voice ? `,volume=0` : `,volume=${plan.originalVolume}`;
   f.push(`${a}[ab]`);
   const mix = ["[ab]"];
   if (voiceIdx > 0) { f.push(`[${voiceIdx}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${vs * 1000}|${vs * 1000},apad[vo]`); mix.push("[vo]"); }

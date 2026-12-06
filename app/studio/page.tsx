@@ -4,7 +4,7 @@ import {supabase} from "../../lib/supabase";
 import Scripts from "./Scripts";
 
 type Out={hook:string;tiktok:string;facebook:string;instagram:string;idea:string};
-const TYPES=[["livraison","🚚 Livraison"],["question","❓ Question client"],["face","🎙️ Face caméra"],["essai","🚗 Prise en main"],["arrivage","📦 Arrivage"],["avis","⭐ Avis client"]] as const;
+const TYPES=[["livraison","🚚 Livraison"],["question","❓ Question client"],["face","🎙️ Face caméra"],["essai","🚗 Prise en main"],["arrivage","📦 Logistique"],["avis","⭐ Avis client"]] as const;
 const SB="https://tzlsdjzcxdjaatcpwqwn.supabase.co";
 
 export default function Studio(){

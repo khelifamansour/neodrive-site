@@ -6,13 +6,13 @@ import { crmDatabase } from "../../../lib/crm-agent";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine (Muret). Carrosserie en acier. Prix : Essentielle 3 990 € TTC, Confort 4 990 € TTC (caméra de recul, chauffage, Bluetooth, alarme), Confort Plus 5 990 € TTC (charge rapide, autonomie renforcée). Ne jamais mentionner le type de batterie. 45 km/h, 2 places, dès 14 ans avec le permis AM, autonomie indicative 50 à 70 km, recharge sur prise 220 V. Livraison à domicile partout en France, 0 € d'acompte, paiement à la livraison, carte grise et mise à la route 349 € (CPI, immatriculation, préparation, contrôle des serrages, mise à la route), garantie 2 ans. Site : easydrive-auto.fr`;
+const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine (Muret). Carrosserie en acier. Prix : Essentielle 3 990 € TTC, Confort 4 990 € TTC (caméra de recul, chauffage, Bluetooth, alarme), Confort Plus 5 990 € TTC (charge rapide, autonomie renforcée). Ne jamais mentionner le type de batterie. 45 km/h, 2 places, dès 14 ans avec le permis AM, autonomie indicative 50 à 70 km, recharge sur prise 220 V. Livraison à domicile partout en France, 0 € d'acompte, paiement à la livraison, carte grise et mise à la route 349 € (CPI, immatriculation, préparation, contrôle des serrages, mise à la route), garantie 2 ans. Vente directe usine : en direct de l'usine, sans intermédiaire, sans concession (NeoDrive n'est pas le fabricant). Site : easydrive-auto.fr`;
 
 const TYPES: Record<string, string> = {
   livraison: "une vidéo de livraison chez un client",
   question: "une réponse face caméra à une question fréquente de client",
   face: "une prise de parole du fondateur face caméra",
-  arrivage: "une vidéo d'arrivage de voitures sur camion",
+  arrivage: "une vidéo de logistique (voitures sur camion ou remorque, préparation avant livraison)",
   essai: "une vidéo de la voiture qui roule / prise en main",
   avis: "la lecture d'un avis client",
 };
@@ -110,7 +110,7 @@ Réponds uniquement en JSON strict : {"scripts":[{...}]}`;
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const prompt = `Tu es le community manager de NeoDrive. Faits (n'invente rien d'autre) : ${FACTS}
 Vidéo : ${kind}. Description du fondateur : « ${description} ».
-Écris en français naturel, chaleureux, crédible, sans superlatifs creux ni promesses non listées dans les faits, sans mots anxiogènes (panne, problème, SAV) :
+Écris en français naturel, chaleureux, crédible, sans superlatifs creux ni promesses non listées dans les faits, sans mots anxiogènes (panne, problème, SAV). Positionnement « vente directe usine » : écris « en direct de l'usine », « sans intermédiaire », « sans concession » ; jamais « arrivage », « conteneur », « on reçoit les voitures », ni « notre usine » / « nous fabriquons ». Jamais Noël, Google, région parisienne, « STOP » ; un prix public s'écrit « dès 3 990 € » :
 - "hook" : l'accroche à afficher en gros dans la première seconde de la vidéo (max 8 mots).
 - "tiktok" : légende TikTok courte (max 150 caractères) + 4 à 6 hashtags pertinents (#voituresanspermis #neodrive …).
 - "facebook" : post Facebook de 2 à 4 phrases, se termine par « Prix livré en 1 minute : easydrive-auto.fr ».

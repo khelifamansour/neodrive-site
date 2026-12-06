@@ -14,7 +14,7 @@ import type { Analysis } from "./video-analysis";
 import { relay, LIB_MODEL } from "./video-analysis";
 import { getItem, listItems, type LibItem } from "./video-library";
 import { pickTemplates, templatesPrompt } from "./fabrique-templates";
-import { FAMILY_IDS, HOOK_FAMILIES, PRICE_FROM, familyOf, publicCheck } from "./social-rules";
+import { COMPARISONS, FAMILY_IDS, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, SOCIETY_TOPICS, THEMATIQUES, THEME_IDS, TOTAL_FACT, familyOf, openingKey, publicCheck, sameOpening } from "./social-rules";
 import { insightsPrompt, socialInsights } from "./social-metrics";
 
 const run = promisify(execFile);
@@ -33,38 +33,48 @@ export const CREDIT_MENTION = `${CREDIT_ONSCREEN} Vérifiez vos capacités de re
 export const FACTS = [
   `Marque NeoDrive : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, accessibles dès 14 ans avec le permis AM. Société MK HOLDING (Muret, Haute-Garonne), vente directe en ligne et par téléphone.`,
   `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
-  `Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
+  `Carrosserie en acier, habitacle fermé avec ceintures, chauffage sur la Confort. Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
   `Financement : « dès ${FROM_MONTHLY} €/mois » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
   `Livraison à domicile partout en France continentale (tarif selon le département, calculé sur le site) ; Corse et outre-mer sur devis.`,
   `Réservation sans acompte, paiement à la livraison. Recharge sur une prise 220 V classique (environ 6 heures). Autonomie indicative 50 à 70 km selon conditions et version.`,
-  `Pas de concession : import direct (conteneurs), vente directe, livrée chez le client par l'équipe NeoDrive. Site : www.easydrive-auto.fr.`,
+  `Positionnement : vente directe usine. La voiture vient en direct de l'usine, sans intermédiaire, sans concession, puis elle est préparée et livrée chez le client par l'équipe NeoDrive. NeoDrive n'est PAS le fabricant : jamais « notre usine », « nous fabriquons ». Site : www.easydrive-auto.fr.`,
+  TOTAL_FACT,
+  `100 % électrique : pas de carburant, vignette Crit'Air des véhicules électriques (la plus favorable pour circuler dans les ZFE, selon les règles de chaque ville).`,
+  `Comparaisons autorisées (chiffres génériques, toujours nuancés, jamais de marque) :\n${COMPARISONS.map(c => "  - " + c).join("\n")}`,
 ].join("\n");
 const ALLOWED = new Set<number>([
   VEHICLES.confort.price, VEHICLES.essentielle.price, FROM_MONTHLY,
-  450, 590, 690, 790, 45, 14, 220, 50, 70, 100, 2026, 24,
+  450, 590, 690, 790, 45, 14, 220, 50, 70, 100, 2026, 24, 1988, ...PRICE_FIGURES,
 ]);
 const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citro[eë]n|ami\b|topolino|fiat|twizy|mobilize|opel|rocks-e|renault|dacia|tesla|silence\s*s0[14])/i;
 
 export const ANGLES: Record<string, string> = {
   face_voiture: "Le fondateur face caméra à côté de la voiture, sans montage : un seul plan continu, sa vraie voix (le format qui marche le mieux sur notre TikTok)",
   prix_velo: `Le prix d'un bon vélo électrique… et t'as une voiture (${PRICE_FROM})`,
-  pourquoi_prix: "Pourquoi nos prix sont bas : vente directe, pas de concession, livrée chez vous (sans se dire « les moins chers » ni chiffrer les autres)",
+  pourquoi_prix: "Pourquoi ce prix : vente directe usine, en direct de l'usine, sans intermédiaire ni concession, livrée chez vous (sans se dire « les moins chers »)",
+  prix_total: "Prix total pour ceux qui comparent : neuve, livrée et immatriculée (dès 3 990 € + carte grise et mise à la route 349 € + livraison 450 à 890 € selon la zone) face à « en concession, souvent plus de 8 000 € hors frais de mise à la route »",
+  comparaison_prix: "Comparaison de prix surprenante : permis B, scooter + assurance, trottinette, smartphone haut de gamme, voiture d'occasion et ses réparations, abonnement de transport (chiffres nuancés de la liste uniquement)",
+  societe: `Sujet de société : ${SOCIETY_TOPICS.join(" ; ")} (respectueux, sans politique, sans faire peur)`,
   electrique: "Électrique : pas de station-service, recharge sur une prise 220 V (qualitatif, aucun coût d'énergie chiffré)",
   concession: "Ce que les concessionnaires ne vous disent pas (questions à poser avant d'acheter, sans attaquer personne)",
   financement: `Financement dès ${FROM_MONTHLY} €/mois (exemple, sous réserve d'acceptation)`,
   livraison: "Livraison partout en France, chez vous (tarifs réels par zone)",
   temoignage: "Témoignage / livraison client (seulement avec des clips dont le client a donné son accord)",
-  coulisses: "Coulisses : arrivage, préparation, remorque, l'équipe sur la route",
+  coulisses: "Coulisses : préparation, contrôle, chargement sur la remorque, l'équipe sur la route pour livrer (jamais « arrivage », « conteneur » ni « on reçoit les voitures »)",
   permis_am: "Dès 14 ans avec le permis AM : liberté pour les ados et les parents",
   faq: "Réponse à une question qu'on nous pose tout le temps",
   idees_recues: "Idées reçues / débat : « Tout le monde pense que… mais », « Ils disent que c'est un jouet », « Unpopular opinion » (toujours vrai, jamais insultant), finir par « Vous en pensez quoi ? »",
   lifestyle: "Liberté et mode de vie : un ado qui va au lycée seul, un senior qui garde son autonomie, la vie à la campagne sans bus (sans inventer de client)",
-  avant_apres: "Avant / après : la voiture qui arrive (conteneur, remorque) puis prête à rouler ou livrée, seulement avec les images qui le montrent",
+  avant_apres: "Avant / après : la voiture en préparation ou sur la remorque, puis prête à rouler ou livrée chez le client, seulement avec les images qui le montrent",
   reponse_commentaire: "Réponse aux commentaires : une question qu'on lit souvent sous nos vidéos (« ça roule à combien ? », « il faut une borne ? »), sans pseudo ni commentaire inventé",
 };
 /** Angles écartés de la sélection TikTok et des réseaux (mention légale du crédit). */
 const NOT_PUBLIC = new Set(["financement"]);
 
+/** Version du rendu : 2 = son d'origine coupé dès qu'il y a une voix off. */
+export const RENDER_V = 2;
+/** Son conforme : voix d'origine seule (face caméra), ou voix off rendue en version 2 (son d'origine coupé). */
+export const audioOk = (p: Proposal) => p.voice === "original" || (p.render_v || 0) >= RENDER_V;
 export type Segment = { clip: string; start: number; end: number; why: string };
 export type ProposalStatus = "draft" | "rendering" | "rendered" | "error";
 export type Proposal = {
@@ -76,6 +86,13 @@ export type Proposal = {
   hook_family?: string | null; tiktok_pick?: boolean; tiktok_rank?: number | null;
   /** Légendes prêtes à publier sur Facebook et Instagram (colonne captions, facultative). */
   captions?: { facebook?: string; instagram?: string } | null;
+  /** File « à réécrire » (colonne regen_reason) : la consigne est passée à « Refaire », puis la vidéo est refabriquée. */
+  regen_reason?: string | null;
+  /** Thématique de société (social-rules THEMATIQUES), colonne thematique : elles tournent comme les familles d'accroche. */
+  thematique?: string | null;
+  /** Version du rendu (RENDER_V) ; clé anti-doublon extraits + accroche ; envoi automatique en brouillon TikTok. */
+  render_v?: number | null; combo_key?: string | null;
+  tiktok_inbox_at?: string | null; tiktok_inbox_error?: string | null; tiktok_inbox_tries?: number | null;
 };
 export const parisDay = (d = new Date()) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const pid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -214,6 +231,7 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
     created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     captions: { facebook: s(j.facebook, 1200) || undefined, instagram: s(j.instagram, 1500) || undefined },
     hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null, tiktok_pick: false, tiktok_rank: null,
+    thematique: THEME_IDS.includes(String(j.thematique)) ? String(j.thematique) : null,
   };
   // Voix off de 20 à 40 s (environ 2,5 mots par seconde).
   const nWords = p.script.split(/\s+/).filter(Boolean).length;
@@ -232,11 +250,16 @@ const RULES = `Faits vérifiés (SEULE source de chiffres ; n'invente aucun autr
 ${FACTS}
 Règles :
 - Accroche provocante mais vraie, en français oral de TikTok (tutoiement possible), moins de 12 mots : elle s'affiche en gros pendant les 3 premières secondes, elle doit donner envie de commenter.
+- Originalité : pas d'accroche « monotone » (« Tu savais que… », « Regarde comment… », « 3 questions à poser… » sont usées). Ouvre souvent par une phrase ambiguë ou un manque de curiosité qui oblige à rester (« Pourquoi personne ne vous dit le vrai prix ? »), par une comparaison de prix inattendue (permis, scooter + assurance, trottinette, smartphone, occasion et ses réparations) ou par un sujet du quotidien (${SOCIETY_TOPICS.slice(0, 5).join(", ")}…). La réponse arrive dans la vidéo et elle est vraie : pas de piège à clics.
+- Variété : deux propositions qui se suivent n'ont JAMAIS la même famille d'accroche, ni la même thématique, ni la même structure d'ouverture (les 3 premiers mots) ; fais tourner les familles et les thématiques.
+- "thematique" (facultatif, au moins un tiers des propositions) : un sujet de société, ton empathique, jamais moqueur ni alarmiste. Inspire-toi des accroches d'exemple (ambiguës, la réponse vraie arrive dans la vidéo), sans les recopier toutes à l'identique :
+${THEMATIQUES.map(t => `  "${t.id}" (${t.label}) : ${t.rule}. Exemples : ${t.hooks.map(h => `« ${h} »`).join(" ")}`).join("\n")}
 - "hook_family" : la famille d'accroche, parmi :
 ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) : ${f.how}`).join("\n")}
   Au moins la moitié des propositions utilisent une famille « débat ». Une accroche débat contredit une idée reçue ou une objection, elle reste VRAIE (que des faits ci-dessus) et n'insulte personne (ni clients, ni concurrents, ni métiers).
 - Vidéo de 15 à 40 secondes. Script de voix off : 40 à 100 mots, phrases courtes, termine par un appel simple (www.easydrive-auto.fr, réservation sans acompte, livraison partout en France).
-- Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Un prix s'écrit uniquement « ${PRICE_FROM} ».
+- Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, « STOP », numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Le prix d'une voiture s'écrit uniquement « ${PRICE_FROM} » (et le total « dès 4 789 € ») ; les seuls autres montants sont ceux du prix total et des comparaisons ci-dessus, recopiés tels quels avec leurs nuances (« souvent », « environ », « plus de »). Jamais de mensualité hors angle financement.
+- Positionnement « vente directe usine » : dis « en direct de l'usine », « vente directe », « sans intermédiaire », « sans concession ». N'écris JAMAIS « on reçoit les voitures », « arrivage », « conteneur », « déchargement », « import » ni rien qui ressemble à un revendeur qui reçoit du stock ; et jamais « notre usine », « nous fabriquons » (NeoDrive n'est pas le fabricant).
 - Publicité comparative : ne cite AUCUNE marque ni aucun concurrent ; ne dis jamais « les moins chers » ; parle des concessionnaires en général seulement par des questions ou des faits vérifiables, sans dénigrer.
 - Permis suspendu ou annulé : ne dis JAMAIS que la personne peut conduire une voiture sans permis ; dis « vérifie ta décision de justice » (le juge peut interdire tout véhicule à moteur).
 - La polémique vise des pratiques (acompte, prix hors taxes, délais), jamais une marque nommée.
@@ -297,7 +320,7 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
 Angles possibles (varie, au moins 6 angles différents) :
 ${angles}
 ${RULES}${templatesPrompt(pickTemplates(day, checkText))}
-Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
+Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
     input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.
 Angles déjà publiés sur TikTok ces 3 derniers jours (à éviter, prends d'autres angles) : ${[...recentAngles.keys()].join(", ") || "aucun"}.
 Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.
@@ -305,11 +328,22 @@ ${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les rep
   });
   const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
   const rejected: string[] = []; const created: Proposal[] = [];
+  // Originalité : une ouverture (3 premiers mots) ou une accroche trop proche d'une vidéo du jour ou des 14 derniers jours est refusée.
+  const seen = [...existing.map(p => p.hook), ...pastHooks]; const ok: Proposal[] = [];
   for (const raw of j.proposals || []) {
-    if (created.length >= missing) break;
     const p = toProposal(day, raw, clips);
     if ("reject" in p) { rejected.push(`${String(raw.angle)} : ${p.reject}`); continue; }
-    created.push(await saveProposal(db, p));
+    if (seen.some(h => sameOpening(h, p.hook))) { rejected.push(`${p.angle} : ouverture trop proche d'une accroche récente (« ${p.hook} »)`); continue; }
+    seen.push(p.hook); ok.push(p);
+  }
+  // Variété : deux propositions qui se suivent n'ont jamais la même famille d'accroche ni la même ouverture.
+  let prev = existing[existing.length - 1] || null; const t0 = Date.now();
+  while (ok.length && created.length < missing) {
+    const i = ok.findIndex(p => !prev || ((!p.hook_family || p.hook_family !== prev.hook_family) && (!p.thematique || p.thematique !== prev.thematique) && openingKey(p.hook) !== openingKey(prev.hook)));
+    if (i < 0) { rejected.push(...ok.map(p => `${p.angle} : même famille d'accroche ou thématique que la vidéo précédente`)); break; }
+    const p = ok.splice(i, 1)[0];
+    p.created_at = new Date(t0 + created.length).toISOString();
+    created.push(await saveProposal(db, p)); prev = p;
   }
   return { created: created.length, rejected, proposals: [...existing, ...created] };
 }
@@ -318,17 +352,28 @@ ${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les rep
 export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback: string) {
   const items = (await listItems(db, { status: ["analysed"], limit: 300 })).filter(usable).slice(0, 45);
   const clips = new Map(items.map(i => [i.id, i]));
+  // Voisines du jour : la nouvelle version ne reprend ni leur famille d'accroche (vidéos qui se suivent) ni leur ouverture.
+  const sameDay = await listProposals(db, p.day).catch(() => [] as Proposal[]);
+  const at = sameDay.findIndex(x => x.id === p.id);
+  const near = [sameDay[at - 1], sameDay[at + 1]].filter((x): x is Proposal => !!x && at >= 0);
+  const others = sameDay.filter(x => x.id !== p.id);
+  const variety = `\nAutres vidéos du jour (ne reprends pas leur ouverture) : ${others.map(x => `${x.hook_family || "?"} « ${x.hook} »`).join(" ; ") || "aucune"}.\nFamilles interdites pour cette vidéo (vidéos voisines) : ${near.map(x => x.hook_family).filter(Boolean).join(", ") || "aucune"}. Thématiques interdites (voisines) : ${near.map(x => x.thematique).filter(Boolean).join(", ") || "aucune"} ; thématiques déjà prises ce jour : ${others.map(x => x.thematique).filter(Boolean).join(", ") || "aucune"}.`;
   let lastErr = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const r = await client.responses.create({
       model: LIB_MODEL(), max_output_tokens: 2500, text: { format: { type: "json_object" } },
-      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","title":"…","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
-      input: `Angles : ${Object.keys(ANGLES).join(", ")}.\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
+      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","thematique":"id ou null","title":"…","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
+      input: `Angles : ${Object.keys(ANGLES).join(", ")}.${variety}\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
     });
     const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as Record<string, unknown>;
     const n = toProposal(p.day, j, clips);
     if ("reject" in n) { lastErr = n.reject; continue; }
-    return saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0, tiktok_pick: p.tiktok_pick, tiktok_rank: p.tiktok_rank });
+    if (n.hook_family && near.some(x => x.hook_family === n.hook_family)) { lastErr = `même famille d'accroche (${n.hook_family}) qu'une vidéo voisine`; continue; }
+    if (n.thematique && near.some(x => x.thematique === n.thematique)) { lastErr = `même thématique (${n.thematique}) qu'une vidéo voisine`; continue; }
+    const twin = others.find(x => sameOpening(x.hook, n.hook)); if (twin) { lastErr = `ouverture trop proche de « ${twin.hook} »`; continue; }
+    const saved = await saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0, tiktok_pick: p.tiktok_pick, tiktok_rank: p.tiktok_rank, ...(p.regen_reason !== undefined ? { regen_reason: null } : {}) });
+    if (p.render_path) await db.storage.from(BUCKET).remove([p.render_path]).catch(() => null);
+    return saved;
   }
   throw new Error("La nouvelle version ne respecte pas les règles (" + lastErr + "). Reformulez la remarque.");
 }
@@ -429,12 +474,13 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     if (D > 8) overlays.push({ text: "www.easydrive-auto.fr", start: Math.max(3.6, D - 2.5), end: D, position: "center" });
     const plan = sanitizePlan({
       ...defaultPlan(), cuts: [], subtitles: true, frame: "auto", maskMode: useVoice ? "silence" : "beep",
-      masks: masks.map((m, i) => ({ id: `p${i}`, ...m, kind: "autre", source: "ia", on: true })),
+      // Avec une voix off, le son d'origine est entièrement coupé (renderVideo) : on n'entend jamais le fondateur sous la voix.
+      masks: useVoice ? [] : masks.map((m, i) => ({ id: `p${i}`, ...m, kind: "autre", source: "ia", on: true })),
       overlays: overlays.map((o, i) => ({ id: `o${i}`, ...o })),
-      originalVolume: 1, music: { enabled: true, volume: useVoice ? 0.1 : 0.06 },
+      originalVolume: useVoice ? 0 : 1, music: { enabled: true, volume: useVoice ? 0.1 : 0.06 },
       voiceover: { enabled: false, scenario: "libre", text: "", voice: "ash", audioPath: null, audioText: null, duck: 0.15 },
     }, D);
-    plan.voiceover = { ...plan.voiceover, duck: 0.15 };
+    plan.voiceover = { ...plan.voiceover, duck: 0 };
     const out = path.join(dir, "rendu.mp4");
     const base = { src: joined, out, work: dir, plan, D, width: 1080, height: 1920, hasAudio: true, voice, transcript: useVoice ? voiceWords : { text: "", words, segments: [] }, subtitlesUnmasked: useVoice };
     let res: { duration: number };
@@ -445,7 +491,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     const { error } = await db.storage.from(BUCKET).upload(renderPath, buf, { contentType: "video/mp4", upsert: true });
     if (error) throw new Error("Enregistrement du rendu impossible : " + error.message);
     if (p.render_path) await db.storage.from(BUCKET).remove([p.render_path]).catch(() => null);
-    return saveProposal(db, { ...p, segments: segs, status: "rendered", render_path: renderPath, duration: Math.round(res.duration * 10) / 10, error: null });
+    // render_v 2 : rendu avec le son d'origine entièrement coupé sous la voix off (contrôle « son » avant publication).
+    return saveProposal(db, { ...p, segments: segs, status: "rendered", render_path: renderPath, duration: Math.round(res.duration * 10) / 10, error: null, render_v: RENDER_V });
   } finally {
     relays.forEach(r => r.close());
     await rm(dir, { recursive: true, force: true }).catch(() => null);
@@ -454,10 +501,16 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
 
 /** Rend la prochaine proposition en attente du jour (une par appel). */
 export async function renderNext(db: Db, client: OpenAI, day = parisDay()) {
-  const list = await listProposals(db, day);
+  let list = await listProposals(db, day);
   const stale = Date.now() - 8 * 60000;
-  const next = list.find(p => p.status === "draft") || list.find(p => p.status === "rendering" && new Date(p.updated_at).getTime() < stale && p.attempts < 3)
+  let next = list.find(p => p.status === "draft") || list.find(p => p.status === "rendering" && new Date(p.updated_at).getTime() < stale && p.attempts < 3)
     || list.find(p => p.status === "error" && p.attempts < 2);
+  // File de re-fabrication : vidéos des 6 jours précédents remises en brouillon (réécrites, ou son corrigé), non publiées.
+  for (let i = 1; i <= 6 && !next; i++) {
+    const l = await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [] as Proposal[]);
+    const n = l.find(p => !p.published && (p.status === "draft" || (p.status === "rendering" && new Date(p.updated_at).getTime() < stale && p.attempts < 3)));
+    if (n) { list = l; next = n; }
+  }
   if (!next) return { rendered: null as Proposal | null, remaining: 0 };
   await saveProposal(db, { ...next, status: "rendering", attempts: (next.attempts || 0) + 1 });
   try {
@@ -471,6 +524,21 @@ export async function renderNext(db: Db, client: OpenAI, day = parisDay()) {
   }
 }
 
+/** File « à réécrire » (regen_reason) : réécrit UNE proposition non publiée des 7 derniers jours avec « Refaire »,
+ * puis renderNext la refabrique. Si la réécriture échoue, une voix off est quand même refabriquée (son d'origine coupé). */
+export async function regenNext(db: Db, client: OpenAI) {
+  if (!(await hasTable(db))) return null;
+  const { data, error } = await db.from("video_proposals").select("*").not("regen_reason", "is", null).eq("published", false)
+    .gte("day", parisDay(new Date(Date.now() - 7 * 86400000))).order("day", { ascending: false }).order("created_at", { ascending: true }).limit(1);
+  if (error || !data?.length) return null;
+  const p = (await withSideCaptions(db, [data[0] as Proposal]))[0];
+  try { return await redoProposal(db, client, p, String(p.regen_reason)); }
+  catch (e) {
+    await saveProposal(db, { ...p, regen_reason: null, ...(p.voice === "tts" && p.status === "rendered" ? { status: "draft" as const } : {}) });
+    throw e;
+  }
+}
+
 // ───────────── sélection quotidienne « À publier sur TikTok » ─────────────
 export const TIKTOK_PER_DAY = 4;
 const pubText = (p: Proposal) => [p.hook, p.script, p.caption, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || ""].join("\n");
@@ -479,6 +547,7 @@ export function publishable(p: Proposal) {
   if (p.status !== "rendered" || !p.render_path || NOT_PUBLIC.has(p.angle)) return false;
   if ((p.duration || 0) < 12 || (p.duration || 0) > 45) return false;
   if (/€\s*\/\s*mois|par mois|mensualit|financ/i.test(pubText(p))) return false;
+  if (!audioOk(p)) return false;
   return !publicCheck(pubText(p)) && !checkText(pubText(p));
 }
 
@@ -488,17 +557,19 @@ export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PE
   const list = await listProposals(db, day);
   const picked = list.filter(p => p.tiktok_pick).sort((a, b) => (a.tiktok_rank || 0) - (b.tiktok_rank || 0));
   if (picked.length >= wanted) return { picked, added: 0 };
-  const recent = new Map<string, number>();
-  for (let i = 1; i <= 3; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) if (p.tiktok_pick) recent.set(p.angle, (recent.get(p.angle) || 0) + 1);
+  const recent = new Map<string, number>(); const recentHooks: string[] = [];
+  for (let i = 1; i <= 3; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) if (p.tiktok_pick) { recent.set(p.angle, (recent.get(p.angle) || 0) + 1); recentHooks.push(p.hook); }
+  // Pénalité de similarité sur l'accroche d'ouverture (déjà choisies aujourd'hui et ces 3 derniers jours) : pas deux débuts pareils.
+  const alike = (p: Proposal) => [...picked.map(x => x.hook), ...recentHooks].some(h => sameOpening(h, p.hook));
   const score = (p: Proposal) => (p.voice === "tts" && picked.filter(x => x.voice === "tts").length < 2 ? 3 : 0) + (familyOf(p.hook_family)?.debate ? 3 : 0) + (p.hook_family ? 1 : 0) - 2 * (recent.get(p.angle) || 0)
-    + ((p.duration || 0) >= 15 && (p.duration || 0) <= 40 ? 2 : 0) + (p.voice === "original" ? 1 : 0);
+    + ((p.duration || 0) >= 15 && (p.duration || 0) <= 40 ? 2 : 0) + (p.voice === "original" ? 1 : 0) - (alike(p) ? 4 : 0);
   const pool = list.filter(p => !p.tiktok_pick && publishable(p)).sort((a, b) => score(b) - score(a) || a.created_at.localeCompare(b.created_at));
   const angles = new Set(picked.map(p => p.angle)); const fams = new Set(picked.map(p => p.hook_family).filter(Boolean));
   let added = 0;
   for (const pass of [0, 1]) for (const p of pool) {
     if (picked.length >= wanted) break;
     if (picked.some(x => x.id === p.id) || angles.has(p.angle)) continue;
-    if (pass === 0 && p.hook_family && fams.has(p.hook_family)) continue;
+    if (pass === 0 && ((p.hook_family && fams.has(p.hook_family)) || (p.thematique && picked.some(x => x.thematique === p.thematique)) || picked.some(x => sameOpening(x.hook, p.hook)))) continue;
     const n = await saveProposal(db, { ...p, tiktok_pick: true, tiktok_rank: picked.length + 1 });
     picked.push(n); angles.add(p.angle); if (p.hook_family) fams.add(p.hook_family); added++;
   }

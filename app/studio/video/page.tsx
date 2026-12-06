@@ -240,7 +240,7 @@ export default function StudioVideo() {
         <div className="seg wrap">{VOICES.map(([k, l]) => <button key={k} className={plan.voiceover.voice === k ? "on" : ""} onClick={() => save({ ...plan, voiceover: { ...plan.voiceover, text: voText, voice: k } })}>{l}</button>)}</div>
         <button className="ghost full" disabled={!!busy || !voText.trim()} onClick={listen}>🔊 Écouter la voix</button>
         {voiceUrl && plan.voiceover.audioText === voText ? <audio src={voiceUrl} controls className="audio" /> : null}
-        <div className="opt"><span>Ajouter la voix off à la vidéo (son d’origine baissé à {Math.round(plan.voiceover.duck * 100)} %)</span><button className={"tog" + (plan.voiceover.enabled ? " on" : "")} disabled={!voText.trim()} onClick={() => saveVoice(!plan.voiceover.enabled)}>{plan.voiceover.enabled ? "Oui" : "Non"}</button></div>
+        <div className="opt"><span>Ajouter la voix off à la vidéo (son d’origine coupé : voix off et musique seulement)</span><button className={"tog" + (plan.voiceover.enabled ? " on" : "")} disabled={!voText.trim()} onClick={() => saveVoice(!plan.voiceover.enabled)}>{plan.voiceover.enabled ? "Oui" : "Non"}</button></div>
       </div>
 
       <button className="go big" disabled={!!busy} onClick={render}>🎬 Créer la vidéo TikTok</button>

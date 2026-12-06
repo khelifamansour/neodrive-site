@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import {
-  ANGLES, PER_DAY, TIKTOK_PER_DAY, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, renderNext, renderProposal,
+  ANGLES, PER_DAY, TIKTOK_PER_DAY, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
   saveProposal, tiktokCaption, usable, type Proposal,
 } from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
@@ -126,6 +126,9 @@ export async function GET(req: Request) {
   try {
     const ps = await listProposals(db, day);
     if (!ps.length) { const r = await planDay(db, client, day); return NextResponse.json({ ok: true, step: "plan", created: r.created, rejected: r.rejected }); }
+    // File « à réécrire » (nouvelles règles de texte) : une réécriture par appel, puis la vidéo repasse dans la file de rendu.
+    try { const g = await regenNext(db, client); if (g) return NextResponse.json({ ok: true, step: "regen", id: g.id, hook: g.hook }); }
+    catch (e) { return NextResponse.json({ ok: true, step: "regen_failed", error: (e as Error).message.slice(0, 200) }); }
     const r = await renderNext(db, client, day);
     if (r.rendered) return NextResponse.json({ ok: true, step: "render", rendered: r.rendered.id, remaining: r.remaining });
     // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour). Pas assez de vidéos conformes : une série de plus.

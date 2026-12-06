@@ -198,8 +198,8 @@ export const SOCIAL_THEMES: SocialTheme[] = [
   },
   {
     id: "fabricant-direct",
-    hook: "Nous sommes le fabricant : pas de concessionnaire entre vous et nous.",
-    body: "NeoDrive conçoit et vend ses propres voitures sans permis, en direct depuis Toulouse. Pas d'intermédiaire, pas de marge de revendeur : c'est ce qui permet une voiture neuve à partir de 3 990 € TTC.",
+    hook: "En direct de l'usine : pas de concessionnaire entre vous et nous.",
+    body: "NeoDrive vend en direct de l'usine, depuis Toulouse, sans concession ni intermédiaire : pas de marge de revendeur. C'est ce qui permet une voiture sans permis neuve dès 3 990 € TTC.",
     tags: ["prix", "distribution", "confiance"],
   },
   {

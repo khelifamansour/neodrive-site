@@ -18,7 +18,7 @@ import { listDays, listProposals, parisDay, type Proposal } from "./fabrique";
 import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
-import { DEBATE_QUOTE, HOOK_FAMILIES, PRICE_FROM, publicCheck, themesOf } from "./social-rules";
+import { DEBATE_QUOTE, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, publicCheck, themesOf } from "./social-rules";
 import { insightsPrompt, socialInsights, type Insights } from "./social-metrics";
 
 type Db = ReturnType<typeof crmDatabase>;
@@ -52,7 +52,7 @@ type Pillar = {
 
 function facts() {
   return [
-    `NeoDrive (MK HOLDING, Muret près de Toulouse) : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, dès 14 ans avec le permis AM. Vente directe, sans concession.`,
+    `NeoDrive (MK HOLDING, Muret près de Toulouse) : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, dès 14 ans avec le permis AM. Vente directe usine : en direct de l'usine, sans intermédiaire, sans concession (NeoDrive n'est pas le fabricant : jamais « notre usine », « nous fabriquons » ; jamais « arrivage », « conteneur », « on reçoit les voitures »).`,
     `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC), aucun autre montant. La Confort est ${AVAILABILITY.confort.short.toLowerCase()}.`,
     `Confort : caméra de recul, chauffage, Bluetooth, alarme.`,
     `Livraison à domicile partout en France. 0 € d'acompte : on paie à la livraison. Garantie 2 ans.`,
@@ -113,10 +113,10 @@ const pillars = (): Pillar[] => [
     id: "coulisses", label: "Coulisses", prefer: "video", path: "/videos",
     match: /d[eé]charg|d[eé]pot|conteneur|container|camion|remorque|arrivage|sangle|quai|chargement|pr[eé]paration|atelier|entrep[oô]t|coulisse|transport/i,
     angles: ["coulisses"], bank: ["coulisses", "coulisses import Chine"],
-    brief: "Les coulisses : arrivage des voitures, déchargement du conteneur ou du camion, préparation, remorque, route. Montre que c'est une vraie entreprise avec une vraie logistique. Décris seulement ce que le contexte indique (n'écris jamais « entrepôt »).",
+    brief: "Les coulisses : préparation, contrôle, chargement sur la remorque, route jusqu'au client. Montre que c'est une vraie entreprise, en vente directe usine (en direct de l'usine, sans intermédiaire). Décris seulement ce que le contexte indique (n'écris jamais « entrepôt », « arrivage », « conteneur », « déchargement » ni « on reçoit les voitures »).",
     fallback: [
-      { hook: "Les coulisses avant qu'une NeoDrive arrive chez vous.", body: "Arrivage, déchargement, préparation, transport : chaque voiture passe entre nos mains avant d'être livrée." },
-      { hook: "Ce que vous ne voyez pas sur le site.", body: "Avant la livraison, il y a l'arrivage, le déchargement et la préparation. Une vraie équipe, de vraies voitures, depuis Muret près de Toulouse." },
+      { hook: "Les coulisses avant qu'une NeoDrive arrive chez vous.", body: "En direct de l'usine, sans intermédiaire : préparation, contrôle, transport. Chaque voiture passe entre nos mains avant d'être livrée." },
+      { hook: "Ce que vous ne voyez pas sur le site.", body: "Avant la livraison, il y a la préparation et le contrôle de chaque voiture. Une vraie équipe, de vraies voitures, en vente directe depuis Muret près de Toulouse." },
     ],
   },
   {
@@ -142,10 +142,10 @@ const pillars = (): Pillar[] => [
     id: "avant_apres", label: "Avant / après", prefer: "video", path: "/livraison",
     match: /livr|d[eé]charg|conteneur|container|remorque|arrivage|emball|carton|pr[eé]paration|remise|cl[eé]s/i,
     angles: ["avant_apres", "livraison", "coulisses"], bank: ["livraison", "coulisses"],
-    brief: "Format avant / après, seulement à partir de ce que montre le média : par exemple la voiture qui arrive (conteneur, remorque, préparation) puis prête à rouler ou livrée. N'invente aucune étape qui n'est pas dans le contexte.",
+    brief: "Format avant / après, seulement à partir de ce que montre le média : par exemple la voiture en préparation ou sur la remorque, puis prête à rouler ou livrée. N'invente aucune étape qui n'est pas dans le contexte (jamais « arrivage », « conteneur », « déchargement »).",
     fallback: [
-      { hook: "Avant : un conteneur. Après : prête à rouler.", body: "Entre les deux : déchargement, préparation, contrôle, puis livraison chez vous partout en France." },
-      { hook: "Avant / après : le chemin d'une NeoDrive.", body: "Arrivage, préparation, livraison à domicile : vous ne payez qu'au moment où la voiture est chez vous." },
+      { hook: "Avant : sur la remorque. Après : prête à rouler.", body: "Entre les deux : préparation, contrôle, puis livraison chez vous partout en France. En direct de l'usine, sans intermédiaire." },
+      { hook: "Avant / après : le chemin d'une NeoDrive.", body: "En direct de l'usine, préparée puis livrée à domicile : vous ne payez qu'au moment où la voiture est chez vous." },
     ],
   },
   {
@@ -181,7 +181,7 @@ const HASHTAGS: Record<PillarId, string[]> = {
   faq: ["#PermisAM", "#Conseils", "#VoitureElectrique", "#Questions"],
   prix_stock: ["#EnStock", "#PrixDirect", "#VoitureNeuve", "#BonPlan"],
   comparaison: ["#VenteDirecte", "#Comparatif", "#PrixDirect", "#SansIntermediaire"],
-  coulisses: ["#Coulisses", "#Logistique", "#Arrivage", "#Toulouse"],
+  coulisses: ["#Coulisses", "#VenteDirecte", "#SansIntermediaire", "#Toulouse"],
   debat: ["#IdeesRecues", "#Debat", "#VraiOuFaux", "#VoitureElectrique"],
   lifestyle: ["#Liberte", "#PermisAM", "#Autonomie", "#Campagne"],
   avant_apres: ["#AvantApres", "#Livraison", "#Coulisses", "#VoitureNeuve"],
@@ -191,7 +191,7 @@ const HASHTAGS: Record<PillarId, string[]> = {
 // ───────────── contrôle des textes ─────────────
 const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citro[eë]n|topolino|fiat|twizy|mobilize|opel|rocks-e|renault|dacia|tesla|silence\s*s0[14])\b/i;
 const BATTERY = /lithium|li-?ion|lifepo|plomb|\bagm\b|\bgel\b|\bkwh\b/i;
-const ALLOWED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 45, 50, 70, 100, 150, 220, 10000,
+const ALLOWED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 45, 50, 70, 100, 150, 220, 10000, ...PRICE_FIGURES,
   VEHICLES.essentielle.price, VEHICLES.confort.price, VEHICLES.confortPlus.price, new Date().getFullYear()]);
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const words = (s: string) => new Set(norm(s).split(" ").filter(w => w.length > 3));

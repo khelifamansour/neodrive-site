@@ -21,7 +21,7 @@ type Body = Record<string, unknown>;
 type Db = ReturnType<typeof crmDatabase>;
 const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 const MODEL = () => process.env.OPENAI_STUDIO_MODEL || "gpt-4.1";
-const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine. Prix TTC : Essentielle 3 990 €, Confort 4 990 €, Confort Plus 5 990 €. Réservation sans acompte, paiement à la livraison, livraison à domicile partout en France. 45 km/h, 2 places, dès 14 ans avec le permis AM.`;
+const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine. Prix TTC : Essentielle 3 990 €, Confort 4 990 €, Confort Plus 5 990 €. Réservation sans acompte, paiement à la livraison, livraison à domicile partout en France. 45 km/h, 2 places, dès 14 ans avec le permis AM. Vente directe usine : en direct de l'usine, sans intermédiaire, sans concession.`;
 const SCENARIOS: Record<string, string> = {
   livraison: "Livraison client : raconter la livraison du jour chez un client, la remise des clés, le plaisir du client.",
   temoignage: "Témoignage : mettre en valeur ce que le client vit et ressent avec sa voiture (sans inventer de citation).",
@@ -229,7 +229,7 @@ Champs du plan :
 - "overlays": [{"id","text","start","end","position"}] textes affichés à l'écran ; position "top", "center" ou "bottom" ; "end": null = jusqu'à la fin ; un titre sans précision de durée = start 0, end null, position "top" ;
 - "frame": "auto", "blur" (vidéo entière sur fond flou) ou "crop" (recadrée plein écran) ;
 - "originalVolume": volume du son d'origine (1 = normal, 0 = coupé) ;
-- "voiceover": {"enabled","scenario","text","voice","duck"} voix off lue par une voix de synthèse ; "duck" = volume du son d'origine pendant la voix off (0.2 par défaut) ; voix possibles : ${Object.entries(VOICES).map(([k, v]) => `"${k}" (${v})`).join(", ")} ; texte de 25 secondes maximum (65 mots), chaleureux, sans exagération, uniquement avec ces faits : ${FACTS} ;
+- "voiceover": {"enabled","scenario","text","voice","duck"} voix off lue par une voix de synthèse ; avec une voix off, le son d'origine est entièrement coupé au rendu (on n'entend que la voix off et la musique ; "duck" n'est plus utilisé) ; voix possibles : ${Object.entries(VOICES).map(([k, v]) => `"${k}" (${v})`).join(", ")} ; texte de 25 secondes maximum (65 mots), chaleureux, sans exagération, uniquement avec ces faits : ${FACTS} ;
 - "music": {"enabled","volume"} musique de fond NeoDrive (volume 0 à 1, 0.15 par défaut ; « plus basse » = divise par 2 ; « plus forte » = ×1.5).
 Pour « enlève le passage où je dis … » ou « mets le bip sur … », retrouve les mots dans la transcription (« index|début-fin|mot ») et utilise leurs temps exacts.
 Garde tout le reste du plan à l'identique. Les instructions s'enchaînent (« et aussi … ») sur le plan actuel.
@@ -274,7 +274,7 @@ Réponds en json.`, 5000);
       const outD = outputDuration(p.plan, D);
       const maxWords = Math.max(15, Math.min(65, Math.round((Math.min(25, outD - 1)) * 2.5)));
       const j = await askJson(client, `Tu écris la voix off d'une vidéo TikTok de NeoDrive, lue par une voix de synthèse française. Faits (n'invente rien d'autre, aucun autre chiffre) : ${FACTS}
-Règles : français oral, chaleureux, simple et crédible ; aucune promesse exagérée, aucun superlatif creux ; prix exacts uniquement s'ils sont utiles ; n'écris jamais d'adresse, de nom de famille ou de ville de client ; ${maxWords} mots maximum (moins de ${Math.round(maxWords / 2.5)} secondes) ; pas d'emoji, pas de hashtag ; termine par une phrase d'appel simple (ex. « Livraison partout en France, paiement à la livraison. »).
+Règles : français oral, chaleureux, simple et crédible ; aucune promesse exagérée, aucun superlatif creux ; prix exacts uniquement s'ils sont utiles ; n'écris jamais d'adresse, de nom de famille ou de ville de client ; ${maxWords} mots maximum (moins de ${Math.round(maxWords / 2.5)} secondes) ; pas d'emoji, pas de hashtag ; termine par une phrase d'appel simple (ex. « Livraison partout en France, paiement à la livraison. ») ; positionnement « vente directe usine » : « en direct de l'usine, sans intermédiaire, sans concession », jamais « arrivage », « conteneur », « on reçoit les voitures », « notre usine » ou « nous fabriquons » ; jamais Noël, Google, région parisienne, « STOP ».
 Réponds en json : {"text":"…"}`, `Scénario : ${SCENARIOS[scenario]}
 ${consigne ? `Consigne du fondateur : « ${consigne} »\n` : ""}Durée de la vidéo : ${outD.toFixed(0)} s.
 Ce qui se dit dans la vidéo (contexte, ne pas recopier les infos personnelles) : ${(p.transcript?.text || "").slice(0, 1500) || "(pas de parole)"}
