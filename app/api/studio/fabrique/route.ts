@@ -135,8 +135,13 @@ export async function GET(req: Request) {
     const ps = await listProposals(db, day);
     if (!ps.length) { const r = await planDay(db, client, day); return NextResponse.json({ ok: true, step: "plan", created: r.created, rejected: r.rejected }); }
     // File « à réécrire » (nouvelles règles de texte) : une réécriture par appel, puis la vidéo repasse dans la file de rendu.
-    try { const g = await regenNext(db, client); if (g) return NextResponse.json({ ok: true, step: "regen", id: g.id, hook: g.hook }); }
-    catch (e) { return NextResponse.json({ ok: true, step: "regen_failed", error: (e as Error).message.slice(0, 200) }); }
+    // Jusqu'à 4 réécritures par appel (environ 30 s chacune), dans la limite de temps de la fonction.
+    const t0 = Date.now(); const regen: { id: string; hook: string }[] = []; const regenErr: string[] = [];
+    while (Date.now() - t0 < 120000 && regen.length + regenErr.length < 4) {
+      try { const g = await regenNext(db, client); if (!g) break; regen.push({ id: g.id, hook: g.hook }); }
+      catch (e) { regenErr.push((e as Error).message.slice(0, 200)); }
+    }
+    if (regen.length || regenErr.length) return NextResponse.json({ ok: true, step: "regen", regen, errors: regenErr });
     const r = await renderNext(db, client, day);
     if (r.rendered) return NextResponse.json({ ok: true, step: "render", rendered: r.rendered.id, remaining: r.remaining });
     // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour), puis réserve d'environ BUFFER vidéos fraîches
