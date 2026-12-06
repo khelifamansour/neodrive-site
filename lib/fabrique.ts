@@ -2,7 +2,10 @@
  * (assemblage des extraits, voix off, sous-titres dynamiques, bips sur les infos personnelles). Serveur uniquement. */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -12,7 +15,7 @@ import { FINANCE, monthlyPayment } from "./neodrive-finance";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET, PAD, defaultPlan, ffmpegPath, probe, renderVideo, sanitizePlan, type Transcript } from "./studio-video";
 import type { Analysis } from "./video-analysis";
-import { relay, LIB_MODEL } from "./video-analysis";
+import { LIB_MODEL } from "./video-analysis";
 import { getItem, listItems, type LibItem } from "./video-library";
 import { pickTemplates, templatesPrompt } from "./fabrique-templates";
 import { BEAT_LABELS, COMPARISONS, CTA_BANK, FAMILY_IDS, HOOK_BANK, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, REHOOKS, SOCIETY_TOPICS, STRUCTURES, STRUCTURE_IDS, THEMATIQUES, THEME_IDS, TOTAL_FACT, ctaKinds, familyOf, openingKey, publicCheck, sameOpening, weakOpening, type Beat } from "./social-rules";
@@ -590,18 +593,23 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs; lap(`montage ${segs.length} coupes`);
     }
 
-    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal). Le stockage répond lentement à chaque ouverture
-    // de fichier : UN ffmpeg par rush (et par zone du rush) découpe tous ses extraits d'un coup, 3 rushes en parallèle, puis
-    // collage sans réencodage. Avec une voix off, le son d'origine est coupé : pas besoin de le lire (ni de sonder le fichier).
-    const urls = new Map<string, string>(); const hasAudio = new Map<string, boolean>();
-    await Promise.all([...new Set(segs.map(x => x.clip))].map(async id => {
+    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal). Lire un rush par requêtes de plages sur le stockage
+    // est très lent (chaque saut de lecture rouvre une connexion) : chaque rush est TÉLÉCHARGÉ d'un bloc dans /tmp, découpé en
+    // une passe (tous ses extraits), puis effacé avant le suivant (place limitée). Avec une voix off, le son d'origine n'est pas lu.
+    const hasAudio = new Map<string, boolean>();
+    const download = async (id: string) => {
       const it = clips.get(id)!;
       const { data } = await db.storage.from(BUCKET).createSignedUrl(it.path, 3600);
       if (!data?.signedUrl) throw new Error("Vidéo introuvable : " + it.name);
-      const rl = await relay(data.signedUrl); relays.push(rl); urls.set(id, rl.local);
-      hasAudio.set(id, voice ? false : (await probe(rl.local, "5M")).hasAudio);
-    }));
-    lap(`relais ${urls.size} rushes`);
+      const r = await fetch(data.signedUrl, { cache: "no-store" });
+      if (!r.ok || !r.body) throw new Error(`Téléchargement impossible (${r.status}) : ${it.name}`);
+      const file = path.join(dir, `rush-${id}.mp4`);
+      await pipeline(Readable.fromWeb(r.body as unknown as import("node:stream/web").ReadableStream), createWriteStream(file));
+      if (!voice) hasAudio.set(id, (await probe(file, "5M")).hasAudio);
+      lap(`téléchargé ${id.slice(-4)} ${((await stat(file)).size / 1e6).toFixed(0)} Mo`);
+      return file;
+    };
+    const urls = new Map<string, string>();
     // Groupes : extraits d'un même rush proches les uns des autres (moins de 12 s d'écart), lus en une seule passe.
     const groups: { clip: string; a: number; b: number; idx: number[] }[] = [];
     for (const [i, x] of segs.entries()) {
@@ -624,11 +632,23 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
         partOf.set(si, part);
       });
       try {
-        await ff(["-skip_loop_filter", "all", "-ss", g.a.toFixed(2), "-t", span, "-i", urls.get(g.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", span, "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", f.join(";"), ...outs], 100000);
+        await ff(["-skip_loop_filter", "all", "-ss", g.a.toFixed(2), "-t", span, "-i", urls.get(g.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", span, "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", f.join(";"), ...outs], 90000);
       } catch (e) { for (const si of g.idx) partOf.delete(si); segErr.push(`${g.clip}@${g.a}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extraits écartés", p.id, segErr[segErr.length - 1]); }
       lap(`rush ${g.clip.slice(-4)} (${n} extraits)`);
     };
-    for (let i = 0; i < groups.length; i += 3) await Promise.all(groups.slice(i, i + 3).map(cutGroup));
+    // Téléchargement du rush suivant pendant le découpage du rush en cours ; fichier effacé dès qu'il est découpé.
+    const order = [...new Set(groups.map(g => g.clip))];
+    let nextDl: Promise<string> | null = order.length ? download(order[0]) : null;
+    for (const [k, id] of order.entries()) {
+      let file: string | null = null;
+      try { file = await nextDl!; } catch (e) { segErr.push(`${id}: ${(e as Error).message.slice(0, 160)}`); }
+      nextDl = k + 1 < order.length ? download(order[k + 1]) : null;
+      nextDl?.catch(() => null);
+      if (!file) { for (const g of groups.filter(g => g.clip === id)) for (const si of g.idx) partOf.delete(si); continue; }
+      urls.set(id, file);
+      for (const g of groups.filter(g => g.clip === id)) await cutGroup(g);
+      await rm(file, { force: true }).catch(() => null);
+    }
     const kept = segs.filter((_, i) => partOf.has(i)); const parts = segs.map((_, i) => partOf.get(i)).filter((x): x is string => !!x);
     const keptLen = kept.reduce((a, x) => a + x.end - x.start, 0);
     if (!kept.length || (voice ? keptLen < voice.duration - 0.3 : keptLen < 12)) throw new Error(`Assemblage impossible : ${segErr.join(" ; ").slice(0, 400) || "aucun extrait"}`);
