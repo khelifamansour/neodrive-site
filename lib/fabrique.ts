@@ -550,7 +550,7 @@ export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: Lib
     const beat = bi < beats.length - 1 ? beats[bi] : beats[1 + ((bi - 1) % Math.max(1, beats.length - 2))];
     const last = out[out.length - 1];
     // 3 à 6 rushes différents par vidéo : au-delà de 6, on reprend un rush déjà présent, à un autre moment.
-    const inVideo = new Set(out.map(x => x.clip)); const full = inVideo.size >= 5;
+    const inVideo = new Set(out.map(x => x.clip)); const full = inVideo.size >= 4;
     const ok = (c: typeof cands[number]) => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b) && (!full || inVideo.has(c.it.id));
     const c = cands.find(c => ok(c) && c.beats.includes(beat) && !out.slice(-3).some(x => x.clip === c.it.id)) || cands.find(ok)
       || cands.find(c => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b));
@@ -610,10 +610,11 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       return file;
     };
     const urls = new Map<string, string>();
-    // Groupes : extraits d'un même rush proches les uns des autres (moins de 12 s d'écart), lus en une seule passe.
+    // Groupes : extraits d'un même rush qui se suivent presque, lus en une seule passe.
     const groups: { clip: string; a: number; b: number; idx: number[] }[] = [];
     for (const [i, x] of segs.entries()) {
-      const g = groups.find(g => g.clip === x.clip && x.start < g.b + 12 && x.end > g.a - 12 && Math.max(g.b, x.end) - Math.min(g.a, x.start) <= 40);
+      // Fichier local : un saut de lecture ne coûte rien, on ne décode que les extraits (regroupés seulement s'ils se touchent presque).
+      const g = groups.find(g => g.clip === x.clip && x.start < g.b + 1 && x.end > g.a - 1 && Math.max(g.b, x.end) - Math.min(g.a, x.start) <= 8);
       if (g) { g.a = Math.min(g.a, x.start); g.b = Math.max(g.b, x.end); g.idx.push(i); } else groups.push({ clip: x.clip, a: x.start, b: x.end, idx: [i] });
     }
     const partOf = new Map<number, string>(); const segErr: string[] = [];
