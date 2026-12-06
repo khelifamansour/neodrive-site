@@ -64,6 +64,10 @@ export type ReceiptData = {
   /** « signature » : signé du doigt sur le téléphone du livreur ; « distance » : confirmé par le client depuis son téléphone. */
   mode?: "signature" | "distance";
   remote?: { at: string; ip: string | null; phone: string; ua: string } | null;
+  /** Bon signé hors connexion : valeur du véhicule (prix TTC de la commande) écrite dans la réserve de propriété. */
+  valeur?: number | null;
+  /** Signé sur le téléphone du chauffeur sans réseau : heure de la signature (téléphone) et heure de réception par NeoDrive. */
+  offline?: { signed_at: string; received_at: string } | null;
   /** Paiement en attente : montant restant dû ; clés et documents conservés par NeoDrive. */
   pending?: { montant_du: number | null } | null;
   /** Règlement déclaré par le client avant de signer. */
@@ -169,7 +173,7 @@ export function receiptPdf(d: ReceiptData, signaturePng: Buffer | null): Promise
     y += 54;
 
     // Clause de réserve de propriété : toujours présente, valable que le prix soit déjà payé ou non.
-    const clauses = bonClauses(d.vin);
+    const clauses = bonClauses(d.vin, d.valeur);
     const f = (i: number) => doc.font(i === 0 ? "Helvetica-Bold" : "Helvetica").fontSize(8.8);
     const h = clauses.reduce((a, t, i) => a + f(i).heightOfString(t, { width: 495 }) + 4, 0) + 12;
     doc.roundedRect(40, y, 515, h, 6).lineWidth(1).stroke("#b42318");
@@ -197,7 +201,7 @@ export function receiptPdf(d: ReceiptData, signaturePng: Buffer | null): Promise
     y += 140;
 
     doc.font("Helvetica").fontSize(7.5).fillColor(grey).text(
-      `${remote ? "Signature électronique simple recueillie via le lien personnel du client" : "Signature électronique simple recueillie sur l'appareil du livreur"}${d.lat != null && d.lng != null ? `, position du livreur ${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}` : ""}. Document unique de livraison : aucune autre signature ne sera demandée au client. Document généré automatiquement par NeoDrive ; un exemplaire est remis au client par e-mail ou lien sécurisé.`,
+      `${remote ? "Signature électronique simple recueillie via le lien personnel du client" : "Signature électronique simple recueillie sur l'appareil du livreur"}${d.lat != null && d.lng != null ? `, position du livreur ${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}` : ""}${d.offline ? `. Signé sans réseau sur l'appareil du livreur le ${fr(d.offline.signed_at)}, reçu par NeoDrive le ${fr(d.offline.received_at)}` : ""}. Document unique de livraison : aucune autre signature ne sera demandée au client. Document généré automatiquement par NeoDrive ; un exemplaire est remis au client par e-mail ou lien sécurisé.`,
       40, Math.min(y, 770), { width: 515 });
     doc.end();
   });

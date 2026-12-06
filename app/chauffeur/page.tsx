@@ -80,11 +80,13 @@ function Driver() {
   // Mission transporteur : page simplifiée (pas d'heures, de frais, de montants ni d'autres tournées)
   if (data.tour?.transporteur) return <main className={s.page} style={{ maxWidth: 560, paddingTop: 12, paddingBottom: 120 }}>
     <div style={{ display: "grid", gap: 2 }}><b style={{ fontSize: 19 }}>🚛 Mission {data.tour.carrier?.name || data.tour.driver} pour NeoDrive</b><small className={s.muted}>{data.tour.carrier?.driverName ? `Chauffeur : ${data.tour.carrier.driverName} · ` : ""}{loaded.length} chargée(s) · {delivered.length} livrée(s)</small></div>
+    <a href={`/chauffeur/livraison?k=${encodeURIComponent(k)}`} style={{ display: "block", marginTop: 10, padding: "12px 14px", borderRadius: 14, background: "#141414", color: "#fff", fontWeight: 800, fontSize: 16, textDecoration: "none", textAlign: "center" }}>📴 Livrer sans réseau : bon de livraison, photos, signature →</a>
     <CarrierFlow data={{ tour: data.tour, clients: data.clients, vehicles: data.vehicles, events: data.events || [], res: data.res }} call={call} upload={uploadPhoto} reload={load} msg={msg} onMsg={setMsg} backUrl={backUrl} focus={selId} />
   </main>;
   if (data.tour) return <main className={s.page} style={{ maxWidth: 560, paddingTop: 12, paddingBottom: 150 }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: 18 }}>🚚 {data.tour.name || "Tournée"}</b><small className={s.muted}>{loaded.length} chargée(s) · {delivered.length} livrée(s)</small></div>
     {(data.tour.en_route || []).length ? <p className={s.tip} style={{ marginTop: 8 }}>➕ Client ajouté en route : {(data.tour.en_route as { clientId: string; note: string }[]).map(e => `${data.clients.find(x => x.id === e.clientId)?.name || "client"} (${e.note})`).join(" · ")}</p> : null}
+    <a href={`/chauffeur/livraison?k=${encodeURIComponent(k)}`} style={{ display: "block", marginTop: 10, padding: "12px 14px", borderRadius: 14, background: "#141414", color: "#fff", fontWeight: 800, fontSize: 16, textDecoration: "none", textAlign: "center" }}>📴 Livrer sans réseau : bon de livraison, photos, signature →</a>
     <TourFlow data={{ tour: data.tour, clients: data.clients, vehicles: data.vehicles, events: data.events || [], res: data.res }} call={call} upload={uploadPhoto} reload={load} msg={msg} onMsg={setMsg} selId={selId} setSelId={setSelId} backUrl={backUrl} />
     {owner || String(data.tour.id || "").startsWith("test-") ? <a className={s.ghost} style={{ marginTop: 14, fontSize: 13 }} href="/reservations-admin" target="_blank" rel="noreferrer">👉 Mansour : confirmer un paiement (Réservations clients)</a> : null}
   </main>;

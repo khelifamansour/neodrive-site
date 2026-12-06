@@ -12,6 +12,7 @@ import { addTickets } from "../../../lib/driver-tickets";
 import { DEFAULT_DRIVER_RATE, estimateHours, isExpenseType, isPaidBy } from "../../../lib/driver-hours";
 import { AccuseError, accuseLink, sendAccuseLink, startReserve } from "../../../lib/accuse-link";
 import { clientSigned, markPriseEnMainDue, noteRefusal, notifyCarrierEvent, saveClientPhoto } from "../../../lib/transport-mission";
+import { offlineDeliver, offlinePack } from "../../../lib/offline-delivery";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -39,6 +40,13 @@ export async function POST(req: Request) {
   const photoOk = (p: unknown) => typeof p === "string" && p.startsWith(`vehicles/${tour}/`) && !p.includes("..");
 
   try {
+    // Livraison hors connexion (/chauffeur/livraison) : données de la tournée pour le téléphone, puis envoi idempotent.
+    if (b.action === "offline_pack" || b.action === "offline_deliver") {
+      if (!t) return NextResponse.json({ ok: false, error: "Ce lien n'est pas lié à une tournée." }, { status: 400 });
+      if (b.action === "offline_pack") return NextResponse.json({ ok: true, ...(await offlinePack(db, t)) });
+      const o = await offlineDeliver(db, t, tour, b, driver, req);
+      return NextResponse.json(o.body, { status: o.status });
+    }
     if (b.action === "get") {
       const all = await listJson<PlanClient>(db, PLAN_CLIENTS);
       const clients = (t ? all.filter(c => t.clientIds.includes(c.id)) : all.filter(c => c.status !== "livre"))

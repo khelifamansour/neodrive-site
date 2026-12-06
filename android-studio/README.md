@@ -58,3 +58,30 @@ et vérifié par `.github/workflows/android-studio-verify.yml` (apksigner, zipal
 Toujours signer avec **la même clé** : sinon Android refuse la mise à jour (il faudrait désinstaller l'appli).
 La clé ne doit jamais être commitée. Si les secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS` (même clé) sont ajoutés au dépôt, le workflow signe lui-même.
+
+## NeoDrive Livraison (livraison sans réseau) — appli web installable, prête pour le Play Store
+
+Page : `https://www.easydrive-auto.fr/chauffeur/livraison?k=<lien chauffeur>` (même lien signé que `/chauffeur`, donc
+le transporteur ne voit que sa mission). Code : `app/chauffeur/livraison/`, `public/livraison-sw.js` (service worker,
+portée `/chauffeur/livraison`), `public/livraison-outbox.js` (file d'envoi IndexedDB), `lib/offline-delivery.ts` (serveur).
+
+- Installation sans Play Store : ouvrir le lien une fois avec du réseau, puis « Ajouter à l'écran d'accueil »
+  (Android Chrome : menu ⋮ ; iPhone Safari : Partager → « Sur l'écran d'accueil »). L'icône rouvre la dernière tournée.
+- Manifeste : `public/livraison.webmanifest` (nom « NeoDrive Livraison », `start_url`/`scope` `/chauffeur/livraison`,
+  `display: standalone`, icônes 192/512 + maskable). Compatible Trusted Web Activity (TWA).
+- Tuile possible dans « NeoDrive Pilotage » : ouvrir `/chauffeur/livraison` dans `WebActivity` (service worker et
+  IndexedDB fonctionnent dans la WebView). Non construite ici (signature de l'APK manuelle).
+
+### Publier sur le Play Store (plus tard)
+
+1. Générer le projet TWA avec Bubblewrap (`npx @bubblewrap/cli init --manifest https://www.easydrive-auto.fr/livraison.webmanifest`)
+   ou PWABuilder, avec un nouvel identifiant (ex. `fr.neodrive.livraison`), puis signer avec la clé d'upload.
+2. Remplir `public/.well-known/assetlinks.json` (aujourd'hui `[]`, volontairement vide) avec l'empreinte SHA-256
+   **réelle** du certificat de signature de l'appli (Play Console → Intégrité de l'appli → « Certificat de la clé de signature ») :
+
+   ```json
+   [{ "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": { "namespace": "android_app", "package_name": "fr.neodrive.livraison",
+                  "sha256_cert_fingerprints": ["<EMPREINTE SHA-256 DU PLAY STORE>"] } }]
+   ```
+   Sans ce fichier rempli, l'appli TWA s'ouvre quand même, mais avec une barre d'adresse.
