@@ -4,7 +4,8 @@ import { sendNewsletterBatch } from "../../../../lib/newsletter";
 import { whatsappOwner } from "../../../../lib/package-sender";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+/** 120 e-mails envoyés un par un (~0,45 s chacun) + rédaction de l'édition : 60 s ne suffisaient pas (coupure le 5/12). */
+export const maxDuration = 300;
 
 /** Newsletter mensuelle : un lot par jour (à partir du 5 du mois), résumé au fondateur sur WhatsApp. */
 export async function GET(req: Request) {

@@ -50,6 +50,7 @@ ${btn(`${SITE}/reservation-devis`, "Voir mon prix livré")}
 /** Envoie le lot du jour de la newsletter du mois (et une copie au fondateur au premier lot). */
 export async function sendNewsletterBatch(limit = Number(process.env.NEWSLETTER_PER_DAY || 150)) {
   if (!brevoReady()) return { skipped: "Brevo pas connecté", sent: 0 };
+  const startedAt = Date.now();
   const now = new Date();
   const day = Number(now.toLocaleDateString("fr-FR", { day: "numeric", timeZone: "Europe/Paris" }));
   if (now.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }) === "dimanche") return { skipped: "dimanche", sent: 0 };
@@ -58,18 +59,27 @@ export async function sendNewsletterBatch(limit = Number(process.env.NEWSLETTER_
   if (edition < (process.env.NEWSLETTER_FIRST_EDITION || "2026-11-b")) return { skipped: "première newsletter le 16 novembre", sent: 0 };
   const ed = await getOrCreateEdition(edition);
   const db = crmDatabase();
-  const { data, error } = await db.from("leads").select("id,nom,email,history,last_contact_at,source").is("opted_out_at", null).not("email", "is", null).order("id", { ascending: true }).limit(10000);
-  if (error) throw new Error(error.message);
+  // Supabase renvoie au plus 1 000 lignes par requête : lecture par pages pour ne pas oublier les contacts les plus récents.
+  const data: any[] = [];
+  for (let from = 0; from < 10000; from += 1000) {
+    const { data: page, error } = await db.from("leads").select("id,nom,email,history,last_contact_at,source").is("opted_out_at", null).not("email", "is", null).order("id", { ascending: true }).range(from, from + 999);
+    if (error) throw new Error(error.message);
+    data.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
   const recent = Date.now() - 14 * 86400000;
-  const todo = (data || []).filter((l: any) => validEmail(l.email) && l.source !== "site_prix_livre" && !hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition) && !(l.last_contact_at && new Date(l.last_contact_at).getTime() > recent)).slice(0, limit);
-  const firstBatch = !(data || []).some((l: any) => hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition));
+  const todo = data.filter((l: any) => validEmail(l.email) && l.source !== "site_prix_livre" && !hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition) && !(l.last_contact_at && new Date(l.last_contact_at).getTime() > recent)).slice(0, limit);
+  const firstBatch = !data.some((l: any) => hist(l).some((h: any) => h?.type === "newsletter" && h?.edition === edition));
   const gate = marketingEmailGate("newsletter");
   // Pas de budget du jour : on ne fait rien (ni copie, ni envoi), tout repart au prochain passage.
   if (todo.length && !(await gate.take())) return { edition, subject: ed.subject, sent: 0, failed: 0, deferred: todo.length, remainingToday: todo.length, quota: await gate.finish(todo.length) };
   if (todo.length) gate.giveBack();
   if (firstBatch && todo.length) { try { await sendEmail(OWNER_EMAIL, "Mansour", `[Copie newsletter ${edition}] ${ed.subject}`, layout(ed.html.replace("{{PRENOM}}", "Mansour"), 0)); } catch (e) { console.error("[NEWSLETTER] copie", e); } }
   let sent = 0, failed = 0, deferred = 0;
+  // Arrêt propre avant la limite de durée de la fonction : le reste du lot part au passage suivant (sans doublon).
+  const stopAt = startedAt + Number(process.env.NEWSLETTER_TIME_BUDGET_MS || 200000);
   for (const l of todo) {
+    if (Date.now() > stopAt) { deferred = todo.length - sent - failed; break; }
     if (!(await gate.take())) { deferred = todo.length - sent - failed; break; }
     const p = String(l.nom || "").trim().split(/\s+/)[0] || "";
     const prenom = p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : "";

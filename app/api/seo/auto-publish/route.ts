@@ -54,7 +54,14 @@ export async function GET(req: Request) {
     const since = new Date(Date.now() - (MIN_DAYS_BETWEEN_AUTO * 24 - 2) * 3600 * 1000).toISOString();
     const { data: published, error: dailyError } = await sb.from("seo_articles").select("id,slug").eq("status", "published").eq("publish_source", "auto").gte("published_at", since).limit(1);
     if (dailyError) return NextResponse.json({ ok: false, error: dailyError.message }, { status: 500 });
-    if (published?.length) return NextResponse.json({ ok: true, skipped: true, reason: `Un article automatique a déjà été publié ces ${MIN_DAYS_BETWEEN_AUTO} derniers jours`, article: published[0] });
+    if (published?.length) {
+      const reason = `Un article automatique a déjà été publié ces ${MIN_DAYS_BETWEEN_AUTO} derniers jours`;
+      // Passage tracé (statut « skipped ») : un jour sans article reste visible et expliqué dans le tableau de bord SEO.
+      const at = new Date().toISOString();
+      await sb.from("seo_publish_runs").insert({ trigger_source: triggerSource, status: "skipped", started_at: at, completed_at: at, duration_ms: Date.now() - startedMs, error_message: `${reason} (${published[0].slug})` });
+      console.log("[SEO-AUTO] skipped", reason, published[0].slug);
+      return NextResponse.json({ ok: true, skipped: true, reason, article: published[0] });
+    }
   }
 
 
