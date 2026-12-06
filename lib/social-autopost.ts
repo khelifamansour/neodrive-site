@@ -95,7 +95,7 @@ const pillars = (): Pillar[] => [
   },
   {
     id: "prix_stock", label: "Prix et stock", prefer: null, path: "/produit",
-    match: null, angles: ["prix_velo"], bank: ["prix", "choc/prix"],
+    match: null, angles: ["prix_velo", "prix_total", "comparaison_prix"], bank: ["prix", "choc/prix"],
     brief: `Message prix et disponibilité : voiture sans permis neuve ${PRICE_FROM} TTC (écris le prix exactement ainsi), la Confort est en stock et livrée en 2 à 3 semaines, 0 € d'acompte, paiement à la livraison. Direct et concret.`,
     fallback: [
       { hook: `Une voiture sans permis neuve, ${PRICE_FROM}.`, body: "100 % électrique, livrée chez vous partout en France. La Confort est en stock : caméra de recul, chauffage, Bluetooth, alarme. 0 € d'acompte, vous payez à la livraison." },
@@ -104,7 +104,7 @@ const pillars = (): Pillar[] => [
   },
   {
     id: "comparaison", label: "Comparaison", prefer: null, path: "/comparatif",
-    match: null, angles: ["pourquoi_prix", "concession"], bank: ["concession", "comparatif", "data"],
+    match: null, angles: ["pourquoi_prix", "concession", "prix_total", "comparaison_prix"], bank: ["concession", "comparatif", "data"],
     brief: `Comparaison honnête : vente directe, pas de concession ni d'intermédiaire, livrée chez vous, ${PRICE_FROM}. Ne chiffre pas les prix des autres vendeurs, ne nomme aucune marque concurrente, ne dénigre personne, ne dis pas « la moins chère de France ».`,
     fallback: [
       { hook: "Pas de concession, pas d'intermédiaire.", body: `Nous vendons en direct et livrons chez vous : voiture sans permis neuve ${PRICE_FROM}, garantie 2 ans.` },
@@ -133,7 +133,7 @@ const pillars = (): Pillar[] => [
   },
   {
     id: "lifestyle", label: "Liberté au quotidien", prefer: null, path: "/produit",
-    match: null, angles: ["lifestyle", "permis_am"], bank: ["permis_am", "electrique"],
+    match: null, angles: ["lifestyle", "permis_am", "societe"], bank: ["permis_am", "electrique"],
     brief: "La liberté que donne une voiture sans permis, au choix : un ado (dès 14 ans avec le permis AM) qui va au lycée sans dépendre de personne, un senior qui garde son autonomie pour ses courses et ses rendez-vous, la vie à la campagne là où il n'y a pas de bus. Parle à la personne concernée ou à sa famille. N'invente ni client, ni prénom, ni histoire vécue.",
     fallback: [
       { hook: "À la campagne, sans bus, comment on fait ?", body: "Une voiture sans permis électrique : 2 places, 45 km/h, au chaud, rechargée sur une prise 220 V. Pour les courses, le travail, les rendez-vous." },
@@ -280,7 +280,9 @@ const matches = (p: Pillar, m: Media) => m.angle ? p.angles.includes(m.angle) : 
 const specific = (m: Media) => pillars().some(p => p.match && matches(p, m));
 
 // ───────────── historique ─────────────
-type HistRow = { media_url: string | null; media_brief: string | null; hook: string | null; caption: string | null; updated_at: string };
+type HistRow = { media_url: string | null; media_brief: string | null; hook: string | null; caption: string | null; updated_at: string; publish_at?: string | null; created_at?: string | null };
+/** Heure réelle de publication : publish_at (puis created_at). Jamais updated_at, que la mesure des scores Meta (chaque nuit) remet à jour. */
+const postedAt = (r: HistRow) => new Date(r.publish_at || r.created_at || r.updated_at).getTime();
 export type History = {
   rows: HistRow[]; usedKeys: Set<string>; usedUrls: Set<string>; usedSigs: Set<string>; recentTexts: string[]; pillarsOrder: PillarId[]; lastTags: string; today: number; lastAt: number;
   /** 20 dernières accroches publiées sur le réseau (injectées dans la consigne « à ne pas reprendre »). */
@@ -289,6 +291,8 @@ export type History = {
   recentPillars: Set<PillarId>; recentStyles: number[]; recentThemes: string[];
   /** Ce qui marche (scores relevés sur Meta) : sujets et familles forts remontés, faibles descendus. */
   perf?: Insights;
+  /** Vidéos du Studio (Fabrique) publiées aujourd'hui sur ce réseau. */
+  studioToday: number;
 };
 
 export function parseBrief(b: string | null) {
@@ -300,11 +304,13 @@ export function parseBrief(b: string | null) {
 
 export async function loadHistory(db: Db, platform: Platform, now = new Date()): Promise<History> {
   const since = new Date(now.getTime() - 30 * 86400000).toISOString();
-  const { data } = await db.from("social_content_queue").select("media_url,media_brief,hook,caption,updated_at")
-    .eq("platform", platform).in("status", ["published", "publishing"]).gte("updated_at", since).order("updated_at", { ascending: false }).limit(120);
-  const rows = (data || []) as HistRow[];
+  // Historique daté par publish_at : la tâche de mesure (scores Meta, 3 h 20) touche updated_at de toutes les publications,
+  // ce qui faisait croire à « 40 publications aujourd'hui » et bloquait toute publication de la journée.
+  const { data } = await db.from("social_content_queue").select("media_url,media_brief,hook,caption,updated_at,publish_at,created_at")
+    .eq("platform", platform).in("status", ["published", "publishing"]).gte("publish_at", since).order("publish_at", { ascending: false }).limit(120);
+  const rows = ((data || []) as HistRow[]).sort((a, b) => postedAt(b) - postedAt(a));
   const cutoff = now.getTime() - NO_REPEAT_DAYS * 86400000;
-  const recent = rows.filter(r => new Date(r.updated_at).getTime() >= cutoff);
+  const recent = rows.filter(r => postedAt(r) >= cutoff);
   const usedKeys = new Set(recent.map(r => parseBrief(r.media_brief)?.key).filter((x): x is string => !!x));
   const usedUrls = new Set(recent.map(r => (r.media_url || "").split("?")[0]).filter(Boolean));
   const pillarsOrder = rows.map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x);
@@ -312,21 +318,33 @@ export async function loadHistory(db: Db, platform: Platform, now = new Date()):
   const gap = now.getTime() - PILLAR_GAP_DAYS * 86400000;
   const heads = rows.map(r => (r.hook || firstLine(r.caption || "")).trim()).filter(Boolean);
   return {
-    rows, usedKeys, usedUrls, usedSigs: new Set<string>(), pillarsOrder, lastAt: rows[0] ? new Date(rows[0].updated_at).getTime() : 0,
+    rows, usedKeys, usedUrls, usedSigs: new Set<string>(), pillarsOrder, lastAt: rows[0] ? postedAt(rows[0]) : 0,
     recentHooks: heads.slice(0, 20),
-    recentPillars: new Set(rows.filter(r => new Date(r.updated_at).getTime() >= gap).map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x)),
+    recentPillars: new Set(rows.filter(r => postedAt(r) >= gap).map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x)),
     recentStyles: rows.slice(0, 6).map(r => parseBrief(r.media_brief)?.style).filter((x): x is number => typeof x === "number"),
     recentThemes: Array.from(new Set(heads.slice(0, 3).flatMap(themesOf))),
     recentTexts: recent.map(r => `${r.hook || ""}\n${r.caption || ""}`.trim()).filter(Boolean).slice(0, 30),
     lastTags: rows[0]?.caption?.match(/#\w+/g)?.join(" ") || "",
-    today: rows.filter(r => parisDay(new Date(r.updated_at)) === today).length,
+    today: rows.filter(r => parisDay(new Date(postedAt(r))) === today).length,
+    studioToday: rows.filter(r => parisDay(new Date(postedAt(r))) === today && /^fabrique:/.test(r.media_url || "")).length,
   };
 }
 
 // ───────────── choix du sujet et du média ─────────────
 export type Choice = { pillar: Pillar; media: Media; style: number };
 
+/** Au moins 2 des 3 publications du jour par réseau sont des vidéos du Studio (Reels), quand il y en a de disponibles. */
+export const STUDIO_PER_DAY = 2;
+
 export function choose(media: Media[], h: History, platform: Platform): Choice | null {
+  if ((h.studioToday ?? 0) < STUDIO_PER_DAY) {
+    const studio = media.filter(m => m.source === "fabrique");
+    if (studio.length) { const c = chooseFrom(studio, h, platform, true); if (c) return c; }
+  }
+  return chooseFrom(media, h, platform, false);
+}
+
+function chooseFrom(media: Media[], h: History, platform: Platform, studioOnly: boolean): Choice | null {
   const used = (m: Media) => h.usedKeys.has(m.key) || h.usedUrls.has(m.url.split("?")[0]);
   // Même contenu (même vidéo envoyée deux fois) déjà publié : exclu aussi.
   for (const m of media) if (used(m)) h.usedSigs.add(m.sig);
@@ -346,6 +364,8 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
   const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
     || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
   const poolFor = (p: Pillar) => {
+    // Vidéos du Studio en priorité : sur les sujets généraux, toute vidéo du Studio convient (la mieux classée d'abord).
+    if (studioOnly) return fresh.filter(m => matches(p, m) || !p.match).sort((a, b) => (matches(p, b) ? 1 : 0) - (matches(p, a) ? 1 : 0) || newest(a, b));
     let pool = fresh.filter(m => matches(p, m));
     // Sujets généraux (question, prix, comparaison, débat…) : n'importe quelle vraie photo / vidéo, en gardant les livraisons et témoignages pour leur sujet.
     if (!p.match) pool = [...pool.sort(newest), ...fresh.filter(m => !m.angle && !specific(m)).sort(newest)];

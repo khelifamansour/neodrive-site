@@ -29,7 +29,21 @@ async function pageToken(t:string,p:string){
   const e=aj?.error||mj?.error||{};if(Number(e.code)===190)throw new Error("Connexion Facebook expirée. Reconnecte Meta puis remplace FACEBOOK_PAGE_ACCESS_TOKEN dans Vercel.");throw new Error(e.message||"Facebook Page token invalide");
 }
 
+/** Reel Facebook (meilleure portée que les vidéos classiques) : démarrage, envoi depuis l'URL, puis publication. */
+async function publishReel(p:string,t:string,u:string,msg:string){
+  const G="https://graph.facebook.com/v26.0";
+  const st=await fetch(`${G}/${p}/video_reels`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({upload_phase:"start",access_token:t})});const sj=await st.json().catch(()=>({}));
+  if(!st.ok||!sj.video_id)throw new Error(sj?.error?.message||"Reel : démarrage refusé");
+  const up=await fetch(`https://rupload.facebook.com/video-upload/v26.0/${sj.video_id}`,{method:"POST",headers:{Authorization:`OAuth ${t}`,file_url:u}});const uj=await up.json().catch(()=>({}));
+  if(!up.ok||uj.success===false)throw new Error(uj?.error?.message||uj?.debug_info?.message||`Reel : envoi refusé (${up.status})`);
+  const fin=await fetch(`${G}/${p}/video_reels`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({upload_phase:"finish",video_id:String(sj.video_id),video_state:"PUBLISHED",description:msg,access_token:t})});const fj=await fin.json().catch(()=>({}));
+  if(!fin.ok||fj.success===false)throw new Error(fj?.error?.message||"Reel : publication refusée");
+  return String(fj.post_id||sj.video_id);
+}
+
 async function publish(p:string,t:string,u:string,msg:string,v:boolean){
+  // Vidéo : d'abord en Reel ; si Facebook refuse (format, durée), vidéo classique comme avant.
+  if(v){try{return await publishReel(p,t,u,msg);}catch(e){console.error("[facebook-auto] reel refusé, vidéo classique",e instanceof Error?e.message:e);}}
   const ep=`https://graph.facebook.com/v26.0/${p}/${v?"videos":"photos"}`;const b=v?new URLSearchParams({file_url:u,description:msg,access_token:t}):new URLSearchParams({url:u,caption:msg,published:"true",access_token:t});
   const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:b});const j=await r.json();if(!r.ok||(!j.id&&!j.post_id)){const e=j?.error||{};throw new Error(`${e.message||"Facebook publish failed"}${e.code?` (code ${e.code})`:""}`);}return j.post_id||j.id;
 }
