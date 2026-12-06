@@ -532,7 +532,9 @@ export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: Lib
   const taken = (clip: string, a: number, b: number) => out.some(x => x.clip === clip && Math.min(b, x.end) - Math.max(a, x.start) > 0.2);
   // Candidats : moments forts (puis débuts de rush) des rushes utilisables, hors stock, hors passages utilisés récemment.
   const h = (k: string) => parseInt(createHash("md5").update(seedStr + k).digest("hex").slice(0, 6), 16);
-  const cands = pool.filter(it => usable(it) && !stockLook(it)).flatMap(it => {
+  // Rushes 4K exclus des plans ajoutés (leur décodage est trop lent pour la limite de 5 minutes de la fonction).
+  const light = (it: LibItem) => (it.width || 0) * (it.height || 0) <= 1920 * 1088;
+  const cands = pool.filter(it => usable(it) && !stockLook(it) && light(it)).flatMap(it => {
     const ms = (A(it).best_moments || []).map(m => [m.start, m.end] as [number, number]);
     if (!ms.length) ms.push([0.5, Math.min(it.duration || 0, 4)]);
     return ms.map(([a, b]) => ({ it, a: Math.max(0, a), b: Math.min(it.duration || 0, Math.max(b, a + 2.5)), beats: clipBeats(it) }));
@@ -599,12 +601,15 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     for (const [i, x] of segs.entries()) {
       const len = (x.end - x.start).toFixed(2); const part = path.join(dir, `part${i}.ts`);
       const audio = hasAudio.get(x.clip);
-      const g = `[0:v]fps=30,scale='min(iw,1080)':-2:flags=fast_bilinear,split[b][m];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg];`
-        + `[m]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v];`
+      const ci = clips.get(x.clip); const vertical = !!ci?.width && !!ci?.height && Math.abs(ci.width / ci.height - 9 / 16) < 0.03;
+      // Rush déjà vertical 9:16 : simple mise à l'échelle (plus rapide) ; sinon fond flou.
+      const g = (vertical ? `[0:v]fps=30,scale=1080:1920:flags=fast_bilinear,setsar=1,format=yuv420p[v];`
+        : `[0:v]fps=30,scale='min(iw,1080)':-2:flags=fast_bilinear,split[b][m];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg];`
+        + `[m]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v];`)
         + (audio ? `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad[a]` : `[1:a]anull[a]`);
       try {
         await ff(["-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", len, "-i", "anullsrc=r=48000:cl=stereo"]),
-          "-filter_complex", g, "-map", "[v]", "-map", "[a]", "-t", len, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part], 120000);
+          "-filter_complex", g, "-map", "[v]", "-map", "[a]", "-t", len, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part], 60000);
         parts.push(part); kept.push(x);
       } catch (e) { segErr.push(`${x.clip}@${x.start}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extrait écarté", p.id, segErr[segErr.length - 1]); }
     }

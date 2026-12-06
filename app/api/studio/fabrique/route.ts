@@ -137,36 +137,32 @@ export async function GET(req: Request) {
   if (!tiktok.ok) console.error("[fabrique] connexion TikTok", "error" in tiktok ? tiktok.error : "");
   const t0 = Date.now(); const steps: Record<string, unknown>[] = [];
   try {
-    // Production continue, une étape après l'autre tant qu'il reste du temps (environ 3 minutes sur 5) :
-    // 1) propositions du jour si aucune ; 2) réécritures en attente ; 3) rendus ; 4) nouvelles propositions si la réserve
-    // de vidéos fraîches est sous BUFFER ou si le jour n'a pas encore DAILY_TARGET vidéos.
-    for (let round = 0; round < 6 && Date.now() - t0 < 110000; round++) {
-      const ps = await listProposals(db, day);
-      if (!ps.length) { const r = await planDay(db, client, day); steps.push({ step: "plan", created: r.created, rejected: r.rejected.slice(0, 6) }); continue; }
-      if (Date.now() - t0 < 60000) {
+    // Production continue, UNE étape lourde par passage (un rendu dure 1 à 3 minutes, limite de la fonction : 5 minutes) :
+    // 1) propositions du jour si aucune ; 2) rendu de la prochaine vidéo en attente ; 3) sinon réécritures en attente (2 au plus) ;
+    // 4) sinon nouvelles propositions si la réserve de vidéos fraîches est sous BUFFER ou si le jour n'a pas DAILY_TARGET vidéos.
+    const ps = await listProposals(db, day);
+    if (!ps.length) { const r = await planDay(db, client, day); steps.push({ step: "plan", created: r.created, rejected: r.rejected.slice(0, 6) }); }
+    else {
+      let rendered = false;
+      try {
+        const r = await renderNext(db, client, day);
+        if (r.rendered) { rendered = true; steps.push({ step: "render", rendered: r.rendered.id, remaining: r.remaining }); }
+      } catch (e) { rendered = true; steps.push({ step: "render_error", error: (e as Error).message.slice(0, 300) }); }
+      if (!rendered) {
         const regen: { id: string; hook: string }[] = []; const regenErr: string[] = [];
-        while (Date.now() - t0 < 90000 && regen.length + regenErr.length < 2) {
+        while (Date.now() - t0 < 120000 && regen.length + regenErr.length < 2) {
           try { const g = await regenNext(db, client); if (!g) break; regen.push({ id: g.id, hook: g.hook }); }
           catch (e) { regenErr.push((e as Error).message.slice(0, 200)); }
         }
-        if (regen.length || regenErr.length) { steps.push({ step: "regen", regen, errors: regenErr }); continue; }
+        if (regen.length || regenErr.length) steps.push({ step: "regen", regen, errors: regenErr });
+        else {
+          const ready = (await freshReady(db)).length; const todayOk = ps.filter(p => p.status !== "error").length;
+          if (ps.length < MAX_PER_DAY && (todayOk < DAILY_TARGET || (ready < BUFFER && todayOk < DAILY_MAX))) {
+            const more = await planDay(db, client, day, ps.length + 4);
+            steps.push({ step: "plan_more", ready, created: more.created, rejected: more.rejected.slice(0, 6) });
+          } else steps.push({ step: "reserve_pleine", ready, today: todayOk });
+        }
       }
-      const todayDrafts = ps.filter(p => p.status === "draft" || p.status === "rendering").length;
-      const ready = (await freshReady(db)).length;
-      const todayOk = ps.filter(p => p.status !== "error").length;
-      // Pas assez de vidéos en attente de rendu pour tenir la cadence : on en propose d'autres (2 à 4 par série).
-      if (todayDrafts < 2 && ps.length < MAX_PER_DAY && (todayOk < DAILY_TARGET || (ready < BUFFER && todayOk < DAILY_MAX))) {
-        const more = await planDay(db, client, day, ps.length + 4);
-        steps.push({ step: "plan_more", ready, created: more.created, rejected: more.rejected.slice(0, 6) });
-        if (more.created) continue;
-      }
-      // Un rendu dure 1 à 3 minutes (limite de la fonction : 5 minutes) : on n'en commence pas un après 1 min 50.
-      if (Date.now() - t0 > 110000) break;
-      try {
-        const r = await renderNext(db, client, day);
-        if (!r.rendered) { const pk = await pickForTikTok(db, day); steps.push({ step: "pick", picked: pk.picked.length, added: pk.added, ready }); break; }
-        steps.push({ step: "render", rendered: r.rendered.id, remaining: r.remaining });
-      } catch (e) { steps.push({ step: "render_error", error: (e as Error).message.slice(0, 300) }); }
     }
     await pickForTikTok(db, day).catch(() => null);
     return NextResponse.json({ ok: true, steps, tiktok, ms: Date.now() - t0 });
