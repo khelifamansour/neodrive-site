@@ -590,34 +590,46 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs; lap(`montage ${segs.length} coupes`);
     }
 
-    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal) : UN ffmpeg par extrait (un seul décodeur à la fois,
-    // les rushes 4K sont d'abord réduits), puis collage sans réencodage. Un extrait illisible est écarté au lieu de tout faire échouer.
+    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal). Le stockage répond lentement à chaque ouverture
+    // de fichier : UN ffmpeg par rush (et par zone du rush) découpe tous ses extraits d'un coup, 3 rushes en parallèle, puis
+    // collage sans réencodage. Avec une voix off, le son d'origine est coupé : pas besoin de le lire (ni de sonder le fichier).
     const urls = new Map<string, string>(); const hasAudio = new Map<string, boolean>();
-    for (const id of new Set(segs.map(x => x.clip))) {
+    await Promise.all([...new Set(segs.map(x => x.clip))].map(async id => {
       const it = clips.get(id)!;
       const { data } = await db.storage.from(BUCKET).createSignedUrl(it.path, 3600);
       if (!data?.signedUrl) throw new Error("Vidéo introuvable : " + it.name);
       const rl = await relay(data.signedUrl); relays.push(rl); urls.set(id, rl.local);
-      // Lecture légère (5 Mo) : seule la présence du son est utile, les dimensions sont déjà dans la bibliothèque.
-      hasAudio.set(id, (await probe(rl.local, "5M")).hasAudio);
-    }
+      hasAudio.set(id, voice ? false : (await probe(rl.local, "5M")).hasAudio);
+    }));
     lap(`relais ${urls.size} rushes`);
-    const parts: string[] = []; const kept: Segment[] = []; const segErr: string[] = [];
+    // Groupes : extraits d'un même rush proches les uns des autres (moins de 12 s d'écart), lus en une seule passe.
+    const groups: { clip: string; a: number; b: number; idx: number[] }[] = [];
     for (const [i, x] of segs.entries()) {
-      const len = (x.end - x.start).toFixed(2); const part = path.join(dir, `part${i}.ts`);
-      const audio = hasAudio.get(x.clip);
-      const ci = clips.get(x.clip); const vertical = !!ci?.width && !!ci?.height && Math.abs(ci.width / ci.height - 9 / 16) < 0.03;
-      // Rush déjà vertical 9:16 : simple mise à l'échelle (plus rapide) ; sinon fond flou.
-      const g = (vertical ? `[0:v]fps=30,scale=1080:1920:flags=fast_bilinear,setsar=1,format=yuv420p[v];`
-        : `[0:v]fps=30,scale='min(iw,1080)':-2:flags=fast_bilinear,split[b][m];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg];`
-        + `[m]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v];`)
-        + (audio ? `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad[a]` : `[1:a]anull[a]`);
-      try {
-        await ff(["-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", len, "-i", "anullsrc=r=48000:cl=stereo"]),
-          "-filter_complex", g, "-map", "[v]", "-map", "[a]", "-t", len, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part], 60000);
-        parts.push(part); kept.push(x); lap(`extrait ${i}`);
-      } catch (e) { segErr.push(`${x.clip}@${x.start}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extrait écarté", p.id, segErr[segErr.length - 1]); }
+      const g = groups.find(g => g.clip === x.clip && x.start < g.b + 12 && x.end > g.a - 12 && Math.max(g.b, x.end) - Math.min(g.a, x.start) <= 40);
+      if (g) { g.a = Math.min(g.a, x.start); g.b = Math.max(g.b, x.end); g.idx.push(i); } else groups.push({ clip: x.clip, a: x.start, b: x.end, idx: [i] });
     }
+    const partOf = new Map<number, string>(); const segErr: string[] = [];
+    const cutGroup = async (g: typeof groups[number]) => {
+      const ci = clips.get(g.clip); const vertical = !!ci?.width && !!ci?.height && Math.abs(ci.width / ci.height - 9 / 16) < 0.03;
+      const audio = hasAudio.get(g.clip); const span = (g.b - g.a).toFixed(2); const n = g.idx.length;
+      // Rush déjà vertical 9:16 : simple mise à l'échelle (plus rapide) ; sinon fond flou.
+      const f: string[] = [vertical ? `[0:v]fps=30,scale=1080:1920:flags=fast_bilinear,setsar=1,format=yuv420p,split=${n}${g.idx.map((_, k) => `[s${k}]`).join("")}`
+        : `[0:v]fps=30,scale='min(iw,1080)':-2:flags=fast_bilinear,split[b][m];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg];[m]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p,split=${n}${g.idx.map((_, k) => `[s${k}]`).join("")}`,
+        `${audio ? "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad" : "[1:a]anull"},asplit=${n}${g.idx.map((_, k) => `[t${k}]`).join("")}`];
+      const outs: string[] = [];
+      g.idx.forEach((si, k) => {
+        const x = segs[si]; const s0 = (x.start - g.a).toFixed(2), s1 = (x.end - g.a).toFixed(2); const part = path.join(dir, `part${si}.ts`);
+        f.push(`[s${k}]trim=start=${s0}:end=${s1},setpts=PTS-STARTPTS[v${k}]`, `[t${k}]atrim=start=${s0}:end=${s1},asetpts=PTS-STARTPTS[a${k}]`);
+        outs.push("-map", `[v${k}]`, "-map", `[a${k}]`, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part);
+        partOf.set(si, part);
+      });
+      try {
+        await ff(["-skip_loop_filter", "all", "-ss", g.a.toFixed(2), "-t", span, "-i", urls.get(g.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", span, "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", f.join(";"), ...outs], 100000);
+      } catch (e) { for (const si of g.idx) partOf.delete(si); segErr.push(`${g.clip}@${g.a}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extraits écartés", p.id, segErr[segErr.length - 1]); }
+      lap(`rush ${g.clip.slice(-4)} (${n} extraits)`);
+    };
+    for (let i = 0; i < groups.length; i += 3) await Promise.all(groups.slice(i, i + 3).map(cutGroup));
+    const kept = segs.filter((_, i) => partOf.has(i)); const parts = segs.map((_, i) => partOf.get(i)).filter((x): x is string => !!x);
     const keptLen = kept.reduce((a, x) => a + x.end - x.start, 0);
     if (!kept.length || (voice ? keptLen < voice.duration - 0.3 : keptLen < 12)) throw new Error(`Assemblage impossible : ${segErr.join(" ; ").slice(0, 400) || "aucun extrait"}`);
     segs = kept;

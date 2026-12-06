@@ -154,7 +154,7 @@ export async function GET(req: Request) {
           try { const g = await regenNext(db, client); if (!g) break; regen.push({ id: g.id, hook: g.hook }); }
           catch (e) { regenErr.push((e as Error).message.slice(0, 200)); }
         }
-        if (regen.length || regenErr.length) steps.push({ step: "regen", regen, errors: regenErr });
+        if (regen.length || regenErr.length) { steps.push({ step: "regen", regen, errors: regenErr }); if (regenErr.length) console.error("[fabrique] réécriture refusée", regenErr.join(" | ")); }
         else {
           const ready = (await freshReady(db)).length; const todayOk = ps.filter(p => p.status !== "error").length;
           if (ps.length < MAX_PER_DAY && (todayOk < DAILY_TARGET || (ready < BUFFER && todayOk < DAILY_MAX))) {
@@ -165,6 +165,7 @@ export async function GET(req: Request) {
       }
     }
     await pickForTikTok(db, day).catch(() => null);
+    console.info("[fabrique] passage", JSON.stringify(steps).slice(0, 900));
     return NextResponse.json({ ok: true, steps, tiktok, ms: Date.now() - t0 });
   } catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 250), 500); }
 }
