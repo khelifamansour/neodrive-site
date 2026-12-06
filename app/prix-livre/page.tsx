@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import CallbackForm from "../_components/CallbackForm";
+import { REGISTRATION_SENTENCE } from "../../lib/neodrive-pricing";
 
 /** Prix livré : code postal ou ville → prix public de chaque modèle + livraison, boutons « Réserver » et « Je veux être rappelé ». */
 type Model = { key: string; label: string; price: number; total: number | null; availability: string; inStock: boolean };
@@ -51,7 +52,8 @@ export default function PrixLivre() {
         <div style={{ ...card, background: "#fff7f2" }}>
           <p style={{ margin: 0, fontSize: 17 }}>📍 <b>{quote.ville || "Votre commune"}</b> ({quote.code_postal})</p>
           <p style={{ margin: "6px 0 0" }}>Livraison à domicile : <b>{quote.delivery.price != null ? eur(quote.delivery.price) : "sur devis"}</b>{quote.delivery.reason ? <span style={{ color: C.mute }}> — {quote.delivery.reason}</span> : null}</p>
-          <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 14 }}>Frais de mise à la route : {quote.miseALaRoute ? eur(quote.miseALaRoute) : "offerts"} · Carte grise en option</p>
+          <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 14 }}>Frais de mise à la route : {quote.miseALaRoute ? eur(quote.miseALaRoute) : "offerts"}</p>
+          <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 13 }}>En option : {REGISTRATION_SENTENCE}</p>
           {quote.choix?.length ? <p style={{ margin: "8px 0 0", fontSize: 14 }}>Pas la bonne commune ? {quote.choix.map(c => <button key={c.code_postal + c.ville} type="button" onClick={() => { setQ(c.code_postal); search(c.code_postal); }} style={{ border: 0, background: "none", color: C.orange, fontWeight: 700, cursor: "pointer", padding: "0 6px 0 0" }}>{c.ville} ({c.code_postal})</button>)}</p> : null}
         </div>
 

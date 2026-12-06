@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
 import Script from "next/script";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
 
 const versions:any={essentiel:{label:'Essentiel',price:3990},confort:{label:'Confort',price:4990},confortPlus:{label:'Confort Plus',price:5990}};
 const zones:any={450:['31','81','82','32','09'],590:['11','12','46','47','33','65','66','34','30','40','24','19','87','15'],690:['75','77','78','91','92','93','94','95','13','69','63','16','17','86'],790:['44','35','56','29','22','53','49','67','68']};
@@ -15,7 +16,7 @@ export default function Page(){
   const[done,setDone]=useState<any>(null);
   const formRef=useRef<HTMLFormElement>(null);
   const transport=useMemo(()=>delivery(cp,ret),[cp,ret]);
-  const total=versions[version].price+150+transport;
+  const total=versions[version].price+REGISTRATION_PRICE+transport;
 
   function getClientData(){
     const fd=formRef.current?new FormData(formRef.current):new FormData();
@@ -61,7 +62,7 @@ export default function Page(){
     pdf.setFontSize(13);pdf.text('Acheteur',20,58);pdf.setFontSize(10);pdf.text(`${c.prenom} ${c.nom}`,20,68);pdf.text(c.adresse,20,74);pdf.text(`${c.code_postal} ${c.ville}`,20,80);pdf.text(c.telephone,20,86);pdf.text(c.email,20,92);
     pdf.setFontSize(13);pdf.text('Commande',20,108);pdf.setFontSize(10);
     pdf.text(`NeoDrive ${versions[version].label}`,20,119);pdf.text(`${versions[version].price} € TTC`,160,119);
-    pdf.text('Pack mise en route et accompagnement administratif',20,129);pdf.text('150 € TTC',160,129);
+    pdf.text(REGISTRATION_LABEL,20,129);pdf.text(`${REGISTRATION_PRICE} € TTC`,160,129);pdf.setFontSize(7.5);pdf.text(pdf.splitTextToSize(REGISTRATION_DETAIL,135),20,133);pdf.setFontSize(10);
     pdf.text(ret?'Retrait sur place':'Livraison',20,139);pdf.text(`${transport} € TTC`,160,139);
     pdf.line(20,148,190,148);pdf.setFontSize(13);pdf.text('TOTAL TTC',20,160);pdf.text(`${total} €`,160,160);
     pdf.setFontSize(9);pdf.text('La commande est soumise aux Conditions Générales de Vente NeoDrive. Le véhicule reste la propriété de MK HOLDING jusqu’au paiement intégral du prix. La livraison ou remise du véhicule intervient selon les modalités convenues entre les parties.',20,178,{maxWidth:170});
@@ -69,7 +70,7 @@ export default function Page(){
     pdf.save(`contrat-neodrive-${c.nom||'client'}.pdf`);
   }
 
-  async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setLoading(true);setMsg('Analyse du COC et création de votre dossier…');try{const fd=new FormData(e.currentTarget);fd.set('version',version);fd.set('quantity','1');fd.set('registration_fee','150');fd.set('delivery_fee',String(transport));fd.set('service_carte_grise','oui');const r=await fetch('/api/erp/sale-from-coc',{method:'POST',body:fd});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Envoi impossible');setDone(j);setMsg('✅ Vente enregistrée et dossier carte grise ouvert.');}catch(e){setMsg(`❌ ${e instanceof Error?e.message:'Erreur'}`)}finally{setLoading(false)}}
+  async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setLoading(true);setMsg('Analyse du COC et création de votre dossier…');try{const fd=new FormData(e.currentTarget);fd.set('version',version);fd.set('quantity','1');fd.set('registration_fee',String(REGISTRATION_PRICE));fd.set('delivery_fee',String(transport));fd.set('service_carte_grise','oui');const r=await fetch('/api/erp/sale-from-coc',{method:'POST',body:fd});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Envoi impossible');setDone(j);setMsg('✅ Vente enregistrée et dossier carte grise ouvert.');}catch(e){setMsg(`❌ ${e instanceof Error?e.message:'Erreur'}`)}finally{setLoading(false)}}
 
   if(done)return <main style={main}><div style={success}><h1>Merci, votre commande est enregistrée.</h1><p>Votre COC a été reçu et le dossier d’immatriculation est maintenant ouvert chez NeoDrive.</p><p><b>Commande : {done.orderNumber}</b></p>{done.vin&&<p>VIN identifié : <b>{done.vin}</b></p>}<p>Nous poursuivons maintenant les démarches de carte grise. Conservez votre numéro de commande.</p></div></main>;
 
@@ -77,7 +78,7 @@ export default function Page(){
     <Script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" />
     <div style={{maxWidth:850,margin:'0 auto'}}><h1>Réservation NeoDrive + Carte grise</h1><p style={lead}>Un seul dossier : vos coordonnées, votre COC et les justificatifs nécessaires. <b>Le contrat et le mandat sont générés automatiquement à partir de vos informations.</b></p>
     <form ref={formRef} onSubmit={submit} style={{display:'grid',gap:18}}>
-      <section style={box}><h2>1. Votre véhicule</h2><label>Version<select name="version" value={version} onChange={e=>setVersion(e.target.value)} style={input}><option value="essentiel">Essentiel — 3 990 € TTC</option><option value="confort">Confort — 4 990 € TTC</option><option value="confortPlus">Confort Plus — 5 990 € TTC</option></select></label><div style={price}><span>Véhicule</span><b>{versions[version].price} €</b><span>Pack carte grise / mise en route</span><b>150 €</b><span>Livraison</span><b>{transport} €</b><span>Total indicatif</span><strong>{total} € TTC</strong></div></section>
+      <section style={box}><h2>1. Votre véhicule</h2><label>Version<select name="version" value={version} onChange={e=>setVersion(e.target.value)} style={input}><option value="essentiel">Essentiel — 3 990 € TTC</option><option value="confort">Confort — 4 990 € TTC</option><option value="confortPlus">Confort Plus — 5 990 € TTC</option></select></label><div style={price}><span>Véhicule</span><b>{versions[version].price} €</b><span>{REGISTRATION_LABEL}<small style={{display:'block',opacity:.7}}>{REGISTRATION_DETAIL}</small></span><b>{REGISTRATION_PRICE} €</b><span>Livraison</span><b>{transport} €</b><span>Total indicatif</span><strong>{total} € TTC</strong></div></section>
       <section style={box}><h2>2. Coordonnées du titulaire</h2><div style={two}><Field n="prenom" p="Prénom"/><Field n="nom" p="Nom"/><Field n="telephone" p="Téléphone"/><Field n="email" p="E-mail" type="email"/><Field n="adresse" p="Adresse" wide/><label>Code postal<input name="code_postal" required value={cp} onChange={e=>setCp(e.target.value)} style={input}/></label><Field n="ville" p="Ville"/></div><label style={{display:'flex',gap:8,marginTop:14}}><input type="checkbox" checked={ret} onChange={e=>setRet(e.target.checked)}/> Retrait sur place</label></section>
       <section style={box}><h2>3. Documents générés automatiquement</h2><p style={{lineHeight:1.55,color:'#555'}}>Complétez d’abord vos coordonnées, puis téléchargez les deux documents pré-remplis. Signez-les avant de les réimporter dans le dossier.</p><div style={docActions}><button type="button" onClick={downloadContract} style={secondaryBtn}>Télécharger le contrat pré-rempli</button><button type="button" onClick={downloadMandat} style={secondaryBtn}>Télécharger le mandat pré-rempli</button></div></section>
       <section style={box}><h2>4. COC — document qui rattache la vente au véhicule</h2><p>Le système lit automatiquement le certificat, identifie le VIN et rattache votre dossier au véhicule correspondant.</p><label style={upload}>Certificat de conformité européen (COC) — obligatoire<input type="file" name="coc" accept=".pdf,image/*" required/></label></section>

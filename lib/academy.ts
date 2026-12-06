@@ -149,15 +149,15 @@ export const MODULES: Module[] = [
       {
         title: "Le prix tout compris",
         text: [
-          "Le prix total = prix de la voiture + livraison selon la zone + 150 € de carte grise (formalités faites par un partenaire extérieur). La livraison dépend du département :",
+          "Le prix total = prix de la voiture + livraison selon la zone + 349 € de « Carte grise et mise à la route » (production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route ; dont 100 € de taxes d’immatriculation reversées à l’État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € de carte grise : c’est le montant de son bon de commande. La livraison dépend du département :",
         ],
         list: [
           "450 € : 31, 81, 82, 32, 09 (Toulouse et départements voisins).",
-          "590 € : 11, 12, 46, 47, 33, 65, 66, 34, 30, 40, 24, 19, 87, 15.",
-          "690 € : Île-de-France (75, 77, 78, 91, 92, 93, 94, 95), 13, 69, 63, 16, 17, 86.",
-          "790 € : tous les autres départements de France métropolitaine.",
+          "690 € : 11, 12, 46, 47, 33, 65, 66, 34, 30, 40, 24, 19, 87, 15.",
+          "790 € : Île-de-France (75, 77, 78, 91, 92, 93, 94, 95), 13, 69, 63, 16, 17, 86.",
+          "890 € : tous les autres départements de France métropolitaine.",
           "Corse et outre-mer : sur devis, Mansour s’en occupe.",
-          "Exemples de totaux pour la Confort : 5 590 € (zone 450), 5 730 € (zone 590), 5 830 € (zone 690), 5 930 € (zone 790).",
+          "Exemples de totaux pour la Confort (nouvelle commande) : 5 789 € (zone 450), 6 029 € (zone 690), 6 129 € (zone 790), 6 229 € (zone 890).",
         ],
       },
       {
@@ -177,7 +177,7 @@ export const MODULES: Module[] = [
     never: [
       "Dire « 50 km » d’autonomie : on dit « jusqu’à 70 km ».",
       "Parler de « pannes » pendant la vente : la voiture est extrêmement fiable.",
-      "Calculer un total au hasard : utiliser le barème (voiture + livraison de la zone + 150 €).",
+      "Calculer un total au hasard : utiliser le barème (voiture + livraison de la zone + 349 €).",
       "Inventer une caractéristique technique (poids, pente, puissance de batterie, pneus…) : on dit qu’on fait vérifier.",
       "Faire une remise : le prix est déjà au plus juste.",
       "Inventer une fausse urgence ou un faux stock limité.",
@@ -190,9 +190,9 @@ export const MODULES: Module[] = [
       { q: "Quelle autonomie annoncez-vous pour la Confort ?", options: ["Jusqu’à 70 km", "50 km", "150 km", "Illimitée"], answer: 0, why: "On dit toujours « jusqu’à 70 km », jamais « 50 km »." },
       { q: "Que fait l’assistance en côte ?", options: ["Dans une montée, la voiture se bloque pour ne pas reculer (par exemple à un feu rouge)", "Elle accélère toute seule dans les côtes", "Elle permet de rouler à 60 km/h", "Elle recharge la batterie en descente"], answer: 0, why: "Elle retient la voiture dans une montée pour ne pas reculer sur la voiture de derrière." },
       { q: "Lequel de ces équipements n’est PAS sur l’Essentielle mais est sur la Confort ?", options: ["La caméra et le radar de recul", "Les deux places", "Le chargeur 220 V", "La batterie"], answer: 0, why: "Caméra et radar de recul, chauffage, radio Bluetooth, toit ouvrant… sont réservés à la Confort." },
-      { q: "Combien coûte le service carte grise ?", options: ["150 €", "450 €", "Gratuit", "990 €"], answer: 0, why: "150 €, formalités faites par un partenaire extérieur." },
-      { q: "Un client habite dans le 31 (Haute-Garonne). Combien coûte la livraison ?", options: ["450 €", "590 €", "690 €", "790 €"], answer: 0, why: "Zone 450 € : 31, 81, 82, 32, 09." },
-      { q: "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?", options: ["5 830 €", "5 590 €", "4 990 €", "6 830 €"], answer: 0, why: "4 990 € + 690 € (Île-de-France) + 150 € = 5 830 €." },
+      { q: "Combien coûte la ligne « Carte grise et mise à la route » pour une nouvelle commande ?", options: ["349 €", "450 €", "Gratuit", "990 €"], answer: 0, why: "349 € : production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route." },
+      { q: "Un client habite dans le 31 (Haute-Garonne). Combien coûte la livraison ?", options: ["450 €", "690 €", "790 €", "890 €"], answer: 0, why: "Zone 450 € : 31, 81, 82, 32, 09." },
+      { q: "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?", options: ["6 129 €", "5 590 €", "4 990 €", "6 830 €"], answer: 0, why: "4 990 € + 790 € (Île-de-France) + 349 € (carte grise et mise à la route) = 6 129 €." },
       { q: "Comment se recharge la voiture ?", options: ["Sur une prise électrique classique de la maison, en 6 h environ", "Uniquement sur une borne rapide", "À la station-service", "Il faut changer la batterie"], answer: 0, why: "Recharge sur une prise 220 V classique, environ 6 h." },
       { q: "Un client demande une petite remise. Que répondez-vous ?", options: ["Le prix est déjà au plus juste grâce à l’achat direct à l’usine", "Oui, je vous fais 10 %", "Je vous offre la livraison", "Revenez demain, il y aura une promotion"], answer: 0, why: "Pas de remise. Jamais de promesse sans l’accord écrit de Mansour." },
     ],
@@ -221,7 +221,7 @@ export const MODULES: Module[] = [
       {
         title: "La carte grise et le COC",
         text: [
-          "Le service carte grise coûte 150 €. Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais.",
+          "Nouvelles commandes : « Carte grise et mise à la route » 349 € — production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route. Les clients qui ont commandé avant le changement de tarif du 6 décembre 2026 gardent 150 € (montant de leur bon de commande). Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais.",
           "Le COC (certificat de conformité) est la « carte d’identité » du véhicule. L’original est remis au client à la livraison, avec la voiture, parce qu’il porte le numéro de châssis (VIN) de cette voiture précise. Sans le COC, pas de carte grise.",
           "Pour la carte grise, le client prépare : sa pièce d’identité, un justificatif de domicile de moins de 6 mois, le COC original, et son permis AM ou BSR s’il en a un.",
         ],
@@ -677,7 +677,7 @@ export const MODULES: Module[] = [
       },
     ],
     say: [
-      "Note de compte-rendu claire : « Mme Durand, 64 ans, Albi (81). Pour elle, courses et médecin. Intéressée par la Confort, total 5 590 €. Doit en parler à son fils. Rappel jeudi 18 h. »",
+      "Note de compte-rendu claire : « Mme Durand, 64 ans, Albi (81). Pour elle, courses et médecin. Intéressée par la Confort, total 5 789 €. Doit en parler à son fils. Rappel jeudi 18 h. »",
     ],
     never: [
       "Copier, photographier ou transmettre les données des clients.",

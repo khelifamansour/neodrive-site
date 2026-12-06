@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {VEHICLES,REGISTRATION_PRICE,quoteDelivery,type VehicleKey} from "../../lib/neodrive-pricing";
+import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,quoteDelivery,type VehicleKey} from "../../lib/neodrive-pricing";
 import {FINANCE,FINANCE_DOCS,FINANCE_MAX_FILE,monthlyPayment,type FinanceDocKey} from "../../lib/neodrive-finance";
 import {supabase} from "../../lib/supabase";
 import r from "../reservation-devis/reservation.module.css";
@@ -99,7 +99,7 @@ export default function Financement(){
      <a href="#simulateur" className={r.btnPrimary}>Simuler mes mensualités</a>
      <a href="#dossier" className={r.btnLink}>Déposer mon dossier →</a>
     </div>
-    <p className={s.heroLegal}>* Exemple pour une NeoDrive Essentielle ({eur0(VEHICLES.essentielle.price+REGISTRATION_PRICE)} carte grise incluse, hors livraison), sans apport, sur 84 mois, TAEG fixe indicatif {pct(FINANCE.taeg)}. Sous réserve d’acceptation du dossier par l’organisme prêteur.</p>
+    <p className={s.heroLegal}>* Exemple pour une NeoDrive Essentielle ({eur0(VEHICLES.essentielle.price+REGISTRATION_PRICE)} carte grise et mise à la route incluses, hors livraison), sans apport, sur 84 mois, TAEG fixe indicatif {pct(FINANCE.taeg)}. Sous réserve d’acceptation du dossier par l’organisme prêteur.</p>
    </div>
    <figure className={r.heroMedia}>
     <picture><img src="/reservation/neodrive-jardin-mobile.webp" alt="NeoDrive Confort grise dans un jardin ensoleillé" fetchPriority="high"/></picture>
@@ -129,7 +129,7 @@ export default function Financement(){
     <label className={s.pickup}><input type="checkbox" checked={pickup} onChange={e=>setPickup(e.target.checked)}/> Retrait sur place à Muret (31) — pas de livraison</label>
     <dl className={s.costs}>
      <div><dt>{VEHICLES[model].label}</dt><dd>{eur0(VEHICLES[model].price)}</dd></div>
-     <div><dt>Carte grise (formalités)</dt><dd>{eur0(REGISTRATION_PRICE)}</dd></div>
+     <div><dt>{REGISTRATION_LABEL}<small style={{display:"block",fontWeight:400,opacity:.75}}>{REGISTRATION_DETAIL}</small></dt><dd>{eur0(REGISTRATION_PRICE)}</dd></div>
      <div><dt>Livraison{!pickup&&delivery.status==="estimated"?` · zone ${delivery.zone}`:""}</dt><dd>{pickup?"0 €":delivery.status==="estimated"?eur0(delivery.price):postal.length===5?"Sur devis":"—"}</dd></div>
      {apport>0?<div><dt>Apport</dt><dd>− {eur0(apport)}</dd></div>:null}
      <div className={s.costsTotal}><dt>Montant à financer</dt><dd>{eur0(financed)}</dd></div>

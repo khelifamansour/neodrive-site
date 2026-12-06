@@ -6,7 +6,7 @@ import { crmDatabase } from "../../../lib/crm-agent";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine (Muret). Carrosserie en acier. Prix : Essentielle 3 990 € TTC, Confort 4 990 € TTC (caméra de recul, chauffage, Bluetooth, alarme), Confort Plus 5 990 € TTC (charge rapide, autonomie renforcée). Ne jamais mentionner le type de batterie. 45 km/h, 2 places, dès 14 ans avec le permis AM, autonomie indicative 50 à 70 km, recharge sur prise 220 V. Livraison à domicile partout en France, 0 € d'acompte, paiement à la livraison, carte grise gérée (150 €), garantie 2 ans. Site : easydrive-auto.fr`;
+const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine (Muret). Carrosserie en acier. Prix : Essentielle 3 990 € TTC, Confort 4 990 € TTC (caméra de recul, chauffage, Bluetooth, alarme), Confort Plus 5 990 € TTC (charge rapide, autonomie renforcée). Ne jamais mentionner le type de batterie. 45 km/h, 2 places, dès 14 ans avec le permis AM, autonomie indicative 50 à 70 km, recharge sur prise 220 V. Livraison à domicile partout en France, 0 € d'acompte, paiement à la livraison, carte grise et mise à la route 349 € (CPI, immatriculation, préparation, contrôle des serrages, mise à la route), garantie 2 ans. Site : easydrive-auto.fr`;
 
 const TYPES: Record<string, string> = {
   livraison: "une vidéo de livraison chez un client",
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
 Faits (n'invente rien d'autre, aucun chiffre hors de cette liste) : ${FACTS}
 Ce qui marche le mieux sur notre compte : une accroche qui touche un problème du spectateur dans les 2 premières secondes (budget, liberté, ado, retraité sans permis), un chiffre choc vrai (4 990 € neuve), une comparaison qui fait débattre en commentaire (scooter, location, voiture d'occasion), les coulisses vraies (remorque, sangles, route, remise des clés), le fondateur face caméra.
 ${examples ? `Nos meilleures vidéos :\n${examples}\n` : ""}Angle demandé : ${angle}.
-${context ? `Contexte du jour (à utiliser) : « ${context} ».\n` : ""}Règles : français oral simple, phrases courtes ; jamais de promesse fausse ; le prix « dès 4 990 € » doit toujours être nuancé dans le commentaire épinglé (livraison selon la distance, carte grise 150 €) ; pas de mots anxiogènes (panne, problème) ; pas de dénigrement de concurrents nommés.
+${context ? `Contexte du jour (à utiliser) : « ${context} ».\n` : ""}Règles : français oral simple, phrases courtes ; jamais de promesse fausse ; le prix « dès 4 990 € » doit toujours être nuancé dans le commentaire épinglé (livraison selon la distance, carte grise et mise à la route 349 €) ; pas de mots anxiogènes (panne, problème) ; pas de dénigrement de concurrents nommés.
 Écris ${n} scripts différents (accroches et angles variés). Pour chacun :
 - "title" : titre interne court
 - "hook" : la phrase d'accroche dite dans les 2 premières secondes (max 15 mots)

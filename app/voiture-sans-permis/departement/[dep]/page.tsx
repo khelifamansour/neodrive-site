@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../../lib/seo-meta";
 import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, seoDepartments, getSeoDepartment, departmentPath, ZONE_LABEL, inDep } from "../../../../lib/seo-local";
-import { REGISTRATION_PRICE } from "../../../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../../../lib/neodrive-pricing";
 
 export const dynamicParams = false;
 
@@ -57,9 +57,9 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
 
       <section style={{marginBottom:40}}>
         <h2 style={{fontSize:30,letterSpacing:-1}}>Prix livré {inPlace}</h2>
-        <p style={{color:"#555"}}>Le département {d.code} est en {ZONE_LABEL[d.zone]} : livraison à domicile {eur(d.delivery)}, quelle que soit la commune. Carte grise en option : {eur(REGISTRATION_PRICE)}.</p>
+        <p style={{color:"#555"}}>Le département {d.code} est en {ZONE_LABEL[d.zone]} : livraison à domicile {eur(d.delivery)}, quelle que soit la commune. {REGISTRATION_LABEL} en option : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL}</p>
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:560,fontSize:15}}>
-          <thead><tr>{["Version", "Prix", "Livrée", "Avec carte grise", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Version", "Prix", "Livrée", "Avec carte grise et mise à la route", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.key} style={{background:r.key === "confort" ? "#fff7ed" : "#fff"}}>
             <td style={{...td,fontWeight:r.key === "confort" ? 800 : 400}}>{r.label}</td><td style={td}>{eur(r.price)}</td><td style={td}>{eur(r.delivered)}</td><td style={td}>{eur(r.withRegistration)}</td><td style={td}>{r.availability}</td>
           </tr>)}</tbody>

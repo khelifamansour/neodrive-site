@@ -6,7 +6,7 @@
  *   finance_settings (key text primary key, value jsonb, updated_at, updated_by) — ligne key = 'rentabilite'
  *   finance_expenses (id, month 'YYYY-MM', label, category, amount_ht, amount_ttc, note, created_by, created_at)
  */
-import { REGISTRATION_PRICE, VEHICLES, deliveryPriceForDepartment, type VehicleKey } from "./neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, VEHICLES, deliveryPriceForDepartment, type VehicleKey } from "./neodrive-pricing";
 import { vehicleStage, type Stage } from "./shipments";
 
 /* ───────────── Hypothèses (modifiables sur la page) ───────────── */
@@ -22,7 +22,7 @@ export type Settings = {
   otherPerContainer: number; // autres frais par conteneur (port, transfert vers dépôt…) (€ HT)
   storage: number;           // stockage €/voiture/mois
   deliveryCost: number;      // coût réel d'une livraison sans données de tournée (€)
-  registrationCost: number;  // coût réel de la carte grise (les 150 € facturés sont un service)
+  registrationCost: number;  // coût réel de la carte grise (les 150 € / 349 € facturés sont un service)
   tva: number;               // TVA %
   defaultUnitUsd: number;    // prix usine par voiture quand il n'est pas encore saisi ($)
   defaultModel: VehicleKey;  // modèle supposé pour une voiture pas encore vendue
@@ -206,7 +206,9 @@ export function compute(raw: RawData, s: Settings, now = new Date()): Result {
     let saleTtc: number = VEHICLES[model].price; let regTtc = 0;
     if (c?.total) {
       const rest = c.total - deliveryBilledTtc;
+      // Carte grise : 349 € (commandes récentes) ou 150 € (commandes passées avant le changement de tarif), d'après le total.
       if (rest - saleTtc >= REGISTRATION_PRICE - 1) regTtc = REGISTRATION_PRICE;
+      else if (rest - saleTtc >= REGISTRATION_PRICE_OLD - 1) regTtc = REGISTRATION_PRICE_OLD;
       if (modelSource === "par défaut") saleTtc = Math.max(0, rest - regTtc);
     }
     if (ov.sale_ttc != null) saleTtc = ov.sale_ttc;

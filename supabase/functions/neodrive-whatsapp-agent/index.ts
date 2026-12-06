@@ -132,7 +132,7 @@ async function deliveredPrice(allText: string): Promise<string> {
       dist = ` Ville : ${c.properties.city}. Distance par la route depuis Toulouse : environ ${km} km (environ ${String(hrs).replace(".", ",")} h) dans chaque sens, soit environ ${km * 2} km aller-retour.`;
     }
   } catch (_) { /* sans distance */ }
-  return `Code postal ${cp}, département ${d} : livraison ${fee} €. TOTAUX TOUT COMPRIS (voiture + livraison + 150 € carte grise et mise en route) : Essentielle ${f(3990 + fee + 150)} € ; Confort ${f(4990 + fee + 150)} € ; Confort Plus+ ${f(5990 + fee + 150)} €.${dist}`;
+  return `Code postal ${cp}, département ${d} : livraison ${fee} €. TOTAUX TOUT COMPRIS POUR UNE NOUVELLE COMMANDE (voiture + livraison + 349 € de carte grise et mise à la route) : Essentielle ${f(3990 + fee + 349)} € ; Confort ${f(4990 + fee + 349)} € ; Confort Plus+ ${f(5990 + fee + 349)} €.${dist}`;
 }
 
 // ───────── traitement d'un message ─────────

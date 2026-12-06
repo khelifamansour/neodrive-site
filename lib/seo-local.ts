@@ -1,6 +1,6 @@
 /** Données SEO locales (villes et départements) : prix réels, zone de livraison, délai, FAQ. Aucune donnée inventée. */
 import { DEPARTEMENTS } from "./departements";
-import { VEHICLES, REGISTRATION_PRICE, deliveryPriceForDepartment } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "./neodrive-pricing";
 import { seoCities, type SeoCity } from "./seo-cities";
 
 /** Message de disponibilité : la Confort est en stock et livrée en 2 à 3 semaines. */
@@ -75,7 +75,7 @@ export const ZONE_LABEL: Record<number, string> = {
 /** FAQ locale factuelle (sert à la fois au contenu visible et au JSON-LD FAQPage). */
 export function localFaq(inPlace: string, delivery: number): [string, string][] {
   return [
-    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison ${inPlace} est facturée ${eur(delivery)}, soit ${eur(CONFORT_PRICE + delivery)} livrée, ou ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} avec la carte grise faite par nos soins (${eur(REGISTRATION_PRICE)}).`],
+    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison ${inPlace} est facturée ${eur(delivery)}, soit ${eur(CONFORT_PRICE + delivery)} livrée, ou ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} avec la carte grise et la mise à la route faites par nos soins (${eur(REGISTRATION_PRICE)} : ${REGISTRATION_DETAIL.replace(/\.$/, "")}).`],
     [`Quel est le délai de livraison ${inPlace} ?`, `${NOEL_NOTE} L'Essentielle (${eur(VEHICLES.essentielle.price)}) est fabriquée sur commande, avec un délai de 6 à 8 mois.`],
     [`Faut-il payer un acompte ?`, `Non : 0 € d'acompte. Vous réservez en ligne et vous payez à la livraison, après avoir vu la voiture devant chez vous.`],
     [`Qui peut conduire une voiture sans permis ${inPlace} ?`, `Une voiture sans permis (quadricycle léger L6e, 45 km/h, 2 places) se conduit dès 14 ans avec le permis AM, ou sans formation pour les personnes nées avant 1988.`],

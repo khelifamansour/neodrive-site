@@ -21,7 +21,7 @@ import { vinCheckOk } from "./vin";
 type DB = SupabaseClient;
 export const INVOICE_BUCKET = "erp-documents";
 export const INVOICE_FOLDER = "factures-ventes";
-const RES_COLS = "id,nom,prenom,telephone,email,adresse,code_postal,ville,departement,modele,couleur,total,delivery_price,statut,livre_at,vin,updated_at,plan_client_id,paiement_confirme_at,paiement_en_attente,montant_du,reserve_path,reserve_token";
+const RES_COLS = "id,nom,prenom,telephone,email,adresse,code_postal,ville,departement,modele,couleur,total,delivery_price,statut,livre_at,vin,updated_at,plan_client_id,paiement_confirme_at,paiement_en_attente,montant_du,reserve_path,reserve_token,order_created_at:created_at,cg_stored:raw->>carte_grise";
 const day = (d?: string | null) => d ? new Date(d).toISOString().slice(0, 10) : null;
 const fr = (d: string | null | undefined) => d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "";
 const historyAdd = (h: unknown, ev: Record<string, unknown>) => [...(Array.isArray(h) ? h : []), { at: new Date().toISOString(), ...ev }].slice(-50);

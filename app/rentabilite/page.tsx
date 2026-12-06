@@ -205,7 +205,7 @@ export default function RentabilitePage() {
       </table></div>
       <How><ul>
         <li><b>Modèle et prix</b> : ceux de la réservation liée au VIN (suivi des voitures → réservation du planificateur). Sinon le modèle par défaut. Vous pouvez forcer le modèle ou le prix TTC réellement payé (vente Leboncoin, remise…).</li>
-        <li><b>Livraison facturée</b> : barème par département (450 / 590 / 690 / 790 € TTC) d’après le code postal du client, + carte grise 150 € TTC si elle est incluse dans le total de la réservation.</li>
+        <li><b>Livraison facturée</b> : barème par département (450 / 590 / 690 / 790 € TTC) d’après le code postal du client, + carte grise 150 € TTC (commandes passées avant le changement de tarif du 6 décembre 2026) ou « carte grise et mise à la route » 349 € TTC (commandes suivantes) si elle est incluse dans le total de la réservation.</li>
         <li><b>Livraison réelle</b> : coût de la tournée (carburant, péages, chauffeur, repas, hôtel) ÷ nombre de clients de la tournée. Sans tournée calculée : {eur(set.deliveryCost)} par voiture.</li>
         <li><b>Stockage</b> : {eur(set.storage)} par voiture et par mois passé au dépôt (de l’arrivée au dépôt à la livraison).</li>
         <li><b>Marge</b> = vente HT + livraison et carte grise facturées HT − coût de revient − livraison réelle − stockage − coût réel carte grise ({eur(set.registrationCost)}).</li>
@@ -231,7 +231,7 @@ export default function RentabilitePage() {
         {N("tva", "TVA (%)", undefined, 0.1)}
         <label className={c.field}><span>Modèle supposé (voiture pas encore vendue)</span><select value={set.defaultModel} onChange={e => upd({ defaultModel: e.target.value as VehicleKey })}>{MODELS.map(([k, v]) => <option key={k} value={k}>{v.label} — {eur(v.price)} TTC</option>)}</select></label>
         {N("deliveryCost", "Coût réel d’une livraison sans tournée (€)")}
-        {N("registrationCost", "Coût réel de la carte grise (€)", "Les 150 € facturés sont un service : mettre ici ce que la carte grise coûte vraiment.")}
+        {N("registrationCost", "Coût réel de la carte grise (€)", "Les 150 € (ou 349 € pour les commandes récentes) facturés sont un service : mettre ici ce que la carte grise coûte vraiment.")}
         {N("storage", "Stockage (€ / voiture / mois)")}
         {N("partsMarginPct", "Marge pièces si prix d’achat inconnu (%)")}
       </div>

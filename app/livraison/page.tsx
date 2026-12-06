@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_SENTENCE, REGISTRATION_STATE_TAX } from "../../lib/neodrive-pricing";
 
 type Model = { id: string; name: string; price: number };
 type Simulation = {
@@ -18,7 +19,8 @@ const MODELS: Model[] = [
   { id: "lithium", name: "NeoDrive Confort Plus", price: 5990 },
 ];
 
-const REGISTRATION_PACKAGE_PRICE = 150;
+// Ligne « Carte grise et mise à la route » des nouvelles commandes (lib/neodrive-pricing).
+const REGISTRATION_PACKAGE_PRICE = REGISTRATION_PRICE;
 const ORIGIN = { lat: 43.4607, lon: 1.3256, label: "Muret (31)" };
 const ZONE_1 = new Set(["31", "81", "82", "32", "09"]);
 const ZONE_2 = new Set(["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"]);
@@ -225,9 +227,9 @@ export default function LivraisonFusionPage() {
                 <small>Préparation du véhicule, contrôle des serrages et points de contrôle, chargement, arrimage, transport, déchargement, remise des clés, inspection et prise en main.</small>
               </article>
               <article>
-                <span>Carte grise & dossier d’immatriculation</span>
+                <span>{REGISTRATION_LABEL}</span>
                 <strong>{money(REGISTRATION_PACKAGE_PRICE)}</strong>
-                <small>Préparation et traitement du dossier carte grise, certificat provisoire d’immatriculation (CPI), formalités et taxe d’immatriculation incluse dans le forfait.</small>
+                <small>{REGISTRATION_DETAIL.charAt(0).toUpperCase() + REGISTRATION_DETAIL.slice(1)} Dont {money(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État.</small>
               </article>
             </div>
 
@@ -297,7 +299,7 @@ export default function LivraisonFusionPage() {
             </article>
           ))}
         </div>
-        <p className="fine">Les forfaits de livraison incluent la préparation du véhicule, les contrôles avant départ, le chargement, le transport, le déchargement, la remise des clés et la prise en main. Carte grise et dossier d’immatriculation : 150 €.</p>
+        <p className="fine">Les forfaits de livraison incluent la préparation du véhicule, les contrôles avant départ, le chargement, le transport, le déchargement, la remise des clés et la prise en main. {REGISTRATION_SENTENCE}</p>
       </section>
 
       <section className="section included">
@@ -346,7 +348,7 @@ export default function LivraisonFusionPage() {
         <div className="faqList">
           <details><summary>Puis-je venir chercher le véhicule sur place ?</summary><p>Non. Nos sites logistiques, avec circulation de véhicules, remorques et opérations de manutention, ne sont pas conçus pour recevoir le public. Une remise sur un point adapté peut être proposée selon la région.</p></details>
           <details><summary>Pourquoi le tarif ne dépend-il pas uniquement des kilomètres ?</summary><p>Parce que chaque livraison mobilise une personne, du matériel de transport et un créneau dédié, avec préparation du véhicule, contrôles, chargement, transport, déchargement, remise des clés, inspection et prise en main.</p></details>
-          <details><summary>Que comprennent les 150 € de carte grise ?</summary><p>Le forfait couvre la préparation et le traitement du dossier d’immatriculation, l’établissement du certificat provisoire d’immatriculation (CPI), les formalités carte grise et la taxe d’immatriculation incluse dans le forfait.</p></details>
+          <details><summary>Que comprend la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PACKAGE_PRICE)}) ?</summary><p>{REGISTRATION_SENTENCE} Ce montant comprend {money(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État ; le reste rémunère la prestation NeoDrive.</p></details>
           <details><summary>Puis-je voir le véhicule avant l’achat ?</summary><p>Oui. Selon les disponibilités, nous pouvons organiser une présentation en visio, envoyer des photos et vidéos, ou proposer une démonstration locale sur rendez-vous.</p></details>
           <details><summary>Quand est-ce que je paie ?</summary><p>Selon les modalités prévues sur votre commande, le paiement peut être finalisé au moment de la remise du véhicule.</p></details>
         </div>

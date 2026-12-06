@@ -50,7 +50,9 @@ export function writeCertificat<P extends CertificatPdf>(pdf: P, x: Certificat):
     pdf.setFontSize(last ? 12 : 10);
     pdf.text(pdfText(label), 20, y, { maxWidth: 130 });
     const v = pdfText(value); pdf.text(v, 190 - pdf.getTextWidth(v), y);
-    y += 8;
+    // Libellé long (ex. détail de la ligne carte grise et mise à la route) : renvoyé à la ligne, la ligne suivante descend d'autant.
+    const wraps = Math.max(0, Math.ceil(pdf.getTextWidth(pdfText(label)) / 126) - 1);
+    y += 8 + wraps * 4.5;
   });
   if (x.prices.length) { pdf.line(20, y - 3, 190, y - 3); y += 9; } else y += 8;
 

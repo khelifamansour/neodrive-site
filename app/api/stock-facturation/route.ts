@@ -145,7 +145,7 @@ export async function POST(req: Request) {
       }
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (Array.isArray(b.lines)) {
-        const lines: InvoiceLine[] = (b.lines as InvoiceLine[]).slice(0, 10).map(l => ({ key: clean(l.key, 30) || "autre", label: clean(l.label, 200), ttc: Math.round((Number(l.ttc) || 0) * 100) / 100, ...(l.key === DEBOURS_KEY ? { debours: true } : {}) })).filter(l => l.label);
+        const lines: InvoiceLine[] = (b.lines as InvoiceLine[]).slice(0, 10).map(l => ({ key: clean(l.key, 30) || "autre", label: clean(l.label, 300), ttc: Math.round((Number(l.ttc) || 0) * 100) / 100, ...(l.key === DEBOURS_KEY ? { debours: true } : {}) })).filter(l => l.label);
         if (lines.some(l => l.ttc < 0)) return NextResponse.json({ ok: false, error: "Montant négatif refusé" }, { status: 400 });
         Object.assign(patch, { lines, ...totals(lines), retained_ttc: totals(lines).total_ttc });
       }

@@ -3,7 +3,7 @@
 
 import React, { useRef, useState } from "react";
 import Script from "next/script";
-import { quoteDelivery } from "../../lib/neodrive-pricing";
+import { quoteDelivery, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
 import { savePdf } from "../../lib/save-pdf";
 
 export default function Reservation() {
@@ -27,7 +27,8 @@ const versions = {
 const [version, setVersion] = useState<keyof typeof versions>("confort");
 
 const prixVehicule = versions[version].prix;
-  const carteGrise = 150;
+  // Nouvelle commande : « Carte grise et mise à la route » (lib/neodrive-pricing).
+  const carteGrise = REGISTRATION_PRICE;
   const [client, setClient] = useState({
     nom: "",
     prenom: "",
@@ -150,7 +151,7 @@ const totalTTC =
             const fd = new FormData(e.currentTarget);
             const o: Record<string, unknown> = { action: "submit" };
             fd.forEach((v, k) => { if (typeof v === "string") o[k] = v; });
-            o.total = totalTTC; o.delivery_price = noDelivery ? 0 : transport; o.quantite = quantity;
+            o.total = totalTTC; o.delivery_price = noDelivery ? 0 : transport; o.quantite = quantity; o.carte_grise = carteGrise;
             o.options = noDelivery ? "Retrait sur place" : "";
             fetch("/api/reservations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o), keepalive: true }).catch(() => null);
           } catch { /* l'e-mail part quand même */ }
@@ -314,7 +315,7 @@ const totalTTC =
   )}
 
   <tr>
-  <td>Pack frais de mise en route et Carte grise x{quantity}</td>
+  <td>{REGISTRATION_LABEL} x{quantity}<div style={{ fontSize: 12, color: "#555" }}>{REGISTRATION_DETAIL}</div></td>
 <td style={right}>{carteGrise * quantity} €</td>
   </tr>
 

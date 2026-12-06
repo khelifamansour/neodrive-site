@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { FinanceHint, CreditNotice } from "../app/_components/FinanceHint";
-import { VEHICLES, AVAILABILITY, type VehicleKey } from "./neodrive-pricing";
+import { VEHICLES, AVAILABILITY, REGISTRATION_PRICE, REGISTRATION_DETAIL, type VehicleKey } from "./neodrive-pricing";
 
 export const SITE = "https://www.easydrive-auto.fr";
 const WA = "https://wa.me/33676192234";
@@ -38,7 +38,7 @@ function PriceBox() {
         <small style={{ color: "#4b5563" }}>{AVAILABILITY[k].short}</small>
       </article>)}
     </div>
-    <p style={{ color: "#374151", marginTop: 14 }}>Prix TTC du véhicule. À ajouter selon votre choix : la carte grise (formalités NeoDrive : 150 €) et la livraison à domicile (450 à 790 € selon le département, ou retrait à Muret). Réservation sans acompte, paiement à la livraison. <a href="/reservation-devis">Calculer mon prix livré</a> · <a href="/financement">Simuler un financement</a> · <a href="/temoignage">Voir le témoignage d’une cliente</a></p>
+    <p style={{ color: "#374151", marginTop: 14 }}>Prix TTC du véhicule. À ajouter selon votre choix : la carte grise et la mise à la route ({REGISTRATION_PRICE} € : {REGISTRATION_DETAIL.replace(/\.$/, "")}) et la livraison à domicile (450 à 790 € selon le département, ou retrait à Muret). Réservation sans acompte, paiement à la livraison. <a href="/reservation-devis">Calculer mon prix livré</a> · <a href="/financement">Simuler un financement</a> · <a href="/temoignage">Voir le témoignage d’une cliente</a></p>
     <CreditNotice price={VEHICLES.confort.price} label="NeoDrive Confort" style={{ margin: "8px 0 0", color: "#6b7280", opacity: 1 }} />
   </section>;
 }

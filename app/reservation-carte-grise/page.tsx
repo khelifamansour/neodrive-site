@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Script from "next/script";
-import { VEHICLES, REGISTRATION_PRICE, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE, type VehicleKey } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE, type VehicleKey } from "../../lib/neodrive-pricing";
 import s from "../reservation-devis/reservation.module.css";
 import c from "./carte-grise.module.css";
 import SignOnScreen, { type Signature } from "./SignOnScreen";
@@ -121,7 +121,12 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
   const manualAmount = manualTransport.trim() !== "" && Number.isFinite(Number(manualTransport)) ? Number(manualTransport) : null;
   const transport: number | null = noDelivery ? 0 : manualAmount !== null ? manualAmount : quote.delivery.status === "estimated" ? quote.delivery.price : null;
   const vehiclesTotal = quote.vehiclePrice * quantity;
-  const registrationTotal = quote.registrationPrice * quantity;
+  // Client existant (« déjà client » / page /carte-grise/demande) : son contrat reprend une commande passée avant le
+  // changement de tarif → ligne et montant inchangés (150 €). Nouvelle commande : « Carte grise et mise à la route » (349 €).
+  // ⚠ Quand des clients ayant commandé au nouveau tarif utiliseront ce parcours, il faudra relire le montant de LEUR réservation.
+  const cgNew = !dejaClient;
+  const registrationTotal = (wantsCarteGrise ? (cgNew ? quote.registrationPrice : REGISTRATION_PRICE_OLD) : 0) * quantity;
+  const cgLineLabel = cgNew ? REGISTRATION_LABEL : "Pack mise en route et accompagnement administratif";
   // Frais de mise à la route : nouvelles commandes uniquement (un client existant a déjà acheté sa voiture).
   const miseALaRouteTotal = dossierOnly ? 0 : quote.miseALaRoute * quantity;
   const totalTTC = transport === null ? null : vehiclesTotal + transport + registrationTotal + miseALaRouteTotal - discount;
@@ -337,7 +342,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     const vin = read?.ok && vinValid(read.vin) ? read.vin : manualVin.length === 17 && !/[IOQ]/.test(manualVin) ? manualVin : "";
     const prices: [string, string][] = [[`${VERSION_FORM[model].devis} x${quantity}`, pdfEuros(vehiclesTotal)]];
     prices.push(noDelivery ? ["Retrait sur place", pdfEuros(0)] : [`Livraison à domicile${postalComplete ? ` (code postal ${postal})` : ""}`, transport === null ? "sur devis" : pdfEuros(transport)]);
-    if (wantsCarteGrise) prices.push([`Pack mise en route et accompagnement administratif x${quantity}`, pdfEuros(registrationTotal)]);
+    if (wantsCarteGrise) prices.push([cgNew ? `${REGISTRATION_LABEL} x${quantity} : ${REGISTRATION_DETAIL}` : `${cgLineLabel} x${quantity}`, pdfEuros(registrationTotal)]);
     if (!dossierOnly) prices.push([`${MISE_A_LA_ROUTE_LABEL} x${quantity}`, miseALaRouteTotal === 0 ? "offerts" : pdfEuros(miseALaRouteTotal)]);
     if (discount > 0) prices.push(["Remise commerciale", `- ${pdfEuros(discount)}`]);
     prices.push(["Total TTC", totalTTC === null ? "sur devis" : pdfEuros(totalTTC)]);
@@ -404,7 +409,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     <dl>
       <div><dt>Véhicule</dt><dd>{euro(vehiclesTotal)}</dd></div>
       <div><dt>{noDelivery ? "Retrait sur place" : "Livraison à domicile"}{!noDelivery && quote.delivery.status === "estimated" ? <small> · {postal}</small> : null}</dt><dd className={deliveryOk ? "" : s.muted}>{noDelivery ? euro(0) : deliveryLabel}</dd></div>
-      <div><dt>Carte grise (formalités)</dt><dd className={wantsCarteGrise ? "" : s.muted}>{wantsCarteGrise ? euro(registrationTotal) : "Non demandée"}</dd></div>
+      <div><dt>{cgNew ? <>{REGISTRATION_LABEL}{wantsCarteGrise ? <small> · {REGISTRATION_DETAIL}</small> : null}</> : "Carte grise (formalités)"}</dt><dd className={wantsCarteGrise ? "" : s.muted}>{wantsCarteGrise ? euro(registrationTotal) : "Non demandée"}</dd></div>
       {!dossierOnly ? <div><dt>{MISE_A_LA_ROUTE_LABEL}</dt><dd>{miseALaRouteTotal === 0 ? <><s style={{ opacity: .6, marginRight: 6 }}>{euro(MISE_A_LA_ROUTE_PRICE * quantity)}</s>Offerts</> : euro(miseALaRouteTotal)}</dd></div> : null}
       {discount > 0 ? <div><dt>Remise</dt><dd>- {euro(discount)}</dd></div> : null}
     </dl>
@@ -442,13 +447,13 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
             <img src="/reservation/neodrive-jardin-mobile.webp" alt="NeoDrive Confort grise garée dans un jardin ensoleillé" fetchPriority="high" />
           </picture>
           <figcaption><i /> NeoDrive Confort · véhicule réel</figcaption>
-          <div className={s.heroFloat}><span className={s.heroFloatIcon}>{Icon.doc}</span><div><strong>Carte grise gérée</strong><small>Formalités {euro(REGISTRATION_PRICE)}</small></div></div>
+          <div className={s.heroFloat}><span className={s.heroFloatIcon}>{Icon.doc}</span><div>{dossierOnly ? <><strong>Carte grise gérée</strong><small>Formalités {euro(REGISTRATION_PRICE_OLD)}</small></> : <><strong>{REGISTRATION_LABEL}</strong><small>{euro(REGISTRATION_PRICE)} : {REGISTRATION_DETAIL}</small></>}</div></div>
         </figure>
       </section>
 
       <ul className={s.trust}>
         <li><span>{Icon.truck}</span><div><b>Livraison à domicile</b><small>Prix selon votre code postal</small></div></li>
-        <li><span>{Icon.doc}</span><div><b>Carte grise gérée</b><small>Formalités {euro(REGISTRATION_PRICE)}</small></div></li>
+        <li><span>{Icon.doc}</span><div>{dossierOnly ? <><b>Carte grise gérée</b><small>Formalités {euro(REGISTRATION_PRICE_OLD)}</small></> : <><b>{REGISTRATION_LABEL}</b><small>{euro(REGISTRATION_PRICE)} : {REGISTRATION_DETAIL}</small></>}</div></li>
         <li><span>{Icon.upload}</span><div><b>Documents en ligne</b><small>Photo ou PDF acceptés</small></div></li>
         <li><span>{Icon.shield}</span><div><b>Garantie 2 ans</b><small>Selon conditions de garantie</small></div></li>
       </ul>
@@ -539,7 +544,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
             <div className={c.choices}>
               <label className={`${c.choice} ${wantsCarteGrise ? c.choiceOn : ""}`}>
                 <input type="radio" name="service_carte_grise" value="oui" checked={wantsCarteGrise} onChange={() => setWantsCarteGrise(true)} />
-                <span><b>Oui, je confie la carte grise à Neodrive</b><small>Nous réalisons les démarches avec votre mandat signé.</small><strong>{euro(REGISTRATION_PRICE)}</strong></span>
+                <span><b>Oui, je confie la carte grise et la mise à la route à Neodrive</b><small>{REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} Démarches réalisées avec votre mandat signé.</small><strong>{euro(REGISTRATION_PRICE)}</strong></span>
               </label>
               <label className={`${c.choice} ${!wantsCarteGrise ? c.choiceOn : ""}`}>
                 <input type="radio" name="service_carte_grise" value="non" checked={!wantsCarteGrise} onChange={() => setWantsCarteGrise(false)} />
@@ -652,7 +657,10 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
 
                     {wantsCarteGrise ? (
                       <tr>
-                        <td>Pack mise en route et accompagnement administratif x{quantity}</td>
+                        <td>
+                          {cgLineLabel} x{quantity}
+                          {cgNew ? <div style={{ fontSize: 12, color: "#555" }}>{REGISTRATION_DETAIL}</div> : null}
+                        </td>
                         <td style={right}>{registrationTotal} €</td>
                       </tr>
                     ) : (

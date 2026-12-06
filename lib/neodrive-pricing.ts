@@ -12,7 +12,48 @@ export const AVAILABILITY: Record<VehicleKey, { short: string; long: string; inS
   confortPlus: { short: "Sur commande : délai à confirmer", long: "Fabriquée sur commande : délai confirmé par un conseiller.", inStock: false },
 };
 export const AVAILABILITY_NOTICE = "Confort en stock : livrée chez vous en 2 à 3 semaines · Essentielle sur commande : 6 à 8 mois";
-export const REGISTRATION_PRICE = 150;
+/**
+ * Carte grise. Commandes passées avant REGISTRATION_2_FROM (heure de Paris) : ligne « Carte grise », 150 € TTC.
+ * Commandes passées à partir de cette date : ligne « Carte grise et mise à la route », 349 € TTC.
+ * Une commande garde toujours le montant et le libellé du jour où elle a été passée : ne jamais recalculer
+ * une réservation existante avec REGISTRATION_PRICE, utiliser registrationPriceForOrder / registrationLabelForOrder.
+ */
+export const REGISTRATION_2_FROM = "2026-12-06T16:20:00+01:00";
+export const REGISTRATION_PRICE_OLD = 150;
+export const REGISTRATION_LABEL_OLD = "Carte grise";
+/** Tarif des nouvelles commandes. */
+export const REGISTRATION_PRICE = 349;
+export const REGISTRATION_LABEL = "Carte grise et mise à la route";
+export const REGISTRATION_DETAIL = "production du certificat provisoire d'immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route.";
+/** Phrase complète à afficher au client : « Carte grise et mise à la route : 349 € — production du CPI, … ». */
+export const REGISTRATION_SENTENCE = `${REGISTRATION_LABEL} : ${REGISTRATION_PRICE} € — ${REGISTRATION_DETAIL}`;
+/** Taxes d'immatriculation reversées à l'État (débours, sans TVA), incluses dans le montant carte grise. */
+export const REGISTRATION_STATE_TAX = 100;
+const toDate = (d: Date | string | null | undefined) => d == null || d === "" ? new Date() : typeof d === "string" ? new Date(d) : d;
+/** true si une commande passée à cette date relève du tarif « Carte grise et mise à la route » (349 €). */
+export function isNewRegistrationTariff(orderDate: Date | string | null = new Date()): boolean {
+  const d = toDate(orderDate);
+  return Number.isNaN(d.getTime()) || d.getTime() >= new Date(REGISTRATION_2_FROM).getTime();
+}
+export function registrationPriceAt(orderDate: Date | string | null = new Date()): number {
+  return isNewRegistrationTariff(orderDate) ? REGISTRATION_PRICE : REGISTRATION_PRICE_OLD;
+}
+export function registrationLabel(orderDate: Date | string | null = new Date()): string {
+  return isNewRegistrationTariff(orderDate) ? REGISTRATION_LABEL : REGISTRATION_LABEL_OLD;
+}
+type OrderLike = { created_at?: string | null; raw?: Record<string, unknown> | null } | null | undefined;
+/**
+ * Montant carte grise (unitaire) d'une réservation existante : le montant enregistré à la commande
+ * (raw.carte_grise, 150 ou 349) s'il existe, sinon le tarif en vigueur à sa date de création.
+ */
+export function registrationPriceForOrder(r: OrderLike): number {
+  const stored = Number(r?.raw && typeof r.raw === "object" ? (r.raw as Record<string, unknown>).carte_grise : NaN);
+  if (stored === REGISTRATION_PRICE_OLD || stored === REGISTRATION_PRICE) return stored;
+  return registrationPriceAt(r?.created_at ?? null);
+}
+export function registrationLabelForOrder(r: OrderLike): string {
+  return registrationPriceForOrder(r) === REGISTRATION_PRICE ? REGISTRATION_LABEL : REGISTRATION_LABEL_OLD;
+}
 const Z1 = new Set(["31","81","82","32","09"]);
 const Z2 = new Set(["11","12","46","47","33","65","66","34","30","40","24","19","87","15"]);
 const Z3 = new Set(["75","92","93","94","95","77","78","91","13","69","63","16","17","86"]);
@@ -84,7 +125,7 @@ export function miseALaRoutePrice(orderDate: Date | string = new Date()): number
 export function calculateQuote(vehicle:VehicleKey, postal:string, registration:boolean, orderDate: Date = new Date()) {
   const delivery=quoteDelivery(postal, orderDate);
   const vehiclePrice=VEHICLES[vehicle].price;
-  const registrationPrice=registration?REGISTRATION_PRICE:0;
+  const registrationPrice=registration?registrationPriceAt(orderDate):0;
   const miseALaRoute=miseALaRoutePrice(orderDate);
   return {vehiclePrice,registrationPrice,miseALaRoute,delivery,total:delivery.status==="estimated"?vehiclePrice+registrationPrice+miseALaRoute+delivery.price:null};
 }

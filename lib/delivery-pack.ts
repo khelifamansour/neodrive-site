@@ -12,7 +12,7 @@ import PDFDocument from "pdfkit";
 import { safeText } from "./pdf-text";
 import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
-import { VEHICLES, REGISTRATION_PRICE, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE } from "./neodrive-pricing";
 import type { Reservation } from "./reservations";
 
 export const RIB = {
@@ -23,8 +23,7 @@ export const RIB = {
   bic: "REVOFRP2",
 };
 export const SELLER = { name: "MK HOLDING SAS", brand: "NeoDrive", siren: "908 645 393", address: "31 rue Jean Nougaro", city: "31600 Muret" };
-const CG_DEBOURS = 100; // taxes d'immatriculation reversées à l'État : débours, sans TVA
-const CG_FRAIS = REGISTRATION_PRICE - CG_DEBOURS; // frais de dossier NeoDrive TTC (50 €)
+const CG_DEBOURS = REGISTRATION_STATE_TAX; // taxes d'immatriculation reversées à l'État : débours, sans TVA (100 €)
 
 export type PackReservation = Reservation & {
   raw?: Record<string, unknown> | null;
@@ -107,16 +106,25 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
   const noCg = /sans\s+carte\s*grise/i.test(opts);
   // Frais de mise à la route : offerts pour les commandes passées jusqu'au 31/12/2026, facturés ensuite.
   const mar = miseALaRoutePrice(r.created_at) * q;
+  // Carte grise : montant de la commande (150 € avant le changement de tarif, 349 € après), jamais le tarif du jour.
+  let cgUnit = registrationPriceForOrder(r);
+  // Garde-fou : un total enregistré qui contient exactement l'ancien montant reste à l'ancien tarif.
+  if (cgUnit === REGISTRATION_PRICE && r.total != null && r.delivery_price != null && !noCg && Math.round(r.total - vehicle - mar - r.delivery_price) === REGISTRATION_PRICE_OLD) cgUnit = REGISTRATION_PRICE_OLD;
   let cg: boolean;
   if (r.total != null) {
-    if (delivery == null) { delivery = r.total - vehicle - mar - (noCg ? 0 : REGISTRATION_PRICE); if (delivery < 0) delivery = null; }
-    cg = delivery != null && !noCg && r.total - vehicle - mar - delivery >= REGISTRATION_PRICE;
+    if (delivery == null) { delivery = r.total - vehicle - mar - (noCg ? 0 : cgUnit); if (delivery < 0) delivery = null; }
+    cg = delivery != null && !noCg && r.total - vehicle - mar - delivery >= cgUnit;
   } else cg = !noCg;
   const lines: PackLine[] = [{ label: `${VEHICLES[key].label}${q > 1 ? ` x ${q}` : ""}${r.couleur ? ` (${r.couleur})` : ""}`, detail: "Véhicule neuf, garantie constructeur", amount: vehicle }];
   if (delivery != null) lines.push({ label: "Livraison à domicile", detail: `${[r.code_postal, r.ville].filter(Boolean).join(" ")}`.trim() || undefined, amount: delivery });
-  if (cg) {
+  if (cg && cgUnit === REGISTRATION_PRICE) {
+    // Commandes au tarif « Carte grise et mise à la route » (349 €) : part État (débours) + prestation NeoDrive.
+    lines.push({ label: `${REGISTRATION_LABEL} : taxes d'immatriculation`, detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
+    lines.push({ label: `${REGISTRATION_LABEL} : prestation NeoDrive`, detail: `TTC : ${REGISTRATION_DETAIL}`, amount: REGISTRATION_PRICE - CG_DEBOURS });
+  } else if (cg) {
+    // Commandes passées avant le changement de tarif : lignes et montants inchangés (150 €).
     lines.push({ label: "Carte grise : taxes d'immatriculation", detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
-    lines.push({ label: "Carte grise : frais de dossier NeoDrive", detail: "TTC", amount: CG_FRAIS });
+    lines.push({ label: "Carte grise : frais de dossier NeoDrive", detail: "TTC", amount: cgUnit - CG_DEBOURS });
   }
   lines.push(mar > 0
     ? { label: MISE_A_LA_ROUTE_LABEL, detail: "Contrôle des serrages et mise à la route du véhicule", amount: mar }
@@ -167,9 +175,12 @@ export function devisPdf(r: PackReservation): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#fff").text("DÉSIGNATION", M + 10, y + 7, { lineBreak: false }).text("MONTANT", M, y + 7, { width: tw - 10, align: "right" });
     y += 22;
     lines.forEach((l, i) => {
-      const h = l.detail ? 32 : 24; if (i % 2 === 0) doc.rect(M, y, tw, h).fill(SOFT);
+      // Détail long (ex. contenu de la ligne carte grise et mise à la route) : sur plusieurs lignes ; sinon rendu inchangé.
+      const dh = l.detail ? doc.font("Helvetica").fontSize(7.8).heightOfString(l.detail, { width: tw - 130 }) : 0;
+      const multi = dh > 12;
+      const h = l.detail ? (multi ? Math.ceil(23 + dh) : 32) : 24; if (i % 2 === 0) doc.rect(M, y, tw, h).fill(SOFT);
       doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY).text(l.label, M + 10, y + 7, { width: tw - 130, lineBreak: false });
-      if (l.detail) doc.font("Helvetica").fontSize(7.8).fillColor(GREY).text(l.detail, M + 10, y + 19, { width: tw - 130, lineBreak: false });
+      if (l.detail) doc.font("Helvetica").fontSize(7.8).fillColor(GREY).text(l.detail, M + 10, y + 19, { width: tw - 130, lineBreak: multi });
       doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY).text(l.amount < 0 ? `- ${euro(-l.amount)}` : euro(l.amount), M, y + 7, { width: tw - 10, align: "right" });
       y += h;
     });

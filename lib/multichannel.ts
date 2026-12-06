@@ -8,6 +8,12 @@
 import { crmDatabase, normalizePhone } from "./crm-agent";
 import { isOffTopic as isOffTopicLead } from "./welcome-package";
 import { brevoReady, marketingEmailGate, sendEmail, sendSms, unsubscribeUrl, SITE, OWNER_EMAIL } from "./brevo";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "./neodrive-pricing";
+
+/** Exemple de prix livré (Confort à Bordeaux) calculé avec le barème en vigueur. */
+const eurTxt = (n: number) => `${n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")} €`;
+const EX_LIV = deliveryPriceForDepartment("33") ?? 0;
+const EX_TOTAL = VEHICLES.confort.price + EX_LIV + REGISTRATION_PRICE;
 
 const hist = (l: any) => (Array.isArray(l?.history) ? l.history : []);
 const prenomOf = (nom: string | null) => { const f = String(nom || "").trim().split(/\s+/)[0] || ""; return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : ""; };
@@ -61,7 +67,7 @@ ${btn(`${SITE}/videos`, "Voir les livraisons de nos clients")}
   return {
     subject: "Votre prix livré en 1 minute (0 € d'acompte)",
     html: layout(`<p>${hello}</p><p>Je reviens vers vous suite à votre demande sur Leboncoin. Pour connaître le <b>prix exact livré chez vous</b>, il suffit de votre code postal :</p>
-<p style="background:#fff7ed;border-radius:10px;padding:14px">Exemple : <b>Confort livrée à Bordeaux</b> = 4 990 € + 590 € de livraison + 150 € de carte grise et mise en route = <b>5 730 € tout compris</b>, payés à la livraison.</p>
+<p style="background:#fff7ed;border-radius:10px;padding:14px">Exemple : <b>Confort livrée à Bordeaux</b> = ${eurTxt(VEHICLES.confort.price)} + ${eurTxt(EX_LIV)} de livraison + ${eurTxt(REGISTRATION_PRICE)} de ${REGISTRATION_LABEL.toLowerCase()} (${REGISTRATION_DETAIL.replace(/\.$/, "")}) = <b>${eurTxt(EX_TOTAL)} tout compris</b>, payés à la livraison.</p>
 ${btn(`${SITE}/reservation-devis`, "Calculer mon prix livré")}
 <p>Vous préférez en parler ? Répondez simplement à cet e-mail, nous vous rappelons.</p><p>Bonne journée,<br><b>L'équipe NeoDrive</b></p>`, lead.id),
   };

@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import Script from "next/script";
-import { deliveryPriceForDepartment } from "../../lib/neodrive-pricing";
+import { deliveryPriceForDepartment, REGISTRATION_2_FROM, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
 
 const versions = {
   essentiel: {
@@ -100,7 +100,11 @@ export default function Facturation() {
   const printRef = useRef<HTMLDivElement>(null);
 
   const prixVehicule = versions[version].prix;
-  const fraisCarteGriseUnitaire = 150;
+  // Facture d'une commande existante : la carte grise garde le montant du jour de la commande.
+  // Commande passée jusqu'au jour du changement de tarif inclus : « Carte grise », 150 € ; après : « Carte grise et mise à la route », 349 €.
+  const [dateCommande, setDateCommande] = useState("");
+  const cgNew = dateCommande !== "" && dateCommande > REGISTRATION_2_FROM.slice(0, 10);
+  const fraisCarteGriseUnitaire = cgNew ? REGISTRATION_PRICE : REGISTRATION_PRICE_OLD;
 
   // Barème commun avec la réservation (lib/neodrive-pricing)
   const getTransportPrice = (departement: string) => deliveryPriceForDepartment(departement);
@@ -180,6 +184,11 @@ export default function Facturation() {
 
   const downloadPDF = async () => {
     if (!printRef.current) {
+      return;
+    }
+
+    if (wantsCarteGrise && !dateCommande) {
+      alert("Indiquez la date de votre commande (rubrique Carte grise).");
       return;
     }
 
@@ -557,9 +566,20 @@ export default function Facturation() {
       <div style={choiceBox}>
         <h3 style={{ marginTop: 0 }}>Carte grise</h3>
 
+        <label style={{ display: "block", marginBottom: 10 }}>
+          <span style={helpText}>Date de votre commande (bon de commande)</span>
+          <input
+            type="date"
+            value={dateCommande}
+            onChange={(event) => setDateCommande(event.target.value)}
+            style={{ display: "block", marginTop: 6, padding: 8 }}
+          />
+        </label>
+
         <p style={helpText}>
-          Les frais de carte grise et d’accompagnement sont de
-          150 € par véhicule.
+          {cgNew
+            ? `${REGISTRATION_LABEL} : ${REGISTRATION_PRICE} € par véhicule — ${REGISTRATION_DETAIL}`
+            : `Les frais de carte grise et d’accompagnement sont de ${REGISTRATION_PRICE_OLD} € par véhicule.`}
         </p>
 
         <label style={radioLabel}>
@@ -571,7 +591,7 @@ export default function Facturation() {
           />
 
           <span>
-            Avec carte grise — 150 € par véhicule
+            {cgNew ? `Avec ${REGISTRATION_LABEL.toLowerCase()} — ${REGISTRATION_PRICE} € par véhicule` : `Avec carte grise — ${REGISTRATION_PRICE_OLD} € par véhicule`}
           </span>
         </label>
 
@@ -747,8 +767,17 @@ export default function Facturation() {
             {wantsCarteGrise && (
               <tr style={tableRow}>
                 <td style={descriptionCell}>
-                  Frais de carte grise et accompagnement
-                  administratif
+                  {cgNew ? (
+                    <>
+                      {REGISTRATION_LABEL}
+                      <div style={{ fontSize: 12, color: "#555" }}>{REGISTRATION_DETAIL}</div>
+                    </>
+                  ) : (
+                    <>
+                      Frais de carte grise et accompagnement
+                      administratif
+                    </>
+                  )}
                 </td>
 
                 <td style={quantityCell}>{quantity}</td>

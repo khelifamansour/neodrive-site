@@ -1,5 +1,5 @@
 /** Stock par VIN et factures de vente : règles partagées navigateur / serveur (page « Stock et facturation »). */
-import { deliveryPriceForDepartment, REGISTRATION_PRICE, VEHICLES } from "./neodrive-pricing";
+import { deliveryPriceForDepartment, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, VEHICLES } from "./neodrive-pricing";
 import { modelFromLabel } from "./rentabilite";
 import { vehicleStage } from "./shipments";
 
@@ -66,8 +66,11 @@ export const TVA = 0.2;
 export type InvoiceLine = { key: string; label: string; ttc: number; debours?: boolean };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 export const htOf = (ttc: number) => r2(ttc / (1 + TVA));
-/** Carte grise 150 € : 100 € de débours (sans TVA) + 50 € de frais de mise en route / gestion (TTC, TVA 20 %). */
-export const CG_DEBOURS = 100;
+/**
+ * Carte grise des commandes passées avant le changement de tarif : 150 € = 100 € de débours (sans TVA) + 50 € de frais de mise en route / gestion (TTC, TVA 20 %).
+ * Commandes suivantes (« Carte grise et mise à la route », 349 €) : 100 € de débours + 249 € de prestation NeoDrive (TTC).
+ */
+export const CG_DEBOURS = REGISTRATION_STATE_TAX;
 export const CG_FRAIS = 50;
 export const DEBOURS_KEY = "carte_grise_debours";
 export const DEBOURS_MENTION = "débours – non soumis à TVA";
@@ -81,20 +84,29 @@ export function totals(lines: InvoiceLine[]) {
   return { total_ttc: ttc, total_ht: ht, tva: r2(ttc - ht) };
 }
 
-type ResForInvoice = { created_at?: string | null; modele?: string | null; total?: number | string | null; delivery_price?: number | string | null; departement?: string | null; code_postal?: string | null };
+type ResForInvoice = { created_at?: string | null; order_created_at?: string | null; cg_stored?: string | number | null; raw?: Record<string, unknown> | null; modele?: string | null; total?: number | string | null; delivery_price?: number | string | null; departement?: string | null; code_postal?: string | null };
 /** Lignes suggérées : véhicule / livraison / carte grise, d'après le total de la réservation ou, à défaut, le barème. */
 export function suggestLines(r: ResForInvoice): { lines: InvoiceLine[]; suggested: number; fromGrid: boolean } {
   const key = modelFromLabel(r.modele) || "confort";
   const dept = String(r.departement || "").trim() || String(r.code_postal || "").slice(0, 2);
   const liv = r.delivery_price != null && r.delivery_price !== "" ? Number(r.delivery_price) : deliveryPriceForDepartment(dept, r.created_at || new Date()) ?? 0;
-  const cg = REGISTRATION_PRICE; // = CG_DEBOURS + CG_FRAIS
+  // Montant carte grise de CETTE commande (150 € ou 349 € selon sa date), jamais le tarif du jour.
+  // order_created_at : date de commande lue à part (lib/stock.ts) sans changer le calcul de livraison ci-dessus.
+  let cg = registrationPriceForOrder({ created_at: r.order_created_at ?? r.created_at ?? null, raw: r.raw ?? (r.cg_stored != null ? { carte_grise: r.cg_stored } : null) });
   const total = r.total != null && r.total !== "" ? Number(r.total) : null;
+  // Garde-fou : un total enregistré qui contient exactement l'ancien montant (véhicule + livraison + 150 €) reste à l'ancien tarif.
+  if (cg === REGISTRATION_PRICE && total != null && Math.round(total - liv - VEHICLES[key].price) === REGISTRATION_PRICE_OLD) cg = REGISTRATION_PRICE_OLD;
   const veh = total != null && total - liv - cg > 0 ? total - liv - cg : VEHICLES[key].price;
   const lines: InvoiceLine[] = [
     { key: "vehicule", label: `Véhicule ${String(r.modele || "").trim() || VEHICLES[key].label}`, ttc: veh },
     { key: "livraison", label: "Livraison à domicile", ttc: liv },
-    { key: DEBOURS_KEY, label: `Carte grise : frais d'immatriculation refacturés à l'euro près (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
-    { key: "frais_gestion", label: "Frais de mise en route et de gestion du dossier carte grise", ttc: CG_FRAIS },
+    ...(cg === REGISTRATION_PRICE ? [
+      { key: DEBOURS_KEY, label: `${REGISTRATION_LABEL} : taxes d'immatriculation reversées à l'État (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
+      { key: "frais_gestion", label: `${REGISTRATION_LABEL} : prestation NeoDrive (${REGISTRATION_DETAIL.replace(/\.$/, "")})`, ttc: REGISTRATION_PRICE - CG_DEBOURS },
+    ] : [
+      { key: DEBOURS_KEY, label: `Carte grise : frais d'immatriculation refacturés à l'euro près (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
+      { key: "frais_gestion", label: "Frais de mise en route et de gestion du dossier carte grise", ttc: CG_FRAIS },
+    ]),
   ];
   return { lines, suggested: veh + liv + cg, fromGrid: total == null };
 }

@@ -164,7 +164,7 @@ export default function AccueilBisClient() {
           </div>
           <p>Quel que soit votre besoin, il y a une NeoDrive pour vous. Des équipements utiles, un format compact et tout le confort nécessaire pour une mobilité simple et sereine.</p>
           <div className={styles.priceNotes}>
-            <div><Icon name="shield" size={22}/><span>Carte grise + mise en route :<strong>150 €</strong></span></div>
+            <div><Icon name="shield" size={22}/><span>Carte grise et mise à la route :<strong>349 €</strong></span></div>
             <div><Icon name="truck" size={22}/><span>Livraison<br/>selon zone</span></div>
           </div>
         </div>

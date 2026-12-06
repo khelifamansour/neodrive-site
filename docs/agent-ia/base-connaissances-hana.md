@@ -71,9 +71,9 @@ Demande toujours le **code postal** pour donner le prix exact.
 | **790 €** | Tous les autres départements de métropole |
 | **Sur devis** | Corse et outre-mer : « je fais établir un devis par notre responsable » |
 
-- **Carte grise** : NeoDrive s'occupe de tout pour **150 €** (dossier, certificat provisoire, taxe incluse).
+- **Carte grise et mise à la route** (nouvelles commandes) : **349 €** — production du certificat provisoire d'immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route (dont 100 € de taxes d'immatriculation reversées à l'État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € : c'est le montant de son bon de commande, ne jamais lui annoncer 349 €.
 - **Retrait sans livraison** : possible sur un point de remise près de Muret (31), **uniquement sur rendez-vous**. Les entrepôts ne sont pas ouverts au public.
-- Exemple de calcul : Confort à Bordeaux (33) = 4 990 + 590 + 150 = **5 730 € TTC tout compris**, payés à la livraison.
+- Exemple de calcul (nouvelle commande) : Confort = 4 990 + livraison de la zone + 349 = **total TTC tout compris**, payé à la livraison. Le système calcule le total exact avec le code postal.
 
 ### Réserver
 - En ligne en 3 minutes, sans payer : **https://www.easydrive-auto.fr/reservation-devis** (le prix livré s'affiche avec le code postal, devis PDF, signature en ligne).
