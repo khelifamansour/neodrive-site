@@ -15,7 +15,7 @@ import type { Analysis } from "./video-analysis";
 import { relay, LIB_MODEL } from "./video-analysis";
 import { getItem, listItems, type LibItem } from "./video-library";
 import { pickTemplates, templatesPrompt } from "./fabrique-templates";
-import { COMPARISONS, FAMILY_IDS, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, SOCIETY_TOPICS, THEMATIQUES, THEME_IDS, TOTAL_FACT, familyOf, openingKey, publicCheck, sameOpening } from "./social-rules";
+import { BEAT_LABELS, COMPARISONS, CTA_BANK, FAMILY_IDS, HOOK_BANK, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, REHOOKS, SOCIETY_TOPICS, STRUCTURES, STRUCTURE_IDS, THEMATIQUES, THEME_IDS, TOTAL_FACT, ctaKinds, familyOf, openingKey, publicCheck, sameOpening, weakOpening, type Beat } from "./social-rules";
 import { insightsPrompt, socialInsights } from "./social-metrics";
 
 const run = promisify(execFile);
@@ -83,7 +83,7 @@ export const comboKey = (segs: { clip: string; start: number; end: number }[], h
 /** Voix off en rotation (variété) : choisie d'après l'identifiant de la proposition. */
 const TTS_VOICES = ["ash", "onyx", "echo", "verse", "coral", "nova"];
 const pickVoice = (id: string) => TTS_VOICES[parseInt(createHash("md5").update(id).digest("hex").slice(0, 6), 16) % TTS_VOICES.length];
-export type Segment = { clip: string; start: number; end: number; why: string };
+export type Segment = { clip: string; start: number; end: number; why: string; beat?: Beat };
 export type ProposalStatus = "draft" | "rendering" | "rendered" | "error";
 export type Proposal = {
   id: string; day: string; angle: string; title: string; hook: string; script: string; voice: "tts" | "original";
@@ -101,6 +101,8 @@ export type Proposal = {
   /** Version du rendu (RENDER_V) ; clé anti-doublon extraits + accroche ; envoi automatique en brouillon TikTok. */
   render_v?: number | null; combo_key?: string | null;
   tiktok_inbox_at?: string | null; tiktok_inbox_error?: string | null; tiktok_inbox_tries?: number | null;
+  /** Relance affichée à mi-vidéo (re-hook) et structure de script (social-rules STRUCTURES). */
+  rehook?: string | null; structure?: string | null;
 };
 export const parisDay = (d = new Date()) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const pid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -174,13 +176,31 @@ const A = (it: LibItem) => (it.analysis || {}) as Partial<Analysis>;
 /** Un clip qui montre un client sans son accord n'est jamais utilisé. */
 export const usable = (it: LibItem) => it.status === "analysed" && !!it.analysis && !(it.has_client && !it.consent) && (it.duration || 0) >= 1.5;
 
+const BEATS: Beat[] = ["accroche", "detail", "route", "livraison", "preuve", "cta"];
+/** Étiquetage léger (sans IA) des plans d'un rush : scènes de l'analyse, types de moments forts, parole et nom de fichier. */
+export function clipBeats(it: LibItem): Beat[] {
+  const a = A(it); const sc = [...(a.scenes || []), ...(it.tags || [])].join(" ").toLowerCase();
+  const kinds = (a.best_moments || []).map(m => m.kind.normalize("NFD").replace(/[\u0300-\u036f]/g, "")).join(" ");
+  const said = String(((it.transcript || {}) as Partial<Transcript>).text || "").toLowerCase() + " " + it.name.toLowerCase();
+  const out = new Set<Beat>();
+  if (/accroche|emotion/.test(kinds) || a.founder_on_camera) out.add("accroche");
+  if (/voiture-interieur|atelier|garage/.test(sc) || /demo/.test(kinds) || /chauffage|camera de recul|caméra de recul|bluetooth|coffre|tableau de bord|recharge|prise/.test(said)) out.add("detail");
+  if (/conduite|route|rue|parking/.test(sc) || /roule|conduis|au volant/.test(said)) out.add("route");
+  if (/livraison|remorque|camion|client/.test(sc) || /livr/.test(said)) out.add("livraison");
+  if (/preuve|demo/.test(kinds) || /voiture-exterieur/.test(sc)) out.add("preuve");
+  if (a.founder_on_camera || /voiture-exterieur/.test(sc)) out.add("cta");
+  return BEATS.filter(b => out.has(b));
+}
+/** Rushes jamais choisis automatiquement pour un plan de coupe (vocabulaire de stock interdit : conteneur, entrepôt). */
+const stockLook = (it: LibItem) => /conteneur|entrepot|zone-logistique/.test([...(A(it).scenes || []), ...(it.tags || [])].join(" "));
+
 function catalog(items: LibItem[], used: Map<string, number>) {
   return items.map(it => {
     const a = A(it); const tr = (it.transcript || {}) as Partial<Transcript>;
     const speech = (tr.segments || []).slice(0, 14).map(s => `[${s.s.toFixed(1)}-${s.e.toFixed(1)}] ${s.t.slice(0, 110)}`).join(" ");
     const moments = (a.best_moments || []).map(m => `${m.start}-${m.end} ${m.kind}: ${m.why.slice(0, 80)}`).join(" ; ");
     const pii = (a.pii || []).map(p => `${p.start}-${p.end}${p.visual ? " (image)" : ""}`).join(", ");
-    return `• ${it.id} | ${it.duration?.toFixed(1)} s | ${a.orientation || "?"} | qualité ${a.quality ?? "?"} | ${a.light || ""} | ${(a.scenes || []).join(",")}${a.founder_on_camera ? " | fondateur face caméra" : ""}${it.has_client ? " | client (accord donné)" : ""}${used.get(it.id) ? ` | déjà utilisé ${used.get(it.id)}×` : ""}
+    return `• ${it.id} | ${it.duration?.toFixed(1)} s | ${a.orientation || "?"} | qualité ${a.quality ?? "?"} | ${a.light || ""} | ${(a.scenes || []).join(",")}${a.founder_on_camera ? " | fondateur face caméra" : ""}${it.has_client ? " | client (accord donné)" : ""} | plans : ${clipBeats(it).join(",") || "—"}${used.get(it.id) ? ` | déjà utilisé ${used.get(it.id)}×` : ""}
   ${String(a.summary || "").slice(0, 220)}
   moments : ${moments || "—"}
   parole : ${speech || "(aucune)"}${pii ? `\n  ⚠️ à éviter (infos perso) : ${pii}` : ""}`;
@@ -218,7 +238,8 @@ function cleanSegments(raw: unknown, clips: Map<string, LibItem>, maxSeg = 15): 
     if (total + (b - a) > 40) b = a + Math.max(0, 40 - total);
     if (b - a < 1.2) break;
     a = Math.round(a * 10) / 10; b = Math.round(b * 10) / 10;
-    out.push({ clip: it.id, start: a, end: b, why: s(r.why, 140) }); total += b - a;
+    const beat = BEATS.includes(String(r.beat) as Beat) ? String(r.beat) as Beat : undefined;
+    out.push({ clip: it.id, start: a, end: b, why: s(r.why, 140), ...(beat ? { beat } : {}) }); total += b - a;
   }
   return out;
 }
@@ -240,14 +261,23 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
     captions: { facebook: s(j.facebook, 1200) || undefined, instagram: s(j.instagram, 1500) || undefined },
     hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null, tiktok_pick: false, tiktok_rank: null,
     thematique: THEME_IDS.includes(String(j.thematique)) ? String(j.thematique) : null,
+    rehook: voice === "tts" ? s(j.rehook, 60) || null : null, structure: STRUCTURE_IDS.includes(String(j.structure)) ? String(j.structure) : null,
   };
   p.combo_key = comboKey(p.segments, p.hook);
   // Voix off de 20 à 40 s (environ 2,5 mots par seconde).
   const nWords = p.script.split(/\s+/).filter(Boolean).length;
   if (p.voice === "tts" && nWords < 45) return { reject: "voix off trop courte (moins de 20 s)" };
   if (p.voice === "tts" && nWords > 110) return { reject: "voix off trop longue (plus de 40 s)" };
-  const bad = checkText(p.hook, p.script, p.caption, p.title, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || "");
+  const bad = checkText(p.hook, p.script, p.caption, p.title, p.rehook || "", p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || "");
   if (bad) return { reject: bad };
+  // Accroche : jamais d'ouverture faible (salutation, « Tu savais que », marque en premier, alarmiste, piège à clics) ; 3 à 12 mots.
+  const weak = weakOpening(p.hook); if (weak) return { reject: weak };
+  const hw = p.hook.split(/\s+/).filter(Boolean).length; if (hw < 3 || hw > 13) return { reject: `accroche de ${hw} mots (3 à 12)` };
+  // Voix off : UN seul appel à l'action (le site OU une question pour les commentaires), à la fin.
+  if (p.voice === "tts") {
+    const k = ctaKinds(p.script); if (k.length > 1) return { reject: `plusieurs appels à l'action (${k.join(" + ")}) : un seul` };
+    if (!k.length) return { reject: "aucun appel à l'action à la fin du script" };
+  }
   // Voix d'origine : le script doit être ce que le fondateur dit vraiment dans les extraits. Si le texte proposé s'en éloigne
   // (moins de 45 % de ses mots entendus), il est remplacé par la transcription réelle des extraits.
   if (p.voice === "original") {
@@ -264,10 +294,29 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
   return p;
 }
 
+/** Principes de copywriting des vidéos courtes (sources : docs/marketing/STUDIO-COPYWRITING.md). */
+const COPY_RULES = `Écriture (principes de persuasion des vidéos courtes, appliqués avec douceur) :
+- Les 3 premières secondes décident : accroche = UNE promesse précise (un chiffre autorisé, une situation reconnaissable, une question concrète). Pas d'intro, pas de logo, pas de salutation, jamais la marque en premier mot.
+- Écart de curiosité (curiosity gap) honnête : l'accroche ouvre une question précise, la vidéo y répond VRAIMENT avant la fin ; jamais de promesse non tenue.
+- Rupture de schéma (pattern interrupt) : une phrase inattendue, une comparaison décalée, un contraste visuel au 1er plan ; mais jamais de cri, jamais de peur.
+- Spécificité : un fait concret vaut mieux qu'un adjectif (« branchée sur une prise 220 V », « 2 places, 45 km/h », « dès 3 990 € ») ; une seule idée par vidéo.
+- Relance à mi-vidéo (re-hook, vers 40 à 60 %) : une phrase courte qui rouvre la curiosité (ex. ${REHOOKS.slice(0, 4).map(r => `« ${r} »`).join(", ")}).
+- Phrases de 4 à 10 mots, rythme parlé, une image par phrase (coupe toutes les 1,5 à 3 s). Sous-titres lisibles sans le son.
+- Preuve sociale seulement si elle est réelle et visible dans les images (livraison filmée, voiture réelle) ; jamais d'avis, de nombre de clients ou de citation inventés.
+- Aversion à la perte utilisée avec douceur : « ce que ça coûte vraiment, frais compris », « la question à poser avant de signer » ; JAMAIS d'urgence artificielle (« plus que 2 », « dernière chance »), jamais de peur, jamais de culpabilisation.
+- Ton subtil et rassurant : on informe, on ne fait pas peur, on n'attaque personne. Jamais « arnaque », « voleurs », « scandale », « danger », « mortel ». Aucune promesse de sécurité (« 100 % sûre », « zéro risque »). Jamais d'incitation à conduire après avoir bu (rappeler que les règles d'alcoolémie sont les mêmes).
+- UN seul appel à l'action, à la fin, au choix : ${CTA_BANK.map(c => `« ${c} »`).join(" ; ")}. Pas « abonne-toi » + site + commentaire à la fois.
+- Ouvertures interdites : « Salut / Bonjour », « Aujourd'hui je vais », « Dans cette vidéo », « Tu savais que », « Regarde », « Voici », « Attention », « Incroyable », « Vous ne devinerez jamais », « NeoDrive… » en premier mot, « STOP ».
+- Structures (varie : deux vidéos qui se suivent n'ont jamais la même ; champ "structure") :
+${STRUCTURES.map(x => `  "${x.id}" ${x.label} : ${x.how}. Plans : ${x.beats.join(" → ")}`).join("\n")}
+- Plans de montage ("beat" de chaque extrait) : ${Object.entries(BEAT_LABELS).map(([k, v]) => `${k} = ${v}`).join(" ; ")}.
+- Banque d'accroches par angle (inspire-toi de leur précision, fais-les varier, ne les recopie pas toutes à l'identique) :
+${Object.entries(HOOK_BANK).map(([k, hs]) => `  ${k} : ${hs.map(h => `« ${h} »`).join(" ")}`).join("\n")}`;
+
 const RULES = `Faits vérifiés (SEULE source de chiffres ; n'invente aucun autre chiffre, aucun pourcentage, aucune économie chiffrée, aucune statistique) :
 ${FACTS}
 Règles :
-- Accroche provocante mais vraie, en français oral de TikTok (tutoiement possible), moins de 12 mots : elle s'affiche en gros pendant les 3 premières secondes, elle doit donner envie de commenter.
+- Accroche : 3 à 12 mots, en français oral de TikTok (tutoiement possible), spécifique et vraie. Elle s'affiche en gros pendant les 3 premières secondes ET elle est dite dès la 1re seconde : le sujet doit être compris en 1 à 3 s, même sans le son.
 - Originalité : pas d'accroche « monotone » (« Tu savais que… », « Regarde comment… », « 3 questions à poser… » sont usées). Ouvre souvent par une phrase ambiguë ou un manque de curiosité qui oblige à rester (« Pourquoi personne ne vous dit le vrai prix ? »), par une comparaison de prix inattendue (permis, scooter + assurance, trottinette, smartphone, occasion et ses réparations) ou par un sujet du quotidien (${SOCIETY_TOPICS.slice(0, 5).join(", ")}…). La réponse arrive dans la vidéo et elle est vraie : pas de piège à clics.
 - Variété : deux propositions qui se suivent n'ont JAMAIS la même famille d'accroche, ni la même thématique, ni la même structure d'ouverture (les 3 premiers mots) ; fais tourner les familles et les thématiques.
 - "thematique" (facultatif, au moins un tiers des propositions) : un sujet de société, ton empathique, jamais moqueur ni alarmiste. Inspire-toi des accroches d'exemple (ambiguës, la réponse vraie arrive dans la vidéo), sans les recopier toutes à l'identique :
@@ -275,7 +324,7 @@ ${THEMATIQUES.map(t => `  "${t.id}" (${t.label}) : ${t.rule}. Exemples : ${t.hoo
 - "hook_family" : la famille d'accroche, parmi :
 ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) : ${f.how}`).join("\n")}
   Au moins la moitié des propositions utilisent une famille « débat ». Une accroche débat contredit une idée reçue ou une objection, elle reste VRAIE (que des faits ci-dessus) et n'insulte personne (ni clients, ni concurrents, ni métiers).
-- Vidéo de 15 à 40 secondes. Script de voix off : 40 à 100 mots, phrases courtes, termine par un appel simple (www.easydrive-auto.fr, réservation sans acompte, livraison partout en France).
+- Vidéo de 15 à 40 secondes. Script de voix off : 45 à 100 mots, phrases courtes, termine par UN appel à l'action (voir plus bas).
 - Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, « STOP », numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Le prix d'une voiture s'écrit uniquement « ${PRICE_FROM} » (et le total « dès 4 789 € ») ; les seuls autres montants sont ceux du prix total et des comparaisons ci-dessus, recopiés tels quels avec leurs nuances (« souvent », « environ », « plus de »). Jamais de mensualité hors angle financement.
 - Positionnement « vente directe usine » : dis « en direct de l'usine », « vente directe », « sans intermédiaire », « sans concession ». N'écris JAMAIS « on reçoit les voitures », « arrivage », « conteneur », « déchargement », « import » ni rien qui ressemble à un revendeur qui reçoit du stock ; et jamais « notre usine », « nous fabriquons » (NeoDrive n'est pas le fabricant).
 - Publicité comparative : ne cite AUCUNE marque ni aucun concurrent ; ne dis jamais « les moins chers » ; parle des concessionnaires en général seulement par des questions ou des faits vérifiables, sans dénigrer.
@@ -284,15 +333,16 @@ ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) 
 - Aucun trou à remplir ([X], [à vérifier]) : écris uniquement ce qui est sûr.
 - Ne promets rien hors des faits (pas d'autre garantie que les 2 ans, pas de délai autre que ceux donnés, pas d'économie chiffrée).
 - Jamais de nom, d'adresse ou de ville d'un client.
-- "voice" : "tts" (voix off lue sur les images, le son d'origine est baissé) ou "original" (on garde la parole du fondateur face caméra, le script = ce qu'il dit dans les extraits).
-- "segments" : avec "original" (plan continu) 1 à 3 extraits qui se suivent, 15 à 40 s au total ; avec "tts", 5 à 10 extraits de 2 à 4 s (coupes rapides), sinon 2 à 6 extraits [{"clip":"id","start":s,"end":s,"why":"…"}] pris dans les clips listés, 1,5 à 12 s chacun, total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; commence par l'image la plus forte ; évite les passages marqués ⚠️ ; varie les clips ; un clip « déjà utilisé » seulement si nécessaire.
+- "voice" : "tts" (voix off lue sur un montage de plusieurs rushes, le son d'origine est coupé) ou "original" (on garde la parole du fondateur face caméra, le script = ce qu'il dit dans les extraits).
+- "segments" : avec "original" (plan continu) 1 à 3 extraits qui se suivent, 15 à 40 s au total ; avec "tts", un MONTAGE de 6 à 12 extraits de 1,5 à 3,5 s pris dans AU MOINS 3 rushes différents (idéalement 4 à 6), [{"clip":"id","start":s,"end":s,"beat":"accroche|detail|route|livraison|preuve|cta","why":"…"}] : chaque extrait illustre le temps du script qu'il accompagne (champ "beat", choisi parmi les « plans » indiqués pour chaque clip) dans l'ordre de la structure ; total ≥ durée de la voix off (≈ 2,5 mots par seconde) ; le 1er extrait est l'image la plus forte ; évite les passages marqués ⚠️ ; jamais deux extraits qui se suivent du même rush au même moment ; un clip « déjà utilisé » seulement si nécessaire, et à un autre moment.
 - "caption" : légende TikTok (2 à 4 lignes, une question pour les commentaires) ; "hashtags" : 4 à 6 hashtags en français (#voituresanspermis…).
 - "facebook" : post Facebook (2 à 4 phrases, ton conversationnel, termine par « Prix livré en 1 minute : easydrive-auto.fr », 1 ou 2 hashtags) ; "instagram" : légende Instagram (2 à 3 phrases, 1 à 3 emojis, puis 5 à 8 hashtags sur une ligne). Chaque texte a sa propre première phrase (pas un copier-coller de la légende TikTok).
+${COPY_RULES}
 Ce qui marche sur NOTRE compte (priorité absolue) :
 - Le fondateur face caméra à côté de la voiture, SANS montage : "voice":"original" et un extrait continu (15 à 40 s) d'un clip « fondateur face caméra », du début d'une phrase à la fin d'une idée. C'est le format de la majorité des propositions quand de tels clips existent.
 - Préfère les rushes les plus récents (en tête de liste).
 - Les vraies livraisons et les témoignages de clients (seulement les clips avec accord) : aussi en plan continu avec la voix d'origine dès que la parole est bonne.
-- Vidéos « voix off débat » ("tts") : environ la moitié des propositions (au moins 4). Une voix off française lit le script sur un montage
+- Vidéos « voix off » ("tts") en montage multi-rushes : au moins 60 % des propositions (c'est ce qui permet de varier sans fin à partir de la bibliothèque). Une voix off française lit le script sur un montage
   rapide de rushes (coulisses, voiture, route, livraisons avec accord) ; les sous-titres suivent la voix. Script de 50 à 100 mots (20 à 40 s),
   construit selon les principes des vidéos courtes qui font réagir :
   1. Rupture dès la 1re seconde : l'accroche contredit ce que le spectateur croit (« Tout le monde pense que… », « Ils disent que c'est un jouet »),
@@ -301,8 +351,9 @@ Ce qui marche sur NOTRE compte (priorité absolue) :
      l'envie de connaître la suite fait regarder jusqu'au bout (taux de visionnage complet = premier signal de l'algorithme).
   3. Mythe puis réalité : « Le mythe : … / La réalité : … » avec UN seul fait vérifié ci-dessus ; une seule idée par vidéo, pour rester clair en 30 s.
   4. Images qui changent toutes les 2 à 4 s (coupes rapides) pour garder l'attention.
-  5. Fin sur « Vous en pensez quoi ? » (ou une question qui divise) : les commentaires sont le signal le plus fort pour la diffusion.
+  5. Fin sur UN appel à l'action : une question qui fait réagir (« Vous en pensez quoi ? ») OU le site, pas les deux.
   La voix off ne cite jamais un client, n'invente aucun témoignage, aucun chiffre, aucune anecdote vécue.
+  Champs en plus pour "tts" : "structure" (id de la structure suivie) et "rehook" (la relance de mi-vidéo, 3 à 8 mots, affichée à l'écran au milieu ; elle est AUSSI dite dans le script à cet endroit).
 - Ne jamais inventer de paroles : avec "original", "script" = ce qui est réellement dit dans l'extrait (transcription), et l'accroche colle à ce qui est dit.`;
 
 /** Prépare les propositions du jour (complète jusqu'à PER_DAY). */
@@ -335,7 +386,7 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
   const top = [...all].sort((a, b) => boost(b) - boost(a) || b.created_at.localeCompare(a.created_at)).slice(0, 25);
   const seed = createHash("md5").update(`${day}:${existing.length}:${Date.now()}`).digest();
   const shuffle = (it: LibItem) => seed[(it.id.charCodeAt(0) + it.id.length * 7 + (it.id.charCodeAt(it.id.length - 1) || 0)) % seed.length];
-  const rest = all.filter(it => !top.includes(it)).sort((a, b) => (used14.get(a.id) || 0) - (used14.get(b.id) || 0) || shuffle(a) - shuffle(b)).slice(0, 20);
+  const rest = all.filter(it => !top.includes(it)).sort((a, b) => (used14.get(a.id) || 0) - (used14.get(b.id) || 0) || shuffle(a) - shuffle(b)).slice(0, 30);
   const items = [...top, ...rest];
   const clips = new Map(items.map(i => [i.id, i]));
   const angles = Object.entries(ANGLES).map(([k, v]) => `"${k}" : ${v}`).join("\n");
@@ -347,7 +398,7 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
 Angles possibles (varie, au moins 6 angles différents) :
 ${angles}
 ${RULES}${templatesPrompt(pickTemplates(day, checkText))}
-Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","title":"titre interne court","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
+Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id (tts)","title":"titre interne court","hook":"…","rehook":"… (tts)","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
     input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.
 Angles déjà publiés sur TikTok ces 3 derniers jours (à éviter, prends d'autres angles) : ${[...recentAngles.keys()].join(", ") || "aucun"}.
 Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.
@@ -359,6 +410,7 @@ ${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les rep
   const known = new Set<string>();
   if (keys.length && await hasTable(db)) { const { data } = await db.from("video_proposals").select("combo_key").in("combo_key", keys); for (const x of (data || []) as { combo_key: string }[]) known.add(x.combo_key); }
   const rejected: string[] = []; const created: Proposal[] = [];
+  const recentSegs = await recentSegments(db, 3);
   // Originalité : une ouverture (3 premiers mots) ou une accroche trop proche d'une vidéo du jour ou des 14 derniers jours est refusée.
   const seen = [...existing.map(p => p.hook), ...pastHooks]; const ok: Proposal[] = [];
   for (const raw of j.proposals || []) {
@@ -367,6 +419,8 @@ ${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les rep
     if (seen.some(h => sameOpening(h, p.hook))) { rejected.push(`${p.angle} : ouverture trop proche d'une accroche récente (« ${p.hook} »)`); continue; }
     if (p.combo_key && known.has(p.combo_key)) { rejected.push(`${p.angle} : mêmes extraits et même accroche qu'une vidéo déjà fabriquée`); continue; }
     if (pastSegKeys.has(segKey(p.segments))) { rejected.push(`${p.angle} : mêmes extraits qu'une vidéo récente`); continue; }
+    // Espacement : en montage voix off, au plus la moitié des extraits peut reprendre un passage utilisé ces 3 derniers jours.
+    if (p.voice === "tts" && p.segments.length >= 2 && p.segments.filter(x => overlapsUsed(recentSegs, x)).length > p.segments.length / 2) { rejected.push(`${p.angle} : trop d'extraits déjà utilisés ces 3 derniers jours`); continue; }
     if (p.combo_key) known.add(p.combo_key); pastSegKeys.add(segKey(p.segments));
     seen.push(p.hook); ok.push(p);
   }
@@ -396,7 +450,7 @@ export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await client.responses.create({
       model: LIB_MODEL(), max_output_tokens: 2500, text: { format: { type: "json_object" } },
-      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","thematique":"id ou null","title":"…","hook":"…","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
+      instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id (tts)","title":"…","hook":"…","rehook":"… (tts)","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
       input: `Angles : ${Object.keys(ANGLES).join(", ")}.${variety}\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
     });
     const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as Record<string, unknown>;
@@ -414,7 +468,14 @@ export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback
 
 // ───────────── rendu ─────────────
 async function ff(args: string[], timeout = 200000) {
-  await run(await ffmpegPath(), ["-y", "-hide_banner", "-loglevel", "error", ...args], { timeout, maxBuffer: 8 * 1024 * 1024 });
+  try { await run(await ffmpegPath(), ["-y", "-hide_banner", "-loglevel", "error", ...args], { timeout, maxBuffer: 8 * 1024 * 1024 }); }
+  catch (e) {
+    // Message lisible : la vraie cause (fin de stderr, délai dépassé, mémoire) au lieu de la ligne de commande tronquée.
+    const x = e as { stderr?: string; killed?: boolean; signal?: string; code?: number };
+    const why = x.killed || x.signal === "SIGTERM" ? `délai dépassé (${Math.round(timeout / 1000)} s)` : x.signal === "SIGKILL" ? "arrêté (mémoire insuffisante probable)" : `code ${x.code ?? "?"}`;
+    const tail = String(x.stderr || "").trim().split("\n").slice(-3).join(" | ").slice(-260);
+    throw new Error(`ffmpeg ${why}${tail ? " : " + tail : ""}`);
+  }
 }
 
 async function tts(client: OpenAI, text: string, voice = "ash") {
@@ -444,6 +505,61 @@ function extend(segs: Segment[], clips: Map<string, LibItem>, need: number) {
   return { segs: out, total };
 }
 
+/** Passages de rushes utilisés ces derniers jours (espacement des réutilisations). */
+export async function recentSegments(db: Db, days = 3, exceptId?: string) {
+  const m = new Map<string, [number, number][]>();
+  if (!(await hasTable(db))) return m;
+  const { data } = await db.from("video_proposals").select("id,segments").gte("day", parisDay(new Date(Date.now() - days * 86400000))).limit(600);
+  for (const r of (data || []) as { id: string; segments: Segment[] }[]) if (r.id !== exceptId) for (const x of r.segments || []) m.set(x.clip, [...(m.get(x.clip) || []), [x.start, x.end]]);
+  return m;
+}
+const overlapsUsed = (used: Map<string, [number, number][]>, x: { clip: string; start: number; end: number }) => (used.get(x.clip) || []).some(([a, b]) => Math.min(b, x.end) - Math.max(a, x.start) > 1);
+
+/** Montage voix off : coupes de 1,5 à 3,5 s, au moins 3 rushes différents, chaque plan choisi pour le temps du script
+ * (structure → plans), passages récents évités. Complète avec les moments forts des autres rushes de la bibliothèque. */
+export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: LibItem[], need: number, structure: string | null, used: Map<string, [number, number][]>, seedStr: string) {
+  const MAXCUT = 3.5;
+  const out: Segment[] = [];
+  // Les extraits longs proposés par l'IA sont découpés en coupes courtes (on garde le début, le meilleur du passage).
+  for (const x of segs) {
+    if (x.end - x.start <= MAXCUT + 0.5) { out.push({ ...x }); continue; }
+    let a = x.start; let n = 0;
+    while (a + 1.5 <= x.end && n < 2) { const b = Math.min(x.end, a + 3); out.push({ ...x, start: Math.round(a * 10) / 10, end: Math.round(b * 10) / 10 }); a = b + 0.5; n++; }
+  }
+  let total = out.reduce((t, x) => t + x.end - x.start, 0);
+  const beats = (STRUCTURES.find(x => x.id === structure) || STRUCTURES[parseInt(createHash("md5").update(seedStr).digest("hex").slice(0, 4), 16) % STRUCTURES.length]).beats;
+  const vis = (it: LibItem) => (A(it).pii || []).filter(q => q.visual);
+  const taken = (clip: string, a: number, b: number) => out.some(x => x.clip === clip && Math.min(b, x.end) - Math.max(a, x.start) > 0.2);
+  // Candidats : moments forts (puis débuts de rush) des rushes utilisables, hors stock, hors passages utilisés récemment.
+  const h = (k: string) => parseInt(createHash("md5").update(seedStr + k).digest("hex").slice(0, 6), 16);
+  const cands = pool.filter(it => usable(it) && !stockLook(it)).flatMap(it => {
+    const ms = (A(it).best_moments || []).map(m => [m.start, m.end] as [number, number]);
+    if (!ms.length) ms.push([0.5, Math.min(it.duration || 0, 4)]);
+    return ms.map(([a, b]) => ({ it, a: Math.max(0, a), b: Math.min(it.duration || 0, Math.max(b, a + 2.5)), beats: clipBeats(it) }));
+  }).filter(c => c.b - c.a >= 1.5 && !vis(c.it).some(q => c.a < q.end + 0.5 && Math.min(c.b, c.a + MAXCUT) > q.start - 0.5) && !overlapsUsed(used, { clip: c.it.id, start: c.a, end: Math.min(c.b, c.a + MAXCUT) }))
+    .sort((x, y) => h(x.it.id + x.a) - h(y.it.id + y.a));
+  let bi = Math.min(out.length, beats.length - 1);
+  const distinct = () => new Set(out.map(x => x.clip)).size;
+  for (let guard = 0; guard < 40 && (total < need || distinct() < 3); guard++) {
+    // Temps de la structure dans l'ordre, puis les temps du milieu en boucle (le plan de fin reste le dernier).
+    const beat = bi < beats.length - 1 ? beats[bi] : beats[1 + ((bi - 1) % Math.max(1, beats.length - 2))];
+    const last = out[out.length - 1];
+    // 3 à 6 rushes différents par vidéo : au-delà de 6, on reprend un rush déjà présent, à un autre moment.
+    const inVideo = new Set(out.map(x => x.clip)); const full = inVideo.size >= 6;
+    const ok = (c: typeof cands[number]) => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b) && (!full || inVideo.has(c.it.id));
+    const c = cands.find(c => ok(c) && c.beats.includes(beat) && !out.slice(-3).some(x => x.clip === c.it.id)) || cands.find(ok)
+      || cands.find(c => c.it.id !== last?.clip && !taken(c.it.id, c.a, c.b));
+    if (!c) break;
+    const len = Math.min(c.b - c.a, 2 + (h(c.it.id) % 15) / 10, need - total > 1.5 ? MAXCUT : Math.max(1.5, need - total));
+    clips.set(c.it.id, c.it);
+    // Les plans ajoutés s'insèrent avant le plan de fin (le dernier extrait reste le plan de l'appel à l'action).
+    const seg: Segment = { clip: c.it.id, start: Math.round(c.a * 10) / 10, end: Math.round((c.a + len) * 10) / 10, why: `plan ${beat}`, beat };
+    if (out.length >= 2 && total >= need * 0.5) out.splice(out.length - 1, 0, seg); else out.push(seg);
+    total += seg.end - seg.start; bi++;
+  }
+  return total >= need ? { segs: out, total } : extend(out, clips, need);
+}
+
 export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
   const dir = path.join(tmpdir(), "fabrique", p.id);
   await mkdir(dir, { recursive: true });
@@ -464,11 +580,14 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
         const tr = await client.audio.transcriptions.create({ file: await toFile(buf, "voix.mp3"), model: "whisper-1", language: "fr", response_format: "verbose_json", timestamp_granularities: ["word"] });
         voiceWords = { text: tr.text || "", words: (tr.words || []).map(w => ({ w: w.word, s: Math.round((w.start + 0.3) * 100) / 100, e: Math.round((w.end + 0.3) * 100) / 100 })), segments: [] };
       } catch { voiceWords = null; }
-      segs = extend(segs, clips, voice.duration + 0.9).segs;
+      // Montage multi-rushes : coupes courtes calées sur les temps du script, complétées depuis toute la bibliothèque.
+      const pool = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
+      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs;
     }
 
-    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal).
-    const inputs: string[] = []; const f: string[] = []; const urls = new Map<string, string>(); const hasAudio = new Map<string, boolean>();
+    // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal) : UN ffmpeg par extrait (un seul décodeur à la fois,
+    // les rushes 4K sont d'abord réduits), puis collage sans réencodage. Un extrait illisible est écarté au lieu de tout faire échouer.
+    const urls = new Map<string, string>(); const hasAudio = new Map<string, boolean>();
     for (const id of new Set(segs.map(x => x.clip))) {
       const it = clips.get(id)!;
       const { data } = await db.storage.from(BUCKET).createSignedUrl(it.path, 3600);
@@ -476,18 +595,25 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       const rl = await relay(data.signedUrl); relays.push(rl); urls.set(id, rl.local);
       hasAudio.set(id, (await probe(rl.local)).hasAudio);
     }
-    segs.forEach((x, i) => {
-      const len = (x.end - x.start).toFixed(2);
-      // Rushes 4K très lourds (nouvelle appli) : décodage allégé (filtre de boucle sauté, invisible après réduction en 1080x1920), sinon l'assemblage dépasse le délai.
-      inputs.push("-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!);
-      f.push(`[${i}:v]fps=30,split[b${i}][m${i}]`, `[b${i}]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg${i}]`,
-        `[m${i}]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg${i}]`, `[bg${i}][fg${i}]overlay=(W-w)/2:(H-h)/2,format=yuv420p,trim=duration=${len},setpts=PTS-STARTPTS[v${i}]`);
-      f.push(hasAudio.get(x.clip) ? `[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=duration=${len}[a${i}]` : `anullsrc=r=48000:cl=stereo,atrim=duration=${len}[a${i}]`);
-    });
-    f.push(`${segs.map((_, i) => `[v${i}][a${i}]`).join("")}concat=n=${segs.length}:v=1:a=1[v][a]`);
-    const graph = path.join(dir, "assemble.txt"); await writeFile(graph, f.join(";\n"));
+    const parts: string[] = []; const kept: Segment[] = []; const segErr: string[] = [];
+    for (const [i, x] of segs.entries()) {
+      const len = (x.end - x.start).toFixed(2); const part = path.join(dir, `part${i}.ts`);
+      const audio = hasAudio.get(x.clip);
+      const g = `[0:v]fps=30,scale='min(iw,1080)':-2:flags=fast_bilinear,split[b][m];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,setsar=1[bg];`
+        + `[m]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v];`
+        + (audio ? `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad[a]` : `[1:a]anull[a]`);
+      try {
+        await ff(["-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", len, "-i", "anullsrc=r=48000:cl=stereo"]),
+          "-filter_complex", g, "-map", "[v]", "-map", "[a]", "-t", len, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part], 120000);
+        parts.push(part); kept.push(x);
+      } catch (e) { segErr.push(`${x.clip}@${x.start}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extrait écarté", p.id, segErr[segErr.length - 1]); }
+    }
+    const keptLen = kept.reduce((a, x) => a + x.end - x.start, 0);
+    if (!kept.length || (voice ? keptLen < voice.duration - 0.3 : keptLen < 12)) throw new Error(`Assemblage impossible : ${segErr.join(" ; ").slice(0, 400) || "aucun extrait"}`);
+    segs = kept;
+    const list = path.join(dir, "parts.txt"); await writeFile(list, parts.map(f => `file '${f}'`).join("\n"));
     const joined = path.join(dir, "assemble.mp4");
-    await ff([...inputs, "-filter_complex_script", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", joined]);
+    await ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", joined], 60000);
     const D = (await probe(joined)).duration || segs.reduce((a, x) => a + x.end - x.start, 0);
 
     // Ligne de temps assemblée : parole d'origine et infos personnelles parlées à masquer.
@@ -502,6 +628,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     const useVoice = !!voice;
     const overlays: { text: string; start: number; end: number | null; position: "top" | "center" | "bottom" }[] = [];
     if (p.hook) overlays.push({ text: p.hook, start: 0, end: Math.min(3.5, D), position: "top" });
+    // Relance à mi-vidéo (re-hook) : 2 secondes à l'écran vers 45 % de la vidéo.
+    if (p.rehook && D > 14) overlays.push({ text: p.rehook, start: Math.round(D * 0.45 * 10) / 10, end: Math.round((D * 0.45 + 2.2) * 10) / 10, position: "top" });
     const credit = /financ|€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.hook}`);
     if (credit) overlays.push({ text: CREDIT_ONSCREEN, start: 0, end: null, position: "bottom" });
     // Carton de fin : l'adresse du site pendant les 2,5 dernières secondes.
@@ -613,12 +741,16 @@ export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PE
   return { picked, added };
 }
 
-/** Réserve visée : environ 10 vidéos fraîches (3 derniers jours), fabriquées, publiables, ni publiées ni envoyées sur TikTok. */
-export const BUFFER = 10;
+/** Réserve visée : environ 20 vidéos fraîches (5 derniers jours), fabriquées, publiables, ni publiées ni envoyées sur TikTok. */
+export const BUFFER = 20;
+/** Production continue : au moins DAILY_TARGET nouvelles vidéos chaque jour (même si la réserve est pleine), au plus DAILY_MAX
+ * tant que la réserve n'est pas pleine. */
+export const DAILY_TARGET = 8;
+export const DAILY_MAX = 16;
 /** Plafond de propositions par jour (« Générer plus » et tâche planifiée). */
 export const MAX_PER_DAY = 60;
 /** Vidéos fraîches prêtes (réserve) : candidates à l'envoi automatique dans la boîte de réception TikTok. */
-export async function freshReady(db: Db, days = 3) {
+export async function freshReady(db: Db, days = 5) {
   const out: Proposal[] = [];
   if (await hasTable(db)) {
     const { data } = await db.from("video_proposals").select("*").eq("status", "rendered").eq("published", false).is("tiktok_inbox_at", null)

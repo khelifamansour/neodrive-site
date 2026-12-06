@@ -68,7 +68,7 @@ async function publish(auth:InstagramPublishingAuth,url:string,msg:string,isV:bo
   throw new Error(last||"Instagram publish failed after processing finished");
 }
 
-/** Jusqu'à 3 publications par jour (créneaux du cron ~8 h 30, 12 h 30, 18 h 30) à partir d'un vrai média (lib/social-autopost : rotation des sujets, pas de répétition sur 14 jours).
+/** Jusqu'à 4 publications par jour (créneaux du cron ~8 h 30, 12 h 30, 16 h 30, 19 h 30) à partir d'un vrai média (lib/social-autopost : rotation des sujets, pas de répétition sur 14 jours).
  * ?manual=1 : bouton « publier maintenant » (ignore la limite du jour) · ?dry=1&once=<jeton social-dry> : aperçu sans le secret du cron · ?queue=1 : publie l'élément préparé à la main dans la file
  * · ?dry=1 : montre ce qui serait publié, sans rien publier. */
 export async function GET(req:Request) {

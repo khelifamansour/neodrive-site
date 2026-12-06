@@ -30,8 +30,8 @@ export const NO_REPEAT_DAYS = 14;
 /** Un même sujet n'est pas repris sur un réseau pendant ce nombre de jours (sauf s'il ne reste aucun autre sujet avec un média neuf). */
 export const PILLAR_GAP_DAYS = 2;
 /** Publications automatiques par jour et par réseau, et écart minimal entre deux (évite un doublon si la tâche repasse). */
-export const PER_DAY = 3;
-const MIN_GAP_MS = 150 * 60000;
+export const PER_DAY = 4;
+const MIN_GAP_MS = 150 * 60000; // créneaux 8 h 30, 12 h 30, 16 h 30, 19 h 30 (Paris, hiver) : 3 h au moins entre deux
 const SITE = "https://www.easydrive-auto.fr";
 
 export type Media = {
@@ -333,8 +333,8 @@ export async function loadHistory(db: Db, platform: Platform, now = new Date()):
 // ───────────── choix du sujet et du média ─────────────
 export type Choice = { pillar: Pillar; media: Media; style: number };
 
-/** Au moins 2 des 3 publications du jour par réseau sont des vidéos du Studio (Reels), quand il y en a de disponibles. */
-export const STUDIO_PER_DAY = 2;
+/** Au moins 3 des 4 publications du jour par réseau sont des vidéos du Studio (Reels), quand il y en a de disponibles. */
+export const STUDIO_PER_DAY = 3;
 
 export function choose(media: Media[], h: History, platform: Platform): Choice | null {
   if ((h.studioToday ?? 0) < STUDIO_PER_DAY) {

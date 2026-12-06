@@ -3,6 +3,7 @@ import { isAuthorized } from "@/lib/integrations";
 import { crmDatabase } from "@/lib/crm-agent";
 import { familyOf, sameOpening } from "@/lib/social-rules";
 import { freshReady, parisDay, type Proposal } from "@/lib/fabrique";
+import { errText } from "@/lib/tiktok-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -43,13 +44,15 @@ export async function GET(req: Request) {
   if (dry) return NextResponse.json({ ok: true, step: "dry", would_send: { id: next.id, day: next.day, hook: next.hook, family: next.hook_family, thematique: next.thematique }, candidates: pool.length, sentToday, pending24 });
 
   const secret = process.env.CRON_SECRET!;
-  let j: { ok?: boolean; error?: string; note?: string; tiktokStatus?: string } = {};
+  let j: { ok?: boolean; error?: unknown; note?: string; tiktokStatus?: string } = {};
   try {
     const r = await fetch(`${new URL(req.url).origin}/api/tiktok/publish-reel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: secret, proposalId: next.id, day: next.day, draft: true }), cache: "no-store" });
-    j = await r.json().catch(() => ({ ok: false, error: `Réponse illisible (${r.status})` }));
-  } catch (e) { j = { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+    const raw = await r.text();
+    try { j = JSON.parse(raw); } catch { j = { ok: false, error: `Réponse illisible de publish-reel (HTTP ${r.status}) ${raw.slice(0, 160)}` }; }
+  } catch (e) { j = { ok: false, error: errText(e) }; }
   if (!j.ok) {
-    const msg = String(j.error || "Envoi TikTok impossible").slice(0, 300);
+    // Toujours du texte (code, message, log_id TikTok) : jamais « [object Object] ».
+    const msg = (j.error ? errText(j.error) : "Envoi TikTok impossible").slice(0, 480);
     console.error("[tiktok-inbox-drop] échec", next.id, msg);
     await db.from("video_proposals").update({ tiktok_inbox_error: `${new Date().toISOString()} ${msg}`, tiktok_inbox_tries: (next.tiktok_inbox_tries || 0) + 1 }).eq("id", next.id);
     return NextResponse.json({ ok: false, step: "echec", id: next.id, error: msg }, { status: 502 });

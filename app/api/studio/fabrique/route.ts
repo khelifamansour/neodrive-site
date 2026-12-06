@@ -3,11 +3,12 @@ import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import {
-  ANGLES, BUFFER, MAX_PER_DAY, TIKTOK_PER_DAY, freshReady, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
+  ANGLES, BUFFER, DAILY_MAX, DAILY_TARGET, MAX_PER_DAY, TIKTOK_PER_DAY, freshReady, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
   saveProposal, tiktokCaption, usable, type Proposal,
 } from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
 import { listItems } from "../../../../lib/video-library";
+import { keepTikTokAlive } from "../../../../lib/tiktok-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -131,27 +132,43 @@ export async function GET(req: Request) {
     if (!acc) return fail("Non autorisé", 401);
   }
   const client = ai(); if (!client) return fail("Clé IA absente", 503);
+  // Connexion TikTok entretenue à chaque passage (jeton d'accès valable 24 h) : l'envoi en boîte de réception ne tombe plus sur un jeton expiré.
+  const tiktok = await keepTikTokAlive(db).catch(e => ({ ok: false, error: (e as Error).message }));
+  if (!tiktok.ok) console.error("[fabrique] connexion TikTok", "error" in tiktok ? tiktok.error : "");
+  const t0 = Date.now(); const steps: Record<string, unknown>[] = [];
   try {
-    const ps = await listProposals(db, day);
-    if (!ps.length) { const r = await planDay(db, client, day); return NextResponse.json({ ok: true, step: "plan", created: r.created, rejected: r.rejected }); }
-    // File « à réécrire » (nouvelles règles de texte) : une réécriture par appel, puis la vidéo repasse dans la file de rendu.
-    // Jusqu'à 4 réécritures par appel (environ 30 s chacune), dans la limite de temps de la fonction.
-    const t0 = Date.now(); const regen: { id: string; hook: string }[] = []; const regenErr: string[] = [];
-    while (Date.now() - t0 < 120000 && regen.length + regenErr.length < 4) {
-      try { const g = await regenNext(db, client); if (!g) break; regen.push({ id: g.id, hook: g.hook }); }
-      catch (e) { regenErr.push((e as Error).message.slice(0, 200)); }
+    // Production continue, une étape après l'autre tant qu'il reste du temps (environ 3 minutes sur 5) :
+    // 1) propositions du jour si aucune ; 2) réécritures en attente ; 3) rendus ; 4) nouvelles propositions si la réserve
+    // de vidéos fraîches est sous BUFFER ou si le jour n'a pas encore DAILY_TARGET vidéos.
+    for (let round = 0; round < 6 && Date.now() - t0 < 110000; round++) {
+      const ps = await listProposals(db, day);
+      if (!ps.length) { const r = await planDay(db, client, day); steps.push({ step: "plan", created: r.created, rejected: r.rejected.slice(0, 6) }); continue; }
+      if (Date.now() - t0 < 60000) {
+        const regen: { id: string; hook: string }[] = []; const regenErr: string[] = [];
+        while (Date.now() - t0 < 90000 && regen.length + regenErr.length < 2) {
+          try { const g = await regenNext(db, client); if (!g) break; regen.push({ id: g.id, hook: g.hook }); }
+          catch (e) { regenErr.push((e as Error).message.slice(0, 200)); }
+        }
+        if (regen.length || regenErr.length) { steps.push({ step: "regen", regen, errors: regenErr }); continue; }
+      }
+      const todayDrafts = ps.filter(p => p.status === "draft" || p.status === "rendering").length;
+      const ready = (await freshReady(db)).length;
+      const todayOk = ps.filter(p => p.status !== "error").length;
+      // Pas assez de vidéos en attente de rendu pour tenir la cadence : on en propose d'autres (2 à 4 par série).
+      if (todayDrafts < 2 && ps.length < MAX_PER_DAY && (todayOk < DAILY_TARGET || (ready < BUFFER && todayOk < DAILY_MAX))) {
+        const more = await planDay(db, client, day, ps.length + 4);
+        steps.push({ step: "plan_more", ready, created: more.created, rejected: more.rejected.slice(0, 6) });
+        if (more.created) continue;
+      }
+      // Un rendu dure 1 à 3 minutes (limite de la fonction : 5 minutes) : on n'en commence pas un après 1 min 50.
+      if (Date.now() - t0 > 110000) break;
+      try {
+        const r = await renderNext(db, client, day);
+        if (!r.rendered) { const pk = await pickForTikTok(db, day); steps.push({ step: "pick", picked: pk.picked.length, added: pk.added, ready }); break; }
+        steps.push({ step: "render", rendered: r.rendered.id, remaining: r.remaining });
+      } catch (e) { steps.push({ step: "render_error", error: (e as Error).message.slice(0, 300) }); }
     }
-    if (regen.length || regenErr.length) return NextResponse.json({ ok: true, step: "regen", regen, errors: regenErr });
-    const r = await renderNext(db, client, day);
-    if (r.rendered) return NextResponse.json({ ok: true, step: "render", rendered: r.rendered.id, remaining: r.remaining });
-    // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour), puis réserve d'environ BUFFER vidéos fraîches
-    // (ni publiées ni envoyées sur TikTok) : une série de plus à chaque passage tant qu'elle n'est pas pleine (fabrication infinie).
-    const pk = await pickForTikTok(db, day);
-    const ready = (await freshReady(db)).length;
-    if ((pk.picked.length < 3 || ready < BUFFER) && ps.length < MAX_PER_DAY) {
-      const more = await planDay(db, client, day, ps.length + 4);
-      return NextResponse.json({ ok: true, step: "plan_more", picked: pk.picked.length, ready, created: more.created, rejected: more.rejected });
-    }
-    return NextResponse.json({ ok: true, step: "pick", picked: pk.picked.map(p => p.id), added: pk.added, ready });
+    await pickForTikTok(db, day).catch(() => null);
+    return NextResponse.json({ ok: true, steps, tiktok, ms: Date.now() - t0 });
   } catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 250), 500); }
 }

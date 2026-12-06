@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { crmDatabase } from "@/lib/crm-agent";
 import { getProposal, type Proposal } from "@/lib/fabrique";
 import { BUCKET } from "@/lib/studio-video";
+import { errText, refreshTikTok, tiktokErrorText, type TikTokConnection } from "@/lib/tiktok-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -38,36 +39,6 @@ async function normalizeTikTokVideo(input:Buffer, jobId:string) {
   } finally {
     await rm(directory, { recursive:true, force:true });
   }
-}
-
-async function refreshIfNeeded(sb:any, row:any) {
-  if (!row) throw new Error("TikTok non connecté");
-  const exp = row.access_expires_at ? new Date(row.access_expires_at).getTime() : 0;
-  if (exp > Date.now() + 5 * 60 * 1000) return row;
-  const clientKey = process.env.TIKTOK_CLIENT_KEY;
-  const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
-  if (!clientKey || !clientSecret || !row.refresh_token) throw new Error("TikTok token à renouveler");
-  const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, grant_type: "refresh_token", refresh_token: row.refresh_token }),
-    cache: "no-store",
-  });
-  const j = await r.json().catch(()=>({}));
-  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || "Échec renouvellement TikTok");
-  const now = Date.now();
-  const next = {
-    ...row,
-    access_token: j.access_token,
-    refresh_token: j.refresh_token || row.refresh_token,
-    scope: j.scope || row.scope,
-    open_id: j.open_id || row.open_id,
-    access_expires_at: new Date(now + Number(j.expires_in || 86400) * 1000).toISOString(),
-    refresh_expires_at: new Date(now + Number(j.refresh_expires_in || 31536000) * 1000).toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-  await sb.from("tiktok_connection").upsert({ id:1, ...next });
-  return next;
 }
 
 /** Vidéo de la Fabrique envoyée dans la boîte de réception TikTok : marquée pour ne jamais être renvoyée automatiquement. */
@@ -113,8 +84,8 @@ export async function POST(req: Request) {
   if (job.status !== "succeeded" || !job.output_url) return NextResponse.json({ ok:false, error:"Le Reel n’est pas encore prêt" }, { status:409 });
 
   const { data:stored } = await sb.from("tiktok_connection").select("*").eq("id",1).maybeSingle();
-  let conn;
-  try { conn = await refreshIfNeeded(sb, stored); } catch(e) { return NextResponse.json({ ok:false, error:e instanceof Error?e.message:"TikTok non connecté" }, { status:401 }); }
+  let conn: TikTokConnection;
+  try { conn = await refreshTikTok(sb, stored as TikTokConnection | null); } catch(e) { const m = errText(e); console.error("[tiktok-upload] connexion", m); return NextResponse.json({ ok:false, error:m }, { status:401 }); }
 
   const vr = await fetch(job.output_url, { cache:"no-store" });
   if (!vr.ok) return NextResponse.json({ ok:false, error:"Impossible de télécharger le Reel généré" }, { status:500 });
@@ -148,7 +119,11 @@ export async function POST(req: Request) {
   });
   const ij = await init.json().catch(()=>({}));
   const publishId = ij?.data?.publish_id;
-  if (!init.ok || !ij?.data?.upload_url || !publishId) return NextResponse.json({ ok:false, error:ij?.error?.message || ij?.error_description || "Initialisation de l’upload TikTok impossible" }, { status:500 });
+  if (!init.ok || !ij?.data?.upload_url || !publishId) {
+    const m = `Initialisation de l’envoi TikTok refusée : ${tiktokErrorText(ij, init.status)}`;
+    console.error("[tiktok-upload]", m);
+    return NextResponse.json({ ok:false, error:m }, { status:500 });
+  }
 
   const up = await fetch(ij.data.upload_url, {
     method:"PUT",
@@ -156,7 +131,11 @@ export async function POST(req: Request) {
     body:new Uint8Array(buf),
     cache:"no-store",
   });
-  if (![200,201,204].includes(up.status)) return NextResponse.json({ ok:false, error:`Upload TikTok échoué (${up.status})`, publishId }, { status:500 });
+  if (![200,201,204].includes(up.status)) {
+    const m = `Upload TikTok échoué (HTTP ${up.status}) ${(await up.text().catch(()=>"")).slice(0,200)}`.trim();
+    console.error("[tiktok-upload]", m, publishId);
+    return NextResponse.json({ ok:false, error:m, publishId }, { status:500 });
+  }
 
   let status = "PROCESSING_UPLOAD";
   let failReason:string|null = null;
@@ -170,9 +149,9 @@ export async function POST(req: Request) {
     });
     const sj = await sr.json().catch(()=>({}));
     status = sj?.data?.status || status;
-    failReason = sj?.data?.fail_reason || sj?.error?.message || null;
+    failReason = sj?.data?.fail_reason ? String(sj.data.fail_reason) : (sj?.error?.code && sj.error.code !== "ok" ? tiktokErrorText(sj, sr.status) : null);
     console.log("[tiktok-upload] status", { publishId, attempt, httpStatus:sr.status, status, failReason });
-    if (!sr.ok || status === "FAILED") return NextResponse.json({ ok:false, error:failReason || "TikTok a refusé la vidéo", publishId, tiktokStatus:status }, { status:500 });
+    if (!sr.ok || status === "FAILED") { console.error("[tiktok-upload] refus", publishId, failReason); return NextResponse.json({ ok:false, error:failReason || `TikTok a refusé la vidéo (${status})`, publishId, tiktokStatus:status }, { status:500 }); }
     if (["SEND_TO_USER_INBOX","PUBLISH_COMPLETE"].includes(status)) {
       if (fab) await markInbox(fab);
       return NextResponse.json({ ok:true, uploaded:true, confirmed:true, publishId, tiktokStatus:status, mode: direct ? "direct" : "inbox", note: direct ? "Vidéo publiée sur TikTok." : "TikTok a confirmé la réception. Ouvre la boîte de réception TikTok pour terminer la publication." });

@@ -125,7 +125,7 @@ export function priceRule(text: string): string | null {
   return null;
 }
 
-export const publicCheck = (...texts: string[]) => { const t = texts.join("\n"); return bannedPublic(t) || priceRule(t); };
+export const publicCheck = (...texts: string[]) => { const t = texts.join("\n"); return bannedPublic(t) || priceRule(t) || toneCheck(t); };
 
 /** Structure d'ouverture d'une accroche (3 premiers mots normalisés) : deux vidéos qui se suivent ne commencent pas pareil. */
 const normWords = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
@@ -176,3 +176,103 @@ export const themesOf = (text: string) => THEMES.filter(([, re]) => re.test(text
 
 /** Phrases d'accroche « débat » autorisées entre guillemets (ce ne sont pas des citations de clients). */
 export const DEBATE_QUOTE = /^(on m a dit|ils disent|tout le monde pense|tout le monde dit|c est un jouet|unpopular opinion|vous en pensez quoi|on me demande|on nous demande)/;
+
+// ───────────── copywriting des vidéos courtes (docs/marketing/STUDIO-COPYWRITING.md) ─────────────
+
+/** Ton : jamais effrayant ni agressif, jamais d'incitation à conduire après avoir bu, aucune promesse de sécurité exagérée.
+ * Renvoie la raison, ou null. Appliqué aux textes publics (vidéos, Facebook, Instagram). */
+export function toneCheck(text: string): string | null {
+  const t = text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’ʼ]/g, "'").toLowerCase();
+  if (/\b(arnaque|arnaquer|escroc|escroquerie|voleurs?|honte|scandale|scandaleux|menteurs?|pigeons?)\b/.test(t)) return "ton agressif (arnaque, voleurs, scandale…) : rester posé et rassurant";
+  if (/\b(mortel(le)?s?|tuer|tue des|terrifi\w*|effrayant\w*|cauchemar|catastroph\w*|panique|drame|dramatique)\b/.test(t)) return "ton qui fait peur : rester subtil et rassurant";
+  if (/\b(100 ?% (sure?|securise\w*)|la plus sure?|zero risque|aucun risque|sans (aucun )?danger|indestructible|securite (maximale|totale|absolue)|inratable|increvable)\b/.test(t)) return "promesse de sécurité exagérée";
+  if (/(apres (avoir bu|un verre|quelques verres|deux verres|la soiree arrosee)|meme (bourre|ivre|alcoolise|si (tu as|t'as|vous avez) bu)|boire (et|puis) (conduire|rouler)|pas besoin d'etre sobre)/.test(t)
+    && !/(interdit|jamais|meme regle|memes regles|les regles d'alcoolemie|ne (conduis|conduisez|roulez|roule) pas)/.test(t)) return "jamais d'incitation à conduire après avoir bu";
+  return null;
+}
+
+/** Ouvertures faibles (usées, lentes, ou piège à clics) interdites en début d'accroche : la décision de rester se joue en 1 à 3 s. */
+export const WEAK_OPENINGS: [RegExp, string][] = [
+  [/^(salut|bonjour|coucou|hello|hey)\b/, "salutation"],
+  [/^(aujourd'hui|dans cette video|dans cette vidéo|je vais vous (montrer|presenter)|on va (voir|parler))/, "annonce lente"],
+  [/^(tu savais que|saviez-vous|le saviez-vous|regarde(z)? (ca|comment|bien)|voici|petit rappel|petite video)/, "formule usée"],
+  [/^(attention|alerte|urgent|danger)\b/, "ton alarmiste"],
+  [/^(vous ne devinerez jamais|incroyable|choquant|tu vas halluciner|c'est fou)/, "piège à clics"],
+  [/^(neodrive|chez neodrive|easydrive)\b/, "commence par la marque (le spectateur n'est pas encore accroché)"],
+];
+export function weakOpening(hook: string): string | null {
+  const t = hook.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’ʼ]/g, "'").toLowerCase().replace(/^[^a-z0-9]+/, "");
+  for (const [re, why] of WEAK_OPENINGS) if (re.test(t)) return `ouverture faible (${why}) : « ${hook.slice(0, 40)} »`;
+  return null;
+}
+
+/** Appels à l'action (UN seul par script) : le site, la réservation, ou une question pour les commentaires. */
+const CTA_KINDS: [string, RegExp][] = [
+  ["site", /easydrive|sur le site|lien (en|dans la) bio/i],
+  ["commentaire", /en commentaire|vous en pensez quoi|t'en penses quoi|tu en penses quoi|dis[- ]moi|dites[- ]moi|ecris|écris/i],
+  ["abonnement", /abonne[sz]?[- ](toi|vous)|suis[- ](moi|nous)|suivez[- ](moi|nous)/i],
+];
+export const ctaKinds = (script: string) => CTA_KINDS.filter(([, re]) => re.test(script)).map(([k]) => k);
+export const CTA_BANK = [
+  "Le prix livré chez toi, en une minute, sur easydrive-auto.fr.",
+  "Réserve sans acompte sur easydrive-auto.fr, tu paies à la livraison.",
+  "Calcule ta livraison sur easydrive-auto.fr.",
+  "Et toi, tu choisirais quoi ? Dis-le en commentaire.",
+  "Tu en penses quoi ? Je te lis en commentaire.",
+];
+
+/** Relances à mi-vidéo (re-hook) : une phrase courte qui rouvre la curiosité vers 40-60 % de la vidéo. */
+export const REHOOKS = [
+  "Mais le plus surprenant, c'est la suite.",
+  "Et c'est là que ça change tout.",
+  "Sauf qu'il y a un détail que peu de gens regardent.",
+  "Maintenant, le vrai calcul.",
+  "Et la question qu'on me pose le plus…",
+  "Attends de voir la fin.",
+];
+
+/** Plans de montage (types d'images) : chaque temps du script est illustré par le plan qui lui correspond. */
+export type Beat = "accroche" | "detail" | "route" | "livraison" | "preuve" | "cta";
+export const BEAT_LABELS: Record<Beat, string> = {
+  accroche: "plan d'accroche (le plus fort visuellement, ou le fondateur face caméra)",
+  detail: "détail produit (intérieur, équipements, carrosserie, prise de recharge)",
+  route: "voiture qui roule (rue, route, conduite)",
+  livraison: "livraison ou préparation (remorque, camion, remise des clés avec accord)",
+  preuve: "preuve (voiture réelle, extérieur, démonstration)",
+  cta: "plan de fin (voiture de face, fondateur, plan calme pour l'appel à l'action)",
+};
+
+/** Structures de script (variées d'une vidéo à l'autre). Chaque temps a un plan de montage associé. */
+export type Structure = { id: string; label: string; beats: Beat[]; how: string };
+export const STRUCTURES: Structure[] = [
+  { id: "pas_doux", label: "Problème → nuance → solution (PAS adouci)", beats: ["accroche", "route", "detail", "preuve", "cta"], how: "1) un problème vécu, dit avec empathie (pas de peur) ; 2) pourquoi il pèse au quotidien, en une phrase calme ; 3) la solution vérifiée ; 4) un seul appel à l'action" },
+  { id: "aida", label: "Attention → intérêt → désir → action (AIDA)", beats: ["accroche", "detail", "route", "livraison", "cta"], how: "1) accroche ; 2) un fait précis qui intrigue ; 3) ce que ça change dans la vie de la personne ; 4) un seul appel à l'action" },
+  { id: "bab", label: "Avant → après → le pont (BAB)", beats: ["accroche", "route", "livraison", "preuve", "cta"], how: "1) avant : la situation de départ (attendre le bus, dépendre des parents) ; 2) après : la liberté retrouvée ; 3) le pont : comment (vente directe, livrée chez vous) ; 4) un seul appel à l'action" },
+  { id: "mythe_realite", label: "Idée reçue → réalité", beats: ["accroche", "detail", "preuve", "route", "cta"], how: "1) « Tout le monde pense que… » ; 2) relance ; 3) la réalité, UN fait vérifié ; 4) une question qui fait réagir OU le site" },
+  { id: "boucle_ouverte", label: "Boucle ouverte → 3 indices → réponse", beats: ["accroche", "detail", "route", "livraison", "cta"], how: "1) une question précise dont la réponse arrive à la fin ; 2) deux ou trois indices concrets ; 3) la réponse vraie (jamais un piège) ; 4) un seul appel à l'action" },
+  { id: "calcul", label: "Le vrai calcul (prix total, comparaison)", beats: ["accroche", "preuve", "detail", "livraison", "cta"], how: "1) une comparaison ou un total qui surprend ; 2) le détail ligne par ligne (uniquement les chiffres autorisés) ; 3) ce qui est inclus ; 4) un seul appel à l'action" },
+  { id: "liste_3", label: "3 raisons / 3 questions", beats: ["accroche", "detail", "route", "preuve", "cta"], how: "1) annonce « 3 … » précise ; 2) raison 1, 2, 3 en phrases très courtes (une image par raison) ; 3) un seul appel à l'action" },
+];
+export const STRUCTURE_IDS = STRUCTURES.map(s => s.id);
+
+/** Banque d'accroches par angle (spécifiques, vraies, sans peur) : l'IA s'en inspire et les fait varier, sans les recopier. */
+export const HOOK_BANK: Record<string, string[]> = {
+  prix_velo: ["Le prix d'un bon vélo électrique… mais avec un toit.", "Entre un vélo électrique et ça, j'hésiterais pas longtemps.", "Même budget qu'un vélo haut de gamme. Pas la même vie."],
+  pourquoi_prix: ["Pourquoi elle coûte moins cher qu'en concession ? Une seule raison.", "Il manque quelqu'un dans cette vente. Et c'est voulu.", "Personne entre l'usine et toi. Voilà ce que ça change."],
+  prix_total: ["Prix total, frais compris : je te fais le vrai calcul.", "Carte grise, livraison, tout compris. Combien au final ?", "Le prix affiché, c'est rarement le prix payé. Sauf ici."],
+  comparaison_prix: ["Le prix d'un permis B… ou une voiture neuve ?", "Ton smartphone a peut-être coûté presque autant.", "Scooter plus assurance, ou une voiture avec un toit ?"],
+  societe: ["Le dernier bus est déjà passé. Tu rentres comment ?", "À la campagne, sans voiture, on fait comment ?", "Ton ado a 14 ans et veut son autonomie. Normal."],
+  electrique: ["Ma station-service ? Une prise dans le garage.", "Elle n'a jamais vu une pompe à essence.", "Branchée le soir, prête le matin."],
+  concession: ["La question à poser avant de signer, partout.", "Ce que je demanderais avant d'acheter une voiturette.", "Trois questions qui évitent les mauvaises surprises."],
+  livraison: ["Commandée en ligne, livrée devant chez toi.", "Elle a fait la route pour arriver devant cette maison.", "Livraison partout en France : voilà comment ça se passe."],
+  coulisses: ["Avant d'arriver chez toi, elle passe par là.", "Ce que tu ne vois jamais avant la livraison.", "Préparée, contrôlée, chargée. Direction le client."],
+  permis_am: ["14 ans, et déjà au volant ? Oui, avec le permis AM.", "Aller au lycée sans dépendre de personne.", "Ton ado veut son indépendance. Voilà une option."],
+  faq: ["La question qu'on me pose dix fois par jour.", "« Il faut une borne ? » Non. Je t'explique.", "Elle roule à combien, vraiment ?"],
+  idees_recues: ["Tout le monde pense que c'est un jouet. Regarde.", "« Trop chère pour ce que c'est » ? Faisons le calcul.", "Unpopular opinion : à 14 ans, c'est une vraie liberté."],
+  lifestyle: ["Le marché du mardi, sans demander à personne.", "Rentrer à son rythme, au chaud, à 14 ans comme à la retraite.", "Plus besoin d'attendre qu'on vienne te chercher."],
+  avant_apres: ["Sur la remorque ce matin. Devant chez elle ce soir.", "Avant : le bus. Après : ça.", "Le même trajet, mais plus du tout la même journée."],
+  reponse_commentaire: ["« Ça roule à combien ? » Réponse honnête.", "« C'est fiable ? » Voilà ce que je réponds.", "« Il faut un garage ? » Non, une prise suffit."],
+  face_voiture: ["Je vais te dire ce que personne ne te dit sur le prix.", "Trente secondes pour comprendre pourquoi c'est moins cher.", "Je te montre ce qui est inclus, sans filtre."],
+  temoignage: ["Elle l'attendait depuis des semaines. Voilà sa réaction.", "Première fois au volant de la sienne.", "Livrée ce matin, déjà sur la route."],
+  financement: ["Et si c'était plus simple que prévu ?", "Un budget mensuel plutôt qu'un gros chèque ?", "Ce qu'on me demande avant de réserver."],
+};
