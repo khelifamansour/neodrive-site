@@ -248,6 +248,15 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
   if (p.voice === "tts" && nWords > 110) return { reject: "voix off trop longue (plus de 40 s)" };
   const bad = checkText(p.hook, p.script, p.caption, p.title, p.hashtags.join(" "), p.captions?.facebook || "", p.captions?.instagram || "");
   if (bad) return { reject: bad };
+  // Voix d'origine : le script doit être ce que le fondateur dit vraiment dans les extraits. Si le texte proposé s'en éloigne
+  // (moins de 45 % de ses mots entendus), il est remplacé par la transcription réelle des extraits.
+  if (p.voice === "original") {
+    const said: string[] = [];
+    for (const x of segments) for (const w of ((clips.get(x.clip)?.transcript || {}) as Partial<Transcript>).words || []) if (w.s >= x.start - 0.5 && w.e <= x.end + 0.5) said.push(w.w.trim());
+    const heard = new Set(said.map(hookNorm));
+    const ws = hookNorm(p.script).split(" ").filter(w => w.length > 3);
+    if (said.length && (!ws.length || ws.filter(w => heard.has(w)).length / ws.length < 0.45)) p.script = s(said.join(" "), 700);
+  }
   if (/financ|€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.caption} ${p.hook} ${p.captions?.facebook || ""} ${p.captions?.instagram || ""}`)) {
     if (!p.caption.includes("sous réserve d'acceptation")) p.caption = `${p.caption}\n\n${CREDIT_MENTION}`.trim();
     for (const k of ["facebook", "instagram"] as const) { const c = p.captions?.[k]; if (c && !c.includes("sous réserve d'acceptation")) p.captions![k] = `${c}\n\n${CREDIT_MENTION}`; }
