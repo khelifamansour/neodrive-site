@@ -566,6 +566,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
   const dir = path.join(tmpdir(), "fabrique", p.id);
   await mkdir(dir, { recursive: true });
   const relays: { close: () => void }[] = [];
+  // Durée de chaque étape du rendu (journal Vercel) : repérer ce qui ralentit avant la limite de 5 minutes.
+  const T0 = Date.now(); const laps: string[] = []; const lap = (k: string) => { laps.push(`${k} ${((Date.now() - T0) / 1000).toFixed(1)}s`); console.info("[fabrique] étape", p.id, laps[laps.length - 1]); };
   try {
     const clips = new Map<string, LibItem>();
     for (const sg of p.segments) if (!clips.has(sg.clip)) { const it = await getItem(db, sg.clip); if (it && usable(it)) clips.set(it.id, it); }
@@ -577,14 +579,15 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     if (p.voice === "tts" && p.script) {
       const buf = await tts(client, p.script, pickVoice(p.id + (p.combo_key || "")));
       const vf = path.join(dir, "voix.mp3"); await writeFile(vf, buf);
-      voice = { file: vf, duration: (await probe(vf)).duration || 20 };
+      voice = { file: vf, duration: (await probe(vf)).duration || 20 }; lap("voix");
       try {
         const tr = await client.audio.transcriptions.create({ file: await toFile(buf, "voix.mp3"), model: "whisper-1", language: "fr", response_format: "verbose_json", timestamp_granularities: ["word"] });
         voiceWords = { text: tr.text || "", words: (tr.words || []).map(w => ({ w: w.word, s: Math.round((w.start + 0.3) * 100) / 100, e: Math.round((w.end + 0.3) * 100) / 100 })), segments: [] };
       } catch { voiceWords = null; }
+      lap("transcription");
       // Montage multi-rushes : coupes courtes calées sur les temps du script, complétées depuis toute la bibliothèque.
       const pool = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
-      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs;
+      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs; lap(`montage ${segs.length} coupes`);
     }
 
     // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal) : UN ffmpeg par extrait (un seul décodeur à la fois,
@@ -597,6 +600,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       const rl = await relay(data.signedUrl); relays.push(rl); urls.set(id, rl.local);
       hasAudio.set(id, (await probe(rl.local)).hasAudio);
     }
+    lap(`relais ${urls.size} rushes`);
     const parts: string[] = []; const kept: Segment[] = []; const segErr: string[] = [];
     for (const [i, x] of segs.entries()) {
       const len = (x.end - x.start).toFixed(2); const part = path.join(dir, `part${i}.ts`);
@@ -610,7 +614,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       try {
         await ff(["-skip_loop_filter", "all", "-ss", x.start.toFixed(2), "-t", len, "-i", urls.get(x.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", len, "-i", "anullsrc=r=48000:cl=stereo"]),
           "-filter_complex", g, "-map", "[v]", "-map", "[a]", "-t", len, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", part], 60000);
-        parts.push(part); kept.push(x);
+        parts.push(part); kept.push(x); lap(`extrait ${i}`);
       } catch (e) { segErr.push(`${x.clip}@${x.start}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extrait écarté", p.id, segErr[segErr.length - 1]); }
     }
     const keptLen = kept.reduce((a, x) => a + x.end - x.start, 0);
@@ -619,6 +623,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     const list = path.join(dir, "parts.txt"); await writeFile(list, parts.map(f => `file '${f}'`).join("\n"));
     const joined = path.join(dir, "assemble.mp4");
     await ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", joined], 60000);
+    lap("collage");
     const D = (await probe(joined)).duration || segs.reduce((a, x) => a + x.end - x.start, 0);
 
     // Ligne de temps assemblée : parole d'origine et infos personnelles parlées à masquer.
@@ -656,6 +661,8 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     let res: { duration: number };
     try { res = await renderVideo({ ...base, burnText: true }); }
     catch (e) { console.error("[fabrique] rendu avec textes", String((e as { stderr?: string }).stderr || e).slice(0, 300)); res = await renderVideo({ ...base, burnText: false }); }
+    lap("rendu final");
+    console.info("[fabrique] étapes", p.id, laps.join(" · "));
     const buf = await readFile(out);
     const renderPath = `fabrique/${p.day}/${p.id}-${Date.now()}.mp4`;
     const { error } = await db.storage.from(BUCKET).upload(renderPath, buf, { contentType: "video/mp4", upsert: true });
@@ -663,7 +670,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     if (p.render_path) await db.storage.from(BUCKET).remove([p.render_path]).catch(() => null);
     // render_v 2 : rendu avec le son d'origine entièrement coupé sous la voix off (contrôle « son » avant publication).
     return saveProposal(db, { ...p, segments: segs, status: "rendered", render_path: renderPath, duration: Math.round(res.duration * 10) / 10, error: null, render_v: RENDER_V });
-  } finally {
+  } catch (e) { console.error("[fabrique] étapes avant échec", p.id, laps.join(" · ")); throw e; } finally {
     relays.forEach(r => r.close());
     await rm(dir, { recursive: true, force: true }).catch(() => null);
   }
