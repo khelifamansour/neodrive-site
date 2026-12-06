@@ -36,7 +36,7 @@ export const CREDIT_ONSCREEN = `Exemple, sous réserve d'acceptation, TAEG à pr
 export const CREDIT_MENTION = `${CREDIT_ONSCREEN} Vérifiez vos capacités de remboursement avant de vous engager.`;
 export const FACTS = [
   `Marque NeoDrive : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, accessibles dès 14 ans avec le permis AM. Société MK HOLDING (Muret, Haute-Garonne), vente directe en ligne et par téléphone.`,
-  `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
+  `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme ; jamais « à partir de dès »), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
   `Carrosserie en acier, habitacle fermé avec ceintures, chauffage sur la Confort. Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
   `Financement : « dès ${FROM_MONTHLY} €/mois » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
   `Livraison à domicile partout en France continentale (tarif selon le département, calculé sur le site) ; Corse et outre-mer sur devis.`,
@@ -224,6 +224,7 @@ export function checkText(...texts: string[]) {
   if (/\[[^\]]*\]/.test(t)) return "élément à vérifier ou trou à remplir ([…])";
   if (/(permis|licence)[^.!?]{0,60}(suspendu|suspension|annul|retir)|(suspendu|suspension|annul|retrait)[^.!?]{0,60}permis/i.test(t) && !/décision|decision|jugement|juge|avocat/i.test(t)) return "permis suspendu : il faut renvoyer à la décision de justice";
   if (/(permis|licence)[^.!?]{0,60}(suspendu|suspension|annul|retir)[^.!?]{0,80}(tu peux|vous pouvez|autoris|le droit de) conduire(?! pas)/i.test(t) && !/peut aussi t'interdire|peut vous interdire|interdire de conduire tout|ça dépend|cela dépend/i.test(t)) return "permis suspendu : ne jamais dire qu'on peut conduire";
+  if (/(à partir de|a partir de|dès|des)\s+dès\b/i.test(t)) return "« à partir de dès » : écrire seulement « dès 3 990 € »";
   if (/\bles?\s+moins\s+chers?\b|\ble moins cher\b|\bmoins cher(e)? (de|en) france\b/i.test(t)) return "affirmation « les moins chers » non vérifiable";
   return null;
 }
