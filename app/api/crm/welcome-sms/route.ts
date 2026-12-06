@@ -25,7 +25,8 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   if (!isAuthorized(req, url.searchParams.get("passcode") || "")) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   const dry = url.searchParams.get("dry") === "1";
-  const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hour12: false, timeZone: "Europe/Paris" }).format(new Date()));
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris" }).formatToParts(new Date()).find(p => p.type === "hour")?.value ?? NaN);
+  if (Number.isNaN(hour)) return NextResponse.json({ ok: true, skipped: "heure illisible" });
   if (!dry && (hour < 8 || hour >= 20)) return NextResponse.json({ ok: true, skipped: "hors horaires (8 h – 20 h, Paris)" });
   const sinceParam = url.searchParams.get("since");
   const floor = new Date(sinceParam && /^\d{4}-\d{2}-\d{2}/.test(sinceParam) ? sinceParam : process.env.WELCOME_SMS_SINCE || DEFAULT_SINCE);

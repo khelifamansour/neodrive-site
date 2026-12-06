@@ -213,8 +213,8 @@ export const MISSED_CALL_SMS_WEEKEND = "Bonjour, merci d'avoir appele NeoDrive. 
 export async function sendCampaignSms(limit = Number(process.env.CAMPAIGN_SMS_PER_RUN || 5)) {
   if (!brevoReady() || limit <= 0 || process.env.SMS_CAMPAIGN === "off") return { sent: 0, results: [] as any[] };
   if (isSunday()) return { skipped: "dimanche ou férié", sent: 0, results: [] as any[] };
-  const hour = Number(new Date().toLocaleString("fr-FR", { hour: "numeric", hour12: false, timeZone: "Europe/Paris" }));
-  if (hour < 10 || hour > 19) return { skipped: "hors horaires", sent: 0, results: [] as any[] };
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris" }).formatToParts(new Date()).find(p => p.type === "hour")?.value ?? NaN);
+  if (Number.isNaN(hour) || hour < 10 || hour > 19) return { skipped: "hors horaires", sent: 0, results: [] as any[] };
   const db = crmDatabase();
   const { data, error } = await db.from("leads").select("id,nom,telephone,history,created_at,statut,last_inbound_at,besoin,message").is("opted_out_at", null).in("statut", ["Nouveau", "Contacté", "Réfléchit"]).order("created_at", { ascending: false }).limit(2000);
   if (error) throw new Error(error.message);
