@@ -14,7 +14,7 @@
 import "server-only";
 import OpenAI from "openai";
 import { crmDatabase } from "./crm-agent";
-import { listDays, listProposals, parisDay, type Proposal } from "./fabrique";
+import { audioOk, checkText, listDays, listProposals, parisDay, type Proposal } from "./fabrique";
 import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
@@ -41,6 +41,8 @@ export type Media = {
   title: string; evidence: string; text: string; angle: string | null; timesUsed: number;
   /** Légendes relues par le fondateur dans la Fabrique (prioritaires si elles passent les contrôles). */
   prewritten?: Partial<Record<Platform, string>>;
+  /** Classement des vidéos de la Fabrique (rang TikTok, publiée, accroche « débat ») : départage les médias aussi récents. */
+  rank?: number;
 };
 
 type Pillar = {
@@ -249,26 +251,28 @@ async function libraryMedia(db: Db): Promise<Media[]> {
     });
 }
 
-/** Vidéos de la Fabrique validées par le fondateur (cochées « Publiée sur TikTok »), hors financement (mention légale du crédit). */
+/** Toutes les vidéos fabriquées par le Studio (Fabrique), hors financement (mention légale du crédit), qui passent les contrôles :
+ * mots interdits et prix (publicCheck, dont le vocabulaire « arrivage / on reçoit les voitures »), chiffres et concurrents (checkText),
+ * et son conforme (son d'origine coupé sous la voix off, rendu version 2). Classées par rang TikTok, publiées, accroches « débat ». */
 async function fabriqueMedia(db: Db): Promise<Media[]> {
   const out: Proposal[] = [];
   try {
-    // Vidéos cochées « Publiée sur TikTok » ou choisies chaque jour pour TikTok (« À publier sur TikTok ») : montées à partir des rushes de la bibliothèque.
-    const { data, error } = await db.from("video_proposals").select("*").eq("status", "rendered").or("published.eq.true,tiktok_pick.eq.true").order("created_at", { ascending: false }).limit(80);
+    const { data, error } = await db.from("video_proposals").select("*").eq("status", "rendered").not("render_path", "is", null).order("created_at", { ascending: false }).limit(300);
     if (!error) out.push(...((data || []) as Proposal[]));
-    else for (const d of (await listDays(db)).slice(0, 21)) out.push(...(await listProposals(db, d)).filter(p => (p.published || p.tiktok_pick) && p.status === "rendered"));
+    else for (const d of (await listDays(db)).slice(0, 21)) out.push(...(await listProposals(db, d)).filter(p => p.status === "rendered"));
   } catch { return []; }
   // Pas de vidéo de plus de 21 jours choisie automatiquement (prix, disponibilités) ; mêmes règles de texte que les légendes.
   const old = Date.now() - 21 * 86400000;
   const ok = out.filter(p => p.render_path && p.angle !== "financement" && !/€\s*\/\s*mois|par mois|mensualit/i.test(`${p.script} ${p.caption} ${p.hook}`)
-    && (p.published || new Date(p.created_at).getTime() >= old) && !publicCheck(`${p.hook}\n${p.script}`));
+    && (p.published || new Date(p.created_at).getTime() >= old) && !publicCheck(`${p.hook}\n${p.script}\n${p.caption}`) && !checkText(p.hook, p.script, p.caption) && audioOk(p));
   if (!ok.length) return [];
   const { data: signed } = await db.storage.from(BUCKET).createSignedUrls(ok.map(p => p.render_path as string), 6 * 3600);
   const urls = new Map((signed || []).map(s => [s.path, s.signedUrl]));
   return ok.flatMap(p => {
     const url = urls.get(p.render_path as string); if (!url) return [];
     const evidence = [`Vidéo montée à partir de nos rushes réels${p.published ? ", validée par le fondateur" : ""}.`, `Accroche à l'écran : ${clean(p.hook, 160)}`, `Texte de la vidéo : ${clean(p.script, 700)}`].join("\n");
-    return [{ key: `fabrique:${p.id}`, sig: `fabrique:${p.id}`, source: "fabrique" as const, assetId: null, url, kind: "video" as const, created_at: p.created_at, title: clean(p.title, 120), evidence, text: `${p.title} ${p.hook} ${p.script}`, angle: p.angle, timesUsed: 0, prewritten: { facebook: p.captions?.facebook, instagram: p.captions?.instagram } }];
+    return [{ key: `fabrique:${p.id}`, sig: `fabrique:${p.id}`, source: "fabrique" as const, assetId: null, url, kind: "video" as const, created_at: p.created_at, title: clean(p.title, 120), evidence, text: `${p.title} ${p.hook} ${p.script}`, angle: p.angle, timesUsed: 0, prewritten: { facebook: p.captions?.facebook, instagram: p.captions?.instagram },
+      rank: (p.tiktok_pick ? 10 - Math.min(9, p.tiktok_rank || 5) : 0) + (p.published ? 4 : 0) + (HOOK_FAMILIES.find(f => f.id === p.hook_family)?.debate ? 1 : 0) }];
   });
 }
 
@@ -338,7 +342,9 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
     .sort((a, b) => since(b.p.id) - since(a.p.id) || a.i - b.i).map(x => x.p);
   // Vraies vidéos récentes (moins de 10 jours) d'abord, puis les plus récentes, puis les moins utilisées.
   const recentVideo = (m: Media) => m.kind === "video" && Date.now() - new Date(m.created_at).getTime() < 10 * 86400000 ? 0 : 1;
-  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
+  // Vidéos de la Fabrique du même jour : la mieux classée d'abord (rang TikTok, publiée, accroche « débat »).
+  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
+    || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
   const poolFor = (p: Pillar) => {
     let pool = fresh.filter(m => matches(p, m));
     // Sujets généraux (question, prix, comparaison, débat…) : n'importe quelle vraie photo / vidéo, en gardant les livraisons et témoignages pour leur sujet.

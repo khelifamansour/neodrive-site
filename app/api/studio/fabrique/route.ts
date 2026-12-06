@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import {
-  ANGLES, PER_DAY, TIKTOK_PER_DAY, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
+  ANGLES, BUFFER, MAX_PER_DAY, TIKTOK_PER_DAY, freshReady, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
   saveProposal, tiktokCaption, usable, type Proposal,
 } from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
@@ -56,6 +56,14 @@ export async function POST(req: Request) {
       const r = await planDay(db, client, day, Math.min(12, Math.max(1, Number(b.count) || 10)));
       await logSection(acc, "fabrique_plan", { day, created: r.created });
       return NextResponse.json({ ok: true, created: r.created, rejected: r.rejected, proposals: await withUrls(db, r.proposals) });
+    }
+    if (action === "more") {
+      // « Générer plus » (téléphone) : 4 nouvelles propositions à partir de toute la bibliothèque, puis la page les fabrique une par une.
+      const today = parisDay(); const n = (await listProposals(db, today)).length;
+      if (n >= MAX_PER_DAY) return fail(`Déjà ${n} propositions aujourd’hui : fabriquez d’abord celles en attente.`);
+      const r = await planDay(db, client, today, Math.min(MAX_PER_DAY, n + Math.min(8, Math.max(2, Number(b.count) || 4))));
+      await logSection(acc, "fabrique_more", { created: r.created });
+      return NextResponse.json({ ok: true, day: today, created: r.created, rejected: r.rejected, proposals: await withUrls(db, r.proposals) });
     }
     if (action === "render_next") {
       const r = await renderNext(db, client, day);
@@ -131,12 +139,14 @@ export async function GET(req: Request) {
     catch (e) { return NextResponse.json({ ok: true, step: "regen_failed", error: (e as Error).message.slice(0, 200) }); }
     const r = await renderNext(db, client, day);
     if (r.rendered) return NextResponse.json({ ok: true, step: "render", rendered: r.rendered.id, remaining: r.remaining });
-    // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour). Pas assez de vidéos conformes : une série de plus.
+    // Tout est fabriqué : sélection « À publier sur TikTok » (3 à 4 par jour), puis réserve d'environ BUFFER vidéos fraîches
+    // (ni publiées ni envoyées sur TikTok) : une série de plus à chaque passage tant qu'elle n'est pas pleine (fabrication infinie).
     const pk = await pickForTikTok(db, day);
-    if (pk.picked.length < 3 && ps.length < PER_DAY + 8) {
+    const ready = (await freshReady(db)).length;
+    if ((pk.picked.length < 3 || ready < BUFFER) && ps.length < MAX_PER_DAY) {
       const more = await planDay(db, client, day, ps.length + 4);
-      return NextResponse.json({ ok: true, step: "plan_more", picked: pk.picked.length, created: more.created, rejected: more.rejected });
+      return NextResponse.json({ ok: true, step: "plan_more", picked: pk.picked.length, ready, created: more.created, rejected: more.rejected });
     }
-    return NextResponse.json({ ok: true, step: "pick", picked: pk.picked.map(p => p.id), added: pk.added });
+    return NextResponse.json({ ok: true, step: "pick", picked: pk.picked.map(p => p.id), added: pk.added, ready });
   } catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 250), 500); }
 }

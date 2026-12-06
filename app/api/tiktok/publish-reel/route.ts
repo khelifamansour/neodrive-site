@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { crmDatabase } from "@/lib/crm-agent";
-import { getProposal } from "@/lib/fabrique";
+import { getProposal, type Proposal } from "@/lib/fabrique";
 import { BUCKET } from "@/lib/studio-video";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +70,12 @@ async function refreshIfNeeded(sb:any, row:any) {
   return next;
 }
 
+/** Vidéo de la Fabrique envoyée dans la boîte de réception TikTok : marquée pour ne jamais être renvoyée automatiquement. */
+async function markInbox(p: Proposal) {
+  const { error } = await crmDatabase().from("video_proposals").update({ tiktok_inbox_at: new Date().toISOString(), tiktok_inbox_error: null }).eq("id", p.id);
+  if (error) console.error("[tiktok-upload] marquage boîte de réception", p.id, error.message);
+}
+
 export async function POST(req: Request) {
   const { passcode, jobId, caption, videoUrl, proposalId, day, draft } = await req.json().catch(()=>({}));
   const secret = process.env.CRON_SECRET;
@@ -81,9 +87,10 @@ export async function POST(req: Request) {
   let job: { id:string; theme?:string|null; hook?:string|null; output_url:string|null; status:string } | null = null;
   // Vidéo de la Fabrique : envoyée en BROUILLON (boîte de réception TikTok) pour que le fondateur valide dans l'application.
   const fromFabrique = typeof proposalId === "string" && /^[a-z0-9]{6,30}$/.test(proposalId);
+  let fab: Proposal | null = null;
   if (fromFabrique) {
     const db = crmDatabase();
-    const p = await getProposal(db, proposalId, typeof day === "string" ? day : undefined);
+    const p = await getProposal(db, proposalId, typeof day === "string" ? day : undefined); fab = p;
     if (!p || p.status !== "rendered" || !p.render_path) return NextResponse.json({ ok:false, error:"Vidéo de la Fabrique pas encore prête" }, { status:409 });
     const { data:sig } = await db.storage.from(BUCKET).createSignedUrl(p.render_path, 3600);
     if (!sig?.signedUrl) return NextResponse.json({ ok:false, error:"Vidéo introuvable" }, { status:404 });
@@ -167,9 +174,11 @@ export async function POST(req: Request) {
     console.log("[tiktok-upload] status", { publishId, attempt, httpStatus:sr.status, status, failReason });
     if (!sr.ok || status === "FAILED") return NextResponse.json({ ok:false, error:failReason || "TikTok a refusé la vidéo", publishId, tiktokStatus:status }, { status:500 });
     if (["SEND_TO_USER_INBOX","PUBLISH_COMPLETE"].includes(status)) {
+      if (fab) await markInbox(fab);
       return NextResponse.json({ ok:true, uploaded:true, confirmed:true, publishId, tiktokStatus:status, mode: direct ? "direct" : "inbox", note: direct ? "Vidéo publiée sur TikTok." : "TikTok a confirmé la réception. Ouvre la boîte de réception TikTok pour terminer la publication." });
     }
   }
 
+  if (fab) await markInbox(fab);
   return NextResponse.json({ ok:true, uploaded:true, confirmed:false, publishId, tiktokStatus:status, mode: direct ? "direct" : "inbox", note:"TikTok traite encore la vidéo. Vérifie la boîte de réception dans quelques minutes." }, { status:202 });
 }

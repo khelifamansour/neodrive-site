@@ -255,6 +255,8 @@ export type RenderInput = {
   transcript: Transcript | null; voice?: { file: string; duration: number } | null; burnText: boolean;
   /** Sous-titres d'une voix off (Fabrique) : ne pas remplacer ses mots par *** sur les passages masqués du son d'origine. */
   subtitlesUnmasked?: boolean;
+  /** Départ dans la piste musicale (secondes), pour varier la musique d'une vidéo à l'autre. */
+  musicOffset?: number;
 };
 
 /** Construit et lance la commande ffmpeg du rendu final (1080x1920, H.264/AAC). */
@@ -270,7 +272,7 @@ export async function renderVideo(r: RenderInput) {
   const args = ["-y", "-hide_banner", "-loglevel", "error", "-i", r.src];
   let idx = 1;
   const voiceIdx = r.voice ? idx++ : -1; if (r.voice) args.push("-i", r.voice.file);
-  const musicIdx = plan.music.enabled && plan.music.volume > 0 ? idx++ : -1; if (musicIdx > 0) args.push("-stream_loop", "-1", "-i", musicFile());
+  const musicIdx = plan.music.enabled && plan.music.volume > 0 ? idx++ : -1; if (musicIdx > 0) args.push("-stream_loop", "-1", ...(r.musicOffset ? ["-ss", String(Math.max(0, Math.round(r.musicOffset)))] : []), "-i", musicFile());
 
   // Image : parties gardées → vitesse → cadrage 9:16 → textes
   let v = `[0:v]fps=30${sel ? `,select='${sel}'` : ""},setpts=N/30/TB`;

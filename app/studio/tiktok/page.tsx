@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Pick = {
   id: string; day: string; angle: string; hook: string; hook_family?: string | null; duration: number | null; published: boolean;
-  tiktok_rank?: number | null; tiktok: string; url: string | null; downloadUrl: string | null;
+  tiktok_rank?: number | null; tiktok: string; url: string | null; downloadUrl: string | null; tiktok_inbox_at?: string | null;
 };
 
 const API = "/api/studio/fabrique";
@@ -16,6 +16,7 @@ export default function TikTokPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [err, setErr] = useState(""); const [info, setInfo] = useState("");
   const [today, setToday] = useState(""); const [picks, setPicks] = useState<Pick[]>([]); const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState("");
   const codeRef = useRef("");
 
   const api = useCallback(async (body: Record<string, unknown>, pc = codeRef.current) => {
@@ -43,6 +44,22 @@ export default function TikTokPage() {
     try { await api({ action: "update", id: p.id, day: p.day, published: v }); } catch (e) { setErr((e as Error).message); setPicks(xs => xs.map(x => x.id === p.id ? p : x)); }
   };
 
+  // « Générer plus » depuis le téléphone : nouvelles propositions, puis fabrication une par une (1 à 3 min chacune).
+  const more = async () => {
+    setErr(""); setInfo(""); setBusy("L’IA prépare de nouvelles vidéos… (30 s à 1 min)");
+    try {
+      const j = await api({ action: "more", count: 3 });
+      let left = Number(j.created) || 0;
+      for (let i = 0; i < 8 && left > 0; i++) {
+        setBusy(`Fabrication des vidéos… encore ${left} (1 à 3 min chacune, gardez la page ouverte — sinon le serveur les termine seul)`);
+        const r = await api({ action: "render_next", day: j.day });
+        if (!r.proposal) break; left = Math.min(left - 1, Number(r.remaining) || 0);
+      }
+      setInfo(`✅ ${j.created} nouvelle(s) vidéo(s). Elles sont dans la Fabrique ; les meilleures arrivent ici et dans votre boîte TikTok.`);
+      await load();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  };
+
   if (authed === null) return <main className="s"><p className="muted">Chargement…</p><style jsx>{css}</style></main>;
   if (!authed) return <main className="s"><form className="login" onSubmit={enter}><span className="logo">N</span><h1>À publier sur TikTok</h1><p>Code d’accès NeoDrive.</p><input type="password" value={code} onChange={e => setCode(e.target.value)} placeholder="Code" autoFocus /><button>Entrer</button>{err ? <p className="err">{err}</p> : null}</form><style jsx>{css}</style></main>;
 
@@ -51,6 +68,8 @@ export default function TikTokPage() {
     <p className="nav"><a href="/studio/fabrique">← Fabrique TikTok</a></p>
     <h1>À publier sur TikTok</h1>
     <p className="sub">Chaque jour, 3 à 4 vidéos montées avec vos vrais rushes : accroche en gros au début, adresse du site à la fin. Téléchargez, copiez la légende, publiez. Les mêmes vidéos partent aussi automatiquement sur Facebook et Instagram.</p>
+    <p className="muted">📥 Jusqu’à 3 vidéos par jour arrivent aussi toutes seules dans votre boîte de réception TikTok (vers 9 h, 13 h et 18 h) : ouvrez TikTok et appuyez sur Publier.</p>
+    {busy ? <p className="warn">{busy}</p> : <button className="go" onClick={more}>✨ Générer plus de vidéos</button>}
     {err ? <p className="err">{err}</p> : null}
     {info ? <p className="ok">{info}</p> : null}
     {waiting ? <p className="warn">Les vidéos du jour se fabriquent tôt le matin (avant 8 h). Si la liste d’aujourd’hui est vide, revenez un peu plus tard.</p> : null}
@@ -58,7 +77,7 @@ export default function TikTokPage() {
     {days.map(d => <section key={d}>
       <h3>{d === today ? "Aujourd’hui" : fmtDay(d)}</h3>
       {picks.filter(p => p.day === d).map((p, i) => <article key={p.id} className={`card${p.published ? " done" : ""}`}>
-        <small className="muted">Vidéo {i + 1}{p.duration ? ` · ${Math.round(p.duration)} s` : ""}</small>
+        <small className="muted">Vidéo {i + 1}{p.duration ? ` · ${Math.round(p.duration)} s` : ""}{p.tiktok_inbox_at ? ` · 📥 dans votre boîte TikTok depuis ${new Date(p.tiktok_inbox_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</small>
         <h2>{p.hook}</h2>
         {p.url ? <video className="vid" src={p.url} controls playsInline preload="metadata" /> : null}
         {p.downloadUrl ? <a className="go" href={p.downloadUrl}>⬇️ Télécharger la vidéo</a> : null}

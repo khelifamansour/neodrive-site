@@ -72,6 +72,17 @@ export default function Fabrique() {
     try { const j = await api({ action: "plan", day }); setPs(j.proposals); setInfo(`✅ ${j.created} proposition(s) créée(s).${j.rejected?.length ? ` ${j.rejected.length} écartée(s) par le contrôle (chiffres, concurrents).` : ""}`); setBusy(""); autoDone.current = false; }
     catch (e) { setErr((e as Error).message); setBusy(""); }
   };
+  // « Générer plus » : nouvelles vidéos à partir de toute la bibliothèque (rushes, extraits, accroches et thématiques différents),
+  // puis fabrication une par une sur cette page (le serveur continue aussi seul plusieurs fois par jour).
+  const more = async () => {
+    setErr(""); setInfo(""); setBusy("L’IA prépare de nouvelles vidéos… (30 s à 1 min)");
+    try {
+      const j = await api({ action: "more", count: 4 });
+      setDay(j.day); setPs(j.proposals); setBusy("");
+      setInfo(`✅ ${j.created} nouvelle(s) vidéo(s) en préparation.${j.rejected?.length ? ` ${j.rejected.length} idée(s) écartée(s) (doublons, règles).` : ""}`);
+      autoDone.current = true; if (j.created) renderAll();
+    } catch (e) { setErr((e as Error).message); setBusy(""); }
+  };
   const renderOne = async (p: Proposal) => {
     setOne(o => ({ ...o, [p.id]: true })); put({ ...p, status: "rendering" }); setErr("");
     try { const j = await api({ action: "render", id: p.id, day }); put(j.proposal); } catch (e) { setErr((e as Error).message); load(day).catch(() => null); }
@@ -119,6 +130,7 @@ export default function Fabrique() {
 
     {!ps.length && !busy ? <button className="go" onClick={plan}>🏭 Fabriquer les propositions {day === today ? "du jour" : `du ${fmtDay(day)}`}</button> : null}
     {ps.length && ps.length < 10 && !busy ? <button className="ghost" onClick={plan}>＋ Compléter jusqu’à 10 propositions</button> : null}
+    {day === today && !busy ? <button className="go" onClick={more}>✨ Générer plus de vidéos</button> : null}
     {pending && !busy ? <button className="go" onClick={renderAll}>▶️ Fabriquer les {pending} vidéo(s) en attente</button> : null}
 
     {ps.map((p, i) => <article key={p.id} className={`card ${p.status}`}>

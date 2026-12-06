@@ -1,6 +1,7 @@
 /** Fabrique TikTok : chaque jour ~10 propositions (angle, accroche, script, extraits de rushes analysés) puis rendu 9:16 une par une
  * (assemblage des extraits, voix off, sous-titres dynamiques, bips sur les infos personnelles). Serveur uniquement. */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -75,6 +76,13 @@ const NOT_PUBLIC = new Set(["financement"]);
 export const RENDER_V = 2;
 /** Son conforme : voix d'origine seule (face caméra), ou voix off rendue en version 2 (son d'origine coupé). */
 export const audioOk = (p: Proposal) => p.voice === "original" || (p.render_v || 0) >= RENDER_V;
+/** Clé des extraits (rush + secondes de début et de fin) et clé anti-doublon extraits + accroche : jamais fabriquée deux fois. */
+export const segKey = (segs: { clip: string; start: number; end: number }[]) => segs.map(x => `${x.clip}@${Math.round(x.start)}-${Math.round(x.end)}`).join("+");
+const hookNorm = (h: string) => h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+export const comboKey = (segs: { clip: string; start: number; end: number }[], hook: string) => createHash("sha1").update(`${segKey(segs)}|${hookNorm(hook)}`).digest("hex").slice(0, 20);
+/** Voix off en rotation (variété) : choisie d'après l'identifiant de la proposition. */
+const TTS_VOICES = ["ash", "onyx", "echo", "verse", "coral", "nova"];
+const pickVoice = (id: string) => TTS_VOICES[parseInt(createHash("md5").update(id).digest("hex").slice(0, 6), 16) % TTS_VOICES.length];
 export type Segment = { clip: string; start: number; end: number; why: string };
 export type ProposalStatus = "draft" | "rendering" | "rendered" | "error";
 export type Proposal = {
@@ -233,6 +241,7 @@ function toProposal(day: string, j: Record<string, unknown>, clips: Map<string, 
     hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null, tiktok_pick: false, tiktok_rank: null,
     thematique: THEME_IDS.includes(String(j.thematique)) ? String(j.thematique) : null,
   };
+  p.combo_key = comboKey(p.segments, p.hook);
   // Voix off de 20 à 40 s (environ 2,5 mots par seconde).
   const nWords = p.script.split(/\s+/).filter(Boolean).length;
   if (p.voice === "tts" && nWords < 45) return { reject: "voix off trop courte (moins de 20 s)" };
@@ -296,20 +305,29 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
   // Les rushes récents (moins de 10 jours) passent aussi devant : la bibliothèque grossit, on veut des images neuves.
   const fresh = (it: LibItem) => Date.now() - new Date(it.created_at).getTime() < 10 * 86400000 ? 3 : 0;
   const boost = (it: LibItem) => { const a = A(it); const sc = (a.scenes || []).join(" "); return (a.founder_on_camera ? 2 : 0) + (it.has_client && it.consent ? 2 : 0) + (/livraison|remise-des-cles|client/.test(sc) ? 1 : 0) + (a.quality || 3) + fresh(it); };
-  const items = (await listItems(db, { status: ["analysed"], limit: 300 })).filter(usable)
-    .sort((a, b) => boost(b) - boost(a) || b.created_at.localeCompare(a.created_at)).slice(0, 45);
-  if (!items.length) throw new Error("Aucune vidéo analysée et utilisable dans la bibliothèque (pensez à « Accord du client » pour les clips avec client).");
-  const used = new Map<string, number>();
+  const used = new Map<string, number>(); const used14 = new Map<string, number>(); const usedSegs = new Map<string, string[]>(); const pastSegKeys = new Set<string>();
   const pastHooks: string[] = []; const recentAngles = new Map<string, number>(); const recentFamilies = new Map<string, number>();
   for (let i = 1; i <= 14; i++) for (const p of await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])) {
     if (i <= 3) for (const sg of p.segments) used.set(sg.clip, (used.get(sg.clip) || 0) + 1);
+    for (const sg of p.segments) { used14.set(sg.clip, (used14.get(sg.clip) || 0) + 1); usedSegs.set(sg.clip, [...(usedSegs.get(sg.clip) || []), `${Math.round(sg.start)}-${Math.round(sg.end)}`]); }
+    pastSegKeys.add(segKey(p.segments));
     // Anti-répétition sur le thème : angles et familles d'accroche des vidéos retenues pour TikTok ces derniers jours.
     if (i <= 3 && p.tiktok_pick) recentAngles.set(p.angle, (recentAngles.get(p.angle) || 0) + 1);
     if (i <= 7 && p.hook_family) recentFamilies.set(p.hook_family, (recentFamilies.get(p.hook_family) || 0) + 1);
     if (p.hook) pastHooks.push(p.hook);
   }
   for (const p of existing) { if (p.hook_family) recentFamilies.set(p.hook_family, (recentFamilies.get(p.hook_family) || 0) + 1); }
-  for (const p of existing) for (const sg of p.segments) used.set(sg.clip, (used.get(sg.clip) || 0) + 1);
+  for (const p of existing) for (const sg of p.segments) { used.set(sg.clip, (used.get(sg.clip) || 0) + 1); usedSegs.set(sg.clip, [...(usedSegs.get(sg.clip) || []), `${Math.round(sg.start)}-${Math.round(sg.end)}`]); }
+  for (const p of existing) pastSegKeys.add(segKey(p.segments));
+  // Toute la bibliothèque tourne (nouveaux envois compris) : 25 meilleurs rushes + 20 rushes les moins utilisés ces 14 jours,
+  // tirés différemment à chaque série (« Générer plus », tâche planifiée) pour varier les images.
+  const all = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
+  if (!all.length) throw new Error("Aucune vidéo analysée et utilisable dans la bibliothèque (pensez à « Accord du client » pour les clips avec client).");
+  const top = [...all].sort((a, b) => boost(b) - boost(a) || b.created_at.localeCompare(a.created_at)).slice(0, 25);
+  const seed = createHash("md5").update(`${day}:${existing.length}:${Date.now()}`).digest();
+  const shuffle = (it: LibItem) => seed[(it.id.charCodeAt(0) + it.id.length * 7 + (it.id.charCodeAt(it.id.length - 1) || 0)) % seed.length];
+  const rest = all.filter(it => !top.includes(it)).sort((a, b) => (used14.get(a.id) || 0) - (used14.get(b.id) || 0) || shuffle(a) - shuffle(b)).slice(0, 20);
+  const items = [...top, ...rest];
   const clips = new Map(items.map(i => [i.id, i]));
   const angles = Object.entries(ANGLES).map(([k, v]) => `"${k}" : ${v}`).join("\n");
   // Ce qui marche sur nos réseaux (scores relevés chaque nuit sur Facebook et Instagram) : réinjecté dans la consigne.
@@ -324,9 +342,13 @@ Réponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","themat
     input: `Date : ${day}. Déjà proposé aujourd'hui : ${existing.map(p => `${p.angle} « ${p.hook} »`).join(" ; ") || "rien"}.
 Angles déjà publiés sur TikTok ces 3 derniers jours (à éviter, prends d'autres angles) : ${[...recentAngles.keys()].join(", ") || "aucun"}.
 Familles d'accroche les plus utilisées cette semaine (à varier) : ${[...recentFamilies.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucune"}.
-${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
+${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\nVariété des montages : prends d'autres points de départ que les extraits déjà utilisés (indiqués par clip), des durées différentes (15 à 40 s), et recombine 2 à 3 rushes différents dans un même montage quand c'est possible.\nExtraits déjà utilisés (à éviter) : ${[...usedSegs.entries()].filter(([id]) => clips.has(id)).map(([id, xs]) => `${id} : ${Array.from(new Set(xs)).slice(0, 6).join(", ")}`).join(" ; ") || "aucun"}.\nClips disponibles :\n${catalog(items, used)}\nRéponds en json.`,
   });
   const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
+  // Anti-doublon : la même combinaison extraits + accroche n'est jamais fabriquée deux fois (toute la table), ni les mêmes extraits en 14 jours.
+  const keys = (j.proposals || []).map(raw => { const x = toProposal(day, raw, clips); return "reject" in x ? null : x.combo_key; }).filter((k): k is string => !!k);
+  const known = new Set<string>();
+  if (keys.length && await hasTable(db)) { const { data } = await db.from("video_proposals").select("combo_key").in("combo_key", keys); for (const x of (data || []) as { combo_key: string }[]) known.add(x.combo_key); }
   const rejected: string[] = []; const created: Proposal[] = [];
   // Originalité : une ouverture (3 premiers mots) ou une accroche trop proche d'une vidéo du jour ou des 14 derniers jours est refusée.
   const seen = [...existing.map(p => p.hook), ...pastHooks]; const ok: Proposal[] = [];
@@ -334,6 +356,9 @@ ${perf ? perf + "\n" : ""}\nAccroches des 14 derniers jours (interdit de les rep
     const p = toProposal(day, raw, clips);
     if ("reject" in p) { rejected.push(`${String(raw.angle)} : ${p.reject}`); continue; }
     if (seen.some(h => sameOpening(h, p.hook))) { rejected.push(`${p.angle} : ouverture trop proche d'une accroche récente (« ${p.hook} »)`); continue; }
+    if (p.combo_key && known.has(p.combo_key)) { rejected.push(`${p.angle} : mêmes extraits et même accroche qu'une vidéo déjà fabriquée`); continue; }
+    if (pastSegKeys.has(segKey(p.segments))) { rejected.push(`${p.angle} : mêmes extraits qu'une vidéo récente`); continue; }
+    if (p.combo_key) known.add(p.combo_key); pastSegKeys.add(segKey(p.segments));
     seen.push(p.hook); ok.push(p);
   }
   // Variété : deux propositions qui se suivent n'ont jamais la même famille d'accroche ni la même ouverture.
@@ -383,9 +408,9 @@ async function ff(args: string[], timeout = 200000) {
   await run(await ffmpegPath(), ["-y", "-hide_banner", "-loglevel", "error", ...args], { timeout, maxBuffer: 8 * 1024 * 1024 });
 }
 
-async function tts(client: OpenAI, text: string) {
+async function tts(client: OpenAI, text: string, voice = "ash") {
   try {
-    const r = await client.audio.speech.create({ model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", voice: "ash", input: text, response_format: "mp3", instructions: "Français de France, voix masculine naturelle et énergique de créateur TikTok, rythme vif mais clair, sans ton publicitaire exagéré." });
+    const r = await client.audio.speech.create({ model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", voice, input: text, response_format: "mp3", instructions: "Français de France, voix masculine naturelle et énergique de créateur TikTok, rythme vif mais clair, sans ton publicitaire exagéré." });
     return Buffer.from(await r.arrayBuffer());
   } catch {
     const r = await client.audio.speech.create({ model: "tts-1", voice: "onyx", input: text, response_format: "mp3" });
@@ -423,7 +448,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     // Voix off d'abord : sa durée fixe la longueur de la vidéo.
     let voice: { file: string; duration: number } | null = null; let voiceWords: Transcript | null = null;
     if (p.voice === "tts" && p.script) {
-      const buf = await tts(client, p.script);
+      const buf = await tts(client, p.script, pickVoice(p.id + (p.combo_key || "")));
       const vf = path.join(dir, "voix.mp3"); await writeFile(vf, buf);
       voice = { file: vf, duration: (await probe(vf)).duration || 20 };
       try {
@@ -482,7 +507,10 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     }, D);
     plan.voiceover = { ...plan.voiceover, duck: 0 };
     const out = path.join(dir, "rendu.mp4");
-    const base = { src: joined, out, work: dir, plan, D, width: 1080, height: 1920, hasAudio: true, voice, transcript: useVoice ? voiceWords : { text: "", words, segments: [] }, subtitlesUnmasked: useVoice };
+    // Musique : départ et volume variés d'une vidéo à l'autre.
+    const h = parseInt(createHash("md5").update(p.id).digest("hex").slice(0, 6), 16);
+    plan.music = { ...plan.music, volume: useVoice ? [0.08, 0.1, 0.12][h % 3] : 0.06 };
+    const base = { src: joined, out, work: dir, plan, D, musicOffset: h % 90, width: 1080, height: 1920, hasAudio: true, voice, transcript: useVoice ? voiceWords : { text: "", words, segments: [] }, subtitlesUnmasked: useVoice };
     let res: { duration: number };
     try { res = await renderVideo({ ...base, burnText: true }); }
     catch (e) { console.error("[fabrique] rendu avec textes", String((e as { stderr?: string }).stderr || e).slice(0, 300)); res = await renderVideo({ ...base, burnText: false }); }
@@ -576,10 +604,25 @@ export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PE
   return { picked, added };
 }
 
+/** Réserve visée : environ 10 vidéos fraîches (3 derniers jours), fabriquées, publiables, ni publiées ni envoyées sur TikTok. */
+export const BUFFER = 10;
+/** Plafond de propositions par jour (« Générer plus » et tâche planifiée). */
+export const MAX_PER_DAY = 60;
+/** Vidéos fraîches prêtes (réserve) : candidates à l'envoi automatique dans la boîte de réception TikTok. */
+export async function freshReady(db: Db, days = 3) {
+  const out: Proposal[] = [];
+  if (await hasTable(db)) {
+    const { data } = await db.from("video_proposals").select("*").eq("status", "rendered").eq("published", false).is("tiktok_inbox_at", null)
+      .gte("day", parisDay(new Date(Date.now() - days * 86400000))).order("created_at", { ascending: false }).limit(300);
+    out.push(...((data || []) as Proposal[]));
+  } else for (let i = 0; i <= days; i++) out.push(...(await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])).filter(p => p.status === "rendered" && !p.published && !p.tiktok_inbox_at));
+  return out.filter(publishable);
+}
+
 /** Vidéos choisies pour TikTok sur les derniers jours (page « À publier sur TikTok »). */
 export async function listTikTokPicks(db: Db, days = 7) {
   const out: Proposal[] = [];
-  for (let i = 0; i < days; i++) out.push(...(await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])).filter(p => p.tiktok_pick && p.render_path));
+  for (let i = 0; i < days; i++) out.push(...(await listProposals(db, parisDay(new Date(Date.now() - i * 86400000))).catch(() => [])).filter(p => (p.tiktok_pick || p.tiktok_inbox_at) && p.render_path));
   return out.sort((a, b) => b.day.localeCompare(a.day) || (a.tiktok_rank || 0) - (b.tiktok_rank || 0));
 }
 
