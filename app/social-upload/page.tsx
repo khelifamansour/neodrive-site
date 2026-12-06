@@ -65,6 +65,7 @@ export default function Page() {
   const [latestJobId, setLatestJobId] = useState<string | null>(null);
   const [latestTheme, setLatestTheme] = useState<string | null>(null);
   const [tiktokConnected, setTiktokConnected] = useState<boolean | null>(null);
+  const [youtubeInfo, setYoutubeInfo] = useState<string | null>(null);
   const [seoTopic, setSeoTopic] = useState("");
   const [seoLoading, setSeoLoading] = useState(false);
   const [seoArticle, setSeoArticle] = useState<{ title: string; url: string } | null>(null);
@@ -275,8 +276,30 @@ export default function Page() {
       const r = await fetch("/api/tiktok/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Statut TikTok impossible");
-      setTiktokConnected(!!j.connected); setStatus(j.connected ? "✅ TikTok connecté." : "ℹ️ TikTok non connecté.");
+      setTiktokConnected(!!j.connected); setStatus(j.connected ? `✅ TikTok connecté.${j.connection?.last_error ? ` Dernière erreur : ${j.connection.last_error}` : ""}` : "ℹ️ TikTok non connecté.");
     } catch (e) { setStatus(`❌ ${e instanceof Error ? e.message : "Erreur TikTok"}`); }
+  }
+
+  async function connectYouTube() {
+    if (!passcode) { setStatus("❌ Entre d’abord le code d’accès."); return; }
+    setVideoAction("tiktok-connect");
+    try {
+      const r = await fetch("/api/youtube/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode }) });
+      const j = await r.json();
+      if (!r.ok || !j.authorizationUrl) throw new Error(j.error || "Connexion YouTube impossible");
+      window.location.href = j.authorizationUrl;
+    } catch (e) { setStatus(`❌ YouTube : ${e instanceof Error ? e.message : "Erreur"}`); setVideoAction(null); }
+  }
+
+  async function checkYouTube() {
+    if (!passcode) { setStatus("❌ Entre d’abord le code d’accès."); return; }
+    try {
+      const r = await fetch("/api/youtube/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Statut YouTube impossible");
+      const t = !j.configured ? "⚠️ YouTube : identifiants Google pas encore ajoutés dans Vercel." : j.connected ? `✅ YouTube connecté : ${j.connection?.channel_title || "chaîne"}${j.connection?.last_error ? ` (dernière erreur : ${j.connection.last_error})` : ""}` : "ℹ️ YouTube non connecté.";
+      setYoutubeInfo(t); setStatus(t);
+    } catch (e) { setStatus(`❌ ${e instanceof Error ? e.message : "Erreur YouTube"}`); }
   }
 
   async function publishTikTok() {
@@ -356,6 +379,15 @@ export default function Page() {
         </div>
         <button onClick={publishTikTok} disabled={!!videoAction || !latestJobId} style={{ ...button, background: latestJobId ? "#fe2c55" : "#777", width: "100%", marginTop: 10 }}>Envoyer CE Reel à TikTok</button>
         {tiktokConnected !== null && <p style={{ fontSize: 13, fontWeight: 700 }}>{tiktokConnected ? "✅ TikTok connecté" : "⚠️ TikTok non connecté"}</p>}
+      </div>
+      <div style={{ marginTop: 18, padding: 16, borderRadius: 14, background: "#fff", border: "1px solid #ddd" }}>
+        <h3 style={{ marginTop: 0 }}>YouTube Shorts</h3>
+        <p style={{ fontSize: 13, marginTop: 0 }}>Les vidéos validées de la Fabrique partent automatiquement en Shorts (2 par jour) une fois la chaîne connectée.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <button onClick={connectYouTube} disabled={!!videoAction} style={{ ...button, background: "#ff0000" }}>Connecter YouTube</button>
+          <button onClick={checkYouTube} disabled={!!videoAction} style={{ ...button, background: "#444" }}>Vérifier</button>
+        </div>
+        {youtubeInfo && <p style={{ fontSize: 13, fontWeight: 700 }}>{youtubeInfo}</p>}
       </div>
     </section>
 

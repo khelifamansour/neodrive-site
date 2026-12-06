@@ -126,6 +126,10 @@
       "schedule": "*/10 5-21 * * *"
     },
     {
+      "path": "/api/youtube/auto-publish",
+      "schedule": "25 9,16 * * *"
+    },
+    {
       "path": "/api/tiktok/inbox-drop",
       "schedule": "5 8,12,17 * * *"
     },

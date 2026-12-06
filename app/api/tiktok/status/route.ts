@@ -11,6 +11,6 @@ export async function POST(req: Request) {
   const sk = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!sk) return NextResponse.json({ ok: false, error: "Supabase missing" }, { status: 503 });
   const sb = createClient(SB, sk, { auth: { persistSession: false } });
-  const { data } = await sb.from("tiktok_connection").select("open_id,scope,access_expires_at,refresh_expires_at,updated_at").eq("id", 1).maybeSingle();
+  const { data } = await sb.from("tiktok_connection").select("open_id,scope,access_expires_at,refresh_expires_at,updated_at,last_error").eq("id", 1).maybeSingle();
   return NextResponse.json({ ok: true, connected: !!data?.open_id, connection: data || null });
 }
