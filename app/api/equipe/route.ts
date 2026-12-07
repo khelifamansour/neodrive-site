@@ -3,6 +3,7 @@ import { applyStoredSecrets } from "../../../lib/integrations";
 import { crmDatabase, generateCommercialReply, normalizePhone, sendWhatsApp } from "../../../lib/crm-agent";
 import { CONFIRM_QUESTIONS } from "../../../lib/team-pay";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
+import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversations";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 
 export const dynamic = "force-dynamic";
@@ -52,12 +53,24 @@ export async function POST(req: Request) {
   }
 
   const mine = () => db.from("leads").select("*").eq("assigned_to", String(member.id));
+  // Conversations Hana / client (lecture seule) et alertes : réservées aux membres qui ont la section « crm ».
+  const hasCrm = ((member as { sections?: string[] }).sections || []).includes("crm");
+
+  if (b.action === "alerts" || b.action === "seen_all") {
+    if (!hasCrm) return NextResponse.json({ ok: true, alerts: [] });
+    const { data: ls } = await db.from("leads").select("id,nom,ville,statut,telephone").eq("assigned_to", String(member.id)).limit(3000);
+    const leads = (ls || []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const alerts = await leadAlerts(db, member.id, leads);
+    if (b.action === "seen_all") { await markSeen(db, member.id, alerts.map(a => a.id)); return NextResponse.json({ ok: true, alerts: [] }); }
+    const byId = new Map(leads.map(l => [Number(l.id), l]));
+    return NextResponse.json({ ok: true, alerts: alerts.slice(0, 50).map(a => { const l = byId.get(a.id) || {}; return { ...a, nom: firstName(l.nom), ville: l.ville || "", statut: l.statut || "" }; }), total: alerts.length });
+  }
 
   if (b.action === "me") {
     const today = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Paris" })); today.setHours(0, 0, 0, 0);
     const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", String(member.id));
     const { data: acts } = await db.from("team_activity").select("action").eq("member_id", member.id).gte("at", new Date(Date.now() - 16 * 3600e3).toISOString());
-    return NextResponse.json({ ok: true, member: { name: member.name, role: member.role, expires_at: member.expires_at }, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+    return NextResponse.json({ ok: true, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
   if (b.action === "list") {
@@ -86,8 +99,10 @@ export async function POST(req: Request) {
     await logActivity(member.id, "view_lead", id);
     const { data: messages } = await db.from("crm_messages").select("direction,body,created_at,channel").eq("lead_id", id).order("created_at", { ascending: true }).limit(40);
     const within = lead.last_inbound_at && Date.now() - new Date(lead.last_inbound_at).getTime() < 24 * 3600e3;
+    const thread = hasCrm ? await leadThread(db, lead) : null;
+    if (hasCrm) await markSeen(db, member.id, [id]);
     const { data: resas } = await db.from("reservations").select("id,modele,couleur,total,statut,created_at,date_promise").eq("lead_id", id).in("statut", OPEN_RES).order("created_at", { ascending: false }).limit(5);
-    return NextResponse.json({ ok: true, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [] });
+    return NextResponse.json({ ok: true, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   if (b.action === "call") {

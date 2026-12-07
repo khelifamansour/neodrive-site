@@ -7,6 +7,11 @@ import Factures from "./Factures";
 type Card = { id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
+type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
+type Thread = { items: TItem[]; resume: string; mode: string };
+type Alert = { id: number; nom: string; ville: string; statut: string; client: number; hana: number; last_at: string; last_from: "client" | "hana"; preview: string };
+const CH_ICON: Record<string, string> = { whatsapp: "💬 WhatsApp", sms: "📱 SMS", email: "✉️ E-mail", telephone: "📞 Appel", autre: "•" };
+const BUBBLE: Record<TItem["from"], string> = { client: "#f1f1f1", hana: "#e7f0ff", neodrive: "#fff4e5", equipe: "#dcf8c6", info: "transparent" };
 type Resa = { id: number; modele: string; couleur: string; total: number | null; statut: string; created_at: string; date_promise: string | null };
 const C = { bg: "#f6f4f0", card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c" };
 const box: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
@@ -31,13 +36,14 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
 }
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number } } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number } } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [canWa, setCanWa] = useState(false); const [tel, setTel] = useState<string | null>(null);
   const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [report, setReport] = useState(""); const [busy, setBusy] = useState("");
   const clock = useRef<string>("");
+  const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0);
   const [tab, setTab] = useState<"crm" | "dossier" | "factures">("crm");
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
 
@@ -45,7 +51,12 @@ export default function Equipe() {
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
   const loadList = useCallback(async (f = filter, p = page) => { try { const j = await api({ action: "list", filter: f, page: p }); setList(j.leads); setMore(j.more); } catch (e) { fail(e); } }, [filter, page, fail]);
 
+  const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
+  const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
+
   useEffect(() => { loadMe(); }, [loadMe]);
+  // Alertes : nouveaux messages client / échanges Hana depuis la dernière consultation (toutes les 2 minutes).
+  useEffect(() => { if (state !== "in" || !me?.crm) return; loadAlerts(); const it = setInterval(loadAlerts, 120000); return () => clearInterval(it); }, [state, me?.crm, loadAlerts]);
   useEffect(() => { if (state === "in") loadList(); }, [state, filter, page]); // eslint-disable-line react-hooks/exhaustive-deps
   // Temps de travail : un signal par minute quand l'onglet est visible.
   useEffect(() => {
@@ -58,7 +69,7 @@ export default function Equipe() {
 
   const login = async (e: React.FormEvent) => { e.preventDefault(); setErr(""); setBusy("login"); try { await api({ action: "login", code }); setCode(""); await loadMe(); } catch (x) { setErr((x as Error).message); } finally { setBusy(""); } };
   const logout = async () => { try { await api({ action: "logout" }); } catch { /* déconnecté */ } setState("login"); setMe(null); setLead(null); };
-  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
+  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
   const call = async () => { if (!lead) return; setBusy("call"); try { const j = await api({ action: "call", id: lead.id }); if (j.mode === "lien") window.location.href = j.href; else setMsg(j.message); } catch (e) { fail(e); } finally { setBusy(""); } };
   const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); setMsg("✅ Compte-rendu enregistré."); setLead(null); loadList(); loadMe(); } catch (e) { fail(e); } finally { setBusy(""); } };
   const draft = async () => { if (!lead) return; setBusy("draft"); try { const j = await api({ action: "draft", id: lead.id }); setWa(j.text || ""); } catch (e) { fail(e); } finally { setBusy(""); } };
@@ -105,7 +116,7 @@ export default function Equipe() {
         <div style={box}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <div><div style={{ fontWeight: 800, fontSize: 20 }}>{lead.nom}</div><div style={{ color: C.mute }}>{[lead.ville, lead.departement].filter(Boolean).join(" · ") || "Ville inconnue"} · {lead.statut}{lead.phase ? ` · ${lead.phase}` : ""}</div></div>
-            <button onClick={() => setLead(null)} style={btn("#777")}>← Retour à la liste</button>
+            <button onClick={() => { setLead(null); if (me?.crm) loadAlerts(); }} style={btn("#777")}>← Retour à la liste</button>
           </div>
           <p style={{ margin: "8px 0" }}>📞 {tel || lead.tel} · ✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13 }}>Origine : {lead.source} – {lead.annonce}</p> : null}
@@ -137,8 +148,15 @@ export default function Equipe() {
         </div>
 
         <div style={box}>
+          {thread ? <>
+            <b>Conversation avec le client</b> <span style={{ color: C.mute, fontSize: 12 }}>· WhatsApp (Hana), SMS, e-mails · lecture seule</span>
+            {thread.mode || thread.resume ? <div style={{ background: "#f7f7f5", borderRadius: 10, padding: "8px 10px", margin: "8px 0", fontSize: 13 }}>{thread.mode ? <div><b>État :</b> {thread.mode}</div> : null}{thread.resume ? <div style={{ whiteSpace: "pre-wrap" }}><b>Résumé Hana :</b> {thread.resume}</div> : null}</div> : null}
+            <div style={{ fontSize: 11, color: C.mute, display: "flex", gap: 10, flexWrap: "wrap", margin: "6px 0" }}><span><span style={{ background: BUBBLE.client, padding: "0 6px", borderRadius: 4 }}>Client</span></span><span><span style={{ background: BUBBLE.hana, padding: "0 6px", borderRadius: 4 }}>Hana (IA)</span></span><span><span style={{ background: BUBBLE.neodrive, padding: "0 6px", borderRadius: 4 }}>Envoi automatique NeoDrive</span></span><span><span style={{ background: BUBBLE.equipe, padding: "0 6px", borderRadius: 4 }}>Équipe</span></span></div>
+            <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 460, overflow: "auto", margin: "8px 0", padding: "0 2px" }}>{thread.items.length ? thread.items.map((m, i) => m.from === "info" ? <div key={i} style={{ textAlign: "center", fontSize: 12, color: C.mute, margin: "6px 0" }}>{m.body} · {dt(m.at)}</div> : <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.from === "client" ? "flex-start" : "flex-end" }}><div style={{ maxWidth: "82%", background: BUBBLE[m.from], borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}><div style={{ fontSize: 11, fontWeight: 700, color: m.from === "hana" ? "#1d4ed8" : C.mute, marginBottom: 2 }}>{m.who} · {CH_ICON[m.channel] || m.channel}</div>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.at)}{m.status ? <span style={{ color: C.bad }}> · {m.status}</span> : null}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange enregistré avec ce client.</p>}</div>
+          </> : <>
           <b>WhatsApp</b>
           <div style={{ maxHeight: 280, overflow: "auto", margin: "8px 0" }}>{msgs.length ? msgs.map((m, i) => <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "outbound" ? "flex-end" : "flex-start" }}><div style={{ maxWidth: "80%", background: m.direction === "outbound" ? "#dcf8c6" : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap" }}>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.created_at)}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange WhatsApp.</p>}</div>
+          </>}
           {canWa ? <>
             <textarea value={wa} onChange={e => setWa(e.target.value)} rows={4} placeholder="Votre réponse au client (vouvoiement, poli, précis)…" style={input} onCopy={e => e.stopPropagation()} />
             <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}><button onClick={draft} disabled={busy === "draft"} style={btn("#555")}>✨ Proposer une réponse</button><button onClick={sendWa} disabled={busy === "wa" || wa.trim().length < 2} style={btn(C.ok)}>Envoyer sur WhatsApp</button></div>
@@ -147,8 +165,17 @@ export default function Equipe() {
 
         {lead.historique ? <div style={box}><b>Historique</b><pre style={{ whiteSpace: "pre-wrap", font: "inherit", fontSize: 13, color: "#333", margin: "8px 0 0" }}>{lead.historique}</pre></div> : null}
       </section> : <>
-        <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", "📋 Mes clients"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        {me?.crm && alerts.length ? <div {...noCopy} style={{ ...box, borderColor: "#f8c8b0", background: "#fff7f3", ...noCopy.style }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><b>🔔 Du nouveau dans {alertTotal} conversation{alertTotal > 1 ? "s" : ""}</b><button onClick={seenAll} disabled={busy === "seen"} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>Tout marquer comme vu</button></div>
+          <p style={{ color: C.mute, fontSize: 12, margin: "4px 0 6px" }}>Messages du client ou réponses de Hana depuis votre dernière consultation de la fiche (14 derniers jours). Ouvrez la fiche pour lire la conversation et rappeler le client.</p>
+          {alerts.map(a => <button key={a.id} onClick={() => open(a.id)} disabled={busy === "lead"} style={{ display: "block", width: "100%", textAlign: "left", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "8px 10px", margin: "6px 0", cursor: "pointer", font: "inherit", color: C.ink }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{a.nom}{a.ville ? <span style={{ fontWeight: 400, color: C.mute }}> · {a.ville}</span> : null}</b><span style={{ fontSize: 12 }}>{a.client ? <span style={{ background: C.brand, color: "#fff", borderRadius: 999, padding: "1px 8px", marginRight: 4 }}>{a.client} message{a.client > 1 ? "s" : ""} client</span> : null}{a.hana ? <span style={{ background: "#dbe7ff", color: "#1d4ed8", borderRadius: 999, padding: "1px 8px" }}>{a.hana} Hana</span> : null}</span></div>
+            <div style={{ color: C.mute, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.last_from === "client" ? "Client" : "Hana"} · {dt(a.last_at)} : {a.preview}</div>
+          </button>)}
+          {alertTotal > alerts.length ? <p style={{ color: C.mute, fontSize: 12, margin: 0 }}>… et {alertTotal - alerts.length} autre(s).</p> : null}
+        </div> : null}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "🆕 Nouveaux"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
         <div {...noCopy}>
           {list.length ? list.map(l => <button key={l.id} onClick={() => open(l.id)} disabled={busy === "lead"} style={{ ...box, display: "block", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
