@@ -1618,18 +1618,236 @@ const ALL_MODULES: Module[] = [
       { q: "Le suivi des conteneurs, c’est…", options: ["Une tâche pour le temps libre, après les appels prioritaires", "La priorité numéro 1 de la journée", "Interdit", "Le travail du client"], answer: 0, why: "Les clients passent d’abord : les conteneurs, c’est pour le temps libre." },
     ],
   },
+
+  // ───────────────────────────── B : le parcours client de A à Z
+  {
+    key: "parcours-client",
+    icon: "🗺️",
+    title: "Le parcours du client, de A à Z",
+    summary: "Toutes les étapes, du premier contact à l’après-livraison : savoir où en est le client et ce qui vient ensuite.",
+    lessons: [
+      {
+        title: "Les étapes dans l’ordre",
+        list: [
+          "1. Le premier contact : Leboncoin, le site, WhatsApp (Hana), les réseaux, un appel. Le client arrive dans le CRM.",
+          "2. Le premier appel : écouter, rassurer, présenter la Confort, donner le total tout compris pour sa zone.",
+          "3. La réservation : gratuite, sur le site, signée par le client lui-même. Elle peut se faire ensemble au téléphone.",
+          "4. La confirmation ferme : les 3 questions (modèle et total, présent et payeur, virement prêt), avant de planifier.",
+          "5. La préparation : on appelle pour fixer le jour et l’heure quand le transporteur confirme ; le client reçoit le RIB quelques jours avant et la page « Préparer ma livraison ».",
+          "6. La livraison : sur plateau, jusqu’à sa porte. Le livreur décharge, vérifie la voiture avec le client et explique la prise en main. Le client l’essaie, puis paie par virement instantané. Il reçoit les clés, les documents et le COC original.",
+          "7. La carte grise : faite grâce au COC ; la carte grise définitive est envoyée par l’administration (on ne promet pas de délai).",
+          "8. L’après-vente : garantie 2 ans, demande SAV sur la page /sav avec un suivi ; technicien chez le client ou envoi de la pièce selon le cas.",
+        ],
+      },
+      {
+        title: "Pourquoi connaître tout le parcours",
+        text: [
+          "Un client rassuré, c’est un client qui sait ce qui va se passer. Quand vous lui expliquez simplement les étapes, la peur baisse et la décision devient facile.",
+          "Phrase utile : « Je vous explique comment ça se passe : vous réservez gratuitement, on vous appelle pour fixer le jour, on vous livre chez vous, vous l’essayez, et vous ne payez qu’à ce moment-là. »",
+        ],
+      },
+      {
+        title: "Où en est mon client ?",
+        list: [
+          "Il n’a pas encore réservé : votre objectif est la réservation (ou un rappel daté).",
+          "Il a réservé : votre objectif est la confirmation ferme.",
+          "Il est confirmé : votre objectif est qu’il soit prêt le jour J (banque prévenue, RIB ajouté, plafond vérifié).",
+          "Il est livré : on l’accompagne (carte grise, SAV) et on peut lui demander un avis.",
+        ],
+      },
+    ],
+    say: [
+      "« Je vous explique comment ça se passe : vous réservez gratuitement, on vous appelle pour fixer le jour, on vous livre chez vous, vous l’essayez, et vous ne payez qu’à ce moment-là. »",
+    ],
+    never: [
+      "Sauter une étape (planifier sans confirmation ferme, promettre une date avant le transporteur).",
+      "Promettre un délai de carte grise définitive.",
+    ],
+    quiz: [
+      { q: "Quelle étape vient juste après la réservation ?", options: ["La confirmation ferme (les 3 questions)", "La livraison immédiate", "Le paiement", "La carte grise définitive"], answer: 0, why: "On confirme avant de planifier." },
+      { q: "Qui signe la réservation ?", options: ["Le client lui-même, avec le lien", "Le commercial à sa place", "Le livreur", "Personne"], answer: 0, why: "On peut la remplir ensemble, mais le client signe." },
+      { q: "Quand le client reçoit-il le RIB ?", options: ["Quelques jours avant la livraison", "Au premier appel", "Jamais", "Après la livraison"], answer: 0, why: "Pour avoir le temps de l’ajouter en bénéficiaire." },
+      { q: "Le jour de la livraison, dans quel ordre ?", options: ["Déchargement, vérification avec le client, prise en main, essai, puis paiement", "Paiement, puis déchargement", "Paiement la veille", "Le client vient chercher la voiture"], answer: 0, why: "Il voit et essaie avant de payer." },
+      { q: "Quel document original est remis à la livraison ?", options: ["Le COC (certificat de conformité)", "La carte grise définitive", "Le contrat d’assurance", "Une facture d’entrepôt"], answer: 0, why: "Le COC porte le VIN : il sert pour la carte grise." },
+      { q: "Qui envoie la carte grise définitive ?", options: ["L’administration ; on ne promet pas de délai", "Le livreur", "Le commercial", "La banque"], answer: 0, why: "Nous ne maîtrisons pas ses délais." },
+      { q: "Le client a réservé. Quel est votre objectif ?", options: ["La confirmation ferme", "Lui revendre une Confort Plus", "Rien, c’est fini", "Lui demander un acompte"], answer: 0, why: "Chaque étape a son objectif." },
+      { q: "Un client livré a un souci. Où s’ouvre sa demande ?", options: ["Sur la page /sav, avec un suivi", "Sur Leboncoin", "Par courrier uniquement", "Il n’y a pas de SAV"], answer: 0, why: "Garantie 2 ans et demande SAV suivie en ligne." },
+      { q: "Pourquoi expliquer les étapes au client ?", options: ["Un client qui sait ce qui va se passer a moins peur et décide plus facilement", "Pour remplir le temps", "Ce n’est pas utile", "Pour justifier un acompte"], answer: 0, why: "La clarté rassure." },
+      { q: "Quand fixe-t-on le jour de livraison avec le client ?", options: ["Quand le transporteur confirme, par un appel au client", "Dès le premier appel, avec une date ferme", "Jamais, le livreur arrive sans prévenir", "Après le paiement"], answer: 0, why: "Pas de date ferme avant la confirmation du transporteur." },
+    ],
+  },
+
+  // ───────────────────────────── B : d'où viennent nos clients
+  {
+    key: "sources",
+    icon: "📣",
+    title: "D’où viennent nos clients",
+    summary: "Leboncoin, Facebook et Instagram, TikTok, le site, Hana sur WhatsApp, les appels : comment chaque contact arrive et comment le prendre.",
+    lessons: [
+      {
+        title: "Leboncoin",
+        list: [
+          "NeoDrive publie une annonce par ville, toujours avec le même modèle validé par le fondateur (« Voiture sans permis électrique neuve dès 3 990 € – [ville] »). Les villes publiées sont suivies dans un registre.",
+          "Le client répond par la messagerie Leboncoin ou appelle le numéro indiqué dans l’annonce.",
+          "Les contacts Leboncoin sont importés dans le CRM avec la source « leboncoin ». Ils reçoivent automatiquement un SMS de bienvenue et des e-mails avec le catalogue.",
+          "Un contact Leboncoin récent (moins de 2 jours) est prioritaire dans la liste d’appels du matin : il faut l’appeler vite, pendant qu’il se souvient de l’annonce.",
+          "Ce qu’il pense souvent : « l’annonce était près de chez moi ». Réponse du fondateur : marque toulousaine, les voitures partent de Toulouse, et nous livrons jusqu’à sa porte.",
+        ],
+      },
+      {
+        title: "Facebook et Instagram (Meta)",
+        list: [
+          "Nous publions régulièrement des photos et des vidéos (vraies livraisons, la voiture en détail) sur Facebook et Instagram.",
+          "Le client nous écrit en message privé, sur WhatsApp, ou va sur le site pour réserver ou demander à être rappelé.",
+          "À vérifier avec Mansour : quand une publicité avec formulaire est en cours, comment ses contacts arrivent dans le CRM.",
+        ],
+      },
+      {
+        title: "TikTok",
+        text: ["Nos vidéos TikTok (livraisons, présentation de la voiture) touchent beaucoup de jeunes et de parents. Le contact arrive ensuite par WhatsApp ou par le site. Souvent, c’est un jeune enthousiaste : vérifiez qui paie et rassurez le parent."],
+      },
+      {
+        title: "Le site",
+        list: [
+          "La réservation et le devis en ligne : le client choisit sa version et reçoit son prix ; la réservation est gratuite et signée par le client.",
+          "« Être rappelé » : le client demande un rappel en un geste. Sa fiche passe « Chaud », phase « À rappeler », et le fondateur reçoit une alerte. À rappeler en priorité.",
+          "La page Financement : simulation et dépôt de dossier.",
+          "Un appel manqué sur la ligne NeoDrive crée aussi une fiche « Chaud » à rappeler.",
+        ],
+      },
+      {
+        title: "Hana, l’assistante WhatsApp",
+        list: [
+          "Hana répond automatiquement aux messages WhatsApp, à toute heure : elle présente NeoDrive, donne les prix, rassure, et propose un rappel.",
+          "Quand un client est chaud, demande à être rappelé ou a besoin d’un humain, Hana alerte l’équipe.",
+          "Hana envoie au plus 2 relances WhatsApp automatiques par prospect : avant d’écrire vous-même, regardez l’historique de la fiche.",
+          "Lisez la conversation avec Hana avant d’appeler : vous saurez déjà ce que le client a demandé.",
+        ],
+      },
+    ],
+    say: [
+      "« Vous avez vu notre annonce sur Leboncoin, c’est bien ça ? Je vous appelle pour répondre à vos questions. »",
+      "« Vous avez échangé avec Hana, notre assistante : je reprends votre demande pour vous calculer le prix exact. »",
+    ],
+    never: [
+      "Réécrire ou modifier l’annonce Leboncoin sans la demande du fondateur.",
+      "Appeler sans avoir regardé la source et l’historique de la fiche.",
+      "Laisser attendre un contact « être rappelé » ou un appel manqué.",
+    ],
+    quiz: [
+      { q: "Comment est rédigée l’annonce Leboncoin ?", options: ["Toujours le même modèle validé par le fondateur, on ne change que la ville et les villes autour", "Chaque commercial écrit la sienne", "Au hasard", "Avec un prix différent par ville"], answer: 0, why: "Le modèle est fixe et validé par le fondateur." },
+      { q: "Comment un contact Leboncoin arrive-t-il dans le CRM ?", options: ["Il est importé avec la source « leboncoin » et reçoit un SMS de bienvenue et des e-mails", "Il n’arrive jamais", "Par courrier", "Il faut le recopier à la main sur papier"], answer: 0, why: "Puis il est appelé en priorité s’il est récent." },
+      { q: "Pourquoi appeler vite un contact Leboncoin récent ?", options: ["Il se souvient encore de l’annonce : il est prioritaire (moins de 2 jours)", "Parce qu’il va payer un acompte", "Ce n’est pas utile", "Parce que l’annonce expire"], answer: 0, why: "C’est un des critères de la liste d’appels du matin." },
+      { q: "« L’annonce était près de chez moi, mais vous êtes à Toulouse ? » Votre réponse ?", options: ["Marque toulousaine, les voitures partent de Toulouse, et nous livrons jusqu’à votre porte", "Nous avons un magasin dans votre ville", "C’est une erreur", "Il faut venir à Toulouse"], answer: 0, why: "C’est la réponse du fondateur." },
+      { q: "Un client a demandé « être rappelé » sur le site. Que se passe-t-il ?", options: ["Sa fiche passe « Chaud », phase « À rappeler », le fondateur est alerté : on le rappelle en priorité", "Rien", "Il reçoit une facture", "Il est supprimé"], answer: 0, why: "C’est un client chaud." },
+      { q: "Un appel manqué sur la ligne NeoDrive…", options: ["Crée une fiche à rappeler en priorité", "Est ignoré", "Est envoyé à la concurrence", "Bloque le client"], answer: 0, why: "Les appels manqués sont la priorité n° 1 de la journée." },
+      { q: "Que fait Hana ?", options: ["Elle répond sur WhatsApp à toute heure, rassure, donne les prix et alerte l’équipe quand un client est chaud", "Elle livre les voitures", "Elle signe les réservations", "Elle fixe les remises"], answer: 0, why: "Hana prépare le terrain ; l’humain conclut." },
+      { q: "Avant d’appeler un client qui a parlé à Hana, vous…", options: ["Lisez la conversation pour savoir ce qu’il a déjà demandé", "Ne regardez rien", "Lui demandez de tout répéter", "Lui envoyez 3 relances"], answer: 0, why: "Le client se sent suivi et compris." },
+      { q: "Combien de relances WhatsApp automatiques Hana envoie-t-elle au maximum par prospect ?", options: ["2", "10", "Aucune limite", "Une par jour"], answer: 0, why: "Vérifiez l’historique avant d’écrire vous-même." },
+      { q: "Un jeune a vu nos vidéos TikTok et veut la voiture. À quoi pensez-vous ?", options: ["Vérifier qui paie et rassurer le parent", "Lui demander un acompte", "Lui vendre l’Essentielle sans parler aux parents", "Ne pas lui répondre"], answer: 0, why: "Souvent, c’est le parent qui décide." },
+    ],
+  },
+
+  // ───────────────────────────── B : le CRM pas à pas
+  {
+    key: "crm-pas-a-pas",
+    icon: "🗂️",
+    title: "Le CRM pas à pas",
+    summary: "Comment les prospects vous sont attribués, les statuts, la fiche, l’appel, le compte-rendu, WhatsApp et la confirmation ferme dans l’espace équipe.",
+    lessons: [
+      {
+        title: "Ouvrir l’espace Prospects",
+        list: [
+          "Connectez-vous avec votre code personnel sur l’espace Organisation, puis ouvrez « Prospects ».",
+          "Vous voyez uniquement les prospects qui vous sont attribués par Mansour. Il vous en attribue un nombre choisi, selon leur statut.",
+          "Quatre filtres : Tous, À rappeler (rappel prévu dans les prochaines heures), Nouveaux, Chauds.",
+          "Le nombre de fiches que vous pouvez ouvrir par heure est limité : travaillez fiche par fiche, sans ouvrir tout le fichier.",
+          "TODO (captures d’écran à ajouter avec des données de démonstration uniquement) : la liste des prospects, une fiche, le compte-rendu.",
+        ],
+      },
+      {
+        title: "Les statuts d’un prospect",
+        list: [
+          "Nouveau : jamais contacté.",
+          "Contacté : on lui a parlé ou laissé un message.",
+          "Chaud : intéressé, devis envoyé, a demandé un rappel.",
+          "Réfléchit : hésite ; à relancer avec la bonne information.",
+          "Livraison : la livraison est en préparation.",
+          "Client : il a réservé ou il est livré.",
+          "Perdu : pas intéressé ou mauvais numéro.",
+        ],
+      },
+      {
+        title: "La fiche et l’appel",
+        list: [
+          "La fiche montre le prénom, la ville, le département, le modèle qui l’intéresse, la source (Leboncoin, site…), l’historique et les messages.",
+          "Le bouton « Appeler » lance l’appel avec Ringover, sur la ligne de l’entreprise. Le numéro reste masqué, sauf si Mansour a autorisé l’affichage.",
+          "Lisez l’historique avant d’appeler : derniers échanges, conversation avec Hana, notes des collègues.",
+        ],
+      },
+      {
+        title: "Le compte-rendu : il met à jour le statut",
+        text: ["Après chaque appel, choisissez un résultat, écrivez une note courte et la date du prochain rappel. Le résultat change le statut automatiquement :"],
+        list: [
+          "Intéressé ou Devis envoyé → Chaud.",
+          "Réservation → Client.",
+          "Pas intéressé ou Mauvais numéro → Perdu.",
+          "Injoignable, Messagerie, À rappeler → le prospect passe de Nouveau à Contacté.",
+          "La date de rappel range la fiche dans « À rappeler » au bon moment.",
+        ],
+      },
+      {
+        title: "WhatsApp depuis la fiche",
+        list: [
+          "Vous pouvez écrire au client sur WhatsApp depuis sa fiche, si le client vous a écrit dans les dernières 24 h. Sinon, WhatsApp ne permet pas de message libre : appelez.",
+          "Un bouton peut vous proposer un brouillon de message : relisez-le et corrigez-le toujours avant d’envoyer.",
+          "Un client qui a refusé les messages ne peut plus recevoir de WhatsApp.",
+        ],
+      },
+      {
+        title: "La confirmation ferme dans la fiche",
+        list: [
+          "Quand le client a une réservation ouverte, elle s’affiche dans sa fiche avec le formulaire de confirmation ferme.",
+          "Vous répondez aux 3 questions (modèle et prix total, présent et payeur, paiement prêt) et ajoutez une note.",
+          "Trois oui : la réservation passe « Confirmée ». Un seul non : elle n’est pas confirmée, et c’est noté dans l’historique.",
+        ],
+      },
+    ],
+    say: [
+      "Note claire : « Mme D., 64 ans, Albi (81), source Leboncoin. Pour elle, courses et médecin. Confort, total 5 789 €. Frein : avis de son fils. Rappel jeudi 18 h. »",
+    ],
+    never: [
+      "Copier, photographier ou transmettre les données d’un client.",
+      "Envoyer un brouillon de message sans le relire.",
+      "Valider la confirmation ferme sans avoir eu les 3 oui du client.",
+      "Laisser une fiche sans résultat ni date de rappel.",
+    ],
+    quiz: [
+      { q: "Quels prospects voyez-vous dans l’espace Prospects ?", options: ["Uniquement ceux que Mansour vous a attribués", "Tous les prospects de NeoDrive", "Ceux de vos collègues", "Aucun"], answer: 0, why: "Chaque membre voit ses prospects attribués." },
+      { q: "Que montre le filtre « À rappeler » ?", options: ["Les fiches dont le rappel est prévu dans les prochaines heures", "Les clients perdus", "Les clients livrés", "Les mauvais numéros"], answer: 0, why: "D’où l’importance de toujours mettre une date de rappel." },
+      { q: "Quel statut a un prospect jamais contacté ?", options: ["Nouveau", "Chaud", "Client", "Perdu"], answer: 0, why: "Nouveau → Contacté → Chaud / Réfléchit → Livraison → Client (ou Perdu)." },
+      { q: "Vous choisissez le résultat « Intéressé ». Le statut devient…", options: ["Chaud", "Perdu", "Nouveau", "Livraison"], answer: 0, why: "Intéressé et Devis envoyé passent la fiche en Chaud." },
+      { q: "Vous choisissez « Réservation ». Le statut devient…", options: ["Client", "Perdu", "Réfléchit", "Nouveau"], answer: 0, why: "Réservation → Client." },
+      { q: "Vous choisissez « Mauvais numéro ». Le statut devient…", options: ["Perdu", "Chaud", "Client", "Livraison"], answer: 0, why: "Pas intéressé et Mauvais numéro → Perdu." },
+      { q: "Avec quoi passe l’appel quand vous cliquez sur « Appeler » ?", options: ["Ringover, sur la ligne de l’entreprise, numéro masqué", "Votre téléphone personnel", "Skype", "Un fax"], answer: 0, why: "Jamais de téléphone personnel." },
+      { q: "Le client ne vous a pas écrit depuis 3 jours. Pouvez-vous lui envoyer un WhatsApp libre depuis la fiche ?", options: ["Non : hors 24 h, WhatsApp ne le permet pas, il faut l’appeler", "Oui, sans limite", "Oui, si le message est court", "Oui, la nuit"], answer: 0, why: "La fenêtre WhatsApp est de 24 h." },
+      { q: "Le CRM vous propose un brouillon de message. Vous…", options: ["Le relisez et le corrigez avant d’envoyer", "L’envoyez sans le lire", "L’envoyez à tous vos prospects", "Le copiez sur votre téléphone"], answer: 0, why: "Vous restez responsable de chaque message." },
+      { q: "Dans la confirmation ferme de la fiche, que se passe-t-il avec 3 oui ?", options: ["La réservation passe « Confirmée »", "La voiture est livrée le lendemain", "Le client est facturé", "Rien"], answer: 0, why: "Un seul non : pas de confirmation, et c’est noté." },
+      { q: "Pourquoi le nombre de fiches ouvertes par heure est-il limité ?", options: ["Pour protéger les données des clients : on travaille fiche par fiche", "Pour vous ralentir sans raison", "Parce que le site est lent", "Ce n’est pas limité"], answer: 0, why: "Les données des clients sont confidentielles." },
+    ],
+  },
 ];
 
 /** Parcours du commercial : les étapes dans l’ordre, chacune regroupant un ou plusieurs modules. */
 export const PARCOURS: { title: string; modules: string[] }[] = [
   { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "ecoute", "closing", "mental"] },
-  { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "decouvrir"] },
+  { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "decouvrir", "parcours-client"] },
   { title: "Les produits, les équipements et la loi", modules: ["gamme", "loi"] },
   { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
   { title: "Les objections", modules: ["objections"] },
   { title: "Sécuriser la vente", modules: ["appel", "securiser"] },
   { title: "Le suivi des clients", modules: ["suivi", "ecrit"] },
-  { title: "Les outils, le CRM et le SAV", modules: ["outils", "sav", "conteneurs"] },
+  { title: "D’où viennent nos clients, le CRM, les outils et le SAV", modules: ["sources", "crm-pas-a-pas", "outils", "sav", "conteneurs"] },
 ];
 
 /** Les modules, dans l’ordre du parcours. */

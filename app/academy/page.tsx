@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, MODULES, PARCOURS, PARTS, PASS_MARK, type LessonImage, type Module, type Part } from "../../lib/academy";
+import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 
 /* NeoDrive Academy : formation closer (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu + suivi de l'équipe). */
 
@@ -14,7 +15,8 @@ const input: React.CSSProperties = { width: "100%", padding: 12, borderRadius: 1
 type Progress = { module_key: string; best_score: number; last_score: number | null; attempts: number; read_at: string | null; passed_at: string | null };
 type Me = { who: "owner" | "member"; name: string };
 type Result = { score: number; good: number; total: number; passed: boolean; best: number; attempts: number; firstPass: boolean; results: { chosen: number; correct: number; ok: boolean }[] };
-type AdminMember = { id: number; name: string; role: string; active: boolean; progress: Progress[] };
+type AiRow = { kind: string; scenario: string | null; score: number | null; created_at: string };
+type AdminMember = { id: number; name: string; role: string; active: boolean; progress: Progress[]; ai?: AiRow[]; review?: { total: number; due: number; mastered: number; rate: number | null } };
 
 const isMemberCode = (c: string) => /^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(c.toUpperCase());
 const shuffle = (n: number) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -28,6 +30,7 @@ export default function Academy() {
   const [progress, setProgress] = useState<Progress[]>([]);
   const [view, setView] = useState("");
   const [err, setErr] = useState("");
+  const [due, setDue] = useState(0);
 
   const api = useCallback(async (body: Record<string, unknown>, p = pc) => {
     const r = await fetch("/api/academy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: p, ...body }) });
@@ -38,7 +41,7 @@ export default function Academy() {
   }, [pc]);
 
   const loadMe = useCallback(async (p: string) => {
-    try { const j = await api({ action: "me" }, p); setMe(j.me); setProgress(j.progress || []); return true; } catch { return false; }
+    try { const j = await api({ action: "me" }, p); setMe(j.me); setProgress(j.progress || []); setDue(j.reviewsDue || 0); return true; } catch { return false; }
   }, [api]);
 
   useEffect(() => {
@@ -59,6 +62,8 @@ export default function Academy() {
   const go = (v: string) => { if (location.hash.slice(1) === v) window.scrollTo(0, 0); else location.hash = v; };
   const byKey = useMemo(() => Object.fromEntries(progress.map(p => [p.module_key, p])), [progress]);
   const upsert = (p: Progress) => setProgress(l => [...l.filter(x => x.module_key !== p.module_key), p]);
+  /** Parcours verrouillé : un membre n'ouvre un module que si le précédent est validé. Le fondateur voit tout. */
+  const open = (i: number) => me?.who !== "member" || isUnlocked(i, k => !!byKey[k]?.passed_at);
 
   if (!ready) return <Shell><p style={{ color: C.mute }}>Chargement…</p></Shell>;
   if (!me) return <Shell><Login onOwner={async c => { if (await loadMe(c)) { try { sessionStorage.setItem("nd_pc", c); } catch { /* privé */ } setPc(c); return true; } return false; }} onMember={async () => loadMe("")} /></Shell>;
@@ -67,6 +72,10 @@ export default function Academy() {
   const mod = MODULES.find(m => m.key === key);
   const idx = mod ? MODULES.indexOf(mod) : -1;
 
+  if ((kind === "module" || kind === "qcm") && mod && !open(idx)) return <Shell me={me}><Locked mod={mod} prev={MODULES[idx - 1]} go={go} /></Shell>;
+  if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
+  if (kind === "script") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
+  if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
   </Shell>;
@@ -91,15 +100,27 @@ export default function Academy() {
 
     <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 <b>Le closing est la compétence la plus importante du poste.</b> Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B).</p>
 
+    {me.who === "owner" || due > 0 || passed > 0 ? <div style={{ ...card, marginBottom: 12, background: due ? "#fffbeb" : "#fff", borderColor: due ? "#fcd34d" : C.line }}>
+      <b style={{ fontSize: 17 }}>🔁 Révisions du jour</b>
+      <p style={{ margin: "4px 0 10px", color: C.mute, fontSize: 15 }}>{me.who === "owner" ? "Aperçu : 10 questions tirées du closing, des objections et de l’argumentaire du fondateur." : due ? <>Vous avez <b style={{ color: C.ink }}>{due} question{due > 1 ? "s" : ""}</b> à revoir aujourd’hui. Les questions ratées reviennent plus souvent ; les bonnes reviennent à J+3, J+7, J+14, puis J+30.</> : "Rien à revoir aujourd’hui : bravo ! Les prochaines révisions arrivent automatiquement."}</p>
+      {me.who === "owner" || due ? <button onClick={() => go("revision")} style={{ ...btn(C.brand), width: "100%" }}>Commencer ma révision</button> : null}
+    </div> : null}
+
     {me.who === "member" ? <div style={{ ...card, marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 700 }}><span>Votre progression</span><span>{passed} / {MODULES.length} modules validés</span></div>
       <div style={{ height: 10, background: "#eee8df", borderRadius: 99, marginTop: 8, overflow: "hidden" }}><div style={{ width: `${(passed / MODULES.length) * 100}%`, height: "100%", background: passed === MODULES.length ? C.green : C.brand, borderRadius: 99, transition: "width .4s" }} /></div>
       {passed === MODULES.length ? <p style={{ margin: "10px 0 0", color: C.green, fontWeight: 700 }}>🎉 Bravo, vous avez validé toute la formation !</p> : nextMod ? <button onClick={() => go(`module:${nextMod.key}`)} style={{ ...btn(C.brand), width: "100%", marginTop: 12 }}>{passed ? "Continuer" : "Commencer"} : module {MODULES.indexOf(nextMod) + 1}</button> : null}
     </div> : null}
 
-    <div style={{ display: "grid", gap: 8, gridTemplateColumns: me.who === "owner" ? "repeat(auto-fit, minmax(220px, 1fr))" : "1fr", marginBottom: 14 }}>
+    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", marginBottom: 14 }}>
       <button onClick={() => go("argumentaire")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: C.soft, borderColor: "#f8c8b0" }}>
         <b style={{ fontSize: 17 }}>💡 Argumentaire</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Objection → réponse. À garder ouvert pendant les appels.</span>
+      </button>
+      <button onClick={() => go("script")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
+        <b style={{ fontSize: 17 }}>✍️ Écris ton script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez ou dictez votre appel : l’IA le corrige et le note sur 20.</span>
+      </button>
+      <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
+        <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>
       </button>
       {me.who === "owner" ? <button onClick={() => go("suivi")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>📊 Suivi de l’équipe</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Modules lus, validés, meilleurs scores.</span>
@@ -112,8 +133,9 @@ export default function Academy() {
       const done = mods.filter(m => byKey[m.key]?.passed_at).length;
       const started = mods.some(m => byKey[m.key]?.read_at || byKey[m.key]?.attempts);
       const target = mods.find(m => !byKey[m.key]?.passed_at) || mods[0];
-      const st = me.who !== "member" ? null : done === mods.length ? { t: "✅ Validé", fg: C.green, bg: C.greenBg } : started || done ? { t: `En cours · ${done}/${mods.length}`, fg: "#075985", bg: "#e0f2fe" } : { t: "À faire", fg: "#555", bg: "#f1f1f1" };
-      return <li key={si}><button onClick={() => go(`module:${target.key}`)} style={{ ...card, width: "100%", display: "flex", gap: 10, alignItems: "center", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, padding: "10px 12px" }}>
+      const unlocked = open(MODULES.indexOf(target));
+      const st = me.who !== "member" ? null : done === mods.length ? { t: "✅ Validé", fg: C.green, bg: C.greenBg } : !unlocked ? { t: "🔒 Verrouillé", fg: "#777", bg: "#f1f1f1" } : started || done ? { t: `En cours · ${done}/${mods.length}`, fg: "#075985", bg: "#e0f2fe" } : { t: "À faire", fg: "#555", bg: "#f1f1f1" };
+      return <li key={si}><button onClick={() => go(`module:${target.key}`)} style={{ ...card, width: "100%", display: "flex", gap: 10, alignItems: "center", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, padding: "10px 12px", opacity: unlocked ? 1 : .6 }}>
         <span style={{ width: 30, height: 30, flex: "none", borderRadius: 99, background: st?.t.startsWith("✅") ? C.green : C.brand, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800 }}>{si + 1}</span>
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 16 }}>{step.title}</b><br /><span style={{ color: C.mute, fontSize: 13 }}>{mods.map(m => m.title).join(" · ")}</span></span>
         {st ? <span style={{ flex: "none", background: st.bg, color: st.fg, borderRadius: 99, padding: "3px 9px", fontSize: 12, fontWeight: 700 }}>{st.t}</span> : null}
@@ -125,8 +147,8 @@ export default function Academy() {
       const part: Part = m.part || "B";
       const head = i === 0 || (MODULES[i - 1].part || "B") !== part ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
       const p = byKey[m.key];
-      const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
-      return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%" }}>
+      const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : !open(i) ? { t: "🔒 Verrouillé : validez le module précédent", bg: "#f1f1f1", fg: "#777" } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
+      return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%", opacity: open(i) ? 1 : .6 }}>
         <span style={{ fontSize: 28, lineHeight: 1 }} aria-hidden>{m.icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ color: C.brand, fontWeight: 800, fontSize: 12, letterSpacing: .5 }}>MODULE {i + 1}</span><br />
@@ -328,6 +350,8 @@ function TeamProgress({ api }: { api: (b: Record<string, unknown>) => Promise<{ 
       const last = m.progress.reduce((a, p) => (p.passed_at && (!a || p.passed_at > a) ? p.passed_at : a), "" as string);
       return <div key={m.id} style={{ ...card, opacity: m.active ? 1 : .6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b style={{ fontSize: 17 }}>{m.name}{m.active ? "" : " (accès coupé)"}</b><span style={{ fontWeight: 700, color: ok === MODULES.length ? C.green : C.ink }}>{ok} / {MODULES.length} validés{last ? ` · dernier le ${fmtDay(last)}` : ""}</span></div>
+        {m.review?.total ? <p style={{ margin: "6px 0 0", fontSize: 14 }}>🔁 Révisions : {m.review.mastered}/{m.review.total} questions maîtrisées{m.review.rate != null ? ` · ${m.review.rate} % de bonnes réponses` : ""}{m.review.due ? ` · ${m.review.due} à revoir` : ""}</p> : null}
+        {m.ai?.length ? <p style={{ margin: "4px 0 0", fontSize: 14 }}>🤖 Exercices IA : {m.ai.map(a => `${a.kind === "script" ? "✍️" : "🎭"} ${a.scenario || ""} ${a.score ?? "?"}/20 (${fmtDay(a.created_at)})`).join(" · ")}</p> : null}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6, marginTop: 8 }}>{MODULES.map((x, i) => {
           const p = by[x.key];
           const s = p?.passed_at ? { t: `✅ ${p.best_score} %`, bg: C.greenBg, fg: C.green } : p?.attempts ? { t: `✗ ${p.best_score} % (${p.attempts} essai${p.attempts > 1 ? "s" : ""})`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 lu", bg: "#e0f2fe", fg: "#075985" } : { t: "—", bg: "#f5f5f5", fg: "#777" };
@@ -335,5 +359,166 @@ function TeamProgress({ api }: { api: (b: Record<string, unknown>) => Promise<{ 
         })}</div>
       </div>;
     })}</div>}
+  </div>;
+}
+
+function Locked({ mod, prev, go }: { mod: Module; prev?: Module; go: (v: string) => void }) {
+  return <div style={{ ...card, marginTop: 14, textAlign: "center" }}>
+    <div style={{ fontSize: 40 }}>🔒</div>
+    <h1 style={{ fontSize: 22, margin: "6px 0" }}>{mod.title}</h1>
+    <p style={{ color: C.mute }}>Ce module s’ouvrira quand vous aurez validé le module précédent{prev ? <> : <b style={{ color: C.ink }}>{prev.title}</b></> : null}. On avance pas à pas, comme dans un vrai parcours.</p>
+    <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+      {prev ? <button onClick={() => go(`module:${prev.key}`)} style={btn(C.brand)}>Aller au module précédent</button> : null}
+      <button onClick={() => go("")} style={btn("#777")}>Les modules</button>
+    </div>
+  </div>;
+}
+
+/** Séance de révision espacée : 10 questions dues, priorité au closing et aux objections. */
+function RevisionView({ api, owner, go, onDone }: { api: (b: Record<string, unknown>) => Promise<{ ids?: string[]; score?: number; good?: number; total?: number; results?: { chosen: number; correct: number; ok: boolean }[] }>; owner: boolean; go: (v: string) => void; onDone: (left: number) => void }) {
+  const [ids, setIds] = useState<string[] | null>(null); const [round, setRound] = useState(0);
+  const [picks, setPicks] = useState<(number | null)[]>([]); const [res, setRes] = useState<{ score: number; good: number; total: number; results: { ok: boolean }[] } | null>(null);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  useEffect(() => { setIds(null); setRes(null); api({ action: "reviews" }).then(j => { const l = (j.ids || []).filter(id => findQuestion(id)); setIds(l); setPicks(l.map(() => null)); }).catch(e => setErr((e as Error).message)); }, [api, round]);
+  const items = useMemo(() => (ids || []).map(id => ({ id, ...findQuestion(id)!, order: Array.from({ length: findQuestion(id)!.q.options.length }, (_, i) => i).sort(() => Math.random() - .5) })), [ids]);
+  const missing = picks.filter(x => x == null).length;
+  const send = async () => {
+    setBusy(true); setErr("");
+    try {
+      const j = await api({ action: "review_submit", ids, answers: picks });
+      setRes({ score: j.score || 0, good: j.good || 0, total: j.total || 0, results: j.results || [] }); window.scrollTo(0, 0);
+      if (!owner) { const n = await api({ action: "reviews" }); onDone((n.ids || []).length); }
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div style={{ fontSize: 17, lineHeight: 1.5 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
+    <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>🔁 Révisions du jour</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Répétez jusqu’à la maîtrise : une bonne réponse revient plus tard (J+3, J+7, J+14, J+30), une erreur revient demain.</p>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    {!ids ? <p style={{ color: C.mute }}>Chargement…</p> : !ids.length ? <div style={{ ...card, textAlign: "center" }}><p>🎉 Rien à revoir pour le moment. Revenez demain !</p><button onClick={() => go("")} style={btn(C.brand)}>Les modules</button></div> : <>
+      {res ? <div style={{ ...card, textAlign: "center", background: res.score >= 90 ? C.greenBg : res.score >= PASS_MARK ? "#fffbeb" : C.redBg }}>
+        <div style={{ fontSize: 36, fontWeight: 900 }}>{res.score} %</div>
+        <p style={{ margin: "4px 0 10px" }}>{res.good} / {res.total}. {res.score >= 90 ? "Excellent, c’est maîtrisé !" : "Les questions ratées reviendront demain : on répète jusqu’à la maîtrise."}</p>
+        <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}><button onClick={() => setRound(r => r + 1)} style={btn(C.brand)}>Une autre séance</button><button onClick={() => go("")} style={btn("#777")}>Les modules</button></div>
+      </div> : null}
+      <ol style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 10 }}>{items.map((it, qi) => {
+        const r = res?.results[qi];
+        return <li key={it.id} style={{ ...card, borderColor: r ? (r.ok ? "#86efac" : "#fca5a5") : C.line }}>
+          <div style={{ fontSize: 12, color: C.brand, fontWeight: 800 }}>{it.mod.icon} {it.mod.title.toUpperCase()}</div>
+          <div style={{ fontWeight: 700, margin: "2px 0 8px" }}>{qi + 1}. {it.q.q}</div>
+          <div style={{ display: "grid", gap: 6 }}>{it.order.map(oi => {
+            const chosen = picks[qi] === oi; const right = oi === it.q.answer;
+            return <label key={oi} style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: 12, border: `2px solid ${r ? (right ? C.green : chosen ? C.red : C.line) : chosen ? C.brand : "#d8d2c8"}`, background: r ? (right ? C.greenBg : chosen ? C.redBg : "#fff") : chosen ? C.soft : "#fff", cursor: r ? "default" : "pointer", fontSize: 16 }}>
+              <input type="radio" name={`r${qi}-${round}`} checked={chosen} disabled={!!r} onChange={() => setPicks(p => p.map((x, i) => i === qi ? oi : x))} style={{ marginTop: 4, accentColor: C.brand, flex: "none" }} />
+              <span>{it.q.options[oi]}</span>
+            </label>;
+          })}</div>
+          {r ? <p style={{ margin: "8px 0 0", fontSize: 15, color: "#333" }}>{it.q.why}</p> : null}
+        </li>;
+      })}</ol>
+      {!res ? <div style={{ position: "sticky", bottom: 0, background: C.bg, padding: "12px 0" }}><button onClick={send} disabled={busy || missing > 0} style={{ ...btn(missing ? "#bbb" : C.brand), width: "100%" }}>{busy ? "Correction…" : missing ? `Encore ${missing} question${missing > 1 ? "s" : ""}` : "Valider ma révision"}</button></div> : null}
+    </>}
+  </div>;
+}
+
+type SpeechRec = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+/** Bouton micro (Web Speech API, fr-FR). Sans support : conseil d'utiliser la dictée du clavier du téléphone. */
+function Mic({ onText }: { onText: (t: string) => void }) {
+  const [on, setOn] = useState(false); const [msg, setMsg] = useState(""); const rec = useRef<SpeechRec | null>(null);
+  const toggle = () => {
+    if (on) { rec.current?.stop(); return; }
+    const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Ctor) { setMsg("La dictée n’est pas disponible dans ce navigateur : utilisez le micro du clavier de votre téléphone."); return; }
+    const r = new Ctor(); r.lang = "fr-FR"; r.continuous = true; r.interimResults = false;
+    r.onresult = e => { let t = ""; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript; if (t) onText(t.trim()); };
+    r.onend = () => setOn(false); r.onerror = () => { setOn(false); setMsg("La dictée s’est arrêtée. Réessayez, ou utilisez le micro du clavier de votre téléphone."); };
+    rec.current = r; setMsg(""); setOn(true); r.start();
+  };
+  return <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
+    <button type="button" onClick={toggle} style={{ ...btn(on ? C.red : "#fff", true), color: on ? "#fff" : C.ink, border: "1px solid #d8d2c8" }}>{on ? "⏹ Arrêter la dictée" : "🎤 Dicter"}</button>
+    {msg ? <small style={{ color: C.mute }}>{msg}</small> : null}
+  </span>;
+}
+
+async function aiApi(body: Record<string, unknown>, pc: string) {
+  const r = await fetch("/api/academy/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) });
+  const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" }));
+  if (!j.ok) throw new Error(j.error || "Erreur");
+  return j;
+}
+const Bullets = ({ title, items, color }: { title: string; items: string[]; color: string }) => items.length ? <div style={{ marginTop: 8 }}><b style={{ color }}>{title}</b><ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{items.map((t, i) => <li key={i} style={{ margin: "4px 0" }}>{t}</li>)}</ul></div> : null;
+
+function ScriptView({ go, pc }: { go: (v: string) => void; pc: string }) {
+  const [sc, setSc] = useState(SCRIPT_SCENARIOS[0].id); const [text, setText] = useState("");
+  const [res, setRes] = useState<{ score: number; forces: string[]; corrections: string[]; closing: string; version: string } | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const scenario = SCRIPT_SCENARIOS.find(s => s.id === sc)!;
+  const send = async () => { setBusy(true); setErr(""); setRes(null); try { setRes(await aiApi({ action: "script", scenario: sc, text }, pc)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  return <div style={{ fontSize: 17, lineHeight: 1.55 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
+    <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>✍️ Écris ton script</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Choisissez une situation, écrivez (ou dictez) tout votre appel. L’IA le corrige avec l’argumentaire NeoDrive et les techniques de closing, et vous propose une version améliorée.</p>
+    <select value={sc} onChange={e => { setSc(e.target.value); setRes(null); }} style={input}>{SCRIPT_SCENARIOS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
+    <div style={{ ...card, marginTop: 10, background: C.soft, borderColor: "#f8c8b0", fontSize: 16 }}>📋 {scenario.brief}</div>
+    <textarea value={text} onChange={e => setText(e.target.value)} rows={10} placeholder="« Bonjour Madame Bernard, je suis … de NeoDrive… »" style={{ ...input, marginTop: 10, lineHeight: 1.5 }} />
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start", marginTop: 8 }}>
+      <Mic onText={t => setText(x => (x ? x + " " : "") + t)} />
+      <button onClick={send} disabled={busy || text.trim().length < 80} style={{ ...btn(text.trim().length < 80 ? "#bbb" : C.brand), flex: 1, minWidth: 200 }}>{busy ? "Correction en cours…" : "Faire corriger mon script"}</button>
+    </div>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    {res ? <section style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontSize: 34, fontWeight: 900, color: res.score >= 16 ? C.green : res.score >= 12 ? C.brand : C.red }}>{res.score} / 20</div>
+      {res.closing ? <p style={{ margin: "4px 0" }}><b>Closing :</b> {res.closing}</p> : null}
+      <Bullets title="✅ Vos points forts" items={res.forces} color={C.green} />
+      <Bullets title="✏️ À corriger" items={res.corrections} color={C.red} />
+      {res.version ? <div style={{ marginTop: 10 }}><b>💡 Version améliorée</b><div style={{ whiteSpace: "pre-wrap", background: "#f0fdf4", borderRadius: 10, padding: 10, marginTop: 4 }}>{res.version}</div></div> : null}
+    </section> : null}
+  </div>;
+}
+
+function RoleplayView({ go, pc }: { go: (v: string) => void; pc: string }) {
+  const [prof, setProf] = useState(() => ROLEPLAY_PROFILES[Math.floor(Math.random() * ROLEPLAY_PROFILES.length)].id);
+  const [msgs, setMsgs] = useState<{ role: "client" | "commerciale"; text: string }[]>([]);
+  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [end, setEnd] = useState<{ score: number; forces: string[]; ameliorations: string[]; closing: string } | null>(null);
+  const profile = ROLEPLAY_PROFILES.find(p => p.id === prof)!;
+  const mine = msgs.filter(m => m.role === "commerciale").length;
+  const restart = (id = ROLEPLAY_PROFILES[Math.floor(Math.random() * ROLEPLAY_PROFILES.length)].id) => { setProf(id); setMsgs([]); setEnd(null); setErr(""); setText(""); };
+  const turn = async (list: typeof msgs) => { setBusy(true); setErr(""); try { const j = await aiApi({ action: "roleplay_turn", profile: prof, messages: list }, pc); setMsgs([...list, { role: "client", text: j.reply }]); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const say = () => { const t = text.trim(); if (!t) return; const list = [...msgs, { role: "commerciale" as const, text: t }]; setMsgs(list); setText(""); turn(list); };
+  const finish = async () => { setBusy(true); setErr(""); try { setEnd(await aiApi({ action: "roleplay_end", profile: prof, messages: msgs }, pc)); window.scrollTo(0, document.body.scrollHeight); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  return <div style={{ fontSize: 17, lineHeight: 1.5 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
+    <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>🎭 Entraînement aux objections</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>L’IA joue un client. Vous l’appelez : présentez-vous, écoutez, rassurez, traitez ses objections et demandez la réservation. {ROLEPLAY_MAX_TURNS} répliques maximum, puis demandez votre bilan.</p>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <select value={prof} onChange={e => restart(e.target.value)} style={{ ...input, width: "auto", flex: 1 }}>{ROLEPLAY_PROFILES.map(p => <option key={p.id} value={p.id}>Client : {p.label}</option>)}</select>
+      <button onClick={() => restart()} style={ghost}>🎲 Au hasard</button>
+    </div>
+    <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+      {!msgs.length ? <div style={{ ...card, color: C.mute }}>📞 Vous appelez un client ({profile.label.toLowerCase()}). Commencez par vous présenter.</div> : null}
+      {msgs.map((m, i) => <div key={i} style={{ ...card, maxWidth: "88%", justifySelf: m.role === "client" ? "start" : "end", background: m.role === "client" ? "#fff" : C.soft, borderColor: m.role === "client" ? C.line : "#f8c8b0" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: m.role === "client" ? C.mute : C.brand }}>{m.role === "client" ? `CLIENT · ${profile.label}` : "VOUS"}</div>{m.text}
+      </div>)}
+      {busy && !end ? <div style={{ color: C.mute }}>…</div> : null}
+    </div>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    {!end ? <div style={{ marginTop: 10 }}>
+      {mine < ROLEPLAY_MAX_TURNS ? <>
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={msgs.length ? "Votre réponse…" : "« Bonjour, je suis … de NeoDrive, vous nous avez contactés… »"} style={{ ...input, lineHeight: 1.5 }} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start", marginTop: 8 }}>
+          <Mic onText={t => setText(x => (x ? x + " " : "") + t)} />
+          <button onClick={say} disabled={busy || !text.trim()} style={{ ...btn(text.trim() ? C.brand : "#bbb"), flex: 1, minWidth: 160 }}>Envoyer</button>
+        </div>
+      </> : <p style={{ color: C.mute }}>Vous avez utilisé vos {ROLEPLAY_MAX_TURNS} répliques.</p>}
+      {mine >= 2 ? <button onClick={finish} disabled={busy} style={{ ...btn(C.ink), width: "100%", marginTop: 8 }}>🏁 Terminer et recevoir mon bilan</button> : null}
+    </div> : <section style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontSize: 34, fontWeight: 900, color: end.score >= 16 ? C.green : end.score >= 12 ? C.brand : C.red }}>{end.score} / 20</div>
+      <Bullets title="✅ Vos points forts" items={end.forces} color={C.green} />
+      <Bullets title="🎯 À améliorer" items={end.ameliorations} color={C.red} />
+      {end.closing ? <p style={{ marginTop: 8 }}><b>💡 Le closing idéal :</b> {end.closing}</p> : null}
+      <button onClick={() => restart()} style={{ ...btn(C.brand), width: "100%", marginTop: 8 }}>Nouveau client</button>
+    </section>}
   </div>;
 }
