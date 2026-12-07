@@ -7,6 +7,11 @@
  */
 
 import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
+import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES } from "./neodrive-pricing";
+
+/** Texte vendeur de la ligne « Carte grise et mise à la route » (source unique : lib/neodrive-pricing). */
+const CG_DETAIL = REGISTRATION_DETAIL.replace(/\.$/, "");
+const CG_PITCH = REGISTRATION_PITCH;
 
 export const PASS_MARK = 80;
 
@@ -741,7 +746,7 @@ const ALL_MODULES: Module[] = [
       {
         title: "Le prix tout compris",
         text: [
-          "Le prix total = prix de la voiture + livraison selon la zone + 349 € de « Carte grise et mise à la route » (production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route ; dont 100 € de taxes d’immatriculation reversées à l’État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € de carte grise : c’est le montant de son bon de commande. La livraison dépend du département :",
+          `Le prix total = prix de la voiture + livraison selon la zone + 349 € de « Carte grise et mise à la route » (${CG_DETAIL} ; dont 100 € de taxes d’immatriculation reversées à l’État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € de carte grise : c’est le montant de son bon de commande. La livraison dépend du département :`,
         ],
         list: [
           "450 € : 31, 81, 82, 32, 09 (Toulouse et départements voisins).",
@@ -751,6 +756,16 @@ const ALL_MODULES: Module[] = [
           "Corse et outre-mer : sur devis, Mansour s’en occupe.",
           "Exemples de totaux pour la Confort (nouvelle commande) : 5 789 € (zone 450), 6 029 € (zone 690), 6 129 € (zone 790), 6 229 € (zone 890).",
         ],
+      },
+      {
+        title: "Vendre la ligne « Carte grise et mise à la route » (349 €)",
+        text: [
+          "Avant, la ligne « Carte grise » coûtait 150 € et ne couvrait que les formalités. La nouvelle ligne (349 €) couvre deux choses : toutes les démarches d’immatriculation ET la préparation complète de la voiture par un technicien. Si on ne l’explique pas, le client ne voit qu’un chiffre : expliquez ce qu’il reçoit.",
+          `Phrase clé : « ${CG_PITCH} »`,
+          "Sur les 349 €, 100 € sont des taxes d’immatriculation reversées à l’État ; le reste rémunère le travail de NeoDrive (démarches et environ 2 heures de technicien). Ce n’est pas une marge cachée : c’est un vrai travail sur SA voiture.",
+          "Ce qu’on ne promet pas : des plaques, une voiture « déjà immatriculée » à la livraison, ou un délai pour la carte grise définitive (c’est l’administration qui l’envoie).",
+        ],
+        list: REGISTRATION_INCLUDES.flatMap(g => [`${g.title} :`, ...g.items.map(i => `• ${i}`)]),
       },
       {
         title: "Expliquer le prix de la livraison",
@@ -765,6 +780,7 @@ const ALL_MODULES: Module[] = [
       "« Pour 1 000 € de plus que l’Essentielle, vous avez le chauffage, la caméra et le radar de recul, l’assistance en côte, la radio Bluetooth… et vous roulez dans quelques semaines au lieu d’attendre 6 à 8 mois. »",
       "« Elle a jusqu’à 70 km d’autonomie et se recharge sur une prise normale de la maison. »",
       "« Avec la livraison chez vous et la carte grise, le total est de … € tout compris. »",
+      `« Les 349 €, c’est la carte grise et la mise à la route. ${CG_PITCH} Dont 100 € de taxes reversées à l’État. »`,
     ],
     never: [
       "Dire « 50 km » d’autonomie : on dit « jusqu’à 70 km ».",
@@ -772,6 +788,7 @@ const ALL_MODULES: Module[] = [
       "Calculer un total au hasard : utiliser le barème (voiture + livraison de la zone + 349 €).",
       "Inventer une caractéristique technique (poids, pente, puissance de batterie, pneus…) : on dit qu’on fait vérifier.",
       "Faire une remise : le prix est déjà au plus juste.",
+      "Présenter les 349 € comme une simple taxe, comme « offerts » ou négociables : on explique ce qu’ils comprennent (démarches + 2 heures de technicien + essai routier).",
       "Inventer une fausse urgence ou un faux stock limité.",
     ],
     quiz: [
@@ -782,7 +799,8 @@ const ALL_MODULES: Module[] = [
       { q: "Quelle autonomie annoncez-vous pour la Confort ?", options: ["Jusqu’à 70 km", "50 km", "150 km", "Illimitée"], answer: 0, why: "On dit toujours « jusqu’à 70 km », jamais « 50 km »." },
       { q: "Que fait l’assistance en côte ?", options: ["Dans une montée, la voiture se bloque pour ne pas reculer (par exemple à un feu rouge)", "Elle accélère toute seule dans les côtes", "Elle permet de rouler à 60 km/h", "Elle recharge la batterie en descente"], answer: 0, why: "Elle retient la voiture dans une montée pour ne pas reculer sur la voiture de derrière." },
       { q: "Lequel de ces équipements n’est PAS sur l’Essentielle mais est sur la Confort ?", options: ["La caméra et le radar de recul", "Les deux places", "Le chargeur 220 V", "La batterie"], answer: 0, why: "Caméra et radar de recul, chauffage, radio Bluetooth, toit ouvrant… sont réservés à la Confort." },
-      { q: "Combien coûte la ligne « Carte grise et mise à la route » pour une nouvelle commande ?", options: ["349 €", "450 €", "Gratuit", "990 €"], answer: 0, why: "349 € : production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route." },
+      { q: "Combien coûte la ligne « Carte grise et mise à la route » pour une nouvelle commande ?", options: ["349 €", "450 €", "Gratuit", "990 €"], answer: 0, why: `349 € : ${CG_DETAIL}.` },
+      { q: "Que comprend la ligne « Carte grise et mise à la route » (349 €) ?", options: ["Les démarches d’immatriculation, le certificat provisoire (CPI), environ 2 heures de préparation et de contrôles par un technicien et un essai routier", "Seulement la carte grise", "Les plaques et l’assurance", "Une remise sur la livraison"], answer: 0, why: `${CG_PITCH} Dont 100 € de taxes reversées à l’État.` },
       { q: "Un client habite dans le 31 (Haute-Garonne). Combien coûte la livraison ?", options: ["450 €", "690 €", "790 €", "890 €"], answer: 0, why: "Zone 450 € : 31, 81, 82, 32, 09." },
       { q: "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?", options: ["6 129 €", "5 590 €", "4 990 €", "6 830 €"], answer: 0, why: "4 990 € + 790 € (Île-de-France) + 349 € (carte grise et mise à la route) = 6 129 €." },
       { q: "Comment se recharge la voiture ?", options: ["Sur une prise électrique classique de la maison, en 6 h environ", "Uniquement sur une borne rapide", "À la station-service", "Il faut changer la batterie"], answer: 0, why: "Recharge sur une prise 220 V classique, environ 6 h." },
@@ -813,7 +831,7 @@ const ALL_MODULES: Module[] = [
       {
         title: "La carte grise et le COC",
         text: [
-          "Nouvelles commandes : « Carte grise et mise à la route » 349 € — production du certificat provisoire d’immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route. Les clients qui ont commandé avant le changement de tarif du 6 décembre 2026 gardent 150 € (montant de leur bon de commande). Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais.",
+          `Nouvelles commandes : « Carte grise et mise à la route » 349 € — ${CG_DETAIL}. Les clients qui ont commandé avant le changement de tarif du 6 décembre 2026 gardent 150 € (montant de leur bon de commande). Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais. On ne promet ni plaques ni voiture « déjà immatriculée » à la livraison : le dossier part après la livraison, avec le COC et le mandat signé.`,
           "Le COC (certificat de conformité) est la « carte d’identité » du véhicule. L’original est remis au client à la livraison, avec la voiture, parce qu’il porte le numéro de châssis (VIN) de cette voiture précise. Sans le COC, pas de carte grise.",
           "Pour la carte grise, le client prépare : sa pièce d’identité, un justificatif de domicile de moins de 6 mois, le COC original, et son permis AM ou BSR s’il en a un.",
         ],
@@ -1117,7 +1135,7 @@ const ALL_MODULES: Module[] = [
         title: "8. « Et la carte grise ? »",
         list: [
           "Pourquoi il le dit : il ne sait pas qui s’en occupe ni combien ça coûte ; après livraison, certains s’inquiètent du délai de la carte grise définitive.",
-          "Réponse : la ligne « Carte grise et mise à la route » (349 € pour une nouvelle commande) est comprise dans le prix total : certificat provisoire d’immatriculation (CPI), immatriculation, préparation, mise à la route. Le COC original est remis à la livraison. La carte grise définitive est envoyée par l’administration : on ne promet pas de délai.",
+          `Réponse : la ligne « Carte grise et mise à la route » (349 € pour une nouvelle commande) est comprise dans le prix total. « ${CG_PITCH} » Concrètement : démarches faites pour lui, certificat provisoire (CPI) pour rouler en attendant la carte grise définitive, environ 2 heures de préparation et de contrôles par un technicien, essai routier. Le COC original est remis à la livraison. La carte grise définitive est envoyée par l’administration : on ne promet pas de délai.`,
           "Question de closing : « Tout est compris dans le total que je vous ai donné. On passe à la réservation ? »",
         ],
       },
@@ -1894,6 +1912,8 @@ export const ARGUMENTAIRE: ArgItem[] = [
   { theme: "Confiance", objection: "« C’est chinois ? »", reponse: "La voiture est fabriquée en usine et importée par NeoDrive, marque toulousaine. Elle est neuve, garantie 2 ans, avec une structure et une carrosserie en acier, pas en plastique." },
   { theme: "Prix", objection: "« C’est trop cher. »", reponse: "Une Citroën Ami neuve coûte environ 8 000 €, sans caméra de recul ni radio. Chez Aixam ou Ligier, une électrique neuve coûte souvent 15 000 € ou plus. La Confort est à 4 990 €, bien équipée, garantie 2 ans." },
   { theme: "Prix", objection: "« Vous pouvez me faire une remise ? »", reponse: "Le prix est déjà au plus juste, grâce à l’achat direct à l’usine. Par contre, je peux vous calculer le prix exact tout compris, livré chez vous." },
+  { theme: "Prix", objection: "« 349 € pour la carte grise, c’est cher ! »", reponse: `Ce n’est pas que la carte grise : c’est la carte grise ET la mise à la route. ${CG_PITCH} Concrètement : ${CG_DETAIL}. Et 100 € de cette somme sont des taxes reversées à l’État.` },
+  { theme: "Prix", objection: "« C’est quoi, la mise à la route ? »", reponse: `Environ 2 heures de travail d’un technicien sur votre voiture avant de vous la remettre : ${REGISTRATION_INCLUDES[1].items.join(", ").toLowerCase()}. Vous la recevez prête à rouler.` },
   { theme: "Prix", objection: "« Je peux venir la chercher ? »", reponse: "Nous n’avons pas d’accueil du public : c’est justement ce qui nous permet d’avoir des prix très bas. En échange, nous vous la livrons chez vous, et vous la voyez avant de payer." },
   { theme: "Paiement", objection: "« Je peux payer en plusieurs fois ? »", reponse: "Nous ne faisons pas nous-mêmes de paiement en plusieurs fois, mais vous pouvez payer en mensualités avec un crédit : votre banque, votre assureur (par exemple Macif ou Groupama, à vérifier), ou la simulation sur notre page Financement. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
   { theme: "Paiement", objection: "« Comment je paie ? »", reponse: "Pour la Confort : par virement instantané le jour de la livraison, devant le livreur. Pensez à prévenir votre banque, ajouter notre RIB (envoyé quelques jours avant) et vérifier votre plafond." },

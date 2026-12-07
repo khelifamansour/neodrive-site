@@ -1,7 +1,8 @@
 "use client";
 
+import RegistrationIncludes from "../_components/RegistrationIncludes";
 import { FormEvent, useMemo, useState } from "react";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_SENTENCE, REGISTRATION_STATE_TAX, VEHICLES, CURRENT_DELIVERY_GRID, quoteDelivery } from "../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, VEHICLES, CURRENT_DELIVERY_GRID, quoteDelivery } from "../../lib/neodrive-pricing";
 
 type Model = { id: string; name: string; price: number };
 type Simulation = {
@@ -220,7 +221,7 @@ export default function LivraisonFusionPage() {
               <article>
                 <span>{REGISTRATION_LABEL}</span>
                 <strong>{money(REGISTRATION_PACKAGE_PRICE)}</strong>
-                <small>{REGISTRATION_DETAIL.charAt(0).toUpperCase() + REGISTRATION_DETAIL.slice(1)} Dont {money(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État.</small>
+                <small>{REGISTRATION_DETAIL.charAt(0).toUpperCase() + REGISTRATION_DETAIL.slice(1)} {REGISTRATION_TAX_NOTE}</small>
               </article>
             </div>
 
@@ -234,7 +235,7 @@ export default function LivraisonFusionPage() {
               <b>{shortTrip ? "Pourquoi un forfait minimum, même à proximité ?" : "Un forfait pour une mission complète"}</b>
               <p>
                 {shortTrip
-                  ? "Même pour une courte distance, une livraison nécessite un créneau dédié, un conducteur, un véhicule tracteur et une remorque, ainsi que la préparation du véhicule, les contrôles, le chargement, le déchargement, la remise des clés, l’inspection et la prise en main. Le tarif ne correspond donc pas à un simple prix au kilomètre."
+                  ? "Même pour une courte distance, une livraison nécessite un créneau dédié, un conducteur, un véhicule tracteur et une remorque, ainsi que le chargement et l’arrimage du véhicule, le déchargement, la remise des clés, l’inspection et la prise en main. Le tarif ne correspond donc pas à un simple prix au kilomètre."
                   : "Votre forfait couvre une mission organisée de bout en bout : préparation et contrôles du véhicule, chargement, transport, rendez-vous, déchargement, remise des clés, inspection, prise en main et retour du conducteur et du matériel."}
               </p>
             </div>
@@ -290,7 +291,7 @@ export default function LivraisonFusionPage() {
             </article>
           ))}
         </div>
-        <p className="fine">Les forfaits de livraison incluent la préparation du véhicule, les contrôles avant départ, le chargement, le transport, le déchargement, la remise des clés et la prise en main. {REGISTRATION_SENTENCE}</p>
+        <p className="fine">Les forfaits de livraison incluent le chargement et l’arrimage, le transport, le déchargement, la remise des clés et la prise en main. La préparation et les contrôles techniques du véhicule font partie de la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PRICE)}) : {REGISTRATION_DETAIL}</p>
       </section>
 
       <section className="section included">
@@ -338,8 +339,8 @@ export default function LivraisonFusionPage() {
         <div className="heading"><span className="eyebrow">QUESTIONS FRÉQUENTES</span><h2>Les réponses simples.</h2></div>
         <div className="faqList">
           <details><summary>Puis-je venir chercher le véhicule sur place ?</summary><p>Non. Nos sites logistiques, avec circulation de véhicules, remorques et opérations de manutention, ne sont pas conçus pour recevoir le public. Une remise sur un point adapté peut être proposée selon la région.</p></details>
-          <details><summary>Pourquoi le tarif ne dépend-il pas uniquement des kilomètres ?</summary><p>Parce que chaque livraison mobilise une personne, du matériel de transport et un créneau dédié, avec préparation du véhicule, contrôles, chargement, transport, déchargement, remise des clés, inspection et prise en main.</p></details>
-          <details><summary>Que comprend la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PACKAGE_PRICE)}) ?</summary><p>{REGISTRATION_SENTENCE} Ce montant comprend {money(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État ; le reste rémunère la prestation NeoDrive.</p></details>
+          <details><summary>Pourquoi le tarif ne dépend-il pas uniquement des kilomètres ?</summary><p>Parce que chaque livraison mobilise une personne, du matériel de transport et un créneau dédié, avec chargement et arrimage du véhicule, transport, déchargement, remise des clés, inspection et prise en main.</p></details>
+          <details><summary>Que comprend la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PACKAGE_PRICE)}) ?</summary><RegistrationIncludes /><p>{money(REGISTRATION_PACKAGE_PRICE)}, compris dans le budget global.</p></details>
           <details><summary>Puis-je voir le véhicule avant l’achat ?</summary><p>Oui. Selon les disponibilités, nous pouvons organiser une présentation en visio, envoyer des photos et vidéos, ou proposer une démonstration locale sur rendez-vous.</p></details>
           <details><summary>Quand est-ce que je paie ?</summary><p>Selon les modalités prévues sur votre commande, le paiement peut être finalisé au moment de la remise du véhicule.</p></details>
         </div>

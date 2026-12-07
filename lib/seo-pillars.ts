@@ -1,6 +1,6 @@
 /** Contenu des pages piliers et comparatifs (prix concurrents = prix constatés en novembre 2026, sources citées). */
 import type { Landing } from "./seo-landing";
-import { DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
+import { DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX, REGISTRATION_PRICE, REGISTRATION_SHORT } from "./neodrive-pricing";
 
 export const DATE = "Prix constatés en novembre 2026 dans les sources citées en bas de page ; ils peuvent évoluer, vérifiez auprès de chaque marque.";
 export const S = {
@@ -99,7 +99,7 @@ export const PILLARS: Record<string, Landing> = {
       { h2: "Le bonus écologique : plus pour les quadricycles", paras: ["Selon plusieurs sources spécialisées, l'aide de 900 € qui existait pour les quadricycles électriques a été supprimée fin 2024. Certaines pages affirment encore le contraire : en cas de doute, la référence est Service-Public.fr."] },
       { h2: "La prime CEE (certificats d'économies d'énergie)", paras: ["Depuis 2025, certains constructeurs et vendeurs proposent une prime financée par les certificats d'économies d'énergie pour les voitures sans permis 100 % électriques (L6e et L7e). Elle est déduite par le vendeur qui participe à un programme CEE ; son montant varie selon le vendeur et l'acheteur.", "NeoDrive ne propose pas de prime CEE à ce jour : son prix de départ à 3 990 € TTC est déjà inférieur au prix des autres modèles neufs après prime."] },
       { h2: "Les aides locales", paras: ["Certaines communes, métropoles ou régions aident à l'achat de véhicules électriques légers, parfois sous conditions de ressources. Ces aides changent souvent : à vérifier auprès de votre mairie ou de votre région avant l'achat."] },
-      { h2: "Ce qui ne coûte rien", bullets: ["Pas de malus : une voiture sans permis n'y est pas soumise", "Une recharge sur une prise classique 220 V", "Carte grise et mise à la route par NeoDrive : 349 € (CPI, immatriculation, préparation du véhicule, contrôle des serrages, mise à la route)"] },
+      { h2: "Ce qui ne coûte rien", bullets: ["Pas de malus : une voiture sans permis n'y est pas soumise", "Une recharge sur une prise classique 220 V", `Carte grise et mise à la route par NeoDrive : ${REGISTRATION_PRICE} € (${REGISTRATION_SHORT})`] },
     ],
     faq: [
       { q: "Existe-t-il un bonus écologique pour une voiture sans permis électrique en 2026 ?", a: "D'après les sources disponibles en novembre 2026, le bonus écologique ne s'applique plus aux quadricycles électriques depuis fin 2024. Vérifiez la situation à jour sur Service-Public.fr." },

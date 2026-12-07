@@ -26,8 +26,8 @@ export async function GET(req: Request) {
     if (url.searchParams.get("status") === "1") return NextResponse.json({ ok: true, template: await reservationTemplateStatus(true) });
     if (url.searchParams.get("test") === "owner") {
       if (!brevoReady()) return NextResponse.json({ ok: false, error: "Brevo non connecté" });
-      const a = confirmationTexts({ prenom: "Mansour", nom: "Test", modele: "NeoDrive Confort", ville: "Muret", total: 5590 });
-      const b = confirmationTexts({ prenom: "Mansour", nom: "Test", modele: "NeoDrive Essentielle", ville: "Muret", total: 4590 });
+      const a = confirmationTexts({ prenom: "Mansour", nom: "Test", modele: "NeoDrive Confort", ville: "Muret", total: 5789 });
+      const b = confirmationTexts({ prenom: "Mansour", nom: "Test", modele: "NeoDrive Essentielle", ville: "Muret", total: 4789 });
       const phone = process.env.OWNER_SMS_PHONE || "0689781710";
       await sendSms(phone, `[TEST Confort] ${a.sms}`); await sendSms(phone, `[TEST sur commande] ${b.sms}`);
       await sendEmail(OWNER_EMAIL, "Mansour", `[TEST] ${a.subject}`, a.html); await sendEmail(OWNER_EMAIL, "Mansour", `[TEST] ${b.subject}`, b.html);

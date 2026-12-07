@@ -13,7 +13,7 @@ Deno.test("répétition", () => {
   eq(isRepeat(w, []), false, "accueil au premier message");
   const a = "La version Confort est la plus demandée car elle offre un excellent compromis entre prix, équipement et autonomie, jusqu'à 70 km.";
   eq(isRepeat(a + " Je reste à votre disposition.", [a]), true, "quasi identique");
-  eq(isRepeat("Le 33 (Gironde) est dans la zone de livraison à 590 €, total Confort 5 730 € tout compris.", [a]), false, "différent");
+  eq(isRepeat("Le 33 (Gironde) est dans la zone de livraison à 690 €, total Confort 6 029 € tout compris.", [a]), false, "différent");
   if (similarity(a, a) !== 1) throw new Error("sim");
 });
 Deno.test("vocabulaire", () => {

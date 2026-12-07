@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, quoteDelivery } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, quoteDelivery } from "../../lib/neodrive-pricing";
 
 type Model = {
   id: string;
@@ -237,7 +237,7 @@ export default function SimulateurLivraisonNeoDrive() {
               <article className="deliveryCard"><span>Livraison à domicile</span><strong>{simulation.deliveryPrice != null ? money(simulation.deliveryPrice) : "Sur devis"}</strong></article>
               <article><span>{REGISTRATION_LABEL}</span><strong>{money(REGISTRATION_PRICE)}</strong></article>
             </div>
-            <p className="smallNote">{REGISTRATION_LABEL} : {REGISTRATION_DETAIL}</p>
+            <p className="smallNote">{REGISTRATION_LABEL} : {REGISTRATION_DETAIL} {REGISTRATION_TAX_NOTE}</p>
           </section>
 
           <section className="mission section">
@@ -262,8 +262,8 @@ export default function SimulateurLivraisonNeoDrive() {
                 <p>
                   Le prix d’une livraison individualisée ne correspond pas à un simple tarif au kilomètre.
                   Même pour une courte distance, NeoDrive doit réserver un créneau dédié et mobiliser une personne,
-                  un véhicule tracteur et une remorque. Le service comprend également la préparation du véhicule,
-                  son chargement et son arrimage, le déplacement, le déchargement, la remise au client, l’inspection,
+                  un véhicule tracteur et une remorque. Le service comprend également le chargement et l’arrimage du véhicule,
+                  le déplacement, le déchargement, la remise au client, l’inspection,
                   les explications de prise en main puis le retour de l’équipe. C’est pourquoi un forfait minimum de
                   livraison s’applique aux destinations proches.
                 </p>

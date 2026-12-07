@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
 import Script from "next/script";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, VEHICLES, quoteDelivery } from "../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_SHORT, VEHICLES, quoteDelivery } from "../../lib/neodrive-pricing";
 
 const versions:any={essentiel:{label:'Essentiel',price:VEHICLES.essentielle.price},confort:{label:'Confort',price:VEHICLES.confort.price},confortPlus:{label:'Confort Plus',price:VEHICLES.confortPlus.price}};
 // Tarif de livraison en vigueur (lib/neodrive-pricing). null = code postal incomplet ou sur devis (Corse, outre-mer).
@@ -62,7 +62,7 @@ export default function Page(){
     pdf.setFontSize(13);pdf.text('Acheteur',20,58);pdf.setFontSize(10);pdf.text(`${c.prenom} ${c.nom}`,20,68);pdf.text(c.adresse,20,74);pdf.text(`${c.code_postal} ${c.ville}`,20,80);pdf.text(c.telephone,20,86);pdf.text(c.email,20,92);
     pdf.setFontSize(13);pdf.text('Commande',20,108);pdf.setFontSize(10);
     pdf.text(`NeoDrive ${versions[version].label}`,20,119);pdf.text(`${versions[version].price} € TTC`,160,119);
-    pdf.text(REGISTRATION_LABEL,20,129);pdf.text(`${REGISTRATION_PRICE} € TTC`,160,129);pdf.setFontSize(7.5);pdf.text(pdf.splitTextToSize(REGISTRATION_DETAIL,135),20,133);pdf.setFontSize(10);
+    pdf.text(REGISTRATION_LABEL,20,129);pdf.text(`${REGISTRATION_PRICE} € TTC`,160,129);pdf.setFontSize(7.5);pdf.text(pdf.splitTextToSize(REGISTRATION_SHORT.charAt(0).toUpperCase()+REGISTRATION_SHORT.slice(1)+".",135),20,133);pdf.setFontSize(10);
     pdf.text(ret?'Retrait sur place':'Livraison',20,139);pdf.text(transport==null?'Sur devis':`${transport} € TTC`,160,139);
     pdf.line(20,148,190,148);pdf.setFontSize(13);pdf.text('TOTAL TTC',20,160);pdf.text(total==null?'À confirmer':`${total} €`,160,160);
     pdf.setFontSize(9);pdf.text('La commande est soumise aux Conditions Générales de Vente NeoDrive. Le véhicule reste la propriété de MK HOLDING jusqu’au paiement intégral du prix. La livraison ou remise du véhicule intervient selon les modalités convenues entre les parties.',20,178,{maxWidth:170});

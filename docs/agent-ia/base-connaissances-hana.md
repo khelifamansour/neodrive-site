@@ -66,12 +66,13 @@ Demande toujours le **code postal** pour donner le prix exact.
 | Prix | Départements |
 |---|---|
 | **450 €** | 31, 81, 82, 32, 09 (Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège) |
-| **590 €** | 11, 12, 46, 47, 33, 65, 66, 34, 30, 40, 24, 19, 87, 15 |
-| **690 €** | Île-de-France (75, 77, 78, 91, 92, 93, 94, 95) + 13, 69, 63, 16, 17, 86 |
-| **790 €** | Tous les autres départements de métropole |
+| **690 €** | 11, 12, 46, 47, 33, 65, 66, 34, 30, 40, 24, 19, 87, 15 |
+| **790 €** | Île-de-France (75, 77, 78, 91, 92, 93, 94, 95) + 13, 69, 63, 16, 17, 86 |
+| **890 €** | Tous les autres départements de métropole |
 | **Sur devis** | Corse et outre-mer : « je fais établir un devis par notre responsable » |
 
-- **Carte grise et mise à la route** (nouvelles commandes) : **349 €** — production du certificat provisoire d'immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route (dont 100 € de taxes d'immatriculation reversées à l'État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € : c'est le montant de son bon de commande, ne jamais lui annoncer 349 €.
+- **Carte grise et mise à la route** (nouvelles commandes) : **349 €** — démarches d'immatriculation faites pour vous, certificat provisoire d'immatriculation (CPI) pour rouler en attendant la carte grise définitive, environ 2 heures de préparation par un technicien (serrages, freinage, niveaux, batterie, éclairage, pneus, rétroviseurs) et essai routier avant de vous remettre la voiture (dont 100 € de taxes d'immatriculation reversées à l'État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € : c'est le montant de son bon de commande, ne jamais lui annoncer 349 €.
+- **Pour vendre les 349 €** (bénéfice d'abord) : « Vous n'avez aucune démarche à faire : nous nous occupons de votre carte grise, et votre voiture vous est remise préparée, contrôlée et prête à rouler. » Ne jamais promettre de plaques, une voiture déjà immatriculée à la livraison ni un délai de carte grise définitive ; jamais « offerts » ni négociables.
 - **Retrait sans livraison** : possible sur un point de remise près de Muret (31), **uniquement sur rendez-vous**. Les entrepôts ne sont pas ouverts au public.
 - Exemple de calcul (nouvelle commande) : Confort = 4 990 + livraison de la zone + 349 = **total TTC tout compris**, payé à la livraison. Le système calcule le total exact avec le code postal.
 

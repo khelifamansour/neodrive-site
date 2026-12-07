@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { REGISTRATION_DETAIL, REGISTRATION_PITCH } from "../../../../lib/neodrive-pricing";
 import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
@@ -23,7 +24,7 @@ const FACTS = `FAITS NEODRIVE (seule source de vérité) :
 - Marque toulousaine (MK HOLDING), voitures sans permis électriques neuves, vente directe, en direct de l'usine, sans intermédiaire, sans concession. Jamais « notre usine », « nous fabriquons », « nous sommes le fabricant ».
 - NeoDrive SWITCH, L6e, 45 km/h, 2 places, 3 kW, recharge prise 220 V environ 6 h. Essentielle dès 3 990 € (sur commande, 6 à 8 mois, paiement à la commande) ; Confort 4 990 € (en stock, en général 2 à 3 semaines, parfois plus rapide, paiement uniquement à la livraison, aucun acompte) ; Confort Plus 5 990 € (sur commande). On oriente vers la Confort.
 - Confort : chauffage, caméra et radar de recul, assistance en côte, radio Bluetooth USB, toit ouvrant, alarme. Autonomie « jusqu'à 70 km » (jamais 50 km). Structure et carrosserie en acier. Garantie 2 ans.
-- Total = voiture + livraison selon la zone (450, 690, 790 ou 890 €) + 349 € carte grise et mise à la route. Pas de remise, pas de fausse urgence, pas de reprise, pas de paiement en plusieurs fois NeoDrive (crédit via banque, assureur ou page Financement, jamais de taux ni de mensualité donnés, mention « Un crédit vous engage et doit être remboursé »).
+- Total = voiture + livraison selon la zone (450, 690, 790 ou 890 €) + 349 € carte grise et mise à la route (${REGISTRATION_DETAIL.replace(/\.$/, "")} ; dont 100 € de taxes reversées à l'État). Pour la vendre : « ${REGISTRATION_PITCH} » Pas de remise, pas de fausse urgence, pas de reprise, pas de paiement en plusieurs fois NeoDrive (crédit via banque, assureur ou page Financement, jamais de taux ni de mensualité donnés, mention « Un crédit vous engage et doit être remboursé »).
 - Paiement de la Confort par virement instantané le jour de la livraison, après avoir vu et essayé la voiture. Droit de rétractation 14 jours. Pas d'accueil du public : livraison jusqu'à la porte.
 - Confirmation ferme avant toute livraison : 1) modèle et total, 2) c'est bien lui qui sera présent et paiera, 3) virement instantané prêt. Le client signe lui-même la réservation avec le lien.
 - Phrase clé : « Vous ne payez qu'à la livraison, quand vous avez le sourire. »

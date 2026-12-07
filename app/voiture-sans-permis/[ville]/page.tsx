@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getSeoCity, seoCities } from "../../../lib/seo-cities";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../lib/seo-meta";
 import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, ZONE_LABEL, inDep, atCity } from "../../../lib/seo-local";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "../../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_PITCH, deliveryPriceForDepartment } from "../../../lib/neodrive-pricing";
 import SocialLinks from "../../_components/SocialLinks";
 import { CITY_DETAILS, distanceFromMuret } from "../../../lib/seo-city-details";
 
@@ -91,7 +91,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
 
       <section style={{marginBottom:44}}>
         <h2 style={h2}>Prix d&apos;une voiture sans permis livrée {atCity(city.city)}</h2>
-        <p style={{color:"#555"}}>{city.city} est en {dep ? ZONE_LABEL[dep.zone] : "zone de livraison standard"} de notre barème : la livraison à domicile coûte {eur(delivery)}. {REGISTRATION_LABEL} par nos soins : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL}</p>
+        <p style={{color:"#555"}}>{city.city} est en {dep ? ZONE_LABEL[dep.zone] : "zone de livraison standard"} de notre barème : la livraison à domicile coûte {eur(delivery)}. {REGISTRATION_LABEL} par nos soins : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} {REGISTRATION_PITCH}</p>
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:560,fontSize:15}}>
           <thead><tr>{["Version", "Prix", `Livrée ${atCity(city.city)}`, "Avec carte grise et mise à la route", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.key} style={{background:r.key === "confort" ? "#fff7ed" : "#fff"}}>

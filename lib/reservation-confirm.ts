@@ -12,6 +12,7 @@ import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
 import { relay, templateStatus } from "./package-sender";
 import type { Reservation, SignedOrder } from "./reservations";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_PITCH, REGISTRATION_SHORT, isNewRegistrationTariff } from "./neodrive-pricing";
 
 export const RESERVATION_TEMPLATE = "neodrive_reservation_confirmee";
 const HANA = "676192234";
@@ -57,8 +58,22 @@ export const CONFORT_EXTRAS = [
 export const PLUS_ARGS = "La Confort est déjà très bien équipée : chauffage, caméra et radar de recul, assistance en côte, alerte au siège, radio, Bluetooth et prise USB, toit ouvrant avec ventilateurs, pare-soleil et enjoliveurs. Vous avez le confort au quotidien, vous économisez 1 000 € et vous roulez dans quelques semaines au lieu d'attendre 6 à 8 mois.";
 export const UPGRADE_ARGS = "Elle est beaucoup plus confortable au quotidien, elle sera aussi plus facile à revendre le jour où vous voudrez changer, et son prix reste déjà très bas pour une voiture aussi équipée.";
 
+type ConfirmInput = Pick<Reservation, "prenom" | "nom" | "modele" | "ville" | "total"> & Partial<Pick<Reservation, "created_at" | "delivery_price" | "quantite">>;
+
+/**
+ * La réservation comprend la ligne « Carte grise et mise à la route » (349 €, nouvelles commandes) :
+ * total = véhicule + livraison + 349 € par voiture. Sinon (ancien tarif 150 €, sans carte grise, remise…) : rien n'est ajouté.
+ */
+function includesNewRegistration(r: ConfirmInput): boolean {
+  if (r.total == null || r.delivery_price == null || !isNewRegistrationTariff(r.created_at ?? null)) return false;
+  const m = r.modele || "";
+  const key = /essentiel/i.test(m) ? "essentielle" : /plus/i.test(m) ? "confortPlus" : "confort";
+  const q = Math.max(1, Number(r.quantite) || 1);
+  return Math.round(Number(r.total) - VEHICLES[key].price * q - Number(r.delivery_price)) === REGISTRATION_PRICE * q;
+}
+
 /** Textes envoyés au client (SMS sans émoji ni caractère hors GSM, pour tenir en 2 SMS). */
-export function confirmationTexts(r: Pick<Reservation, "prenom" | "nom" | "modele" | "ville" | "total">) {
+export function confirmationTexts(r: ConfirmInput) {
   const p = prenomOf(r); const m = modeleOf(r.modele); const bonjour = `Bonjour${p ? " " + p : ""}`;
   const onOrder = isOnOrder(r.modele);
   const ess = /essentiel/i.test(r.modele || "");
@@ -68,11 +83,14 @@ export function confirmationTexts(r: Pick<Reservation, "prenom" | "nom" | "model
   const sms0 = ess ? smsEss : onOrder ? smsPlus : smsConfort;
   // 2 SMS maximum (306 caractères GSM) : sans le prénom si besoin.
   const sms = sms0.length > (onOrder ? 612 : 306) ? sms0.replace(`${bonjour},`, "Bonjour,") : sms0;
+  // Ligne 349 € expliquée dans l'e-mail et le WhatsApp (pas dans le SMS : 2 SMS maximum).
+  const cg = includesNewRegistration(r);
+  const cgText = `${REGISTRATION_LABEL} comprises dans votre total (${euro(REGISTRATION_PRICE)}). ${REGISTRATION_PITCH} Ce qui est compris : ${REGISTRATION_SHORT}.`;
   const whatsapp = ess
     ? `${bonjour}, merci pour votre réservation NeoDrive Essentielle ✅ Elle est bien enregistrée.\n\nL'Essentielle est fabriquée sur commande, avec un délai de 6 à 8 mois. La NeoDrive Confort, elle, peut vous être livrée en 2 à 3 semaines, pour seulement 1 000 € de plus (4 990 € au lieu de 3 990 €).\n\nVoici tout ce qu'elle a en plus :\n${CONFORT_EXTRAS.map(x => "- " + x).join("\n")}\n\n${UPGRADE_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
     : onOrder
     ? `${bonjour}, merci pour votre réservation NeoDrive Confort Plus ✅ Elle est bien enregistrée.\n\nLa Confort Plus est fabriquée sur commande, avec un délai de 6 à 8 mois. Actuellement, seule la Confort est disponible. La NeoDrive Confort, elle, peut vous être livrée en 2 à 3 semaines, et elle coûte 1 000 € de moins (4 990 € au lieu de 5 990 €).\n\n${PLUS_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
-    : `${bonjour}, votre commande NeoDrive ${m} est bien reçue ✅\n\nNous la mettons en production : le délai est d'environ 2 à 3 semaines. Nous revenons vers vous dès que votre véhicule est prêt pour fixer ensemble la livraison.\n\nPaiement uniquement à la livraison.\nMansour - NeoDrive`;
+    : `${bonjour}, votre commande NeoDrive ${m} est bien reçue ✅\n\nNous la mettons en production : le délai est d'environ 2 à 3 semaines. Nous revenons vers vous dès que votre véhicule est prêt pour fixer ensemble la livraison.\n\n${cg ? `🪪 ${cgText}\n\n` : ""}Paiement uniquement à la livraison.\nMansour - NeoDrive`;
   const lines = ess
     ? [`Merci pour votre réservation NeoDrive <b>Essentielle</b> ✅ Elle est bien enregistrée.`,
        `L'Essentielle est <b>fabriquée sur commande</b>, avec un délai de <b>6 à 8 mois environ</b>. La <b>NeoDrive Confort</b>, elle, peut vous être <b>livrée en 2 à 3 semaines</b>, pour seulement <b>1 000 € de plus</b> (4 990 € au lieu de 3 990 €).`,
@@ -92,6 +110,7 @@ export function confirmationTexts(r: Pick<Reservation, "prenom" | "nom" | "model
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:560px">
 <p>${bonjour},</p>${lines.map(l => `<p>${l}</p>`).join("")}
 ${recap.length ? `<p style="background:#f4f4f5;border-radius:10px;padding:12px 14px">${recap.join("<br>")}<br>${payLine}</p>` : `<p>${payLine}</p>`}
+${cg ? `<p style="background:#eef6ee;border-radius:10px;padding:12px 14px">🪪 ${cgText}</p>` : ""}
 <p>En attendant, préparez sereinement votre livraison : <a href="${SITE}/preparer-ma-livraison">${SITE.replace("https://", "")}/preparer-ma-livraison</a></p>
 <p>Merci pour votre confiance,<br>Mansour<br>NeoDrive</p>
 <p style="font-size:12px;color:#666">Nos conditions générales de vente : <a href="${SITE}/cgv">${SITE.replace("https://", "")}/cgv</a></p></div>`;

@@ -1,6 +1,6 @@
 /** Règles communes aux textes publics des réseaux sociaux (Fabrique TikTok, publications automatiques Facebook / Instagram) :
  * mots interdits, écriture des prix, familles d'accroches (dont les accroches « débat ») et thèmes d'accroche pour l'anti-répétition. */
-import { VEHICLES, REGISTRATION_PRICE, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_SHORT, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 
 /** Prix public : toujours écrit « dès 3 990 € ». */
 export const PRICE_FROM = "dès 3 990 €";
@@ -11,7 +11,7 @@ export const TOTAL_PRICE = { vehicle: VEHICLES.essentielle.price, registration: 
 /** Total le plus bas : véhicule + carte grise et mise à la route + livraison de la zone la moins chère. Toujours écrit « dès 4 789 € ». */
 export const TOTAL_FROM = TOTAL_PRICE.vehicle + TOTAL_PRICE.registration + TOTAL_PRICE.deliveryMin;
 const fr = (n: number) => n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
-export const TOTAL_FACT = `Prix total NeoDrive, neuve, livrée et immatriculée : véhicule ${PRICE_FROM} + carte grise et mise à la route ${TOTAL_PRICE.registration} € + livraison ${TOTAL_PRICE.deliveryMin} à ${TOTAL_PRICE.deliveryMax} € selon la zone, soit dès ${fr(TOTAL_FROM)} € tout compris. En concession, une voiture sans permis électrique neuve est souvent à plus de ${fr(TOTAL_PRICE.market)} € hors frais de mise à la route (jamais de marque citée).`;
+export const TOTAL_FACT = `Prix total NeoDrive, neuve, livrée et immatriculée : véhicule ${PRICE_FROM} + carte grise et mise à la route ${TOTAL_PRICE.registration} € + livraison ${TOTAL_PRICE.deliveryMin} à ${TOTAL_PRICE.deliveryMax} € selon la zone, soit dès ${fr(TOTAL_FROM)} € tout compris. En concession, une voiture sans permis électrique neuve est souvent à plus de ${fr(TOTAL_PRICE.market)} € hors frais de mise à la route (jamais de marque citée). La carte grise et la mise à la route comprennent : ${REGISTRATION_SHORT} (le client n'a aucune démarche à faire, la voiture lui est remise prête à rouler).`;
 
 /** Comparaisons de prix « surprenantes » : chiffres génériques, toujours nuancés (« souvent », « environ », « plus de »). */
 export const COMPARISONS = [

@@ -24,11 +24,26 @@ export const REGISTRATION_LABEL_OLD = "Carte grise";
 /** Tarif des nouvelles commandes. */
 export const REGISTRATION_PRICE = 349;
 export const REGISTRATION_LABEL = "Carte grise et mise à la route";
-export const REGISTRATION_DETAIL = "production du certificat provisoire d'immatriculation (CPI), immatriculation, préparation du véhicule, contrôle des serrages, environ 2 heures de travail, mise à la route.";
-/** Phrase complète à afficher au client : « Carte grise et mise à la route : 349 € — production du CPI, … ». */
+/**
+ * Contenu de la ligne « Carte grise et mise à la route » (349 €) : SOURCE UNIQUE du texte vendeur, à réutiliser partout
+ * (site, devis, PDF, e-mails, SMS, agents IA, formation). Ne promettre que ce qui est fait réellement :
+ * la carte grise est demandée après la livraison et le paiement (COC + mandat) ; la carte grise définitive est
+ * envoyée par l'administration (délai non maîtrisé) ; pas de plaques promises.
+ * REGISTRATION_PITCH : phrase d'accroche, orientée bénéfice client.
+ */
+export const REGISTRATION_PITCH = "Vous n'avez aucune démarche à faire : nous nous occupons de votre carte grise, et votre voiture vous est remise préparée, contrôlée et prête à rouler.";
+/** Détail en une phrase (minuscule initiale, point final) : s'insère après « Carte grise et mise à la route : 349 € — ». */
+export const REGISTRATION_DETAIL = "démarches d'immatriculation faites pour vous, certificat provisoire d'immatriculation (CPI) pour rouler en attendant la carte grise définitive, environ 2 heures de préparation par un technicien (serrages, freinage, niveaux, batterie, éclairage, pneus, rétroviseurs) et essai routier avant de vous remettre la voiture.";
+/** Libellé neutre pour les factures et documents comptables. */
+export const REGISTRATION_INVOICE_DETAIL = "démarches d'immatriculation, certificat provisoire d'immatriculation (CPI), préparation et contrôles du véhicule par un technicien (environ 2 heures), essai routier et mise à la route.";
+/** Version courte (SMS, légendes, tableaux étroits). */
+export const REGISTRATION_SHORT = "immatriculation faite pour vous, CPI, 2 h de préparation et contrôles par un technicien, essai routier";
+/** Phrase complète à afficher au client : « Carte grise et mise à la route : 349 € — démarches d'immatriculation faites pour vous, … ». */
 export const REGISTRATION_SENTENCE = `${REGISTRATION_LABEL} : ${REGISTRATION_PRICE} € — ${REGISTRATION_DETAIL}`;
 /** Taxes d'immatriculation reversées à l'État (débours, sans TVA), incluses dans le montant carte grise. */
 export const REGISTRATION_STATE_TAX = 100;
+/** Mention de la part reversée à l'État (à afficher sous le détail de la ligne 349 €). */
+export const REGISTRATION_TAX_NOTE = `Dont ${REGISTRATION_STATE_TAX} € de taxes d'immatriculation reversées à l'État ; le reste rémunère le travail de NeoDrive.`;
 const toDate = (d: Date | string | null | undefined) => d == null || d === "" ? new Date() : typeof d === "string" ? new Date(d) : d;
 /** true si une commande passée à cette date relève du tarif « Carte grise et mise à la route » (349 €). */
 export function isNewRegistrationTariff(orderDate: Date | string | null = new Date()): boolean {
@@ -124,6 +139,19 @@ export const MISE_A_LA_ROUTE_PRESTATIONS = [
   "Montage et réglage des rétroviseurs",
   "Essai routier et mise à la route du véhicule",
 ] as const;
+/** Partie administrative de la ligne « Carte grise et mise à la route ». */
+export const REGISTRATION_ADMIN_PRESTATIONS = [
+  "Démarches d'immatriculation faites pour vous : vous signez le mandat, nous nous occupons de tout le dossier",
+  "Certificat provisoire d'immatriculation (CPI) : vous roulez en attendant la carte grise définitive",
+  "Carte grise définitive envoyée par l'administration, taxes d'immatriculation comprises",
+] as const;
+/** Ce que comprend la ligne 349 €, en deux blocs (démarches + préparation) : liste à afficher sous le prix. */
+export const REGISTRATION_INCLUDES: readonly { title: string; items: readonly string[] }[] = [
+  { title: "Les démarches, faites pour vous", items: REGISTRATION_ADMIN_PRESTATIONS },
+  { title: "La préparation de votre voiture : environ 2 heures par un technicien", items: MISE_A_LA_ROUTE_PRESTATIONS },
+];
+/** Texte brut multi-lignes (e-mails texte, agents IA, formation). */
+export const REGISTRATION_INCLUDES_TEXT = REGISTRATION_INCLUDES.map(g => `${g.title} :\n${g.items.map(i => `- ${i}`).join("\n")}`).join("\n");
 /** Ligne séparée « frais de mise à la route » : toujours 0 (incluse dans « Carte grise et mise à la route »). */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function miseALaRoutePrice(_orderDate: Date | string = new Date()): number {

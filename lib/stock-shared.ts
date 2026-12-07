@@ -1,5 +1,5 @@
 /** Stock par VIN et factures de vente : règles partagées navigateur / serveur (page « Stock et facturation »). */
-import { deliveryPriceForDepartment, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, VEHICLES } from "./neodrive-pricing";
+import { deliveryPriceForDepartment, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_INVOICE_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, VEHICLES } from "./neodrive-pricing";
 import { modelFromLabel } from "./rentabilite";
 import { vehicleStage } from "./shipments";
 
@@ -102,7 +102,7 @@ export function suggestLines(r: ResForInvoice): { lines: InvoiceLine[]; suggeste
     { key: "livraison", label: "Livraison à domicile", ttc: liv },
     ...(cg === REGISTRATION_PRICE ? [
       { key: DEBOURS_KEY, label: `${REGISTRATION_LABEL} : taxes d'immatriculation reversées à l'État (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
-      { key: "frais_gestion", label: `${REGISTRATION_LABEL} : prestation NeoDrive (${REGISTRATION_DETAIL.replace(/\.$/, "")})`, ttc: REGISTRATION_PRICE - CG_DEBOURS },
+      { key: "frais_gestion", label: `${REGISTRATION_LABEL} : prestation NeoDrive (${REGISTRATION_INVOICE_DETAIL.replace(/\.$/, "")})`, ttc: REGISTRATION_PRICE - CG_DEBOURS },
     ] : [
       { key: DEBOURS_KEY, label: `Carte grise : frais d'immatriculation refacturés à l'euro près (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
       { key: "frais_gestion", label: "Frais de mise en route et de gestion du dossier carte grise", ttc: CG_FRAIS },

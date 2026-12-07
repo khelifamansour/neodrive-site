@@ -68,7 +68,7 @@ export const FRENCH_BANK: Bank[] = [
 ];
 
 export const LOGIC_BANK: Bank[] = [
-  { id: "l01", q: "Voiture à 4 990 €, livraison 450 €, carte grise 150 €. Combien le client paie-t-il au total ?", ok: "5 590 €", no: ["5 490 €", "5 690 €", "5 440 €"] },
+  { id: "l01", q: "Voiture à 4 990 €, livraison 450 €, carte grise et mise à la route 349 €. Combien le client paie-t-il au total ?", ok: "5 789 €", no: ["5 689 €", "5 889 €", "5 439 €"] },
   { id: "l02", q: "Remise de 10 % sur une voiture à 5 990 €. Quel est le nouveau prix ?", ok: "5 391 €", no: ["5 491 €", "5 890 €", "5 399 €"] },
   { id: "l03", q: "Un client achète 3 voitures à 3 990 € chacune. Quel est le total ?", ok: "11 970 €", no: ["11 870 €", "12 970 €", "11 997 €"] },
   { id: "l04", q: "Un conteneur transporte 6 voitures. Combien de conteneurs faut-il au minimum pour 45 voitures ?", ok: "8", no: ["7", "9", "7,5"] },
@@ -94,7 +94,7 @@ export const LOGIC_BANK: Bank[] = [
   { id: "l24", q: "Un modèle existe en 4 couleurs, 3 finitions, avec ou sans jantes alu. Combien de versions différentes ?", ok: "24", no: ["9", "12", "36"] },
   { id: "l25", q: "Ali, Bilal et Chérif livrent à Lyon, Nice et Lille (une ville chacun). Ali ne va pas à Lyon. Bilal va à Nice. Où va Chérif ?", ok: "Lyon", no: ["Nice", "Lille", "Impossible à savoir"] },
   { id: "l26", q: "Le modèle A coûte plus cher que B. C coûte moins cher que B. D coûte plus cher que A. Quel est le moins cher ?", ok: "C", no: ["A", "B", "D"] },
-  { id: "l27", q: "Un client a payé 5 590 € au total : la voiture, la livraison (450 €) et la carte grise (150 €). Combien coûte la voiture ?", ok: "4 990 €", no: ["5 140 €", "5 040 €", "4 890 €"] },
+  { id: "l27", q: "Un client a payé 5 789 € au total : la voiture, la livraison (450 €) et la carte grise et mise à la route (349 €). Combien coûte la voiture ?", ok: "4 990 €", no: ["5 339 €", "5 440 €", "4 890 €"] },
   { id: "l28", q: "Sur 80 clients, 35 % ont choisi le modèle à 3 990 €. Combien de clients cela représente-t-il ?", ok: "28", no: ["24", "35", "32"] },
   { id: "l29", q: "Un closer conclut une vente pour 4 % de ses appels. Combien d'appels lui faut-il pour 12 ventes ?", ok: "300", no: ["48", "120", "480"] },
   { id: "l30", q: "Une batterie se recharge de 20 % à 80 % en 3 h. Au même rythme, combien de temps de 10 % à 100 % ?", ok: "4 h 30", no: ["4 h", "5 h", "3 h 30"] },

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Script from "next/script";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, type VehicleKey } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_INVOICE_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, type VehicleKey } from "../../lib/neodrive-pricing";
 import s from "../reservation-devis/reservation.module.css";
 import c from "./carte-grise.module.css";
 import SignOnScreen, { type Signature } from "./SignOnScreen";
@@ -342,7 +342,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     const vin = read?.ok && vinValid(read.vin) ? read.vin : manualVin.length === 17 && !/[IOQ]/.test(manualVin) ? manualVin : "";
     const prices: [string, string][] = [[`${VERSION_FORM[model].devis} x${quantity}`, pdfEuros(vehiclesTotal)]];
     prices.push(noDelivery ? ["Retrait sur place", pdfEuros(0)] : [`Livraison à domicile${postalComplete ? ` (code postal ${postal})` : ""}`, transport === null ? "sur devis" : pdfEuros(transport)]);
-    if (wantsCarteGrise) prices.push([cgNew ? `${REGISTRATION_LABEL} x${quantity} : ${REGISTRATION_DETAIL}` : `${cgLineLabel} x${quantity}`, pdfEuros(registrationTotal)]);
+    if (wantsCarteGrise) prices.push([cgNew ? `${REGISTRATION_LABEL} x${quantity} : ${REGISTRATION_INVOICE_DETAIL}` : `${cgLineLabel} x${quantity}`, pdfEuros(registrationTotal)]);
     if (miseALaRouteTotal > 0) prices.push([`${MISE_A_LA_ROUTE_LABEL} x${quantity}`, pdfEuros(miseALaRouteTotal)]);
     if (discount > 0) prices.push(["Remise commerciale", `- ${pdfEuros(discount)}`]);
     prices.push(["Total TTC", totalTTC === null ? "sur devis" : pdfEuros(totalTTC)]);
