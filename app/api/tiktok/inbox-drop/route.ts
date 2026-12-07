@@ -15,6 +15,9 @@ const SLOTS_UTC = [8, 12, 15, 18];
 /** TikTok limite les envois en attente dans la boîte de réception (5 sur 24 h) : on n'envoie pas au-delà. */
 const MAX_PENDING_24H = 5;
 const MAX_TRIES = 3;
+/** La tâche planifiée appelle l'adresse du déploiement (*.vercel.app), protégée par Vercel : l'envoi passe par le domaine public,
+ * sinon publish-reel répond « Protected deployment » (cause des dépôts TikTok jamais arrivés). */
+const SITE = "https://www.easydrive-auto.fr";
 
 /** Tâche planifiée (4 passages par jour) : envoie la prochaine vidéo grand public du jour, par rang, dans la boîte de réception TikTok
  * du fondateur (permission video.upload : mode brouillon). Il ouvre TikTok et appuie sur Publier. Si un passage a été manqué
@@ -51,7 +54,7 @@ export async function GET(req: Request) {
     if (pending24 >= MAX_PENDING_24H) { results.push({ step: "limite_tiktok", pending24 }); break; }
     let j: { ok?: boolean; error?: unknown; note?: string; tiktokStatus?: string } = {};
     try {
-      const r = await fetch(`${new URL(req.url).origin}/api/tiktok/publish-reel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: secret, proposalId: next.id, day: next.day, draft: true }), cache: "no-store" });
+      const r = await fetch(`${SITE}/api/tiktok/publish-reel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: secret, proposalId: next.id, day: next.day, draft: true }), cache: "no-store" });
       const raw = await r.text();
       try { j = JSON.parse(raw); } catch { j = { ok: false, error: `Réponse illisible de publish-reel (HTTP ${r.status}) ${raw.slice(0, 160)}` }; }
     } catch (e) { j = { ok: false, error: errText(e) }; }
