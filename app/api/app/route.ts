@@ -37,7 +37,7 @@ async function sendInstallLink(u: AppUser, via: "sms" | "email") {
   } else {
     if (!u.email) throw new AppError("Pas d'e-mail pour ce compte.");
     const html = `<p>Bonjour ${esc(u.name)},</p><p>Votre accès à <b>l'application NeoDrive</b> (${esc(who)}) est prêt.</p><p><a href="${APP_URL}" style="display:inline-block;background:#e8592a;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir l'application</a></p><p>Entrez votre ${u.phone ? "numéro de téléphone ou " : ""}adresse e-mail : vous recevez un code à 6 chiffres.</p><p><b>Installer sur le téléphone</b><br>Android (Chrome) : bouton « Installer l'application » ou menu ⋮ → « Installer l'application ».<br>iPhone (Safari) : bouton Partager → « Sur l'écran d'accueil ».</p><p>Merci,<br>NeoDrive</p>`;
-    await sendEmail(u.email, u.name, "Votre accès à l'application NeoDrive", html);
+    await sendEmail(u.email, u.name, "Votre accès à l'application NeoDrive", html, undefined, { priority: true, label: "code-acces" });
   }
 }
 
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       const channel = "phone" in c ? "sms" : "email";
       const code = await createLoginCode(db, u, channel);
       if ("phone" in c) await sendSms(c.phone, `NeoDrive : votre code de connexion est ${code} (valable 10 minutes). Ne le communiquez a personne.`, "transactional", { force: true });
-      else await sendEmail(c.email, u.name, `Code NeoDrive : ${code}`, `<p>Bonjour ${esc(u.name)},</p><p>Votre code de connexion à l'application NeoDrive :</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il est valable 10 minutes. Si vous n'avez rien demandé, ignorez ce message.</p>`);
+      else await sendEmail(c.email, u.name, `Code NeoDrive : ${code}`, `<p>Bonjour ${esc(u.name)},</p><p>Votre code de connexion à l'application NeoDrive :</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il est valable 10 minutes. Si vous n'avez rien demandé, ignorez ce message.</p>`, undefined, { priority: true, label: "code-acces" });
       return ok({ channel });
     }
     if (b.action === "verify") {

@@ -56,7 +56,7 @@ async function notify(ref: string, a: Record<string, string>, sim: Record<string
     : `<p>Bonjour,</p><p>Nouvelle demande de financement <b>${esc(ref)}</b>. Le dossier est complet ; les justificatifs sont consultables ci-dessous (liens sécurisés valables 7 jours).</p>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${intro}<h3 style="margin:16px 0 6px">Client</h3><table>${rows(a, LABELS)}</table><h3 style="margin:16px 0 6px">Projet</h3><table>${rows(sim)}</table><h3 style="margin:16px 0 6px">Justificatifs</h3><ul>${links.map(l => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`).join("")}</ul><p>Merci de me tenir au courant de la suite.<br>À bientôt,<br>Mansour Khelifa – NeoDrive (MK HOLDING SAS)</p></div>`;
   const subject = `Dossier client ${ref} – ${a.prenom || ""} ${a.nom || ""} – financement véhicule NeoDrive`;
-  if (partners.length) await sendEmail(partners[0], "", subject, html, undefined, { cc: [...partners.slice(1), OWNER_EMAIL], replyTo: OWNER_EMAIL });
-  else await sendEmail(OWNER_EMAIL, "NeoDrive", subject, html, undefined, { replyTo: a.email || OWNER_EMAIL });
+  if (partners.length) await sendEmail(partners[0], "", subject, html, undefined, { priority: true, label: "financement", cc: [...partners.slice(1), OWNER_EMAIL], replyTo: OWNER_EMAIL });
+  else await sendEmail(OWNER_EMAIL, "NeoDrive", subject, html, undefined, { priority: true, label: "financement", replyTo: a.email || OWNER_EMAIL });
   return true;
 }

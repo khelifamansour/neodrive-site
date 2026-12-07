@@ -25,9 +25,29 @@ async function brevo(path: string, body: unknown) {
 /** Pièce jointe Brevo : nom du fichier + contenu encodé en base64. */
 export type EmailAttachment = { name: string; content: string };
 
-export async function sendEmail(to: string, toName: string, subject: string, html: string, attachments?: EmailAttachment[], opts?: { cc?: string[]; bcc?: string[]; replyTo?: string }) {
+/** Options d'envoi. priority = true : e-mail prioritaire (manuel du fondateur, alerte au fondateur, transactionnel réservation / livraison /
+ * carte grise / codes d'accès) : il peut puiser dans la réserve EMAIL_RESERVE. Par défaut (priority absent) : NON prioritaire, refusé dès que
+ * le crédit Brevo restant tombe à EMAIL_RESERVE ou moins. label : nom de la fonction pour le compteur du jour (sinon déduit du sujet). */
+export type SendEmailOpts = { cc?: string[]; bcc?: string[]; replyTo?: string; priority?: boolean; label?: string };
+
+/** Envoi refusé AVANT Brevo (réserve protégée ou quota épuisé) : rien n'est parti, rien n'est consommé. */
+export class EmailQuotaError extends Error {
+  skipped = true; fatal = false; quota = true;
+  constructor(message: string, public remaining: number | null, public priority: boolean) { super(message); this.name = "EmailQuotaError"; }
+}
+export const isEmailQuotaError = (e: unknown): e is EmailQuotaError => Boolean(e && typeof e === "object" && (e as { quota?: unknown }).quota === true);
+
+export async function sendEmail(to: string, toName: string, subject: string, html: string, attachments?: EmailAttachment[], opts?: SendEmailOpts) {
   const cc = (opts?.cc || []).map(e => e.trim()).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.toLowerCase() !== to.toLowerCase());
-  const j = await brevo("smtp/email", { sender: { name: "NeoDrive", email: senderEmail() }, replyTo: { email: opts?.replyTo || process.env.BREVO_REPLY_TO || "contact.neodrivefrance@gmail.com", name: "NeoDrive" }, to: [{ email: to, ...(toName ? { name: toName } : {}) }], ...(cc.length ? { cc: cc.map(email => ({ email })) } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc.map(email => ({ email })) } : {}), subject, htmlContent: html, ...(attachments?.length ? { attachment: attachments } : {}) });
+  const bcc = (opts?.bcc || []).map(e => e.trim()).filter(Boolean);
+  const priority = Boolean(opts?.priority);
+  const label = opts?.label || labelFromSubject(subject);
+  // Brevo compte un crédit par destinataire (to + cc + bcc).
+  const n = 1 + cc.length + bcc.length;
+  await checkEmailQuota(n, priority, label, to, subject);
+  const j = await brevo("smtp/email", { sender: { name: "NeoDrive", email: senderEmail() }, replyTo: { email: opts?.replyTo || process.env.BREVO_REPLY_TO || "contact.neodrivefrance@gmail.com", name: "NeoDrive" }, to: [{ email: to, ...(toName ? { name: toName } : {}) }], ...(cc.length ? { cc: cc.map(email => ({ email })) } : {}), ...(bcc.length ? { bcc: bcc.map(email => ({ email })) } : {}), subject, htmlContent: html, ...(attachments?.length ? { attachment: attachments } : {}) });
+  consumeCredits(n);
+  countSent(label, n, priority ? "priority" : "normal");
   return j?.messageId || null;
 }
 
@@ -101,9 +121,11 @@ export async function brevoEvents(email: string) {
 }
 
 /* ---------- Budget des e-mails marketing / en masse (quota Brevo) ----------
- * Règle du fondateur : les envois marketing ou en masse ne doivent JAMAIS épuiser le quota Brevo.
- * On garde toujours EMAIL_RESERVE e-mails (20 par défaut, variable BREVO_EMAIL_RESERVE) pour le travail :
- * bons de livraison, cartes grises (NK Services), copies, alertes internes. Ces e-mails unitaires ne passent PAS par ce budget.
+ * Règle du fondateur : les envois automatiques, marketing ou en masse ne doivent JAMAIS épuiser le quota Brevo.
+ * On garde toujours EMAIL_RESERVE e-mails (30 minimum, variable BREVO_EMAIL_RESERVE pour monter plus haut) pour les e-mails
+ * prioritaires : messages manuels du fondateur (mail-now, email-docs), carte grise, alertes au fondateur, confirmations de réservation,
+ * bons de livraison, codes d'accès. Garde centrale dans sendEmail : tout envoi sans { priority: true } est refusé (EmailQuotaError,
+ * rien n'est envoyé) dès que le crédit restant est ≤ EMAIL_RESERVE. Les boucles marketing passent en plus par marketingEmailGate.
  *
  * - Formule gratuite (type « free », creditsType « sendLimit ») : credits = e-mails restants aujourd'hui (300/jour)
  *   → budget marketing = max(0, credits − réserve), plafonné à MARKETING_DAILY_MAX (280 par défaut) moins le marketing déjà
@@ -115,12 +137,12 @@ export async function brevoEvents(email: string) {
  * - Lecture du crédit impossible (Brevo injoignable, clé absente, réponse inattendue) : prudence, budget 0 et erreur signalée.
  */
 const envInt = (v: string | undefined, d: number) => { const n = Number(v); return v !== undefined && v !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : d; };
-/** Nombre d'e-mails toujours gardés en réserve pour le transactionnel. */
-export const EMAIL_RESERVE = envInt(process.env.BREVO_EMAIL_RESERVE, 20);
+/** Nombre d'e-mails toujours gardés en réserve pour les envois prioritaires (règle du fondateur : 30 minimum). */
+export const EMAIL_RESERVE = Math.max(30, envInt(process.env.BREVO_EMAIL_RESERVE, 30));
 /** Plafond quotidien des e-mails marketing (null = illimité). */
 export const MARKETING_DAILY_MAX: number | null = /^(0|illimit[ée]|unlimited)$/i.test(String(process.env.BREVO_MARKETING_DAILY_MAX || "").trim()) ? null : envInt(process.env.BREVO_MARKETING_DAILY_MAX, 280);
 /** Seuil d'alerte au fondateur (crédit du jour restant). */
-export const LOW_CREDIT_ALERT = envInt(process.env.BREVO_LOW_CREDIT_ALERT, 30);
+export const LOW_CREDIT_ALERT = envInt(process.env.BREVO_LOW_CREDIT_ALERT, EMAIL_RESERVE + 10);
 
 export type MarketingBudget = {
   /** E-mails marketing encore autorisés maintenant. */
@@ -163,7 +185,65 @@ async function readEmailPlan() {
   const plans = Array.isArray(j?.plan) ? j.plan : [];
   const p = plans.find((x: { type?: string }) => x?.type && x.type !== "sms");
   if (!p) throw new Error("plan e-mail Brevo introuvable");
-  return { type: String(p.type), credits: typeof p.credits === "number" ? p.credits : Number.isFinite(Number(p.credits)) ? Number(p.credits) : null, creditsType: String(p.creditsType || "") };
+  const plan = { type: String(p.type), credits: typeof p.credits === "number" ? p.credits : Number.isFinite(Number(p.credits)) ? Number(p.credits) : null, creditsType: String(p.creditsType || "") };
+  creditCache = { credits: plan.credits, at: Date.now() };
+  return plan;
+}
+
+/* ---------- Garde centrale du quota (toutes les fonctions qui appellent sendEmail) ----------
+ * Source de vérité : le crédit e-mail renvoyé par l'API compte Brevo (formule gratuite : e-mails restants aujourd'hui, remis à
+ * zéro par Brevo lui-même ; formule payante : crédits restants). Lu au plus une fois par minute et par instance (toutes les 10 s
+ * près du seuil), puis décrémenté localement à chaque envoi. Compteur du jour (heure de Paris) dans brevo/sent-AAAA-MM-JJ.json. */
+let creditCache: { credits: number | null; at: number } | null = null;
+
+/** Crédit e-mail restant chez Brevo (null si inconnu). fresh = relecture immédiate (sans cache). */
+export async function emailCreditsLeft(fresh = false): Promise<number | null> {
+  const c = creditCache;
+  const ttl = c && c.credits !== null && c.credits <= EMAIL_RESERVE + 20 ? 10_000 : 60_000;
+  if (!fresh && c && Date.now() - c.at < ttl) return c.credits;
+  try { return (await readEmailPlan()).credits; }
+  catch (e) { console.error("[BREVO-QUOTA] lecture du crédit impossible :", (e as Error).message); return c ? c.credits : null; }
+}
+function consumeCredits(n: number) { if (creditCache && creditCache.credits !== null) creditCache = { ...creditCache, credits: Math.max(0, creditCache.credits - n) }; }
+const labelFromSubject = (subject: string) => String(subject || "").replace(/<[^>]*>/g, "").replace(/[0-9]+/g, "#").replace(/\s+/g, " ").trim().slice(0, 40) || "sans-sujet";
+
+async function checkEmailQuota(n: number, priority: boolean, label: string, to: string, subject: string) {
+  if (!brevoReady()) return; // l'appel Brevo lèvera l'erreur « non connecté »
+  let left = await emailCreditsLeft();
+  // Proche du seuil avec une valeur en cache : on relit avant de refuser (le quota a pu être remis à zéro).
+  if (left !== null && (priority ? left < n : left - n < EMAIL_RESERVE) && creditCache && Date.now() - creditCache.at > 2_000) left = await emailCreditsLeft(true);
+  if (left === null) return; // crédit illisible : on n'empêche pas le travail (les envois marketing restent bloqués par marketingEmailGate)
+  if (priority && left < n) {
+    countSent(label, n, "refused");
+    console.error(`[BREVO-QUOTA] e-mail prioritaire NON envoyé (crédit ${left}) : « ${subject} » → ${to}`);
+    throw new EmailQuotaError(`Quota Brevo épuisé (${left} e-mail${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}) : e-mail NON envoyé. Réessayer demain ou passer par la messagerie.`, left, true);
+  }
+  if (!priority && left - n < EMAIL_RESERVE) {
+    countSent(label, n, "refused");
+    console.warn(`[BREVO-QUOTA] e-mail non prioritaire refusé (crédit ${left}, réserve ${EMAIL_RESERVE}) : [${label}] « ${subject} » → ${to}`);
+    throw new EmailQuotaError(`Réserve Brevo protégée : ${left} e-mail${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}, ${EMAIL_RESERVE} gardés pour les envois prioritaires. E-mail non envoyé (reporté).`, left, false);
+  }
+}
+
+/** Compteur du jour (heure de Paris), sans bloquer l'envoi : total, prioritaires, refusés et détail par fonction. */
+let counterChain: Promise<unknown> = Promise.resolve();
+function countSent(label: string, n: number, kind: "normal" | "priority" | "refused") {
+  const sb = dataClient(); if (!sb) return;
+  const path = `brevo/sent-${parisDay()}.json`;
+  counterChain = counterChain.then(async () => {
+    type C = { sent?: number; priority?: number; refused?: number; by?: Record<string, number>; refusedBy?: Record<string, number> };
+    const cur = await readJson<C>(sb, path).catch(() => null) || {};
+    const next: C & { updated_at: string } = { sent: Number(cur.sent) || 0, priority: Number(cur.priority) || 0, refused: Number(cur.refused) || 0, by: { ...(cur.by || {}) }, refusedBy: { ...(cur.refusedBy || {}) }, updated_at: new Date().toISOString() };
+    if (kind === "refused") { next.refused! += n; next.refusedBy![label] = (next.refusedBy![label] || 0) + n; }
+    else { next.sent! += n; if (kind === "priority") next.priority! += n; next.by![label] = (next.by![label] || 0) + n; }
+    await writeJson(sb, path, next);
+  }).catch(e => console.error("[BREVO-QUOTA] compteur", (e as Error).message));
+}
+
+/** Compteur du jour (lecture, pour /api/crm/relay-check?brevo=today). */
+export async function emailCounterToday(day = parisDay()) {
+  const sb = dataClient(); if (!sb) return null;
+  return readJson<Record<string, unknown>>(sb, `brevo/sent-${day}.json`).catch(() => null);
 }
 
 /** Nombre d'e-mails marketing encore autorisés : max(0, crédits restants − réserve), voir les règles ci-dessus. */
@@ -192,7 +272,7 @@ export async function alertLowCredit(remaining: number | null, context = "") {
   }
   console.warn("[BREVO-BUDGET] crédit bas", remaining, context);
   try {
-    await sendEmail(OWNER_EMAIL, "Mansour", `Brevo : plus que ${remaining} e-mails disponibles aujourd'hui`, `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p>Il ne reste que <b>${remaining}</b> e-mails sur le quota Brevo du jour.</p><p>Les envois marketing et groupés sont arrêtés automatiquement : ${EMAIL_RESERVE} e-mails restent réservés au travail (bons de livraison, cartes grises, copies, alertes). Les envois reportés repartiront demain, sans doublon.</p>${context ? `<p style="color:#555">${context.replace(/</g, "&lt;")}</p>` : ""}</div>`);
+    await sendEmail(OWNER_EMAIL, "Mansour", `Brevo : plus que ${remaining} e-mails disponibles aujourd'hui`, `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p>Il ne reste que <b>${remaining}</b> e-mails sur le quota Brevo du jour.</p><p>Les envois automatiques, marketing et groupés sont arrêtés automatiquement : ${EMAIL_RESERVE} e-mails restent réservés aux envois prioritaires (vos e-mails manuels, cartes grises, alertes, confirmations de réservation, bons de livraison). Les envois reportés repartiront demain, sans doublon.</p>${context ? `<p style="color:#555">${context.replace(/</g, "&lt;")}</p>` : ""}</div>`, undefined, { priority: true, label: "alerte-credit-bas" });
     return true;
   } catch (e) { console.error("[BREVO-BUDGET] alerte", e); return false; }
 }

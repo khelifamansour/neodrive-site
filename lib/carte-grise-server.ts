@@ -106,7 +106,7 @@ ${missing.length ? `<p style="color:#a33">Fichier(s) indisponible(s) : ${missing
 <p>Merci de nous confirmer la bonne réception et de nous tenir informés de l’avancement.<br>Bien cordialement,<br>Mansour Khelifa – NeoDrive (MK HOLDING SAS)</p></div>`;
   const subject = (opts.urgent ? "URGENT – " : "") + (opts.complement ? `RE: Dossier carte grise – ${who} – pièce complémentaire` : `Dossier carte grise – ${who} – NeoDrive (MK HOLDING)`);
   const toName = to.toLowerCase() === CARTE_GRISE_PROVIDER_EMAIL.toLowerCase() ? CARTE_GRISE_PROVIDER_NAME : "";
-  const messageId = await sendEmail(to, toName, subject, html, attachments, { cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL });
+  const messageId = await sendEmail(to, toName, subject, html, attachments, { priority: true, label: "carte-grise-envoi", cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL });
   const at = new Date().toISOString();
   const note = `📤 ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} : ${opts.complement ? `pièce(s) complémentaire(s) (${opts.complement.map(k => CARTE_GRISE_FILE_LABEL[k] || k).join(", ")}) renvoyée(s) avec le dossier complet` : "envoyé"} à ${to} (${attached.length} pièce(s) jointe(s) ${mo(used)}, ${linked.length} lien(s))${cachet.status === "not_generated" ? " – ⚠️ mandat en photo : cachet MK HOLDING non apposé" : ""}`;
   await sb.from("carte_grise_dossiers").update({ sent_to_provider_at: at, sent_to: to, status: "envoyé", notes: [d.notes, note].filter(Boolean).join("\n"), updated_at: at }).eq("id", d.id);

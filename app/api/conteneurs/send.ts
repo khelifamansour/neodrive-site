@@ -76,7 +76,7 @@ export async function sendDossier(db: SupabaseClient, id: number, toOverride?: u
     const atts: EmailAttachment[] = []; let size = 0;
     for (const f of p.files) { const { data } = await db.storage.from(BUCKET).download(f.path); if (!data) throw new Error(`Pièce introuvable : ${f.name}`); const buf = Buffer.from(await data.arrayBuffer()); size += buf.length; atts.push({ name: f.name, content: buf.toString("base64") }); }
     if (size > MAX_BYTES) throw new Error(`Dossier ${p.container} trop lourd (${(size / 1048576).toFixed(1)} Mo) : compressez les COC ou le BL.`);
-    await sendEmail(p.to, p.toName, p.subject, p.html, atts, { cc: p.cc, replyTo: OWNER_EMAIL });
+    await sendEmail(p.to, p.toName, p.subject, p.html, atts, { priority: true, label: "dossier-transitaire", cc: p.cc, replyTo: OWNER_EMAIL });
     await db.from("shipment_followups").insert({ shipment_id: id, kind: "transitaire", label: `Dossier ${p.container}`, recipient: p.to, cc: p.cc.join(", "), subject: p.subject, auto: true });
     sent += atts.length;
   }

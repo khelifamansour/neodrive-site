@@ -100,7 +100,7 @@ export async function PUT(req: Request) {
     let mailed = false;
     if (b.send && row.factory_email && brevoReady()) {
       const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>Hello,</p><p>Please find our new order <b>${name.replace(/[<>&]/g, "")}</b>${row.vehicles ? ` (${row.vehicles} vehicles${row.model ? `, ${row.model.replace(/[<>&]/g, "")}` : ""})` : ""}.</p><p>When the vehicles are ready, please upload all the documents on this private page (no login needed): <a href="${link}">${link}</a></p><ul><li>Proforma invoice and commercial invoice</li><li>Packing list with the VIN of each vehicle, container by container</li><li>Certificate of conformity (COC) for every VIN</li><li>Bill of lading and loading photos</li></ul><p>The page checks the VIN, quantities and totals automatically.</p><p>Thank you,<br>Mansour Khelifa<br>MK HOLDING – NeoDrive (France)</p></div>`;
-      for (const to of mailList(row.factory_email)) await sendEmail(to, "", `New order ${name} – MK HOLDING`, html, [], { replyTo: "khelifamansour@hotmail.fr" });
+      for (const to of mailList(row.factory_email)) await sendEmail(to, "", `New order ${name} – MK HOLDING`, html, [], { priority: true, label: "commande-usine", replyTo: "khelifamansour@hotmail.fr" });
       await db.from("shipment_followups").insert({ shipment_id: data.id, kind: "usine", label: "Commande envoyée à l'usine et au transitaire Chine", recipient: mailList(row.factory_email).join(", "), subject: `New order ${name} – MK HOLDING`, auto: false });
       mailed = true;
     }

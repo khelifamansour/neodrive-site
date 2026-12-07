@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     if ((count || 0) >= member.max_views_per_hour) {
       await logActivity(member.id, "blocked", id, { count });
       const { count: already } = await db.from("team_activity").select("id", { count: "exact", head: true }).eq("member_id", member.id).eq("action", "blocked").gte("at", new Date(Date.now() - 3600e3).toISOString());
-      if ((already || 0) <= 1 && brevoReady()) { await applyStoredSecrets(); await sendEmail(OWNER_EMAIL, "Mansour", `⚠️ Équipe : ${member.name} a ouvert ${count} fiches en 1 heure`, `<p>${member.name} a atteint la limite de ${member.max_views_per_hour} fiches par heure. L'ouverture de nouvelles fiches est bloquée pendant une heure.</p><p><a href="https://www.easydrive-auto.fr/equipe-admin">Voir l'activité / couper l'accès</a></p>`).catch(() => null); }
+      if ((already || 0) <= 1 && brevoReady()) { await applyStoredSecrets(); await sendEmail(OWNER_EMAIL, "Mansour", `⚠️ Équipe : ${member.name} a ouvert ${count} fiches en 1 heure`, `<p>${member.name} a atteint la limite de ${member.max_views_per_hour} fiches par heure. L'ouverture de nouvelles fiches est bloquée pendant une heure.</p><p><a href="https://www.easydrive-auto.fr/equipe-admin">Voir l'activité / couper l'accès</a></p>`, undefined, { priority: true, label: "alerte-securite-equipe" }).catch(() => null); }
       return NextResponse.json({ ok: false, error: "Limite de fiches atteinte pour cette heure. Terminez vos appels en cours." }, { status: 429 });
     }
     await logActivity(member.id, "view_lead", id);

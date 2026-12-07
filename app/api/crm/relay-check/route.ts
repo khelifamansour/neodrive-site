@@ -4,7 +4,7 @@ import { batteryQueue, batteryTemplateStatus } from "../../../../lib/battery-wa"
 import { relanceTemplateStatus } from "../../../../lib/prospect-relance";
 import { copyToOwner, smsText } from "../../../../lib/multichannel";
 import { sendNewsletterPreview } from "../../../../lib/newsletter";
-import { brevoAccount, brevoDomains, brevoEvents, marketingEmailBudget, sendSms, setSenderOverride } from "../../../../lib/brevo";
+import { brevoAccount, brevoDomains, brevoEvents, emailCounterToday, emailCreditsLeft, EMAIL_RESERVE, marketingEmailBudget, sendSms, setSenderOverride } from "../../../../lib/brevo";
 import { applyStoredSecrets } from "../../../../lib/integrations";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,7 @@ export async function GET(req: Request) {
   }
   if (sp.get("brevo") === "account") return NextResponse.json({ ok: true, account: await brevoAccount() });
   if (sp.get("brevo") === "budget") return NextResponse.json({ ok: true, budget: await marketingEmailBudget() });
+  if (sp.get("brevo") === "today") return NextResponse.json({ ok: true, credits: await emailCreditsLeft(true), reserve: EMAIL_RESERVE, counter: await emailCounterToday(sp.get("day") || undefined) });
   if (sp.get("wa") === "health" || sp.get("wa") === "subscribe") {
     try { return NextResponse.json({ ok: true, result: await waAdmin(sp.get("wa") as "health" | "subscribe") }); }
     catch (e) { return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erreur" }, { status: 502 }); }

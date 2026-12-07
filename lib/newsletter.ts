@@ -96,6 +96,6 @@ export async function sendNewsletterBatch(limit = Number(process.env.NEWSLETTER_
 /** Aperçu : rédige une newsletter (sans l'enregistrer) et l'envoie au fondateur uniquement. */
 export async function sendNewsletterPreview() {
   const ed = await getOrCreateEdition(`apercu-${Date.now()}`, false);
-  await sendEmail(OWNER_EMAIL, "Mansour", `[Aperçu newsletter] ${ed.subject}`, layout(ed.html.replace("{{PRENOM}}", "Mansour"), 0));
+  await sendEmail(OWNER_EMAIL, "Mansour", `[Aperçu newsletter] ${ed.subject}`, layout(ed.html.replace("{{PRENOM}}", "Mansour"), 0), undefined, { priority: true, label: "newsletter-apercu" });
   return { subject: ed.subject };
 }

@@ -207,7 +207,7 @@ export async function POST(req: Request) {
       await applyStoredSecrets();
       if (!brevoReady()) return NextResponse.json({ ok: false, error: "Brevo n'est pas connecté (page /connexions)" }, { status: 503 });
       const { subject, html } = summaryEmail(await monthData(db, month));
-      await sendEmail(OWNER_EMAIL, "NeoDrive", subject, html);
+      await sendEmail(OWNER_EMAIL, "NeoDrive", subject, html, undefined, { priority: true, label: "compta-manuel" });
       return NextResponse.json({ ok: true, to: OWNER_EMAIL });
     }
 

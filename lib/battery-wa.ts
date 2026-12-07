@@ -89,7 +89,7 @@ export async function sendBatteryWhatsApp(perDay = Number(process.env.BATTERY_WA
     sent.push(`${first} ${c.last_name || ""}`.trim());
   }
   if (stopped && brevoReady()) {
-    try { await sendEmail(OWNER_EMAIL, "Mansour", "WhatsApp : envoi des conseils batterie arrêté pour aujourd'hui", `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p>Meta a refusé un envoi du modèle <b>${BATTERY_TEMPLATE}</b> : <b>${stopped.replace(/</g, "&lt;")}</b>.</p><p>Les envois de conseils batterie sont arrêtés pour aujourd'hui (${sent.length} envoyé${sent.length > 1 ? "s" : ""} avant l'erreur). Ils reprendront demain. Si l'erreur parle de qualité ou de limite, vous pouvez les couper en mettant BATTERY_WA_PER_DAY à 0.</p><p>Suivi : <a href="${SITE}/clients">${SITE}/clients</a></p></div>`); } catch (e) { console.error("[CONSEILS-WA] e-mail", e); }
+    try { await sendEmail(OWNER_EMAIL, "Mansour", "WhatsApp : envoi des conseils batterie arrêté pour aujourd'hui", `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p>Meta a refusé un envoi du modèle <b>${BATTERY_TEMPLATE}</b> : <b>${stopped.replace(/</g, "&lt;")}</b>.</p><p>Les envois de conseils batterie sont arrêtés pour aujourd'hui (${sent.length} envoyé${sent.length > 1 ? "s" : ""} avant l'erreur). Ils reprendront demain. Si l'erreur parle de qualité ou de limite, vous pouvez les couper en mettant BATTERY_WA_PER_DAY à 0.</p><p>Suivi : <a href="${SITE}/clients">${SITE}/clients</a></p></div>`, undefined, { priority: true, label: "alerte-whatsapp-arret" }); } catch (e) { console.error("[CONSEILS-WA] e-mail", e); }
   }
   return { sent: sent.length, names: sent, stopped, remaining: queue.length - sent.length };
 }

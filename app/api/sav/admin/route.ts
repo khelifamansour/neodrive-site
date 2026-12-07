@@ -134,7 +134,7 @@ export async function POST(req: Request) {
       if (b.dry !== true) {
         await applyStoredSecrets();
         try {
-          await sendEmail(t.customer_email, t.customer_name || "", `NeoDrive · votre demande ${ref}`, emailHtml(`Votre demande ${ref}`, body, suiviUrl(ref), "Voir ma demande et répondre"));
+          await sendEmail(t.customer_email, t.customer_name || "", `NeoDrive · votre demande ${ref}`, emailHtml(`Votre demande ${ref}`, body, suiviUrl(ref), "Voir ma demande et répondre"), undefined, { priority: true, label: "sav-reponse" });
         } catch (e) { return bad("E-mail non envoyé : " + (e as Error).message, 502); }
       }
       const m = await addMessage(sb, id, { direction: "out", channel: "email", author: me, body });

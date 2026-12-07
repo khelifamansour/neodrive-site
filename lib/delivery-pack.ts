@@ -341,7 +341,7 @@ export async function sendPack(sb: SupabaseClient, r: PackReservation, opts: { b
   if (r.telephone) { try { await sendSms(r.telephone, pack.sms, "transactional"); ch.sms = "envoyé"; } catch (e) { ch.sms = `erreur (${e instanceof Error ? e.message : e})`; } }
   else ch.sms = "pas de numéro";
   if (/@/.test(r.email || "")) {
-    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), pack.email.subject, pack.email.html, [{ name: `devis-neodrive-${pack.reference}.pdf`, content: pack.pdf.toString("base64") }]); ch.email = "envoyé"; }
+    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), pack.email.subject, pack.email.html, [{ name: `devis-neodrive-${pack.reference}.pdf`, content: pack.pdf.toString("base64") }], { priority: true, label: "livraison" }); ch.email = "envoyé"; }
     catch (e) { ch.email = `erreur (${e instanceof Error ? e.message : e})`; }
   } else ch.email = "pas d'e-mail";
   const ok = ch.sms === "envoyé" || ch.email === "envoyé";
@@ -404,7 +404,7 @@ async function alertFounder(subject: string, text: string, r: PackReservation) {
   if (!brevoReady()) return;
   const who = `${r.prenom} ${r.nom}`.trim() || "Client";
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px"><p>${esc(text)}</p><p>${esc(who)} · ${esc(r.telephone)} · ${esc(r.email)}<br>${esc([r.adresse, r.code_postal, r.ville].filter(Boolean).join(" "))}<br>${esc(r.modele)} · livraison prévue le ${esc(frDate(r.date_promise))}${r.creneau ? ` (${esc(r.creneau)})` : ""} · ${reference(r)}</p><p><a href="${SITE}/reservations-admin">Ouvrir les réservations</a></p></div>`;
-  try { await sendEmail(OWNER_EMAIL, "Mansour", subject, html); } catch (e) { console.error("[PACK] alerte e-mail", e); }
+  try { await sendEmail(OWNER_EMAIL, "Mansour", subject, html, undefined, { priority: true, label: "livraison" }); } catch (e) { console.error("[PACK] alerte e-mail", e); }
 }
 
 export async function clientConfirm(sb: SupabaseClient, r: PackReservation) {

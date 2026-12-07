@@ -141,12 +141,12 @@ export async function confirmReservation(sb: SupabaseClient, r: Reservation, opt
     try { await sendSms(r.telephone, t.sms); ch.sms = "envoyé"; } catch (e) { ch.sms = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] sms", e); }
   } else ch.sms = already ? "déjà confirmé (24 h)" : blocked ? "bloqué (STOP / liste noire)" : "Brevo non connecté";
   if (!already && /@/.test(r.email || "") && ready) {
-    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), t.subject, signed ? t.html.replace("<p>Merci pour votre confiance", signedLine + "<p>Merci pour votre confiance") : t.html, att); ch.email = signed ? "envoyé (bon de commande joint)" : "envoyé"; } catch (e) { ch.email = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] email", e); }
+    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), t.subject, signed ? t.html.replace("<p>Merci pour votre confiance", signedLine + "<p>Merci pour votre confiance") : t.html, att, { priority: true, label: "confirmation-reservation" }); ch.email = signed ? "envoyé (bon de commande joint)" : "envoyé"; } catch (e) { ch.email = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] email", e); }
   } else if (already && signed && /@/.test(r.email || "") && ready) {
     // Déjà confirmé dans les 24 h : on envoie seulement le bon de commande signé.
     const p = prenomOf(r);
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:560px"><p>Bonjour${p ? " " + p : ""},</p><p>Voici votre <b>bon de commande NeoDrive signé</b> (PDF joint). Gardez-le précieusement.</p><p>Paiement uniquement à la livraison.</p><p>Merci pour votre confiance,<br>Mansour<br>NeoDrive</p></div>`;
-    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), "Votre bon de commande NeoDrive signé", html, att); ch.email = "bon de commande signé envoyé (déjà confirmé 24 h)"; } catch (e) { ch.email = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] email pdf", e); }
+    try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), "Votre bon de commande NeoDrive signé", html, att, { priority: true, label: "confirmation-reservation" }); ch.email = "bon de commande signé envoyé (déjà confirmé 24 h)"; } catch (e) { ch.email = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] email pdf", e); }
   } else ch.email = already ? "déjà confirmé (24 h)" : !/@/.test(r.email || "") ? "pas d'e-mail" : "Brevo non connecté";
 
   // WhatsApp : texte libre si le client nous a écrit il y a moins de 24 h, sinon modèle Meta (envoyé plus tard par la tâche planifiée).
@@ -161,7 +161,7 @@ export async function confirmReservation(sb: SupabaseClient, r: Reservation, opt
     const who = `${r.prenom} ${r.nom}`.trim() || "Client";
     const msg = `NeoDrive : nouvelle réservation ${modeleOf(r.modele)} - ${who} (${r.telephone}) ${r.ville || ""} ${r.code_postal || ""}${r.total != null ? " - " + euro(r.total) : ""}. Confirmation client : SMS ${ch.sms}, e-mail ${ch.email}.`;
     try { await sendSms(OWNER_SMS(), msg.slice(0, 300)); ch.owner = "SMS"; } catch (e) { console.error("[RES-CONFIRM] owner sms", e); }
-    try { await sendEmail(OWNER_EMAIL, "Mansour", `🆕 Réservation ${modeleOf(r.modele)} — ${who} (${r.ville || r.code_postal || "?"})`, `<p>${msg}</p>${signed ? `<p>Bon de commande signé au doigt le ${new Date(signed.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} (PDF joint).</p>` : ""}<p><a href="${SITE}/reservations-admin">Ouvrir les réservations</a></p>`, att); ch.owner = (ch.owner ? ch.owner + " + " : "") + "e-mail"; } catch (e) { console.error("[RES-CONFIRM] owner email", e); }
+    try { await sendEmail(OWNER_EMAIL, "Mansour", `🆕 Réservation ${modeleOf(r.modele)} — ${who} (${r.ville || r.code_postal || "?"})`, `<p>${msg}</p>${signed ? `<p>Bon de commande signé au doigt le ${new Date(signed.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} (PDF joint).</p>` : ""}<p><a href="${SITE}/reservations-admin">Ouvrir les réservations</a></p>`, att, { priority: true, label: "confirmation-reservation" }); ch.owner = (ch.owner ? ch.owner + " + " : "") + "e-mail"; } catch (e) { console.error("[RES-CONFIRM] owner email", e); }
   }
 
   const date = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });

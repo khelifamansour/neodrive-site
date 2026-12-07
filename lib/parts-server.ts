@@ -125,8 +125,8 @@ export async function sendProforma(o: PartsOrder, to: { customer?: boolean; owne
   try {
     const pdf = await proformaPdf(o);
     const att = [{ name: `Pro-forma-${o.order_number}.pdf`, content: pdf.toString("base64") }];
-    if (to.customer) { await sendEmail(o.customer_email, `${o.customer_first_name} ${o.customer_last_name}`, `NeoDrive - Facture pro forma ${o.order_number}`, customerHtml(o), att); res.customer = true; }
-    if (to.owner) { await sendEmail(OWNER_EMAIL, "NeoDrive", `Nouvelle commande de pièces ${o.order_number} - ${eur(o.total_ttc)} TTC`, ownerHtml(o), att); res.owner = true; }
+    if (to.customer) { await sendEmail(o.customer_email, `${o.customer_first_name} ${o.customer_last_name}`, `NeoDrive - Facture pro forma ${o.order_number}`, customerHtml(o), att, { priority: true, label: "commande-pieces" }); res.customer = true; }
+    if (to.owner) { await sendEmail(OWNER_EMAIL, "NeoDrive", `Nouvelle commande de pièces ${o.order_number} - ${eur(o.total_ttc)} TTC`, ownerHtml(o), att, { priority: true, label: "commande-pieces" }); res.owner = true; }
   } catch (e) { res.error = (e as Error).message; console.error("[pieces] e-mail", res.error); }
   return res;
 }

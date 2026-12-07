@@ -258,7 +258,7 @@ ${note ? `<p>${esc(note)}</p>` : ""}
 <p><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Envoyer mes documents</a></p>
 <p style="color:#666;font-size:13px">Ou copiez ce lien : ${esc(url)}</p>
 <p>Merci,<br>L’équipe NeoDrive</p></div>`;
-    try { await sendEmail(d.email, fullName(d), "Carte grise NeoDrive : document(s) à nous envoyer", html); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
+    try { await sendEmail(d.email, fullName(d), "Carte grise NeoDrive : document(s) à nous envoyer", html, undefined, { priority: true, label: "carte-grise-pieces-client" }); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
   } else if (opts.email !== false) out.email = d.email ? "Brevo non connecté" : "pas d'e-mail";
   const line = `📨 ${nowFr()} : pièces demandées au client (${labels.join(", ")}) – SMS ${out.sms}, e-mail ${out.email}${auto ? " – renvoi automatique à NK Services quand complet" : ""}`;
   const { error } = await sb.from("carte_grise_dossiers").update({ missing_token: token, missing_request: req, auto_resend: auto, notes: [d.notes, line].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }).eq("id", d.id);
@@ -315,6 +315,6 @@ async function founderMail(d: CarteGriseDossier, keys: string[], line: string) {
     await applyStoredSecrets();
     if (!brevoReady()) return;
     const html = `<p>Le client <b>${esc(fullName(d))}</b> (${esc(d.ref)}) a déposé : ${esc(keys.map(k => CARTE_GRISE_FILE_LABEL[k] || k).join(", "))}.</p><p>${esc(line)}</p>${docCheckHtml(d.doc_check)}<p><a href="${adminUrl(d.id)}">Ouvrir le dossier dans l'admin</a></p>`;
-    await sendEmail(OWNER_EMAIL, "Mansour", `Carte grise – pièces reçues – ${fullName(d)}`, html);
+    await sendEmail(OWNER_EMAIL, "Mansour", `Carte grise – pièces reçues – ${fullName(d)}`, html, undefined, { priority: true, label: "carte-grise-alerte" });
   } catch (e) { console.error("[carte-grise] e-mail fondateur", e); }
 }

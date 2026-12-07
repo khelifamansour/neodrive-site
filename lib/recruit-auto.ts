@@ -174,7 +174,7 @@ export async function alertFounder(db: Db, a: Row, now = new Date()): Promise<{ 
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch] as string));
     const score = a.final_score ?? a.auto_note ?? "?";
     await sendEmail(OWNER_EMAIL, "Mansour", `URGENT : candidat à appeler - ${String(a.full_name || "").slice(0, 60)} (${score}/100)`,
-      `<p><b>URGENT : un bon candidat vient d'arriver, à appeler vite.</b></p><p>${esc(text)}</p><p><a href="https://www.easydrive-auto.fr/recrutement-admin">Ouvrir la fiche dans Recrutement admin</a></p>`);
+      `<p><b>URGENT : un bon candidat vient d'arriver, à appeler vite.</b></p><p>${esc(text)}</p><p><a href="https://www.easydrive-auto.fr/recrutement-admin">Ouvrir la fiche dans Recrutement admin</a></p>`, undefined, { priority: true, label: "alerte-candidat-urgent" });
     mailed = true; sent++;
   } catch (e) { console.error("[RECRUT] alerte e-mail fondateur", (e as Error).message); }
   if (!sent) await db.from("job_applications").update({ alerted_at: null }).eq("id", a.id);

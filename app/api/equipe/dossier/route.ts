@@ -141,7 +141,7 @@ export async function POST(req: Request) {
         const name = p?.full_name || m.name;
         const html = `<p>Bonjour Mansour,</p><p><b>${esc(name)}</b> vient d'envoyer sa facture <b>${esc(number)}</b> pour ${esc(v.label)} : <b>${esc(eur(v.statement.total))}</b>, à payer le ${esc(frDate(v.due))} par virement${p?.iban ? ` (IBAN ${esc(fmtIban(p.iban).slice(0, 9))}…)` : ""}.</p><ul>${v.statement.lines.map(l => `<li>${esc(l.label)} : ${l.amount == null ? "—" : esc(eur(l.amount))}</li>`).join("")}</ul><p><a href="https://www.easydrive-auto.fr/equipe-paie">Voir le relevé et marquer « payée »</a></p>`;
         const cc = p?.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? [p.email] : [];
-        try { emailed = !!(await sendEmail(OWNER_EMAIL, "Mansour", `🧾 Facture ${number} de ${name} (${v.label}) : ${eur(v.statement.total)}`, html, [{ name: `Facture-${safe}.pdf`, content: pdf.toString("base64") }], { cc })); } catch (e) { console.error("[EQUIPE] e-mail facture", e); }
+        try { emailed = !!(await sendEmail(OWNER_EMAIL, "Mansour", `🧾 Facture ${number} de ${name} (${v.label}) : ${eur(v.statement.total)}`, html, [{ name: `Facture-${safe}.pdf`, content: pdf.toString("base64") }], { priority: true, label: "facture-equipe", cc })); } catch (e) { console.error("[EQUIPE] e-mail facture", e); }
       }
       return NextResponse.json({ ok: true, emailed });
     }

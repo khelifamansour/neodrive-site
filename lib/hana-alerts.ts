@@ -134,7 +134,7 @@ export async function flushHanaAlerts(db: Db = crmDatabase(), now = new Date(), 
     const text = alertSms(a, name);
     for (const p of HANA_ALERT_PHONES) { try { await sendSms(p, text, "transactional"); sms++; } catch (e) { errs.push(`SMS ${p} : ${(e as Error).message}`); } }
     try { if (await whatsappOwner(text, "Alerte Hana")) sms++; } catch (e) { errs.push(`WhatsApp : ${(e as Error).message}`); }
-    try { await sendEmail(OWNER_EMAIL, "Mansour", k.subject(name || tel(a.phone) || "Client", a.payload || {}), alertHtml(a, name)); mailed = true; } catch (e) { errs.push(`e-mail : ${(e as Error).message}`); }
+    try { await sendEmail(OWNER_EMAIL, "Mansour", k.subject(name || tel(a.phone) || "Client", a.payload || {}), alertHtml(a, name), undefined, { priority: true, label: "alerte-hana" }); mailed = true; } catch (e) { errs.push(`e-mail : ${(e as Error).message}`); }
     const ok = sms > 0 || mailed;
     await db.from("hana_alerts").update(ok ? { status: "sent", sent_at: new Date().toISOString(), error: errs.length ? errs.join(" ; ").slice(0, 500) : null } : { status: (a.attempts || 0) + 1 >= 3 ? "failed" : "pending", error: errs.join(" ; ").slice(0, 500) }).eq("id", a.id);
     if (ok) sent++; else errors.push(...errs);

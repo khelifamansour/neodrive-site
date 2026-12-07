@@ -76,7 +76,7 @@ ${note ? `<p>${esc(note).replace(/\n/g, "<br>")}</p>` : ""}
 <p>Thank you,<br>Mansour<br>NeoDrive (MK HOLDING SAS)</p></div>`;
     const csv = Buffer.from(factoryCsv(order), "utf8").toString("base64");
     try {
-      await sendEmail(to, "Kevin", `NeoDrive spare parts order PO-${id}`, html, [{ name: `NeoDrive-PO-${id}.csv`, content: csv }], { cc: [OWNER_EMAIL] });
+      await sendEmail(to, "Kevin", `NeoDrive spare parts order PO-${id}`, html, [{ name: `NeoDrive-PO-${id}.csv`, content: csv }], { priority: true, label: "commande-usine", cc: [OWNER_EMAIL] });
     } catch (e) { return bad(`Envoi impossible : ${(e as Error).message}`, 502); }
     await sb.from("parts_factory_orders").update({ status: "envoyée", sent_at: new Date().toISOString(), sent_to: to }).eq("id", id);
     return NextResponse.json({ ok: true, id, total_usd: total, sent_to: to });

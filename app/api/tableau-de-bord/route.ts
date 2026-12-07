@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       await applyStoredSecrets();
       if (!brevoReady()) return NextResponse.json({ ok: false, error: "Brevo n'est pas connecté (page /connexions)" }, { status: 503 });
       const { subject, html } = digestEmail(d);
-      await sendEmail(OWNER_EMAIL, "Mansour", subject, html);
+      await sendEmail(OWNER_EMAIL, "Mansour", subject, html, undefined, { priority: true, label: "tableau-manuel" });
       return NextResponse.json({ ok: true, sent: true, to: OWNER_EMAIL });
     }
     return NextResponse.json({ ok: true, ...d });

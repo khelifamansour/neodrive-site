@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     await applyStoredSecrets();
     if (brevoReady()) {
       const txt = `${t.customer_name || "Le client"} a répondu sur la demande ${t.public_reference}.\n\n${body || "(sans texte)"}${attachments.length ? `\n\n📎 ${attachments.length} fichier(s) joint(s)` : ""}`;
-      await sendEmail(OWNER_EMAIL, "NeoDrive", `💬 SAV ${t.public_reference} : réponse de ${t.customer_name || "client"}`, emailHtml("Nouvelle réponse d’un client", txt, adminUrl(t.public_reference), "Ouvrir le ticket"));
+      await sendEmail(OWNER_EMAIL, "NeoDrive", `💬 SAV ${t.public_reference} : réponse de ${t.customer_name || "client"}`, emailHtml("Nouvelle réponse d’un client", txt, adminUrl(t.public_reference), "Ouvrir le ticket"), undefined, { priority: true, label: "sav-reponse" });
       notified = true;
     }
   } catch (e) { console.error("[SAV] notification", (e as Error).message); }

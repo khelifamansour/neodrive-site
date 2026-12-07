@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
-import { brevoReady, sendEmail, type EmailAttachment } from "../../../../lib/brevo";
+import { brevoReady, emailCreditsLeft, isEmailQuotaError, sendEmail, type EmailAttachment } from "../../../../lib/brevo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,6 +10,9 @@ async function run(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   if (!/^[a-f0-9]{48}$/.test(token)) return NextResponse.json({ ok: false }, { status: 401 });
   if (!brevoReady()) return NextResponse.json({ ok: false, error: "Brevo non connecté" }, { status: 503 });
+  // Brevo accepte (et renvoie un id) même quand le quota du jour est à 0, puis n'envoie rien : on vérifie le crédit AVANT, sans consommer le jeton.
+  const credits = await emailCreditsLeft(true);
+  if (credits !== null && credits <= 0) return NextResponse.json({ ok: false, sent: false, credits, error: "Quota Brevo du jour épuisé (0 e-mail restant) : e-mail NON envoyé. Le lien reste valable, réessayez après la remise à zéro du quota." }, { status: 503 });
   const db = crmDatabase();
   const { data } = await db.from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "email-docs").is("used_at", null).gt("expires_at", new Date().toISOString()).select("payload");
   const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string }[] } | undefined;
@@ -24,9 +27,12 @@ async function run(req: Request) {
       stored.push({ name: f.name, content: Buffer.from(await blob.arrayBuffer()).toString("base64") });
     }
     const all = [...(p.files || []), ...stored].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
-    const id = await sendEmail(p.to, p.toName || "", p.subject, p.html, all, { cc: p.cc, replyTo: p.replyTo });
+    const id = await sendEmail(p.to, p.toName || "", p.subject, p.html, all, { priority: true, label: "email-docs", cc: p.cc, replyTo: p.replyTo });
     return NextResponse.json({ ok: true, id, files: all.map(f => f.name), cc: p.cc || [] });
-  } catch (e: any) { return NextResponse.json({ ok: false, error: e?.message || "erreur" }, { status: 500 }); }
+  } catch (e: any) {
+    if (isEmailQuotaError(e)) await db.from("admin_once_tokens").update({ used_at: null }).eq("token", token).eq("purpose", "email-docs");
+    return NextResponse.json({ ok: false, sent: false, error: e?.message || "erreur" }, { status: isEmailQuotaError(e) ? 503 : 500 });
+  }
 }
 export const GET = run;
 export const POST = run;

@@ -108,7 +108,7 @@ export async function sendMissionLink(db: SupabaseClient, tourId: string, o: { p
   }
   if (email) {
     const html = `<p>Bonjour,</p><p>Voici la mission NeoDrive du <b>${esc(frDay(t.date))}</b> : chargement à <b>${esc(hub?.name || "")}</b> (${esc(hub?.address || "")}) à ${esc(String(t.departTime || "08:00").replace(":", " h "))}, ${n} voiture${n > 1 ? "s" : ""} à livrer.</p><p>Le chauffeur ouvre ce lien sur son téléphone, sans code ni compte. Il reste valable jusqu'à la fin de la mission :</p><p><a href="${link}" style="display:inline-block;background:#e8592a;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir la mission</a></p><p style="color:#555">${esc(link)}</p><p>À chaque client : photo de la plaque au chargement, photo du client à côté de la voiture, signature de la remise sur le téléphone. Aucun paiement à encaisser.</p><p>Une question : 06 89 78 17 10 (Mansour).</p><p>Merci,<br>NeoDrive</p>`;
-    try { sent.email = !!(await sendEmail(email, t.carrier?.name || "", `Mission NeoDrive du ${frDay(t.date)} – lien chauffeur`, html, undefined, { replyTo: OWNER_EMAIL })); }
+    try { sent.email = !!(await sendEmail(email, t.carrier?.name || "", `Mission NeoDrive du ${frDay(t.date)} – lien chauffeur`, html, undefined, { priority: true, label: "mission-transport", replyTo: OWNER_EMAIL })); }
     catch (e) { sent.errors.push("E-mail : " + (e as Error).message); }
   }
   if (!sent.sms && !sent.email) throw new MissionError("Envoi impossible : " + sent.errors.join(" · "), 502);
@@ -147,7 +147,7 @@ export async function notifyCarrierEvent(db: SupabaseClient, t: PlanTour, kind: 
     const coords = await coordinators(db);
     const mails = [OWNER_EMAIL, ...(process.env.COORDINATOR_EMAIL ? [process.env.COORDINATOR_EMAIL] : []), ...coords.map(c => c.email || "")].filter(e => EMAIL_RE.test(e));
     const [to, ...cc] = [...new Set(mails.map(e => e.toLowerCase()))];
-    if (to) await sendEmail(to, "NeoDrive", head[kind], html, undefined, { cc }).catch(e => console.error("[MISSION] e-mail", e));
+    if (to) await sendEmail(to, "NeoDrive", head[kind], html, undefined, { priority: true, label: "mission-transport", cc }).catch(e => console.error("[MISSION] e-mail", e));
     if (kind === "livre" || kind === "refus") {
       const sms = gsm(`NeoDrive : ${head[kind]}${o.note ? ` (${o.note.slice(0, 80)})` : ""}.`);
       const phones = [OWNER_SMS(), ...coords.map(c => c.phone || "").filter(Boolean)];
