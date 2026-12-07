@@ -34,7 +34,13 @@ export default function DailyVideos({ code }: { code: string }) {
     try { const j = await api({ action: "daily_list" }); setItems(j.items); setToday(j.today); setInProgress(j.inProgress || 0); setErr(""); }
     catch (e) { setErr((e as Error).message); } finally { setLoaded(true); }
   }, [api]);
-  useEffect(() => { if (!code) return; load(); const t = setInterval(load, 5 * 60000); return () => clearInterval(t); }, [code, load]);
+  // Liens de téléchargement signés rafraîchis toutes les 5 minutes et au retour sur la page (après TikTok, par exemple).
+  useEffect(() => {
+    if (!code) return; load(); const t = setInterval(load, 5 * 60000);
+    const onVis = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, [code, load]);
 
   const copy = (t: string, what = "Légende copiée") => { navigator.clipboard?.writeText(t).then(() => setInfo(`📋 ${what} : collez-la dans l’application.`), () => setInfo("Copie impossible : sélectionnez le texte.")); };
   const markPublished = async (it: Item, v: boolean) => {
@@ -47,42 +53,29 @@ export default function DailyVideos({ code }: { code: string }) {
   const yesterday = today ? new Date(new Date(today + "T12:00:00Z").getTime() - 86400000).toISOString().slice(0, 10) : "";
   const fileName = (it: Item) => `neodrive-${it.date}-${it.rank}-${it.dealer ? "revendeurs" : "particuliers"}.mp4`;
 
-  // Téléchargement SANS quitter la page : la vidéo est récupérée en mémoire (blob), puis enregistrée par un lien caché « download »
-  // de la même origine (Chrome Android ne change pas de page). Plusieurs vidéos à la suite, avec une courte pause entre deux.
-  const [dl, setDl] = useState<Record<string, string>>({}); const [sel, setSel] = useState<Record<string, boolean>>({}); const [bulk, setBulk] = useState("");
-  const saveBlob = (blob: Blob, name: string) => {
-    const href = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = href; a.download = name; a.rel = "noopener"; a.style.display = "none"; document.body.appendChild(a); a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(href); }, 60000);
-  };
-  const download = async (it: Item) => {
-    const src = it.url || it.downloadUrl; if (!src) return false;
-    setDl(d => ({ ...d, [it.id]: "0" }));
-    try {
-      const r = await fetch(src, { cache: "no-store" });
-      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
-      const total = Number(r.headers.get("content-length")) || 0; const reader = r.body.getReader(); const parts: BlobPart[] = []; let got = 0;
-      for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) setDl(d => ({ ...d, [it.id]: String(Math.round(got / total * 100)) })); }
-      saveBlob(new Blob(parts, { type: "video/mp4" }), fileName(it));
-      setDl(d => ({ ...d, [it.id]: "ok" })); return true;
-    } catch {
-      // Secours (réseau ou stockage qui refuse la lecture directe) : lien caché vers le fichier « en pièce jointe », même onglet.
-      if (it.downloadUrl) { const a = document.createElement("a"); a.href = it.downloadUrl; a.download = fileName(it); a.style.display = "none"; document.body.appendChild(a); a.click(); a.remove(); setDl(d => ({ ...d, [it.id]: "ok" })); return true; }
-      setDl(d => ({ ...d, [it.id]: "err" })); return false;
-    }
+  // Téléchargement NATIF du navigateur : lien direct vers le fichier servi « en pièce jointe » (Content-Disposition: attachment, URL signée
+  // du stockage avec l'option download). C'est le gestionnaire de téléchargements du téléphone qui s'en charge : il continue quand on
+  // passe sur TikTok, la page ne change pas et aucun onglet ne s'ouvre. Plusieurs vidéos : liens cachés cliqués l'un après l'autre.
+  const [dl, setDl] = useState<Record<string, boolean>>({}); const [sel, setSel] = useState<Record<string, boolean>>({}); const [bulk, setBulk] = useState("");
+  const trigger = (it: Item) => {
+    if (!it.downloadUrl) return false;
+    const a = document.createElement("a");
+    a.href = it.downloadUrl; a.download = fileName(it); a.rel = "noopener"; a.style.display = "none";
+    document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
+    setDl(d => ({ ...d, [it.id]: true })); return true;
   };
   const downloadMany = async (list: Item[]) => {
     let ok = 0;
     for (const [i, it] of list.entries()) {
-      setBulk(`Téléchargement ${i + 1} sur ${list.length}…`);
-      if (await download(it)) ok++;
-      await new Promise(res => setTimeout(res, 1200));
+      setBulk(`Lancement ${i + 1} sur ${list.length}…`);
+      if (trigger(it)) ok++;
+      if (i < list.length - 1) await new Promise(res => setTimeout(res, 1500));
     }
-    setBulk(""); setInfo(`✅ ${ok} vidéo(s) téléchargée(s) sur ${list.length}${ok < list.length ? " : réessayez celles en erreur" : ""}.`);
+    setBulk(""); setInfo(`⬇️ ${ok} téléchargement(s) lancé(s) : suivez-les dans la barre de notifications, ils continuent même si vous ouvrez TikTok. Si Chrome demande « Télécharger plusieurs fichiers », touchez « Autoriser ».`);
   };
-  const ready = [...todays].filter(i => i.url || i.downloadUrl).sort((a, b) => a.rank - b.rank);
+  const ready = [...todays].filter(i => i.downloadUrl).sort((a, b) => a.rank - b.rank);
   const picked = ready.filter(i => sel[i.id]);
-  const dlLabel = (it: Item) => { const s = dl[it.id]; return !s ? "⬇️ Télécharger la vidéo" : s === "ok" ? "Téléchargée ✅ (retélécharger)" : s === "err" ? "⚠️ Échec : réessayer" : `Téléchargement… ${s} %`; };
+  const dlLabel = (it: Item) => dl[it.id] ? "Téléchargement lancé ✅ (relancer)" : "⬇️ Télécharger la vidéo";
 
   const card = (it: Item, isToday: boolean) => <article key={it.id} className={`dv-card${it.dealer ? " pro" : ""}`}>
     <div className="dv-head">
@@ -97,8 +90,8 @@ export default function DailyVideos({ code }: { code: string }) {
     </div>
     <h3 className="dv-hook">{it.hook}</h3>
     {it.url ? <video className="dv-vid" src={it.url} controls playsInline preload="metadata" disablePictureInPicture controlsList="nofullscreen nodownload noremoteplayback" {...{ "webkit-playsinline": "true" }} /> : null}
-    {it.url || it.downloadUrl ? <button type="button" className={`dv-dl${dl[it.id] === "ok" ? " done" : ""}`} disabled={!!dl[it.id] && !["ok", "err"].includes(dl[it.id]) || !!bulk} onClick={() => download(it)}>{dlLabel(it)}</button> : null}
-    {isToday && (it.url || it.downloadUrl) ? <label className="dv-pub"><input type="checkbox" checked={!!sel[it.id]} onChange={e => setSel(x => ({ ...x, [it.id]: e.target.checked }))} /> Sélectionner pour « Télécharger la sélection »</label> : null}
+    {it.downloadUrl ? <a className={`dv-dl${dl[it.id] ? " done" : ""}`} href={it.downloadUrl} download={fileName(it)} rel="noopener" onClick={() => setDl(d => ({ ...d, [it.id]: true }))}>{dlLabel(it)}</a> : null}
+    {isToday && it.downloadUrl ? <label className="dv-pub"><input type="checkbox" checked={!!sel[it.id]} onChange={e => setSel(x => ({ ...x, [it.id]: e.target.checked }))} /> Sélectionner pour « Télécharger la sélection »</label> : null}
     <button type="button" className="dv-copy" onClick={() => copy(it.caption)}>📋 Copier la légende</button>
     <details className="dv-more"><summary>Voir la légende{it.dealer ? " et les textes Facebook / Instagram" : ""}</summary><p>{it.caption}</p>
       {it.dealer && it.facebook ? <><p>{it.facebook}</p><button type="button" className="dv-mini" onClick={() => copy(it.facebook || "", "Texte Facebook copié")}>📋 Copier le texte Facebook</button></> : null}

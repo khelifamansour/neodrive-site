@@ -87,9 +87,18 @@ export const audioOk = (p: Proposal) => p.voice === "original" || (p.render_v ||
 export const segKey = (segs: { clip: string; start: number; end: number }[]) => segs.map(x => `${x.clip}@${Math.round(x.start)}-${Math.round(x.end)}`).join("+");
 const hookNorm = (h: string) => h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 export const comboKey = (segs: { clip: string; start: number; end: number }[], hook: string) => createHash("sha1").update(`${segKey(segs)}|${hookNorm(hook)}`).digest("hex").slice(0, 20);
-/** Voix off en rotation (variété) : choisie d'après l'identifiant de la proposition. */
-const TTS_VOICES = ["ash", "onyx", "echo", "verse", "coral", "nova"];
-const pickVoice = (id: string) => TTS_VOICES[parseInt(createHash("md5").update(id).digest("hex").slice(0, 6), 16) % TTS_VOICES.length];
+/** Voix off : voix FÉMININES (demande du fondateur), « coral » (la plus expressive) en priorité, variée d'après l'identifiant de la
+ * proposition. OPENAI_TTS_VOICE (facultatif) impose une voix unique. */
+const TTS_VOICES = ["coral", "coral", "nova", "shimmer"];
+const pickVoice = (id: string) => process.env.OPENAI_TTS_VOICE || TTS_VOICES[parseInt(createHash("md5").update(id).digest("hex").slice(0, 6), 16) % TTS_VOICES.length];
+/** Débit un peu plus rapide qu'une lecture normale (vidéos courtes, énergie). */
+const TTS_SPEED = 1.1;
+/** Direction de jeu de la voix off (gpt-4o-mini-tts) : expressive, souriante, jamais monotone. */
+const TTS_STYLE = `Langue : français de France, accent neutre. Voix : une jeune femme naturelle et souriante, créatrice de contenu TikTok qui parle à une amie, pas une annonceuse.
+Ton : expressif, énergique, complice, un brin provocateur sur l'accroche. Intonation très variée, jamais monotone, jamais robotique.
+Rythme : vif (un peu plus rapide qu'une lecture normale), phrases courtes bien détachées ; vraie montée sur les questions ; courte pause avant la réponse ou le chiffre.
+Appuie sur les prix (« dès 3 990 € ») et les mots forts. Fin : appel à l'action dit avec le sourire, clair et posé.
+À éviter : ton publicitaire criard, emphase forcée, lecture plate.`;
 export type Segment = { clip: string; start: number; end: number; why: string; beat?: Beat };
 export type ProposalStatus = "draft" | "rendering" | "rendered" | "error";
 export type Proposal = {
@@ -212,7 +221,38 @@ const lotsLook = (it: LibItem) => /entrepot|zone-logistique|remorque|camion/.tes
  * on ne le voit pas parler sans l'entendre) ; grand public : pas de stock ; revendeurs : stock et lots autorisés, jamais de conteneur. */
 export function dailyPool(items: LibItem[], dealer: boolean) {
   const light = (it: LibItem) => (it.width || 0) * (it.height || 0) <= 1920 * 1088 && (!it.size || it.size <= 160e6);
-  return items.filter(it => usable(it) && light(it) && !A(it).founder_on_camera && !containerLook(it) && (dealer || !stockLook(it)));
+  // Rushes de moins de 3 s écartés (trop courts pour une coupe propre, souvent un faux départ ou un plan fixe).
+  return items.filter(it => usable(it) && light(it) && (it.duration || 0) >= 3 && !A(it).founder_on_camera && !containerLook(it) && (dealer || !stockLook(it)));
+}
+/** Intérêt visuel d'un rush pour un montage voix off (sans IA, d'après l'analyse) : mouvement (conduite, route, livraison, remorque),
+ * vraie voiture à l'image, qualité et moments forts ; plans fixes, sans voiture, de nuit ou très courts pénalisés. */
+export function clipScore(it: LibItem) {
+  const a = A(it); const sc = [...(a.scenes || []), ...(it.tags || [])].join(" ").toLowerCase();
+  const sum = String(a.summary || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const D = it.duration || 0; let n = Number(a.quality) || 3;
+  const motion = /conduite|route|rue|livraison|remise-des-cles|remorque|camion/.test(sc) || /\b(roule|roulent|rouler|conduit|conduis|avance|demarre|manoeuvr\w*|en mouvement|travelling|drone|charge(e|es|ment)? sur|monte sur la remorque|descend de la remorque|livre|livree?s?)\b/.test(sum);
+  const car = (a.car_visible || []).length > 0 || /voiture-exterieur|voiture-interieur|conduite/.test(sc) || /\bvoitures?\b|\bvehicules?\b/.test(sum);
+  if (motion) n += 3;
+  if (car) n += 2; else n -= 3;
+  if (/livraison|remise-des-cles|remorque|camion/.test(sc)) n += 2;
+  if (!motion && /\b(plan fixe|statique|immobile|fixe|ecran|capture d'ecran|document|papier|bureau)\b/.test(sum)) n -= 3;
+  if (!motion && /salon|autre/.test(sc) && !/voiture-exterieur/.test(sc)) n -= 1;
+  if (a.light === "nuit") n -= 1;
+  if (D < 4) n -= 3; else if (D < 6) n -= 1;
+  const ms = a.best_moments || []; if (ms.length) n += Math.min(2, ms.reduce((t, m) => t + (Number(m.score) || 3), 0) / ms.length - 3);
+  return Math.round(n * 10) / 10;
+}
+/** Rushes déjà montés dans les autres vidéos du jour (liste du jour et propositions écrites pour elle) : jamais le même rush deux fois
+ * dans les 5 vidéos d'une journée, tant que la bibliothèque le permet. */
+export async function dailyClipsUsed(db: Db, day: string, exceptId?: string) {
+  const out = new Set<string>();
+  if (!(await hasTable(db))) return out;
+  const [a, b] = await Promise.all([
+    db.from("video_proposals").select("id,segments").eq("daily_date", day).limit(20),
+    db.from("video_proposals").select("id,segments").eq("day", day).eq("daily_candidate", true).eq("status", "rendered").limit(60),
+  ]);
+  for (const r of [...(a.data || []), ...(b.data || [])] as { id: string; segments: Segment[] }[]) if (r.id !== exceptId) for (const x of r.segments || []) out.add(x.clip);
+  return out;
 }
 
 function catalog(items: LibItem[], used: Map<string, number>) {
@@ -221,7 +261,7 @@ function catalog(items: LibItem[], used: Map<string, number>) {
     const speech = (tr.segments || []).slice(0, 14).map(s => `[${s.s.toFixed(1)}-${s.e.toFixed(1)}] ${s.t.slice(0, 110)}`).join(" ");
     const moments = (a.best_moments || []).map(m => `${m.start}-${m.end} ${m.kind}: ${m.why.slice(0, 80)}`).join(" ; ");
     const pii = (a.pii || []).map(p => `${p.start}-${p.end}${p.visual ? " (image)" : ""}`).join(", ");
-    return `• ${it.id} | ${it.duration?.toFixed(1)} s | ${a.orientation || "?"} | qualité ${a.quality ?? "?"} | ${a.light || ""} | ${(a.scenes || []).join(",")}${a.founder_on_camera ? " | fondateur face caméra" : ""}${it.has_client ? " | client (accord donné)" : ""} | plans : ${clipBeats(it).join(",") || "—"}${used.get(it.id) ? ` | déjà utilisé ${used.get(it.id)}×` : ""}
+    return `• ${it.id} | ${it.duration?.toFixed(1)} s | ${a.orientation || "?"} | qualité ${a.quality ?? "?"} | ${a.light || ""} | ${(a.scenes || []).join(",")}${a.founder_on_camera ? " | fondateur face caméra" : ""}${it.has_client ? " | client (accord donné)" : ""} | plans : ${clipBeats(it).join(",") || "—"} | intérêt ${clipScore(it)}${used.get(it.id) ? ` | déjà utilisé ${used.get(it.id)}×` : ""}
   ${String(a.summary || "").slice(0, 220)}
   moments : ${moments || "—"}
   parole : ${speech || "(aucune)"}${pii ? `\n  ⚠️ à éviter (infos perso) : ${pii}` : ""}`;
@@ -348,7 +388,7 @@ ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) 
   Au moins la moitié des propositions utilisent une famille « débat ». Une accroche débat contredit une idée reçue ou une objection, elle reste VRAIE (que des faits ci-dessus) et n'insulte personne (ni clients, ni concurrents, ni métiers).
 - Vidéo de 15 à 40 secondes. Script de voix off : 45 à 100 mots, phrases courtes, termine par UN appel à l'action (voir plus bas).
 - Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, « STOP », numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Le prix d'une voiture s'écrit uniquement « ${PRICE_FROM} » (et le total « dès 4 789 € ») ; les seuls autres montants sont ceux du prix total et des comparaisons ci-dessus, recopiés tels quels avec leurs nuances (« souvent », « environ », « plus de »). Jamais de mensualité hors angle financement.
-- Positionnement « vente directe usine » : dis « en direct de l'usine », « vente directe », « sans intermédiaire », « sans concession ». N'écris JAMAIS « on reçoit les voitures », « arrivage », « conteneur », « déchargement », « import » ni rien qui ressemble à un revendeur qui reçoit du stock ; et jamais « notre usine », « nous fabriquons » (NeoDrive n'est pas le fabricant).
+- Positionnement « vente directe usine » : dis « en direct de l'usine », « vente directe », « sans intermédiaire », « sans concession ». N'écris JAMAIS « on reçoit les voitures », « arrivage », « conteneur », « déchargement », « import » ni rien qui ressemble à un revendeur qui reçoit du stock ; et jamais « notre usine », « nous fabriquons », « nous sommes le fabricant » (NeoDrive n'est pas le fabricant). Ne dis jamais que le stock ou les voitures sont en région parisienne.
 - Publicité comparative : ne cite AUCUNE marque ni aucun concurrent ; ne dis jamais « les moins chers » ; parle des concessionnaires en général seulement par des questions ou des faits vérifiables, sans dénigrer.
 - Permis suspendu ou annulé : ne dis JAMAIS que la personne peut conduire une voiture sans permis ; dis « vérifie ta décision de justice » (le juge peut interdire tout véhicule à moteur).
 - La polémique vise des pratiques (acompte, prix hors taxes, délais), jamais une marque nommée.
@@ -374,6 +414,10 @@ Ce qui marche sur NOTRE compte (priorité absolue) :
   3. Mythe puis réalité : « Le mythe : … / La réalité : … » avec UN seul fait vérifié ci-dessus ; une seule idée par vidéo, pour rester clair en 30 s.
   4. Images qui changent toutes les 2 à 4 s (coupes rapides) pour garder l'attention.
   5. Fin sur UN appel à l'action : une question qui fait réagir (« Vous en pensez quoi ? ») OU le site, pas les deux.
+  6. Ouverture de la voix off (grand public) : la 1re phrase dite = une QUESTION ou une PROVOCATION qui fait débattre, AVEC le prix
+     « dès 3 990 € » (ex. « Une voiture neuve dès 3 990 € ? Oui, neuve. », « Souvent plus de 8 000 € en concession… et elle, dès 3 990 € ? »).
+  7. Écrit pour l'oreille : on parle, on ne lit pas. Phrases de 3 à 10 mots (jamais plus de 15), tutoiement, mots simples, questions
+     rhétoriques, contrastes (« Eux : … Elle : … »), une respiration par phrase ; pas de liste, pas de jargon, pas de phrase de brochure.
   La voix off ne cite jamais un client, n'invente aucun témoignage, aucun chiffre, aucune anecdote vécue.
   Champs en plus pour "tts" : "structure" (id de la structure suivie) et "rehook" (la relance de mi-vidéo, 3 à 8 mots, affichée à l'écran au milieu ; elle est AUSSI dite dans le script à cet endroit).
 - Ne jamais inventer de paroles : avec "original", "script" = ce qui est réellement dit dans l'extrait (transcription), et l'accroche colle à ce qui est dit.`;
@@ -500,14 +544,20 @@ async function ff(args: string[], timeout = 200000) {
   }
 }
 
-async function tts(client: OpenAI, text: string, voice = "ash") {
-  try {
-    const r = await client.audio.speech.create({ model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", voice, input: text, response_format: "mp3", instructions: "Français de France, voix masculine naturelle et énergique de créateur TikTok, rythme vif mais clair, sans ton publicitaire exagéré." });
-    return Buffer.from(await r.arrayBuffer());
-  } catch {
-    const r = await client.audio.speech.create({ model: "tts-1", voice: "onyx", input: text, response_format: "mp3" });
-    return Buffer.from(await r.arrayBuffer());
+async function tts(client: OpenAI, text: string, voice = "coral") {
+  const model = process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts";
+  // Voix expressive (direction de jeu + débit) ; sans le réglage de débit si le modèle le refuse ; en dernier recours tts-1 (voix féminine).
+  const tries: Parameters<OpenAI["audio"]["speech"]["create"]>[0][] = [
+    { model, voice, input: text, response_format: "mp3", instructions: TTS_STYLE, speed: TTS_SPEED },
+    { model, voice, input: text, response_format: "mp3", instructions: TTS_STYLE },
+    { model: "tts-1-hd", voice: voice === "coral" ? "nova" : voice, input: text, response_format: "mp3", speed: TTS_SPEED },
+  ];
+  let last: unknown = null;
+  for (const t of tries) {
+    try { const r = await client.audio.speech.create(t); return Buffer.from(await r.arrayBuffer()); }
+    catch (e) { last = e; console.error("[fabrique] voix off", t.model, String((e as Error).message || e).slice(0, 200)); }
   }
+  throw last instanceof Error ? last : new Error("Voix off impossible");
 }
 
 /** Allonge les extraits (dans les limites des clips) pour couvrir la voix off. */
@@ -539,7 +589,7 @@ const overlapsUsed = (used: Map<string, [number, number][]>, x: { clip: string; 
 
 /** Montage voix off : coupes de 1,5 à 3,5 s, au moins 3 rushes différents, chaque plan choisi pour le temps du script
  * (structure → plans), passages récents évités. Complète avec les moments forts des autres rushes de la bibliothèque. */
-export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: LibItem[], need: number, structure: string | null, used: Map<string, [number, number][]>, seedStr: string, opts: { stock?: boolean } = {}) {
+export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: LibItem[], need: number, structure: string | null, used: Map<string, [number, number][]>, seedStr: string, opts: { stock?: boolean; avoid?: Set<string> } = {}) {
   const MAXCUT = 3.5;
   const out: Segment[] = [];
   // Les extraits longs proposés par l'IA sont découpés en coupes courtes (on garde le début, le meilleur du passage).
@@ -556,12 +606,14 @@ export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: Lib
   const h = (k: string) => parseInt(createHash("md5").update(seedStr + k).digest("hex").slice(0, 6), 16);
   // Rushes 4K exclus des plans ajoutés (leur décodage est trop lent pour la limite de 5 minutes de la fonction).
   const light = (it: LibItem) => (it.width || 0) * (it.height || 0) <= 1920 * 1088;
-  const cands = pool.filter(it => usable(it) && (opts.stock ? !containerLook(it) : !stockLook(it)) && light(it)).flatMap(it => {
-    const ms = (A(it).best_moments || []).map(m => [m.start, m.end] as [number, number]);
-    if (!ms.length) ms.push([0.5, Math.min(it.duration || 0, 4)]);
-    return ms.map(([a, b]) => ({ it, a: Math.max(0, a), b: Math.min(it.duration || 0, Math.max(b, a + 2.5)), beats: clipBeats(it) }));
+  const cands = pool.filter(it => usable(it) && (opts.stock ? !containerLook(it) : !stockLook(it)) && light(it) && !opts.avoid?.has(it.id)).flatMap(it => {
+    const ms = (A(it).best_moments || []).map(m => [m.start, m.end, Number(m.score) || 3] as [number, number, number]);
+    if (!ms.length) ms.push([0.5, Math.min(it.duration || 0, 4), 2]);
+    return ms.map(([a, b, score]) => ({ it, a: Math.max(0, a), b: Math.min(it.duration || 0, Math.max(b, a + 2.5)), beats: clipBeats(it), score }));
   }).filter(c => c.b - c.a >= 1.5 && !vis(c.it).some(q => c.a < q.end + 0.5 && Math.min(c.b, c.a + MAXCUT) > q.start - 0.5) && !overlapsUsed(used, { clip: c.it.id, start: c.a, end: Math.min(c.b, c.a + MAXCUT) }))
-    .sort((x, y) => h(x.it.id + x.a) - h(y.it.id + y.a));
+    // Meilleurs plans d'abord (mouvement, vraie voiture, livraison, moment fort), avec une part de hasard pour varier d'une vidéo à l'autre.
+    .map(c => ({ ...c, prio: clipScore(c.it) + (c.score - 3) + (h(c.it.id + c.a) % 1000) / 250 }))
+    .sort((x, y) => y.prio - x.prio);
   let bi = Math.min(out.length, beats.length - 1);
   const distinct = () => new Set(out.map(x => x.clip)).size;
   for (let guard = 0; guard < 40 && out.length < 10 && (total < need || distinct() < 3); guard++) {
@@ -611,8 +663,17 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       let pool = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
       // Vidéos du jour : jamais de plan où le fondateur parle face caméra sous la voix off ; revendeurs : plans de stock (lots) en priorité.
       const dealer = p.angle === DEALER_ANGLE;
-      if (p.daily_candidate) { const d = dailyPool(pool, dealer); const lots = d.filter(lotsLook); pool = dealer && lots.length >= 4 ? lots : d; }
-      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || ""), { stock: dealer }).segs; lap(`montage ${segs.length} coupes`);
+      let avoid: Set<string> | undefined;
+      if (p.daily_candidate) {
+        const d = dailyPool(pool, dealer); const lots = d.filter(lotsLook); pool = dealer && lots.length >= 4 ? lots : d;
+        // Pas le même rush dans deux vidéos du jour : extraits de l'IA et plans ajoutés pris ailleurs, si la bibliothèque le permet.
+        const other = await dailyClipsUsed(db, p.day, p.id).catch(() => new Set<string>());
+        if (other.size && pool.filter(it => !other.has(it.id)).length >= 6) {
+          avoid = other;
+          const fresh = segs.filter(x => !other.has(x.clip)); if (fresh.length >= 2) segs = fresh;
+        }
+      }
+      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || ""), { stock: dealer, avoid }).segs; lap(`montage ${segs.length} coupes`);
     }
 
     // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal). Lire un rush par requêtes de plages sur le stockage
@@ -712,7 +773,7 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       masks: useVoice ? [] : masks.map((m, i) => ({ id: `p${i}`, ...m, kind: "autre", source: "ia", on: true })),
       overlays: overlays.map((o, i) => ({ id: `o${i}`, ...o })),
       originalVolume: useVoice ? 0 : 1, music: { enabled: true, volume: useVoice ? 0.1 : 0.06 },
-      voiceover: { enabled: false, scenario: "libre", text: "", voice: "ash", audioPath: null, audioText: null, duck: 0.15 },
+      voiceover: { enabled: false, scenario: "libre", text: "", voice: "coral", audioPath: null, audioText: null, duck: 0.15 },
     }, D);
     plan.voiceover = { ...plan.voiceover, duck: 0 };
     const out = path.join(dir, "rendu.mp4");
@@ -882,6 +943,11 @@ export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "s
   if (/financ|mensualit|par mois|€\s*\/\s*mois|cr[ée]dit/i.test(all)) return "pas de financement ni de crédit dans les vidéos du jour (aucun #financement)";
   if (!DEBATE_IDS.includes(String(p.hook_family))) return "accroche « débat » obligatoire";
   if (!/dès (3 990|4 789) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
+  // Ouverture : le prix est dit dans la 1re ou la 2e phrase de la voix off (question ou provocation avec « dès 3 990 € »).
+  const sentences = nb(p.script).split(/(?<=[.!?…])\s+/).filter(Boolean);
+  if (!/dès (3 990|4 789) €/.test(sentences.slice(0, 2).join(" "))) return "la voix off doit ouvrir sur une question ou une provocation avec « dès 3 990 € » (1re ou 2e phrase)";
+  const long = sentences.find(x => x.split(/\s+/).filter(Boolean).length > 18);
+  if (long) return `phrase trop longue pour la voix off (« ${long.slice(0, 60)}… ») : phrases courtes, style parlé`;
   if (!/€|prix|pay|paie|co[uû]t|cher/i.test(p.hook)) return "accroche sans prix (« dès 3 990 € », « plus de 8 000 € », « prix »…)";
   if (k.join() !== "site") return "un seul appel à l'action : demander son prix (site ou rappel)";
   return null;
@@ -898,6 +964,7 @@ Public : garages, concessions, vendeurs de motos et scooters qui veulent vendre 
 Base (texte du fondateur, à retravailler et à varier chaque jour, jamais recopié à l'identique) : « Vous avez une concession ou un garage et vous voulez prendre la vague de la voiture sans permis ? Vous êtes au bon endroit. Voitures sans permis neuves, vendues par lots, à prix de gros, en direct de l'usine, sans intermédiaire : vous achetez très bas, vous faites de belles marges et du volume. Un concept qui fonctionne déjà. Un produit de qualité, stable, châssis en acier. Vous pouvez récupérer les voitures directement par lots. Vous voulez vous développer dans la voiture sans permis ces deux prochaines années ? Contactez-nous. »
 Thème principal du jour : ${theme}.
 Règles revendeurs : AUCUN prix, AUCUN montant, AUCUN pourcentage, aucune marge ni gain chiffrés ; jamais « fabricant », « constructeur », « notre usine », « nous fabriquons » (dire « en direct de l'usine, sans intermédiaire ») ; jamais « entrepôt » (dire « récupérer les voitures par lots ») ; jamais conteneur, arrivage, import ; ne commence pas par « Bonjour » ; aucune marque.
+Ouverture de la voix off : une question ou une provocation qui interpelle les pros dès la 1re phrase (ex. « Votre garage vend-il déjà de la sans permis ? », « Vos clients vous la demandent. Vous l'avez ? »), puis phrases courtes (3 à 10 mots), ton direct et conversationnel, jamais un texte de brochure.
 Accroche (3 à 12 mots) qui interpelle les pros, ex. « Garagistes : la sans permis, c'est maintenant. », « Concession ou garage ? Faites du volume en sans permis. » ; "hook_family" : "question", "fait" ou "fondateur".
 Script : 60 à 95 mots ; termine par UN seul appel : « Contactez-nous sur easydrive-auto.fr, rubrique Devenir partenaire. » (aucune question pour les commentaires).
 Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieurs voitures ensemble, stock, remorque chargée).
@@ -911,8 +978,11 @@ Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieur
   3) le permis B : souvent plus de 1 500 € d'auto-école et des mois d'attente, ou une voiture neuve dès 14 ans avec le permis AM ;
   4) le pouvoir d'achat : réservation sans acompte, paiement à la livraison, dès 4 789 € tout compris livrée et immatriculée ;
   5) les comparaisons : scooter 50 cm³ (souvent environ 2 000 € plus l'assurance, sous la pluie), voiture d'occasion (souvent plus de 1 000 € par an de frais), leasing (des mensualités pour une voiture qui ne vous appartient pas, SANS chiffre), smartphone (souvent plus de 1 000 €).
-- Accroche (3 à 12 mots) : un prix ou une comparaison de prix qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer plus de 8 000 € ? Elle : dès 3 990 € », « Ton permis B ou une voiture neuve ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Le plein augmente. Elle se branche sur une prise. ».
-- CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 789 € » pour le prix tout compris), 55 à 95 mots, phrases courtes, relance à mi-vidéo ("rehook").
+- Accroche (3 à 12 mots, affichée en gros) : une question ou une provocation avec un prix (idéalement « dès 3 990 € ») qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer souvent plus de 8 000 € ? Elle : dès 3 990 € », « Voiture neuve dès 3 990 € : t'y crois ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Ton permis B ou une voiture dès 3 990 € ? ».
+- OUVERTURE OBLIGATOIRE du script (c'est ce qu'on entend en premier) : une question ou une provocation qui fait débattre, avec « dès 3 990 € » dans la 1re phrase (au plus tard la 2e). Exemples à varier (ne pas recopier) : « Une voiture neuve dès 3 990 € ? Oui, neuve. » ; « Dès 3 990 €, une vraie voiture. Tu me crois ? » ; « Tu paierais souvent plus de 8 000 € ? Elle, c'est dès 3 990 €. » ; « Ton scooter, ou une voiture neuve dès 3 990 € ? ».
+- CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 789 € » pour le prix tout compris), 55 à 95 mots, relance à mi-vidéo ("rehook").
+- Style parlé, pas robotique : phrases de 3 à 10 mots (jamais plus de 15), tutoiement, questions rhétoriques, contrastes courts (« Eux : souvent plus de 8 000 €. Elle : dès 3 990 €. »), un rythme qui claque ; jamais de phrase de brochure ni d'énumération.
+- Positionnement : « en direct de l'usine, sans intermédiaire, sans concession » ; jamais « notre usine », « nous fabriquons », « nous sommes le fabricant » ; jamais de prix revendeur ; jamais région parisienne, Noël ni Google.
 - Jamais de financement, de crédit ni de mensualité (ni dans les textes, ni en hashtag).
 - Les SEULS montants permis, à recopier EXACTEMENT avec leur mot d'avant : « dès 3 990 € », « dès 4 789 € », « souvent plus de 8 000 € », « souvent plus de 1 500 € », « souvent environ 2 000 € », « souvent plus de 1 000 € », « 349 € », « 450 à 890 € ». Jamais « à 3 990 € », « de 3 990 € », « pour 3 990 € », « de 8 000 € » sans « souvent plus de ».
 - Provocation oui, mais jamais insultant ni moqueur (ni les gens, ni les métiers, ni les concessions), jamais de peur, jamais de fausse urgence (« plus que », « dernière chance »), jamais « les moins chers ».
@@ -924,13 +994,18 @@ Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieur
 /** Écrit de nouvelles propositions pour la liste du jour (grand public ou revendeurs), enregistrées en brouillon prioritaire. */
 export async function planDaily(db: Db, client: OpenAI, day: string, kind: "client" | "dealer", count: number) {
   const dealer = kind === "dealer";
-  const pool = dailyPool((await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable), dealer);
+  let pool = dailyPool((await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable), dealer);
   if (pool.length < 3) throw new Error("Pas assez de rushes légers et utilisables pour les vidéos du jour.");
+  // Rushes déjà montés dans une autre vidéo du jour : retirés du catalogue tant qu'il en reste assez.
+  const today = await dailyClipsUsed(db, day).catch(() => new Set<string>());
+  if (today.size && pool.filter(it => !today.has(it.id)).length >= 12) pool = pool.filter(it => !today.has(it.id));
   const recent = await recentSegments(db, 14);
   const usedN = (it: LibItem) => (recent.get(it.id) || []).length;
   const seed = createHash("md5").update(`${day}:${kind}:${Date.now()}`).digest();
   const mix = (it: LibItem) => seed[(it.id.charCodeAt(it.id.length - 1) + it.id.length * 13) % seed.length];
-  const order = (xs: LibItem[]) => [...xs].sort((a, b) => usedN(a) - usedN(b) || (Number(A(b).quality) || 3) - (Number(A(a).quality) || 3) || mix(a) - mix(b));
+  // Plans en mouvement, vraies voitures et livraisons d'abord ; un rush souvent utilisé ces 14 jours recule ; une part de hasard pour varier.
+  const rank = (it: LibItem) => clipScore(it) - 1.5 * Math.min(4, usedN(it)) + mix(it) / 128;
+  const order = (xs: LibItem[]) => [...xs].sort((a, b) => rank(b) - rank(a));
   const lots = dealer ? order(pool.filter(lotsLook)).slice(0, 30) : [];
   const items = dealer ? [...lots, ...order(pool.filter(it => !lots.includes(it))).slice(0, 15)] : order(pool).slice(0, 45);
   const clips = new Map(items.map(i => [i.id, i]));

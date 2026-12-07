@@ -19,10 +19,11 @@ const fail = (error: string, status = 400) => NextResponse.json({ ok: false, err
 const dayOf = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : parisDay();
 const ai = () => { const k = process.env.OPENAI_API_KEY; return k ? new OpenAI({ apiKey: k }) : null; };
 
-async function withUrls(db: Db, ps: Proposal[]) {
+/** URL de lecture et URL de téléchargement (servie « en pièce jointe » : Content-Disposition attachment, téléchargement natif). */
+async function withUrls(db: Db, ps: Proposal[], nameOf?: (p: Proposal) => string) {
   return Promise.all(ps.map(async p => {
     if (!p.render_path) return { ...p, url: null, downloadUrl: null };
-    const name = `neodrive-${p.day}-${p.angle}-${p.id.slice(-4)}.mp4`;
+    const name = nameOf?.(p) || `neodrive-${p.day}-${p.angle}-${p.id.slice(-4)}.mp4`;
     const [a, b] = await Promise.all([
       db.storage.from(BUCKET).createSignedUrl(p.render_path, 60 * 60 * 12),
       db.storage.from(BUCKET).createSignedUrl(p.render_path, 60 * 60 * 12, { download: name }),
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
       // Fabrication en cours pour aujourd'hui (brouillons écrits pour la liste du jour).
       const { data: todo } = await db.from("video_proposals").select("id,status,attempts").eq("day", today).eq("daily_candidate", true).is("daily_date", null);
       const inProgress = ((todo || []) as { status: string; attempts: number }[]).filter(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3)).length;
-      const items = (await withUrls(db, list)).map(p => ({
+      const items = (await withUrls(db, list, p => `neodrive-${p.daily_date}-${p.daily_rank}-${p.angle === DEALER_ANGLE ? "revendeurs" : "particuliers"}.mp4`)).map(p => ({
         id: p.id, date: p.daily_date, rank: p.daily_rank, dealer: p.angle === DEALER_ANGLE, hook: p.hook, script: p.script, caption: tiktokCaption(p),
         facebook: p.captions?.facebook || null, instagram: p.captions?.instagram || null, duration: p.duration, url: p.url, downloadUrl: p.downloadUrl,
         published: p.published, tiktok_inbox_at: p.tiktok_inbox_at || null, tiktok_inbox_error: p.tiktok_inbox_error || null,

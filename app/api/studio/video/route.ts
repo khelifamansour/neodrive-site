@@ -77,10 +77,12 @@ const planForAi = (p: EditPlan) => ({ ...p, voiceover: { enabled: p.voiceover.en
 
 async function tts(client: OpenAI, db: Db, p: Project) {
   const vo = p.plan.voiceover;
-  const instructions = "Parle en français de France, voix naturelle et chaleureuse, rythme posé, comme un vendeur sympathique qui raconte une livraison. Pas de ton publicitaire exagéré.";
+  const instructions = "Parle en français de France, voix naturelle, souriante et expressive, comme un créateur de contenu TikTok qui parle à un ami : intonation variée, jamais monotone ni robotique, rythme vif mais clair, vraie montée sur les questions, courte pause avant les chiffres. Pas de ton publicitaire criard.";
   let buf: Buffer;
   try {
-    const r = await client.audio.speech.create({ model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", voice: vo.voice, input: vo.text, instructions, response_format: "mp3" });
+    const model = process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts";
+    const r = await client.audio.speech.create({ model, voice: vo.voice, input: vo.text, instructions, response_format: "mp3", speed: 1.08 })
+      .catch(() => client.audio.speech.create({ model, voice: vo.voice, input: vo.text, instructions, response_format: "mp3" }));
     buf = Buffer.from(await r.arrayBuffer());
   } catch {
     const r = await client.audio.speech.create({ model: "tts-1", voice: vo.voice === "coral" ? "nova" : vo.voice, input: vo.text, response_format: "mp3" });
