@@ -31,7 +31,7 @@ export type Question = { q: string; options: string[]; answer: number; why: stri
 /** A : techniques de vente générales · B : formation NeoDrive en interne. */
 export type Part = "A" | "B";
 export const PARTS: Record<Part, { title: string; summary: string }> = {
-  A: { title: "Partie A · Techniques de vente générales", summary: "Les méthodes de vente reconnues, pour apprendre le métier en partant de zéro." },
+  A: { title: "Partie A · Techniques de vente générales", summary: "Les méthodes de vente reconnues et la psychologie du client, pour apprendre le métier en partant de zéro." },
   B: { title: "Partie B · Formation NeoDrive en interne", summary: "La parole du fondateur, puis l’entreprise, les produits, les objections et nos façons de travailler." },
 };
 export type Module = {
@@ -166,6 +166,182 @@ const ALL_MODULES: Module[] = [
       { q: "Que veut dire « engagement et cohérence » ?", options: ["Obtenir de petits « oui » avant de demander la réservation", "Faire signer un engagement de 3 ans", "Demander un acompte", "Rappeler le client tous les jours"], answer: 0, why: "Les petits oui préparent le grand oui." },
       { q: "Complétez : « Je comprends ce que vous ressentez, beaucoup de nos clients ont ressenti la même chose, et… »", options: ["« … ils ont découvert qu’en payant seulement à la livraison, ils ne prenaient aucun risque. »", "« … ils ont quand même payé un acompte. »", "« … ils sont allés ailleurs. »", "« … ce n’est pas mon problème. »"], answer: 0, why: "Ressentir, ressenti, découvert : on accueille l’inquiétude puis on apporte un fait." },
       { q: "Avant d’appeler un client, que faites-vous ?", options: ["Je relis sa fiche : ses questions, sa ville, son besoin", "Rien, j’improvise", "Je prépare une remise", "Je lui envoie le RIB"], answer: 0, why: "Préparer l’appel fait partie de la bonne attitude." },
+    ],
+  },
+
+  // ───────────────────────────── A : psychologie du client
+  {
+    key: "psychologie",
+    part: "A",
+    icon: "🧠",
+    title: "Psychologie du client",
+    summary: "Pourquoi les gens achètent, d’où vient la peur, les biais à connaître (utilisés honnêtement) et comment s’adapter à chaque profil d’acheteur.",
+    lessons: [
+      {
+        title: "On achète avec ses émotions, on justifie avec la raison",
+        text: [
+          "Un client ne choisit pas une voiture sans permis pour ses 3 kW : il la choisit pour ce qu’elle va changer dans sa vie. La décision se prend d’abord avec l’émotion (être libre, être tranquille, faire plaisir), puis le client la justifie avec des faits (prix, garantie, autonomie).",
+          "Votre rôle : trouver la motivation profonde avec vos questions, puis donner les faits qui permettent au client de se dire « j’ai fait le bon choix ».",
+        ],
+      },
+      {
+        title: "Les grandes motivations d’achat de nos clients",
+        list: [
+          "La sécurité : un parent qui veut son ado protégé (acier, caméra et radar de recul sur la Confort). « Ce qui compte pour vous, c’est qu’il soit en sécurité ? »",
+          "La liberté : une personne sans permis qui ne veut plus dépendre des autres. « Qu’est-ce que ça changerait de pouvoir partir quand vous voulez ? »",
+          "L’autonomie d’un proche âgé : un enfant qui cherche pour sa mère ou son père. « Elle pourrait aller seule au marché et chez le médecin. »",
+          "Faire plaisir : un parent ou un grand-parent qui offre la voiture à un ado. « Il va être tellement content le jour de la livraison ! »",
+          "L’économie : neuve dès 3 990 €, un coût d’utilisation bas, pas de contrôle technique pendant 5 ans.",
+          "Repérez la motivation principale, et revenez-y au moment du closing.",
+        ],
+      },
+      {
+        title: "La peur de l’arnaque : un besoin de réassurance",
+        text: [
+          "La peur n’est pas un défaut du client : c’est une réaction normale quand on achète à distance, à une marque qu’on découvre, sans magasin. Le cerveau cherche à éviter le risque.",
+          "On ne combat pas la peur, on la rassure : avec des faits simples et répétés. Paiement uniquement à la livraison, aucun acompte, vidéos détaillées sur le site, garantie 2 ans, marque toulousaine, livraison jusqu’à la porte.",
+          "Un client rassuré écoute enfin vos arguments. Un client inquiet n’entend rien d’autre que sa peur.",
+        ],
+      },
+      {
+        title: "Les biais à connaître, utilisés honnêtement",
+        text: ["Notre cerveau prend des raccourcis. Les connaître aide à mieux expliquer, jamais à tromper : on ne s’en sert qu’avec des faits vrais."],
+        list: [
+          "Aversion à la perte : on craint plus de perdre que de gagner. Honnête : « Avec le paiement à la livraison, vous ne risquez pas de perdre votre argent. » Interdit : faire peur au client.",
+          "Preuve sociale : on se rassure en voyant ce que font les autres. Honnête : « La plupart de nos clients choisissent la Confort », les vidéos de vraies livraisons, les avis clients sur notre site. Interdit : inventer un avis ou un chiffre.",
+          "Ancrage du prix : le premier prix entendu sert de repère. Honnête : rappeler qu’une Citroën Ami neuve démarre autour de 8 000 € avant de parler de la Confort à 4 990 €. Interdit : un faux « prix barré ».",
+          "Effet de rareté : ce qui est rare paraît précieux. Honnête : la Confort est en stock, les autres versions sont sur commande (6 à 8 mois). Interdit : « il n’en reste qu’une » si ce n’est pas vrai.",
+        ],
+      },
+      {
+        title: "Les profils d’acheteurs et comment s’adapter",
+        image: { src: "/neodrive-switch/photos/confort-interieur-sieges.jpg", alt: "Les deux sièges de la NeoDrive SWITCH Confort", caption: "Chaque client a sa propre raison d’acheter", width: 1536, height: 1152 },
+        list: [
+          "Le senior prudent : il a besoin de temps, de calme et de répétition. Parlez lentement, une idée à la fois, répétez le total et le paiement à la livraison. Proposez qu’un proche soit présent.",
+          "Le parent pressé : il veut l’essentiel, vite. Allez droit au but : sécurité, délai (Confort en stock), total tout compris, permis AM et assurance. Proposez de remplir la réservation ensemble tout de suite.",
+          "Le jeune enthousiaste : il aime l’équipement et le style. Partagez son enthousiasme (Bluetooth, caméra, toit ouvrant), mais vérifiez qui paie : c’est souvent le parent qu’il faut rassurer et conclure.",
+          "Le comparateur rationnel : il veut des chiffres et des comparaisons. Donnez des faits précis (prix, équipement de série, garantie 2 ans, coût d’utilisation), sans exagérer. S’il pose une question technique que vous ne connaissez pas : « je fais vérifier ».",
+        ],
+      },
+    ],
+    say: [
+      "« Ce qui compte le plus pour vous, c’est quoi : la sécurité, la liberté, le budget ? »",
+      "« Avec le paiement à la livraison, vous ne risquez pas de perdre votre argent. »",
+      "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »",
+      "« Il va être tellement content le jour de la livraison ! »",
+    ],
+    never: [
+      "Utiliser un biais avec un fait faux : faux avis, faux prix barré, faux stock limité.",
+      "Faire peur au client pour le pousser à décider.",
+      "Parler à un senior comme à un parent pressé : on s’adapte au rythme de chacun.",
+      "Inventer un chiffre pour impressionner un comparateur : on fait vérifier.",
+    ],
+    quiz: [
+      { q: "Comment un client prend-il le plus souvent sa décision ?", options: ["Avec ses émotions d’abord, puis il la justifie avec des faits", "Uniquement avec la fiche technique", "Au hasard", "Seulement en fonction de la couleur"], answer: 0, why: "Trouvez la motivation, puis donnez les faits qui confirment le bon choix." },
+      { q: "Un parent cherche une voiture pour son ado. Quelle motivation est souvent la principale ?", options: ["La sécurité de son enfant", "La vitesse maximale", "La revente", "Le nombre de places"], answer: 0, why: "Acier, caméra et radar de recul : on répond à cette motivation." },
+      { q: "Une fille cherche une voiture pour sa mère âgée. Quelle motivation mettre en avant ?", options: ["L’autonomie de sa mère : aller seule au marché ou chez le médecin", "Rouler sur l’autoroute", "Faire des courses de vitesse", "Transporter 4 personnes"], answer: 0, why: "L’autonomie d’un proche âgé est une motivation forte." },
+      { q: "Comment répondre à la peur de l’arnaque ?", options: ["La rassurer avec des faits simples et répétés : paiement à la livraison, aucun acompte, vidéos, garantie", "La contredire : « vous avez tort d’avoir peur »", "L’ignorer", "Proposer une remise"], answer: 0, why: "On ne combat pas la peur, on la rassure." },
+      { q: "Quelle utilisation de l’aversion à la perte est honnête ?", options: ["« Avec le paiement à la livraison, vous ne risquez pas de perdre votre argent. »", "« Si vous ne réservez pas ce soir, vous allez le regretter. »", "« Le prix augmente demain. »", "« Vous perdrez votre place. »"], answer: 0, why: "On rassure avec un fait vrai, on ne fait jamais peur." },
+      { q: "Quel est un exemple honnête d’ancrage du prix ?", options: ["Rappeler qu’une Citroën Ami neuve démarre autour de 8 000 € avant de parler de la Confort à 4 990 €", "Annoncer un faux prix barré à 9 990 €", "Inventer une promotion", "Ne jamais dire le prix"], answer: 0, why: "Le repère doit être un fait vérifiable." },
+      { q: "Quel est un exemple honnête de preuve sociale ?", options: ["Les vidéos de vraies livraisons et les avis clients sur notre site", "Inventer « 10 000 clients satisfaits »", "Dire qu’un voisin a acheté sans le savoir", "Copier les avis d’une autre marque"], answer: 0, why: "Jamais de chiffre ni d’avis inventé." },
+      { q: "Quel usage de l’effet de rareté est autorisé ?", options: ["Dire que la Confort est en stock et que les autres versions sont sur commande (6 à 8 mois)", "« Il n’en reste qu’une » sans vérifier", "« Offre limitée aux 5 premiers »", "« Dernier jour » tous les jours"], answer: 0, why: "Uniquement ce qui est vrai." },
+      { q: "Avec un senior prudent, que faites-vous ?", options: ["Parler lentement, une idée à la fois, répéter le total et le paiement à la livraison", "Aller très vite pour ne pas le fatiguer", "Lui donner toutes les infos d’un coup", "Le pousser à décider seul tout de suite"], answer: 0, why: "Calme, temps et répétition." },
+      { q: "Avec un parent pressé, que faites-vous ?", options: ["Aller droit au but : sécurité, délai, total, et proposer de remplir la réservation ensemble", "Lui raconter l’histoire de l’entreprise pendant 20 minutes", "Le rappeler dans un mois", "Lui envoyer un long e-mail"], answer: 0, why: "L’essentiel, vite, puis on avance." },
+      { q: "Un jeune enthousiaste adore la voiture. Qu’oubliez-vous pas ?", options: ["Vérifier qui paie : souvent, c’est le parent qu’il faut rassurer et conclure", "De lui vendre l’Essentielle", "De lui parler d’autoroute", "De lui demander un acompte"], answer: 0, why: "Celui qui décide et paie doit être rassuré." },
+      { q: "Un comparateur rationnel pose une question technique que vous ne connaissez pas. Vous…", options: ["Dites « je fais vérifier » et revenez avec une réponse exacte", "Inventez un chiffre", "Changez de sujet", "Lui dites que ce n’est pas important"], answer: 0, why: "Ce profil teste votre sérieux : jamais d’invention." },
+    ],
+  },
+
+  // ───────────────────────────── A : écoute active et émotions
+  {
+    key: "ecoute",
+    part: "A",
+    icon: "👂",
+    title: "Écoute active et émotions",
+    summary: "Écouter vraiment, montrer de l’empathie, entendre les signaux dans la voix, calmer un client méfiant ou agacé, créer la confiance en 2 minutes.",
+    lessons: [
+      {
+        title: "L’écoute active",
+        text: ["Écouter activement, c’est montrer au client qu’on l’a entendu, pas seulement attendre son tour de parler."],
+        list: [
+          "Laisser le client finir ses phrases, sans l’interrompre.",
+          "Montrer qu’on écoute : « d’accord », « je vois », « oui ».",
+          "Noter ses mots exacts (« pour aller au marché », « j’ai peur ») et les réutiliser.",
+          "Reformuler : « Si je comprends bien… C’est bien ça ? »",
+          "Poser une question qui prolonge ce qu’il vient de dire, plutôt que de changer de sujet.",
+        ],
+      },
+      {
+        title: "L’empathie : comprendre sans juger",
+        text: [
+          "L’empathie, c’est reconnaître ce que le client ressent avant de répondre. On ne dit pas « il ne faut pas avoir peur » : on dit « je comprends que ça vous inquiète ».",
+          "Exemples : « Je comprends, acheter à distance, ce n’est pas évident. » « C’est normal de vouloir être sûr, c’est un vrai budget. » « Vous avez raison de poser la question. »",
+        ],
+      },
+      {
+        title: "Lire les signaux dans la voix",
+        list: [
+          "Une voix qui hésite, des silences, des « euh… » : le client doute. Posez une question douce : « Qu’est-ce qui vous fait hésiter ? »",
+          "Une voix qui s’accélère, des questions précises (délai, paiement, couleur) : le client est intéressé. Passez au closing.",
+          "Une voix sèche, des réponses courtes : le client est méfiant ou pressé. Ralentissez, rassurez, demandez s’il a un moment.",
+          "Un ton plus fort, des reproches : le client est agacé. Restez calme et écoutez jusqu’au bout.",
+          "Un « oui » mou n’est pas un vrai oui : vérifiez avec une question.",
+        ],
+      },
+      {
+        title: "Gérer un client méfiant ou agacé",
+        text: ["La règle : écouter, reconnaître, rassurer, proposer. On ne se défend pas, on ne contredit pas, on ne hausse jamais le ton."],
+        list: [
+          "Écouter jusqu’au bout, sans couper.",
+          "Reconnaître : « Je comprends que vous soyez agacé, et je vais vous aider. »",
+          "Rassurer avec un fait : « Vous ne payez qu’à la livraison, aucun acompte. »",
+          "Proposer une suite concrète : « Je vous envoie la vidéo d’une vraie livraison, et je vous rappelle demain à 18 h ? »",
+          "Si le client est déjà livré et mécontent (SAV) : on écoute, on note, on ouvre la demande, et on transmet à Mansour. On ne promet rien.",
+        ],
+      },
+      {
+        title: "Rester calme",
+        list: [
+          "Respirez lentement avant de répondre.",
+          "Baissez légèrement le volume et le rythme : le client suit souvent votre calme.",
+          "Ne le prenez pas pour vous : le client est inquiet de la situation, pas fâché contre vous.",
+          "Si un client devient insultant, restez poli, terminez l’appel calmement et notez-le dans la fiche.",
+        ],
+      },
+      {
+        title: "Construire la confiance en 2 minutes",
+        list: [
+          "0 – 15 secondes : un bonjour souriant, votre prénom, NeoDrive, et « vous avez deux minutes ? ».",
+          "15 – 60 secondes : une question ouverte sur son projet, et on écoute.",
+          "1 – 2 minutes : une reformulation, puis un fait rassurant adapté (paiement à la livraison, marque toulousaine, livraison jusqu’à sa porte).",
+          "Le ton rassurant : voix posée, phrases courtes, sourire dans la voix, vouvoiement, le nom du client.",
+        ],
+      },
+    ],
+    say: [
+      "« Je comprends, acheter à distance, ce n’est pas évident. »",
+      "« Vous avez raison de poser la question. »",
+      "« Je comprends que vous soyez agacé, et je vais vous aider. »",
+      "« Qu’est-ce qui vous fait hésiter ? »",
+    ],
+    never: [
+      "Couper la parole ou finir les phrases du client.",
+      "Dire « il ne faut pas avoir peur » ou « vous vous trompez ».",
+      "Hausser le ton ou se défendre face à un client agacé.",
+      "Promettre quelque chose pour calmer un client (remboursement, date, prise en charge).",
+    ],
+    quiz: [
+      { q: "Qu’est-ce que l’écoute active ?", options: ["Montrer au client qu’on l’a entendu : laisser finir, acquiescer, reformuler", "Attendre son tour pour parler", "Parler plus fort que le client", "Prendre des notes sans rien dire"], answer: 0, why: "On écoute, on montre qu’on a compris, on reformule." },
+      { q: "Quelle phrase montre de l’empathie ?", options: ["« Je comprends, acheter à distance, ce n’est pas évident. »", "« Il ne faut pas avoir peur. »", "« Vous vous trompez. »", "« Tout le monde achète, pourquoi pas vous ? »"], answer: 0, why: "On reconnaît ce que ressent le client avant de répondre." },
+      { q: "Le client hésite, fait des silences et des « euh… ». Que faites-vous ?", options: ["Une question douce : « Qu’est-ce qui vous fait hésiter ? »", "Je parle plus vite", "Je raccroche", "Je propose une remise"], answer: 0, why: "Ces signaux montrent un doute : on cherche ce qui bloque." },
+      { q: "Le client pose des questions précises sur le délai et le paiement, d’une voix enjouée. C’est…", options: ["Un signal d’intérêt : on passe au closing", "Un signe qu’il va refuser", "Une plainte", "Sans importance"], answer: 0, why: "Il se voit déjà avec la voiture." },
+      { q: "Un « oui » mou, sans conviction, c’est…", options: ["Un oui à vérifier avec une question", "Un oui ferme pour planifier la livraison", "Un non définitif", "Une demande de remise"], answer: 0, why: "Seuls les oui clairs comptent." },
+      { q: "Quel est le bon ordre face à un client agacé ?", options: ["Écouter, reconnaître, rassurer, proposer une suite", "Se défendre, contredire, raccrocher", "Promettre un remboursement", "Hausser le ton pour reprendre la main"], answer: 0, why: "On ne se défend pas : on écoute et on aide." },
+      { q: "Un client agacé exige un remboursement immédiat. Vous…", options: ["Écoutez, notez et transmettez à Mansour, sans rien promettre", "Promettez le remboursement pour le calmer", "Lui raccrochez au nez", "Lui dites que c’est impossible"], answer: 0, why: "On ne promet jamais pour calmer un client." },
+      { q: "Comment rester calme face à un client tendu ?", options: ["Respirer, ralentir, baisser le volume, ne pas le prendre pour soi", "Parler plus fort", "Répondre du tac au tac", "Lui dire de se calmer"], answer: 0, why: "Le client suit souvent votre calme." },
+      { q: "Que faire dans les 15 premières secondes d’un appel ?", options: ["Un bonjour souriant, son prénom, NeoDrive, et demander si le client a deux minutes", "Donner tout de suite le prix", "Parler du RIB", "Lire la fiche technique"], answer: 0, why: "C’est le début de la confiance." },
+      { q: "Qu’est-ce qu’un ton rassurant ?", options: ["Voix posée, phrases courtes, sourire dans la voix, vouvoiement, le nom du client", "Voix rapide et forte", "Phrases longues et techniques", "Tutoiement direct"], answer: 0, why: "C’est ce qui met le client en confiance." },
+      { q: "Pourquoi réutiliser les mots exacts du client ?", options: ["Il se sent écouté et compris", "Pour se moquer de lui", "Pour gagner du temps", "Ça ne sert à rien"], answer: 0, why: "« Pour aller au marché » : ses mots, son projet." },
     ],
   },
 
@@ -336,6 +512,96 @@ const ALL_MODULES: Module[] = [
       { q: "Quelle est la compétence la plus importante du poste ?", options: ["Le closing : aider le client à prendre une décision", "Connaître tous les concurrents par cœur", "Parler vite", "Envoyer beaucoup de messages"], answer: 0, why: "Un appel qui ne se termine pas par une décision (réservation ou rappel daté) n’a pas fait avancer le client." },
       { q: "Avec un client senior, quelle attitude adopter pour conclure ?", options: ["Parler lentement, phrases courtes, répéter le total, proposer qu’un proche soit présent", "Parler vite pour ne pas le fatiguer", "Le presser de décider seul", "Éviter de répéter le prix"], answer: 0, why: "Calme, clarté et confiance : c’est ce qui fait décider un senior." },
       { q: "Pour un parent d’adolescent, qui faut-il convaincre et avec quoi ?", options: ["Le parent, qui paie : sécurité de l’acier, caméra et radar de recul, alarme, permis AM dès 14 ans", "L’adolescent seul, avec la vitesse", "Personne, il suffit d’envoyer le lien", "Le grand-père, avec une remise"], answer: 0, why: "Le parent décide et paie : on lui parle sécurité." },
+    ],
+  },
+
+  // ───────────────────────────── A : mental du closer
+  {
+    key: "mental",
+    part: "A",
+    icon: "💪",
+    title: "Mental du closer",
+    summary: "Encaisser les « non », rester motivé, une routine quotidienne, s’auto-évaluer après chaque appel, avoir confiance en soi sans mettre de pression au client.",
+    lessons: [
+      {
+        title: "Le « non » fait partie du métier",
+        text: [
+          "Tous les bons commerciaux entendent beaucoup de « non ». Un « non » n’est pas un échec personnel : souvent, c’est « pas maintenant », « pas encore rassuré » ou « pas le bon moment ».",
+          "Après un non, on reste poli et chaleureux : « Je vous remercie pour votre temps. Si vous changez d’avis, je reste à votre disposition. » On note la fiche, et on passe à l’appel suivant avec la même énergie.",
+          "Chaque non vous rapproche d’un oui : c’est le nombre d’appels de qualité qui fait les résultats.",
+        ],
+      },
+      {
+        title: "Rester motivé",
+        list: [
+          "Rappelez-vous pourquoi vous faites ce métier : vous aidez des gens à retrouver leur liberté, à rassurer un parent, à rendre un senior autonome.",
+          "Fixez-vous des objectifs d’action (nombre d’appels, de comptes-rendus, de rappels faits), pas seulement de ventes : vous maîtrisez vos actions.",
+          "Fêtez les petites victoires : un client rassuré, un rappel obtenu, une réservation.",
+          "Écoutez ou relisez les vraies livraisons réussies : ce sont des clients contents.",
+        ],
+      },
+      {
+        title: "La routine quotidienne",
+        list: [
+          "Avant 10 h : relire les rappels du jour, les réservations à confirmer, préparer ses fiches.",
+          "Dans les horaires d’appel : d’abord les appels manqués, puis les réservations à confirmer, les prospects chauds, les récents, le reste du fichier.",
+          "Après chaque appel : le compte-rendu tout de suite.",
+          "Une courte pause entre deux séries d’appels pour garder une voix fraîche.",
+          "En fin de journée : le rapport du jour, et la liste des rappels du lendemain.",
+        ],
+      },
+      {
+        title: "S’auto-évaluer après chaque appel",
+        text: ["Trente secondes après chaque appel important, posez-vous ces questions. C’est comme ça qu’on progresse vite."],
+        list: [
+          "Ai-je plus écouté que parlé ?",
+          "Ai-je trouvé la vraie motivation et le vrai frein du client ?",
+          "Ai-je rassuré avec des faits (paiement à la livraison, aucun acompte) ?",
+          "Ai-je posé une question de closing claire ?",
+          "Le compte-rendu est-il fait, avec la date du prochain rappel ?",
+          "Qu’est-ce que je ferai mieux au prochain appel ?",
+        ],
+      },
+      {
+        title: "La confiance en soi",
+        list: [
+          "La confiance vient de la préparation : connaître les prix, le barème, les délais, les arguments du fondateur. Plus vous savez, plus vous êtes à l’aise.",
+          "Croire au produit : neuve, garantie 2 ans, en acier, payée à la livraison. Vous proposez quelque chose de bien.",
+          "Accepter de ne pas tout savoir : « je fais vérifier » est une réponse professionnelle.",
+          "S’entraîner : les jeux de rôle du module closing, à deux, régulièrement.",
+        ],
+      },
+      {
+        title: "Pas de pression excessive sur le client",
+        text: [
+          "Un closer confiant n’a pas besoin de forcer. La pression fait fuir, surtout les seniors et les clients méfiants, et elle crée des livraisons annulées.",
+          "On guide, on rassure, on demande clairement, puis on respecte la réponse. Un client qui décide sereinement est un client qui sera présent le jour de la livraison.",
+        ],
+      },
+    ],
+    say: [
+      "« Je vous remercie pour votre temps. Si vous changez d’avis, je reste à votre disposition. »",
+      "« Je préfère vous donner une information exacte : je fais vérifier et je vous rappelle. »",
+      "« Prenez le temps d’en parler. Je vous rappelle jeudi à 18 h, ça vous va ? »",
+    ],
+    never: [
+      "Prendre un « non » pour soi, ou le faire payer au client suivant.",
+      "Mettre la pression pour compenser une mauvaise journée.",
+      "Sauter le compte-rendu pour aller plus vite.",
+      "Inventer une réponse pour paraître sûr de soi.",
+    ],
+    quiz: [
+      { q: "Que signifie le plus souvent un « non » au téléphone ?", options: ["« Pas maintenant » ou « pas encore rassuré », pas un échec personnel", "Que vous êtes mauvais", "Qu’il faut insister 10 minutes", "Qu’il faut proposer une remise"], answer: 0, why: "On reste chaleureux, on note, on passe à la suite." },
+      { q: "Que dire après un non clair ?", options: ["« Je vous remercie pour votre temps. Si vous changez d’avis, je reste à votre disposition. »", "« Vous faites une erreur. »", "« Je vous rappelle demain quand même. »", "Rien, on raccroche"], answer: 0, why: "On laisse toujours une bonne impression." },
+      { q: "Quel type d’objectif vous aide le plus à rester motivé ?", options: ["Des objectifs d’action : appels, comptes-rendus, rappels faits", "Uniquement le nombre de ventes", "Aucun objectif", "Battre ses collègues à tout prix"], answer: 0, why: "Vous maîtrisez vos actions ; les ventes suivent." },
+      { q: "Quelle est la première chose à faire en début de journée ?", options: ["Relire les rappels du jour et les réservations à confirmer, préparer ses fiches", "Appeler au hasard", "Lire les réseaux sociaux", "Attendre les appels entrants"], answer: 0, why: "La préparation fait la qualité des appels." },
+      { q: "Dans quel ordre appeler ?", options: ["Appels manqués, réservations à confirmer, prospects chauds, récents, reste du fichier", "Le reste du fichier d’abord", "Au hasard", "Les plus anciens d’abord"], answer: 0, why: "C’est l’ordre des priorités de l’équipe." },
+      { q: "Après chaque appel important, que faites-vous ?", options: ["Le compte-rendu, et 30 secondes d’auto-évaluation", "Rien, j’enchaîne", "J’appelle un ami", "J’efface la fiche"], answer: 0, why: "On progresse en s’évaluant." },
+      { q: "Laquelle de ces questions fait partie de l’auto-évaluation ?", options: ["« Ai-je posé une question de closing claire ? »", "« Le client m’a-t-il trouvé drôle ? »", "« Ai-je parlé plus que lui ? Tant mieux. »", "« Ai-je donné une remise ? »"], answer: 0, why: "Écoute, vrai frein, réassurance, closing, compte-rendu, amélioration." },
+      { q: "D’où vient surtout la confiance en soi d’un closer ?", options: ["De la préparation et de la connaissance des faits", "Du fait de parler fort", "De l’improvisation", "Des remises qu’il peut donner"], answer: 0, why: "Plus vous savez, plus vous êtes à l’aise." },
+      { q: "Vous ne connaissez pas la réponse à une question. Vous…", options: ["Dites « je fais vérifier et je vous rappelle »", "Inventez une réponse pour paraître sûr", "Changez de sujet", "Raccrochez"], answer: 0, why: "C’est une réponse professionnelle." },
+      { q: "Pourquoi éviter la pression excessive sur le client ?", options: ["Elle fait fuir, surtout les seniors et les méfiants, et elle crée des livraisons annulées", "Parce que c’est fatigant", "Ce n’est pas grave d’en mettre", "Parce que le client paie déjà un acompte"], answer: 0, why: "Un client serein est présent le jour de la livraison." },
+      { q: "Vous venez d’avoir trois refus d’affilée. Que faites-vous ?", options: ["Une courte pause, puis l’appel suivant avec la même énergie, sans pression sur le client", "J’insiste beaucoup plus avec le client suivant", "J’arrête pour la journée", "Je promets une remise au suivant"], answer: 0, why: "Chaque appel est une nouvelle chance." },
     ],
   },
 
@@ -1356,7 +1622,7 @@ const ALL_MODULES: Module[] = [
 
 /** Parcours du commercial : les étapes dans l’ordre, chacune regroupant un ou plusieurs modules. */
 export const PARCOURS: { title: string; modules: string[] }[] = [
-  { title: "Techniques de vente et closing", modules: ["bases", "closing"] },
+  { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "ecoute", "closing", "mental"] },
   { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "decouvrir"] },
   { title: "Les produits, les équipements et la loi", modules: ["gamme", "loi"] },
   { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
