@@ -655,7 +655,10 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
         partOf.set(si, part);
       });
       try {
-        await ff(["-skip_loop_filter", "all", "-ss", g.a.toFixed(2), "-t", span, "-i", urls.get(g.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", span, "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", f.join(";"), ...outs], 90000);
+        // Plan continu long (face caméra, 15 à 40 s) : le délai suit la durée de l'extrait (avant : 90 s fixes, dépassés sur les rushes
+        // lourds) ; décodage sur tous les cœurs.
+        const limit = Math.min(170000, Math.max(90000, Math.round((g.b - g.a) * 5000)));
+        await ff(["-threads", "0", "-skip_loop_filter", "all", "-ss", g.a.toFixed(2), "-t", span, "-i", urls.get(g.clip)!, ...(audio ? [] : ["-f", "lavfi", "-t", span, "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", f.join(";"), ...outs], limit);
       } catch (e) { for (const si of g.idx) partOf.delete(si); segErr.push(`${g.clip}@${g.a}: ${(e as Error).message.slice(0, 160)}`); console.error("[fabrique] extraits écartés", p.id, segErr[segErr.length - 1]); }
       lap(`rush ${g.clip.slice(-4)} (${n} extraits)`);
     };

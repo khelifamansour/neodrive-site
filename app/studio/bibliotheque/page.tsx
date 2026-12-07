@@ -250,10 +250,10 @@ export default function Bibliotheque() {
   const nRetry = items.filter(i => i.status === "error" && !toResend(i)).length;
 
   return <main className="s">
-    <p className="nav"><a href="/studio/video">← Studio vidéo</a> · <a href="/studio/fabrique">🏭 Fabrique TikTok</a></p>
+    <DailyVideos code={code} />
+    <p className="nav"><a href="/studio/video">← Studio vidéo</a> · <a href="/studio/fabrique">🗄️ Archives / atelier</a></p>
     <h1>Bibliothèque vidéo</h1>
     <p className="sub">Envoyez tous vos rushes d’un coup. L’IA les analysera ensuite pour fabriquer les vidéos TikTok.</p>
-    <DailyVideos code={code} />
     <a className="apk" href="/downloads/neodrive-studio.apk" download="neodrive-studio.apk">
       <b>📲 Sur Android, installez l’appli NeoDrive Pilotage : tout le site + envoi des vidéos en arrière-plan, même écran éteint</b>
       <small>Télécharger l’appli (APK) · puis « Choisir des vidéos » (galerie) ou Partager → NeoDrive Pilotage</small>

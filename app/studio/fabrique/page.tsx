@@ -116,10 +116,10 @@ export default function Fabrique() {
 
   const pending = ps.filter(p => p.status === "draft" || p.status === "error").length;
   return <main className="s">
+    <DailyVideos code={code} />
+    <details className="atelier"><summary><b>🗄️ Archives / atelier</b> <small>anciennes propositions, essais, erreurs, réécritures : pour retoucher, pas à publier telles quelles</small></summary>
     <p className="nav"><a href="/studio/bibliotheque">← Bibliothèque vidéo</a></p>
     <h1>Fabrique TikTok</h1>
-    <DailyVideos code={code} />
-    <details className="atelier"><summary><b>🛠️ Atelier : toutes les propositions et essais</b> <small>brouillons, voix d’origine, vidéos non retenues — pour retoucher, pas à publier telles quelles</small></summary>
     <div className="bar1">
       <select value={day} onChange={e => { autoDone.current = true; load(e.target.value).catch(x => setErr((x as Error).message)); }}>{days.map(d => <option key={d} value={d}>{d === today ? "Aujourd’hui" : fmtDay(d)}</option>)}</select>
       {lib ? <span className="muted">{lib.usable} clip(s) utilisable(s){lib.pending ? ` · ${lib.pending} à analyser` : ""}</span> : null}
@@ -156,7 +156,7 @@ export default function Fabrique() {
 }
 
 const css = `.s{max-width:640px;margin:0 auto;padding:18px 16px 90px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;background:#fff;box-sizing:border-box}
-.atelier{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}.atelier>summary{cursor:pointer;padding:6px 0;display:grid;gap:2px}.atelier>summary small{color:#777;font-size:13px}
+.atelier{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px}.atelier>summary{cursor:pointer;padding:12px 0;min-height:48px;display:grid;gap:2px;font-size:17px}.atelier>summary small{color:#777;font-size:13px}
 .nav{margin:0 0 6px}.nav a{color:#f05a28;font-weight:800;text-decoration:none}
 h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:21px;line-height:1.2;margin:2px 0 6px}.sub{color:#555;margin:4px 0 10px}
 .login{display:grid;gap:12px;text-align:center;margin-top:40px}.login p{color:#666;margin:0}.logo{justify-self:center;display:grid;place-items:center;width:56px;height:56px;border-radius:17px;background:linear-gradient(135deg,#ff7a00,#ff006e);color:#fff;font-weight:950;font-size:30px}

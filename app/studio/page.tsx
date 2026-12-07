@@ -51,8 +51,8 @@ export default function Studio(){
  if(!authed)return <main className="s"><form className="login" onSubmit={enter}><span className="logo">N</span><h1>Studio</h1><p>Code d’accès NeoDrive (le même que l’ERP).</p><input type="password" value={code} onChange={e=>setCode(e.target.value)} placeholder="Code" autoFocus/><button>Entrer</button></form><style jsx>{css}</style></main>;
 
  return <main className="s">
-  <h1>Studio</h1><p className="sub">Vous filmez, l’IA écrit, ça se publie.</p>
   <DailyVideos code={code}/>
+  <h1>Studio</h1><p className="sub">Vous filmez, l’IA écrit, ça se publie.</p>
   <a className="vlink" href="/studio/bibliotheque"><b>📚 Bibliothèque vidéo</b><small>Envoyer tous les rushes d’un coup depuis la galerie, même écran éteint</small></a>
   <a className="vlink" href="/studio/tiktok"><b>📲 À publier sur TikTok</b><small>Les vidéos du jour (4 grand public + 1 revendeurs), à télécharger avec leur légende</small></a>
   <a className="vlink" href="/studio/fabrique"><b>🏭 Atelier de la Fabrique</b><small>Toutes les propositions et essais (brouillons, voix d’origine) : pour retoucher</small></a>

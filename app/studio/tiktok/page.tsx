@@ -15,8 +15,8 @@ export default function TikTokPage() {
   if (authed === null) return <main className="s"><p className="muted">Chargement…</p><style jsx>{css}</style></main>;
   if (!authed) return <main className="s"><form className="login" onSubmit={enter}><span className="logo">N</span><h1>À publier sur TikTok</h1><p>Code d’accès NeoDrive.</p><input type="password" value={input} onChange={e => setInput(e.target.value)} placeholder="Code" autoFocus /><button>Entrer</button></form><style jsx>{css}</style></main>;
   return <main className="s">
-    <p className="nav"><a href="/studio">← Studio</a> · <a href="/studio/fabrique">🛠️ Atelier</a></p>
     <DailyVideos code={code} />
+    <p className="nav"><a href="/studio">← Studio</a> · <a href="/studio/fabrique">🗄️ Archives / atelier</a></p>
     <style jsx>{css}</style>
   </main>;
 }
