@@ -879,6 +879,7 @@ export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "s
     if (k.join() !== "site") return "revendeurs : un seul appel, nous contacter sur le site";
     return null;
   }
+  if (/financ|mensualit|par mois|€\s*\/\s*mois|cr[ée]dit/i.test(all)) return "pas de financement ni de crédit dans les vidéos du jour (aucun #financement)";
   if (!DEBATE_IDS.includes(String(p.hook_family))) return "accroche « débat » obligatoire";
   if (!/dès (3 990|4 789) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
   if (!/€|prix|pay|paie|co[uû]t|cher/i.test(p.hook)) return "accroche sans prix (« dès 3 990 € », « plus de 8 000 € », « prix »…)";
@@ -912,6 +913,7 @@ Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieur
   5) les comparaisons : scooter 50 cm³ (souvent environ 2 000 € plus l'assurance, sous la pluie), voiture d'occasion (souvent plus de 1 000 € par an de frais), leasing (des mensualités pour une voiture qui ne vous appartient pas, SANS chiffre), smartphone (souvent plus de 1 000 €).
 - Accroche (3 à 12 mots) : un prix ou une comparaison de prix qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer plus de 8 000 € ? Elle : dès 3 990 € », « Ton permis B ou une voiture neuve ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Le plein augmente. Elle se branche sur une prise. ».
 - CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 789 € » pour le prix tout compris), 55 à 95 mots, phrases courtes, relance à mi-vidéo ("rehook").
+- Jamais de financement, de crédit ni de mensualité (ni dans les textes, ni en hashtag).
 - Les SEULS montants permis, à recopier EXACTEMENT avec leur mot d'avant : « dès 3 990 € », « dès 4 789 € », « souvent plus de 8 000 € », « souvent plus de 1 500 € », « souvent environ 2 000 € », « souvent plus de 1 000 € », « 349 € », « 450 à 890 € ». Jamais « à 3 990 € », « de 3 990 € », « pour 3 990 € », « de 8 000 € » sans « souvent plus de ».
 - Provocation oui, mais jamais insultant ni moqueur (ni les gens, ni les métiers, ni les concessions), jamais de peur, jamais de fausse urgence (« plus que », « dernière chance »), jamais « les moins chers ».
 - Fin du script : UN seul appel à l'action pour demander son prix, au choix : « Ton prix livré chez toi en une minute sur easydrive-auto.fr, ou demande à être rappelé. » ; « Demande ton prix livré sur easydrive-auto.fr : on te rappelle. ». Pas de question pour les commentaires dans le script.
