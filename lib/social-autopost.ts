@@ -87,7 +87,7 @@ const pillars = (): Pillar[] => [
   },
   {
     id: "faq", label: "Question fréquente", prefer: null, path: "/faq",
-    match: null, angles: ["faq", "permis_am", "electrique", "face_voiture"], bank: ["faq", "objection/réponse", "permis_am", "electrique"],
+    match: null, angles: ["faq", "permis_am", "electrique", "face_voiture", "remix"], bank: ["faq", "objection/réponse", "permis_am", "electrique"],
     brief: "Réponds à UNE question fréquente de futurs clients, au choix parmi : permis AM dès 14 ans, qui peut conduire sans permis, recharge sur prise 220 V, autonomie, paiement à la livraison sans acompte, garantie 2 ans, carte grise, livraison partout en France. Pose la question puis réponds clairement avec les faits.",
     fallback: [
       { hook: "« Il faut une borne pour la recharger ? » Non.", body: "Une prise 220 V classique suffit, environ 6 heures, par exemple la nuit. Autonomie indicative jusqu'à 70 km selon conditions." },

@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import {
-  ANGLES, BUFFER, DAILY_CLIENT, DAILY_COUNT, DAILY_MAX, DAILY_TARGET, DEALER_ANGLE, MAX_PER_DAY, TIKTOK_PER_DAY, dailyPlanStep, freshReady, listDaily, selectDaily, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
+  ANGLES, BUFFER, DAILY_CLIENT, DAILY_COUNT, DAILY_MAX, DAILY_TARGET, DEALER_ANGLE, MAX_PER_DAY, REMIX_ANGLE, TIKTOK_PER_DAY, dailyPlanStep, freshReady, listDaily, selectDaily, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
   saveProposal, tiktokCaption, usable, type Proposal,
 } from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
       const { data: todo } = await db.from("video_proposals").select("id,status,attempts").eq("day", today).eq("daily_candidate", true).is("daily_date", null);
       const inProgress = ((todo || []) as { status: string; attempts: number }[]).filter(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3)).length;
       const items = (await withUrls(db, list, p => `neodrive-${p.daily_date}-${p.daily_rank}-${p.angle === DEALER_ANGLE ? "revendeurs" : "particuliers"}.mp4`)).map(p => ({
-        id: p.id, date: p.daily_date, rank: p.daily_rank, dealer: p.angle === DEALER_ANGLE, hook: p.hook, script: p.script, caption: tiktokCaption(p),
+        id: p.id, date: p.daily_date, rank: p.daily_rank, dealer: p.angle === DEALER_ANGLE, remix: p.angle === REMIX_ANGLE, hook: p.hook, script: p.script, caption: tiktokCaption(p),
         facebook: p.captions?.facebook || null, instagram: p.captions?.instagram || null, duration: p.duration, url: p.url, downloadUrl: p.downloadUrl,
         published: p.published, tiktok_inbox_at: p.tiktok_inbox_at || null, tiktok_inbox_error: p.tiktok_inbox_error || null,
         facebook_posted: posted.get(p.id)?.has("facebook") || false, instagram_posted: posted.get(p.id)?.has("instagram") || false,

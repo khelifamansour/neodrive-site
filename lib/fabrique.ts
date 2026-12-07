@@ -72,10 +72,13 @@ export const ANGLES: Record<string, string> = {
   avant_apres: "Avant / après : la voiture en préparation ou sur la remorque, puis prête à rouler ou livrée chez le client, seulement avec les images qui le montrent",
   reponse_commentaire: "Réponse aux commentaires : une question qu'on lit souvent sous nos vidéos (« ça roule à combien ? », « il faut une borne ? »), sans pseudo ni commentaire inventé",
   revendeurs: "Revendeurs (B2B) : garages et concessions qui veulent vendre la voiture sans permis (lots, marges, volume), sans aucun prix affiché",
+  remix: "Remix : un passage d'un rush où le fondateur parle (sa vraie voix, sans voix off), sous-titré, avec une accroche en haut",
 };
 /** Angle réservé à la vidéo « Revendeurs » de la liste du jour : jamais proposé dans les séries ordinaires. */
 export const DEALER_ANGLE = "revendeurs";
-const planAngles = () => Object.entries(ANGLES).filter(([k]) => k !== DEALER_ANGLE);
+/** Angle des remix (voir planRemix) : jamais écrit par l'IA dans les séries ordinaires. */
+export const REMIX_ANGLE = "remix";
+const planAngles = () => Object.entries(ANGLES).filter(([k]) => k !== DEALER_ANGLE && k !== REMIX_ANGLE);
 /** Angles écartés de la sélection TikTok et des réseaux (mention légale du crédit). */
 const NOT_PUBLIC = new Set(["financement"]);
 
@@ -907,6 +910,142 @@ export async function listTikTokPicks(db: Db, days = 7) {
 /** Légende TikTok complète (texte + hashtags) prête à coller. */
 export const tiktokCaption = (p: Proposal) => `${p.caption.trim()}${p.hashtags.length ? "\n\n" + p.hashtags.join(" ") : ""}`;
 
+// ───────────── Remix : rushes où le fondateur parle, sa vraie voix (pas de voix off) ─────────────
+/** Rangs de « Les vidéos du jour » réservés aux remix (environ 2 vidéos sur 5), délai avant de remixer à nouveau le même rush,
+ * durée visée après coupe des silences (publiable : 12 à 45 s). */
+export const REMIX_RANKS = [1, 3];
+const REMIX_GAP_DAYS = 14;
+const REMIX_MIN = 20, REMIX_MAX = 42;
+/** Phrases que Whisper invente sur une piste sans parole (musique, bruit) : jamais comptées comme parole. */
+const WHISPER_JUNK = /sous-titr|amara\.org|merci d'avoir regard|abonnez-vous|n'oubliez pas de vous abonner/i;
+const trOf = (it: LibItem) => (it.transcript || {}) as Partial<Transcript>;
+
+/** Rush où quelqu'un parle vraiment. La transcription mot à mot est faite UNE fois à l'analyse du rush (video-analysis, Whisper) et
+ * gardée dans la fiche de la bibliothèque : rien n'est retranscrit ici. Fondateur face caméra (ou parole sur au moins la moitié du rush,
+ * sans client), au moins 20 s de parole, débit d'une vraie parole. */
+export function talkingClip(it: LibItem) {
+  if (!usable(it) || containerLook(it) || (it.size || 0) > 300e6) return false;
+  const tr = trOf(it); const lines = (tr.segments || []).filter(x => !WHISPER_JUNK.test(x.t));
+  const speech = lines.reduce((n, x) => n + Math.max(0, x.e - x.s), 0);
+  const words = (tr.words || []).length;
+  const a = A(it); const face = !!a.founder_on_camera || (a.scenes || []).includes("fondateur-face-camera");
+  return speech >= REMIX_MIN && words >= 50 && words / Math.max(1, speech) >= 1.6 && (face || (!it.has_client && speech >= 0.5 * (it.duration || 0)));
+}
+
+/** Prix dit à l'oral (« à partir de 3990 euros ») réécrit dans la seule forme autorisée, « dès 3 990 € » (texte et contrôles). */
+const normSpeech = (t: string) => t.replace(/(?<![\p{L}\p{N}])(?:(?:à|a) partir de\s+|(?:dès|des|à|a|pour|de)\s+)?3[\s  .]?990\s*(?:€|euros?(?!\p{L}))/giu, " dès 3 990 €").replace(/\s+/g, " ").trim();
+const FILLER = /^(euh|heu|bon|donc|alors|et|voilà|voila|ouais|ok|okay|bah|ben)\b/i;
+const STRONG = /dès 3 990 €|prix|\bneuves?\b|permis|14 ans|livr|électrique|recharge|garantie|acompte|usine|intermédiaire|concession|pourquoi|vraiment|jamais|tout le monde|sans permis/gi;
+/** Force d'une phrase d'ouverture : question, mots qui accrochent (prix, neuve, permis…), longueur parlée ; « euh, donc… » pénalisé. */
+function lineScore(t: string) {
+  const n = t.split(/\s+/).filter(Boolean).length;
+  return (/\?/.test(t) ? 2 : 0) + Math.min(3, (normSpeech(t).match(STRONG) || []).length) + (n >= 4 && n <= 16 ? 1 : 0) - (FILLER.test(t.trim()) ? 2 : 0) - (n < 3 ? 2 : 0);
+}
+/** Passages parlés de [a, b] d'après les mots horodatés : les silences de plus de `gap` secondes sont retirés. */
+function speechPieces(words: Transcript["words"], a: number, b: number, D: number, gap: number): [number, number][] {
+  const ws = words.filter(w => w.s >= a - 0.05 && w.e <= b + 0.05 && w.e > w.s);
+  if (!ws.length) return [[a, b]];
+  const out: [number, number][] = []; let s0 = ws[0].s, e0 = ws[0].e;
+  for (const w of ws.slice(1)) { if (w.s - e0 > gap) { out.push([s0, e0]); s0 = w.s; } e0 = Math.max(e0, w.e); }
+  out.push([s0, e0]);
+  return out.map(([x, y]) => [Math.max(0, Math.round((x - 0.12) * 100) / 100), Math.min(D, Math.round((y + 0.2) * 100) / 100)]);
+}
+export type RemixWin = { start: number; end: number; pieces: [number, number][]; len: number; text: string; score: number };
+/** Fenêtres de 20 à 42 s (silences coupés) qui commencent au début d'une phrase et finissent en fin de phrase, classées : phrase
+ * d'ouverture forte, moments forts de l'analyse, débit ; passages avec une info personnelle dite (bip) ou visible écartés ou pénalisés. */
+export function remixWindows(it: LibItem): RemixWin[] {
+  const tr = trOf(it); const D = it.duration || 0; const a = A(it); const words = tr.words || [];
+  const lines = (tr.segments || []).filter(x => x.t && x.e > x.s && !WHISPER_JUNK.test(x.t));
+  const vis = (a.pii || []).filter(p => p.visual); const spoken = (a.pii || []).filter(p => !p.visual);
+  const out: RemixWin[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    let best: RemixWin | null = null;
+    for (let j = i; j < lines.length && lines[j].e - lines[i].s <= REMIX_MAX * 1.6; j++) {
+      const st = lines[i].s, en = lines[j].e;
+      if (vis.some(p => st < p.end + 0.5 && en > p.start - 0.5)) break;
+      let pieces = speechPieces(words, st, en, D, 0.6); if (pieces.length > 14) pieces = speechPieces(words, st, en, D, 1.2);
+      const len = pieces.reduce((n, [x, y]) => n + y - x, 0);
+      if (len > REMIX_MAX) break;
+      const endOk = /[.!?…]$/.test(lines[j].t.trim()) || j === lines.length - 1 || lines[j + 1].s - lines[j].e > 0.6;
+      if (len < REMIX_MIN || !endOk) continue;
+      const text = normSpeech(lines.slice(i, j + 1).map(x => x.t).join(" "));
+      const ms = (a.best_moments || []).filter(m => m.start < en && m.end > st);
+      const score = 2 * lineScore(lines[i].t) + ms.reduce((n, m) => n + (Number(m.score) || 3) - 2.5, 0) + (ms.some(m => /accroche/.test(m.kind) && Math.abs(m.start - st) < 3) ? 2 : 0)
+        + Math.min(2, text.split(/\s+/).length / Math.max(1, len) - 1.5) - 3 * spoken.filter(p => p.start < en && p.end > st).length + (len >= 25 && len <= 38 ? 1 : 0);
+      best = { start: st, end: en, pieces, len: Math.round(len * 10) / 10, text, score: Math.round(score * 10) / 10 };
+      if (len >= 30) break;
+    }
+    if (best) out.push(best);
+  }
+  return out.sort((x, y) => y.score - x.score);
+}
+
+const REMIX_TAGS = ["#voituresanspermis", "#neodrive", "#voitureelectrique", "#permisam"];
+/** Accroche (en haut de l'écran) et légendes d'un remix, écrites sur ce que le fondateur dit vraiment ; mêmes contrôles que les autres
+ * vidéos. Repli : une accroche proposée à l'analyse du rush, si elle passe les contrôles. */
+async function remixTexts(client: OpenAI, it: LibItem, w: RemixWin) {
+  const hookIssue = (h: string) => { const n = h.split(/\s+/).filter(Boolean).length; return checkText(h) || weakOpening(h) || (n < 3 || n > 13 ? `accroche de ${n} mots (3 à 12)` : null); };
+  let lastErr = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await client.responses.create({
+        model: LIB_MODEL(), max_output_tokens: 1500, text: { format: { type: "json_object" } },
+        instructions: `Tu es le directeur de contenu TikTok de NeoDrive. La vidéo est un extrait où le fondateur parle face caméra avec SA VRAIE VOIX (aucune voix off), sous-titré. Tu écris seulement l'accroche affichée en haut de l'écran pendant les 3 premières secondes, et les légendes.\n${RULES}\nAccroche : 3 à 12 mots, fidèle à ce qu'il dit dans l'extrait (n'invente rien), une question ou une provocation vraie qui donne envie de rester ; seul prix permis : « ${PRICE_FROM} » ; jamais Noël, Google, région parisienne, entrepôt, « le moins cher », numéro de téléphone, prix revendeur ou usine.${lastErr ? `\nVersion précédente refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"hook":"…","hook_family":"${FAMILY_IDS.join("|")}","title":"titre interne court","caption":"2 à 3 lignes TikTok qui finissent par une question, puis « Ton prix livré : easydrive-auto.fr »","hashtags":["…"],"facebook":"…","instagram":"…"}`,
+        input: `Ce qu'il dit dans l'extrait (${Math.round(w.len)} s) : « ${w.text.slice(0, 1500)} »\nRésumé du rush : ${String(A(it).summary || "").slice(0, 300)}\nRéponds en json.`,
+      });
+      const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as Record<string, unknown>;
+      const t = {
+        hook: s(j.hook, 120), title: s(j.title, 90), caption: s(j.caption, 900),
+        hashtags: (Array.isArray(j.hashtags) ? j.hashtags : []).map(h => "#" + String(h).replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "")).filter(h => h.length > 2).slice(0, 8),
+        hook_family: FAMILY_IDS.includes(String(j.hook_family)) ? String(j.hook_family) : null,
+        facebook: s(j.facebook, 1200) || undefined, instagram: s(j.instagram, 1500) || undefined,
+      };
+      const bad = hookIssue(t.hook) || checkText(t.title, t.caption, t.hashtags.join(" "), t.facebook || "", t.instagram || "")
+        || (/financ|mensualit|par mois|€\s*\/\s*mois|cr[ée]dit/i.test(`${t.hook} ${t.caption} ${t.facebook || ""} ${t.instagram || ""}`) ? "pas de financement" : null);
+      if (!bad && t.caption) return t;
+      lastErr = bad || "légende vide";
+    } catch (e) { lastErr = (e as Error).message.slice(0, 120); }
+  }
+  const h = (A(it).hooks || []).map(x => s(x, 120)).find(x => !hookIssue(x));
+  if (!h) throw new Error(lastErr || "aucune accroche conforme");
+  return { hook: h, title: h, caption: `${h}\n\nEt toi, t'en penses quoi ?\nTon prix livré : easydrive-auto.fr`, hashtags: REMIX_TAGS, hook_family: null, facebook: undefined, instagram: undefined };
+}
+
+/** Écrit jusqu'à `count` remix pour la liste du jour (brouillons prioritaires, fabriqués par renderNext avec le son d'origine) :
+ * rushes parlés jamais remixés ces 14 derniers jours, meilleure fenêtre de chacun (phrase la plus forte en premier, silences coupés),
+ * texte dit conforme aux règles (prix, mots interdits, chiffres). Sous-titres : transcription du rush ; accroche en haut. */
+export async function planRemix(db: Db, client: OpenAI, day: string, count: number) {
+  const rejected: string[] = []; let created = 0;
+  if (count <= 0 || !(await hasTable(db))) return { created, rejected };
+  const talking = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(talkingClip);
+  if (!talking.length) return { created, rejected: ["aucun rush parlé dans la bibliothèque"] };
+  const { data } = await db.from("video_proposals").select("segments").eq("angle", REMIX_ANGLE).gte("day", parisDay(new Date(Date.now() - REMIX_GAP_DAYS * 86400000))).limit(300);
+  const recent = new Set(((data || []) as { segments: Segment[] }[]).flatMap(r => (r.segments || []).map(x => x.clip)));
+  const seed = createHash("md5").update(`${day}:remix`).digest();
+  const jitter = (id: string) => seed[(id.charCodeAt(id.length - 1) + id.length * 7) % seed.length] / 255;
+  const cands = talking.filter(it => !recent.has(it.id)).map(it => {
+    const wins = remixWindows(it).filter(w => { const bad = checkText(w.text); if (bad) rejected.push(`${it.id} : ${bad}`); return !bad; });
+    return { it, w: wins[0], rank: wins.length ? wins[0].score + (Number(A(it).quality) || 3) - 3 + jitter(it.id) : -1e9 };
+  }).filter(c => c.w).sort((a, b) => b.rank - a.rank);
+  if (!cands.length) return { created, rejected: [`aucun rush parlé disponible (${talking.length} rushes parlés, tous remixés ces ${REMIX_GAP_DAYS} jours ou sans passage conforme)`, ...rejected.slice(0, 4)] };
+  for (const { it, w } of cands.slice(0, count + 3)) {
+    if (created >= count) break;
+    let t: Awaited<ReturnType<typeof remixTexts>>;
+    try { t = await remixTexts(client, it, w); } catch (e) { rejected.push(`${it.id} : ${(e as Error).message}`); continue; }
+    const now = new Date().toISOString();
+    const p: Proposal = {
+      id: pid(), day, angle: REMIX_ANGLE, title: t.title || t.hook, hook: t.hook, script: s(w.text, 700), voice: "original",
+      segments: w.pieces.map(([a, b]) => ({ clip: it.id, start: a, end: b, why: "parole du fondateur" })),
+      caption: t.caption, hashtags: t.hashtags.length ? t.hashtags : REMIX_TAGS, status: "draft", render_path: null, duration: null, error: null, feedback: null,
+      published: false, attempts: 0, created_at: now, updated_at: now, captions: { facebook: t.facebook, instagram: t.instagram },
+      hook_family: t.hook_family, tiktok_pick: false, tiktok_rank: null, thematique: null, rehook: null, structure: null, daily_candidate: true,
+    };
+    p.combo_key = comboKey(p.segments, p.hook);
+    await saveProposal(db, p); created++;
+  }
+  return { created, rejected };
+}
+
 // ───────────── « Les vidéos du jour » : 5 vidéos par jour (4 grand public + 1 revendeurs) ─────────────
 /** Rangs 1 à 4 : grand public (ce sont elles qui partent dans la boîte de réception TikTok) ; rang 5 : revendeurs (Facebook / Instagram). */
 export const DAILY_CLIENT = 4;
@@ -952,9 +1091,12 @@ export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "s
   if (k.join() !== "site") return "un seul appel à l'action : demander son prix (site ou rappel)";
   return null;
 }
-/** Vidéo prête pour la liste du jour : fabriquée avec le son d'origine coupé, publiable, texte conforme. */
-export const dailyReady = (p: Proposal) => p.status === "rendered" && p.voice === "tts" && (p.render_v || 0) >= RENDER_V && !p.published && !p.tiktok_inbox_at
-  && (p.angle === DEALER_ANGLE ? !!p.render_path && (p.duration || 0) >= 12 && (p.duration || 0) <= 45 && !publicCheck(pubText(p)) && !checkText(pubText(p)) : publishable(p)) && !dailyCopyIssue(p);
+/** Vidéo prête pour la liste du jour : fabriquée avec le son d'origine coupé, publiable, texte conforme ; ou remix écrit pour la liste
+ * (voix d'origine du fondateur, publiable). */
+export const dailyReady = (p: Proposal) => p.status === "rendered" && !p.published && !p.tiktok_inbox_at && (p.angle === REMIX_ANGLE
+  ? p.voice === "original" && !!p.daily_candidate && publishable(p)
+  : p.voice === "tts" && (p.render_v || 0) >= RENDER_V
+    && (p.angle === DEALER_ANGLE ? !!p.render_path && (p.duration || 0) >= 12 && (p.duration || 0) <= 45 && !publicCheck(pubText(p)) && !checkText(pubText(p)) : publishable(p)) && !dailyCopyIssue(p));
 
 function dailyPrompt(kind: "client" | "dealer", n: number, day: string) {
   if (kind === "dealer") {
@@ -1035,13 +1177,14 @@ export async function planDaily(db: Db, client: OpenAI, day: string, kind: "clie
 }
 
 /** Complète la liste du jour (jamais retirée, jamais montrée deux fois) : rang 5 = revendeurs, rangs 1 à 4 = grand public, accroches et
- * familles variées. Candidates : vidéos voix off fabriquées depuis moins de 36 h, son d'origine coupé, textes conformes. */
+ * familles variées. Candidates : vidéos voix off fabriquées depuis moins de 36 h, son d'origine coupé, textes conformes. Rangs REMIX_RANKS :
+ * un remix (voix du fondateur) ; s'il n'y en a aucun de prêt ni en fabrication, une vidéo voix off. */
 export async function selectDaily(db: Db, day = parisDay()) {
   if (!(await hasTable(db))) return [] as Proposal[];
   const { data: cur } = await db.from("video_proposals").select("*").eq("daily_date", day).order("daily_rank", { ascending: true });
   const sel = (cur || []) as Proposal[];
   if (sel.length >= DAILY_COUNT) return sel;
-  const { data } = await db.from("video_proposals").select("*").is("daily_date", null).eq("status", "rendered").eq("voice", "tts").eq("published", false)
+  const { data } = await db.from("video_proposals").select("*").is("daily_date", null).eq("status", "rendered").eq("published", false)
     .is("tiktok_inbox_at", null).gte("created_at", new Date(Date.now() - 36 * 3600000).toISOString()).order("created_at", { ascending: true }).limit(200);
   const pool = ((data || []) as Proposal[]).filter(dailyReady).sort((a, b) => Number(!!b.daily_candidate) - Number(!!a.daily_candidate) || a.created_at.localeCompare(b.created_at));
   const claim = async (p: Proposal, rank: number) => {
@@ -1051,9 +1194,17 @@ export async function selectDaily(db: Db, day = parisDay()) {
   };
   const taken = () => new Set(sel.map(p => p.daily_rank));
   if (!taken().has(DAILY_DEALER_RANK)) { const d = pool.find(p => p.angle === DEALER_ANGLE); if (d) await claim(d, DAILY_DEALER_RANK); }
-  const clientPool = pool.filter(p => p.angle !== DEALER_ANGLE);
+  const clientPool = pool.filter(p => p.angle !== DEALER_ANGLE && p.angle !== REMIX_ANGLE);
+  const remixPool = pool.filter(p => p.angle === REMIX_ANGLE);
+  const { data: rl } = await db.from("video_proposals").select("status,attempts").eq("day", day).eq("angle", REMIX_ANGLE).is("daily_date", null).limit(20);
+  const remixLive = ((rl || []) as { status: string; attempts: number }[]).some(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3));
   for (let rank = 1; rank <= DAILY_CLIENT; rank++) {
     if (taken().has(rank)) continue;
+    if (REMIX_RANKS.includes(rank)) {
+      const r = remixPool.find(p => !sel.some(x => x.id === p.id));
+      if (r) { if (!(await claim(r, rank))) break; continue; }
+      if (remixLive) continue; // remix en fabrication : la place l'attend
+    }
     const others = sel.filter(x => x.angle !== DEALER_ANGLE);
     const free = clientPool.filter(p => !sel.some(x => x.id === p.id));
     const p = free.find(p => !others.some(x => (p.hook_family && x.hook_family === p.hook_family) || x.angle === p.angle || sameOpening(x.hook, p.hook)))
@@ -1070,14 +1221,25 @@ export async function selectDaily(db: Db, day = parisDay()) {
 export async function dailyPlanStep(db: Db, client: OpenAI, day = parisDay()) {
   if (!(await hasTable(db))) return null;
   const sel = await selectDaily(db, day);
-  const needClient = DAILY_CLIENT - sel.filter(p => (p.daily_rank || 0) <= DAILY_CLIENT).length;
+  const free = Array.from({ length: DAILY_CLIENT }, (_, i) => i + 1).filter(r => !sel.some(p => p.daily_rank === r));
+  const freeRemix = free.filter(r => REMIX_RANKS.includes(r)).length;
+  let needClient = free.length - freeRemix;
   const needDealer = sel.some(p => p.daily_rank === DAILY_DEALER_RANK) ? 0 : 1;
-  if (needClient <= 0 && needDealer <= 0) return null;
+  if (!free.length && needDealer <= 0) return null;
   const { data } = await db.from("video_proposals").select("id,angle,status,attempts,updated_at").eq("day", day).eq("daily_candidate", true);
   const rows = (data || []) as Pick<Proposal, "id" | "angle" | "status" | "attempts" | "updated_at">[];
   if (rows.length >= DAILY_MAX_TRIES) return null;
   const live = rows.filter(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3));
-  const liveClient = live.filter(r => r.angle !== DEALER_ANGLE).length; const liveDealer = live.length - liveClient;
+  const liveRemix = live.filter(r => r.angle === REMIX_ANGLE).length; const liveDealer = live.filter(r => r.angle === DEALER_ANGLE).length;
+  const liveClient = live.length - liveRemix - liveDealer;
+  // Remix d'abord (au plus quelques essais par jour) ; s'il n'y a aucun rush parlé disponible, ces places passent à la voix off.
+  if (freeRemix > liveRemix) {
+    const tried = rows.filter(r => r.angle === REMIX_ANGLE).length;
+    const r = tried < REMIX_RANKS.length + 3 ? await planRemix(db, client, day, freeRemix - liveRemix).catch(e => ({ created: 0, rejected: [(e as Error).message.slice(0, 200)] })) : { created: 0, rejected: [] as string[] };
+    if (r.created) return { step: "jour_remix", ...r, rejected: r.rejected.slice(0, 6) };
+    if (r.rejected.length) console.info("[fabrique] remix impossible", r.rejected.slice(0, 4).join(" | "));
+    needClient += freeRemix - liveRemix;
+  }
   if (needClient > liveClient) { const r = await planDaily(db, client, day, "client", Math.min(6, needClient - liveClient + 1)); return { step: "jour_ecriture_grand_public", need: needClient, ...r, rejected: r.rejected.slice(0, 6) }; }
   if (needDealer > liveDealer) { const r = await planDaily(db, client, day, "dealer", 1); return { step: "jour_ecriture_revendeurs", ...r, rejected: r.rejected.slice(0, 6) }; }
   return null;

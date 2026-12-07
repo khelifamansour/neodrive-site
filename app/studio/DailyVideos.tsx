@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Item = {
-  id: string; date: string; rank: number; dealer: boolean; hook: string; script: string; caption: string;
+  id: string; date: string; rank: number; dealer: boolean; remix?: boolean; hook: string; script: string; caption: string;
   facebook: string | null; instagram: string | null; duration: number | null; url: string | null; downloadUrl: string | null;
   published: boolean; tiktok_inbox_at: string | null; tiktok_inbox_error: string | null; facebook_posted: boolean; instagram_posted: boolean;
 };
@@ -80,7 +80,7 @@ export default function DailyVideos({ code }: { code: string }) {
   const card = (it: Item, isToday: boolean) => <article key={it.id} className={`dv-card${it.dealer ? " pro" : ""}`}>
     <div className="dv-head">
       <span className="dv-num">{it.rank}</span>
-      <span className="dv-n"><b>{label(it.rank)}</b>{it.duration ? ` · ${Math.round(it.duration)} s` : ""} · voix off, son d’origine coupé</span>
+      <span className="dv-n"><b>{label(it.rank)}</b>{it.duration ? ` · ${Math.round(it.duration)} s` : ""} · {it.remix ? "remix : votre vraie voix, sous-titrée" : "voix off, son d’origine coupé"}</span>
     </div>
     <div className="dv-badges">
       {it.dealer ? null : it.tiktok_inbox_at ? <span className="b ok">📥 Dans votre boîte TikTok ({time(it.tiktok_inbox_at)})</span>
@@ -97,7 +97,7 @@ export default function DailyVideos({ code }: { code: string }) {
       {it.dealer && it.facebook ? <><p>{it.facebook}</p><button type="button" className="dv-mini" onClick={() => copy(it.facebook || "", "Texte Facebook copié")}>📋 Copier le texte Facebook</button></> : null}
       {it.dealer && it.instagram ? <><p>{it.instagram}</p><button type="button" className="dv-mini" onClick={() => copy(it.instagram || "", "Texte Instagram copié")}>📋 Copier le texte Instagram</button></> : null}
     </details>
-    <details className="dv-more"><summary>Texte de la voix off</summary><p>{it.script}</p></details>
+    <details className="dv-more"><summary>{it.remix ? "Ce que vous dites (sous-titres)" : "Texte de la voix off"}</summary><p>{it.script}</p></details>
     {it.tiktok_inbox_error && !it.tiktok_inbox_at ? <p className="dv-warn">Dépôt TikTok pas encore réussi : téléchargez la vidéo et publiez-la à la main si besoin.</p> : null}
     {!it.dealer ? <label className="dv-pub"><input type="checkbox" checked={it.published} onChange={e => markPublished(it, e.target.checked)} /> Publiée sur TikTok</label> : null}
   </article>;
