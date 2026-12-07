@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {supabase} from "../../lib/supabase";
 import Scripts from "./Scripts";
+import DailyVideos from "./DailyVideos";
 
 type Out={hook:string;tiktok:string;facebook:string;instagram:string;idea:string};
 const TYPES=[["livraison","🚚 Livraison"],["question","❓ Question client"],["face","🎙️ Face caméra"],["essai","🚗 Prise en main"],["arrivage","📦 Logistique"],["avis","⭐ Avis client"]] as const;
@@ -51,9 +52,10 @@ export default function Studio(){
 
  return <main className="s">
   <h1>Studio</h1><p className="sub">Vous filmez, l’IA écrit, ça se publie.</p>
+  <DailyVideos code={code}/>
   <a className="vlink" href="/studio/bibliotheque"><b>📚 Bibliothèque vidéo</b><small>Envoyer tous les rushes d’un coup depuis la galerie, même écran éteint</small></a>
-  <a className="vlink" href="/studio/tiktok"><b>📲 À publier sur TikTok</b><small>Les 3 à 4 vidéos montées du jour, à télécharger avec leur légende</small></a>
-  <a className="vlink" href="/studio/fabrique"><b>🏭 Fabrique TikTok</b><small>Chaque jour, 10 vidéos proposées à partir de la bibliothèque</small></a>
+  <a className="vlink" href="/studio/tiktok"><b>📲 À publier sur TikTok</b><small>Les vidéos du jour (4 grand public + 1 revendeurs), à télécharger avec leur légende</small></a>
+  <a className="vlink" href="/studio/fabrique"><b>🏭 Atelier de la Fabrique</b><small>Toutes les propositions et essais (brouillons, voix d’origine) : pour retoucher</small></a>
   <a className="vlink" href="/studio/video"><b>🎞️ Studio vidéo</b><small>Masquer adresses et noms, sous-titres, voix off, format TikTok 9:16</small></a>
   <div className="chips">{([["publier","🎬 Publier une vidéo"],["scripts","📝 Scripts et idées"]] as const).map(([k,l])=><button key={k} type="button" className={tab===k?"on":""} onClick={()=>setTab(k)}>{l}</button>)}</div>
   {tab==="scripts"?<Scripts code={code}/>:<>

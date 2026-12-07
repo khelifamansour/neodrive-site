@@ -1,90 +1,22 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import DailyVideos from "../DailyVideos";
 
-type Pick = {
-  id: string; day: string; angle: string; hook: string; hook_family?: string | null; duration: number | null; published: boolean;
-  tiktok_rank?: number | null; tiktok: string; url: string | null; downloadUrl: string | null; tiktok_inbox_at?: string | null;
-};
-
-const API = "/api/studio/fabrique";
-const fmtDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-
-/** « À publier sur TikTok » : 3 à 4 vidéos montées chaque jour (accroche à l'écran, adresse du site à la fin),
- * à télécharger depuis le téléphone avec la légende et les hashtags. Les mêmes vidéos partent aussi sur Facebook et Instagram. */
+/** « À publier sur TikTok » : les vidéos du jour (4 grand public déposées dans la boîte de réception TikTok + 1 revendeurs),
+ * à télécharger avec leur légende. Les jours précédents sont repliés. */
 export default function TikTokPage() {
-  const [code, setCode] = useState("");
-  const [authed, setAuthed] = useState<boolean | null>(null);
-  const [err, setErr] = useState(""); const [info, setInfo] = useState("");
-  const [today, setToday] = useState(""); const [picks, setPicks] = useState<Pick[]>([]); const [waiting, setWaiting] = useState(false);
-  const [busy, setBusy] = useState("");
-  const codeRef = useRef("");
-
-  const api = useCallback(async (body: Record<string, unknown>, pc = codeRef.current) => {
-    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) });
-    const j = await r.json().catch(() => ({ ok: false, error: "Réponse illisible du serveur" }));
-    if (r.status === 401) { setAuthed(false); throw new Error("Code incorrect"); }
-    if (!j.ok) throw new Error(j.error || "Erreur");
-    return j;
-  }, []);
-  const load = useCallback(async (pc = codeRef.current) => {
-    const j = await api({ action: "tiktok_list" }, pc);
-    setToday(j.today); setPicks(j.picks); setWaiting(j.waiting); setAuthed(true);
-  }, [api]);
-
+  const [code, setCode] = useState(""); const [authed, setAuthed] = useState<boolean | null>(null); const [input, setInput] = useState("");
   useEffect(() => {
     let pc = ""; try { pc = sessionStorage.getItem("nd_pc") || ""; } catch { /* privé */ }
-    setCode(pc); codeRef.current = pc;
-    load(pc).catch(() => setAuthed(false));
-  }, [load]);
-
-  const enter = async (e: React.FormEvent) => { e.preventDefault(); setErr(""); codeRef.current = code; try { await load(code); try { sessionStorage.setItem("nd_pc", code); } catch { /* privé */ } } catch (x) { setErr((x as Error).message); } };
-  const copy = (t: string) => { navigator.clipboard?.writeText(t).then(() => setInfo("📋 Légende et hashtags copiés : collez-les dans TikTok."), () => setInfo("Copie impossible : sélectionnez le texte.")); };
-  const done = async (p: Pick, v: boolean) => {
-    setPicks(xs => xs.map(x => x.id === p.id ? { ...x, published: v } : x));
-    try { await api({ action: "update", id: p.id, day: p.day, published: v }); } catch (e) { setErr((e as Error).message); setPicks(xs => xs.map(x => x.id === p.id ? p : x)); }
-  };
-
-  // « Générer plus » depuis le téléphone : nouvelles propositions, puis fabrication une par une (1 à 3 min chacune).
-  const more = async () => {
-    setErr(""); setInfo(""); setBusy("L’IA prépare de nouvelles vidéos… (30 s à 1 min)");
-    try {
-      const j = await api({ action: "more", count: 3 });
-      let left = Number(j.created) || 0;
-      for (let i = 0; i < 8 && left > 0; i++) {
-        setBusy(`Fabrication des vidéos… encore ${left} (1 à 3 min chacune, gardez la page ouverte — sinon le serveur les termine seul)`);
-        const r = await api({ action: "render_next", day: j.day });
-        if (!r.proposal) break; left = Math.min(left - 1, Number(r.remaining) || 0);
-      }
-      setInfo(`✅ ${j.created} nouvelle(s) vidéo(s). Elles sont dans la Fabrique ; les meilleures arrivent ici et dans votre boîte TikTok.`);
-      await load();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  };
+    Promise.resolve().then(() => { setCode(pc); setAuthed(!!pc); });
+  }, []);
+  const enter = (e: React.FormEvent) => { e.preventDefault(); if (input.length < 3) return; try { sessionStorage.setItem("nd_pc", input); } catch { /* privé */ } setCode(input); setAuthed(true); };
 
   if (authed === null) return <main className="s"><p className="muted">Chargement…</p><style jsx>{css}</style></main>;
-  if (!authed) return <main className="s"><form className="login" onSubmit={enter}><span className="logo">N</span><h1>À publier sur TikTok</h1><p>Code d’accès NeoDrive.</p><input type="password" value={code} onChange={e => setCode(e.target.value)} placeholder="Code" autoFocus /><button>Entrer</button>{err ? <p className="err">{err}</p> : null}</form><style jsx>{css}</style></main>;
-
-  const days = Array.from(new Set(picks.map(p => p.day)));
+  if (!authed) return <main className="s"><form className="login" onSubmit={enter}><span className="logo">N</span><h1>À publier sur TikTok</h1><p>Code d’accès NeoDrive.</p><input type="password" value={input} onChange={e => setInput(e.target.value)} placeholder="Code" autoFocus /><button>Entrer</button></form><style jsx>{css}</style></main>;
   return <main className="s">
-    <p className="nav"><a href="/studio/fabrique">← Fabrique TikTok</a></p>
-    <h1>À publier sur TikTok</h1>
-    <p className="sub">Chaque jour, 3 à 4 vidéos montées avec vos vrais rushes : accroche en gros au début, adresse du site à la fin. Téléchargez, copiez la légende, publiez. Les mêmes vidéos partent aussi automatiquement sur Facebook et Instagram.</p>
-    <p className="muted">📥 Jusqu’à 3 vidéos par jour arrivent aussi toutes seules dans votre boîte de réception TikTok (vers 9 h, 13 h et 18 h) : ouvrez TikTok et appuyez sur Publier.</p>
-    {busy ? <p className="warn">{busy}</p> : <button className="go" onClick={more}>✨ Générer plus de vidéos</button>}
-    {err ? <p className="err">{err}</p> : null}
-    {info ? <p className="ok">{info}</p> : null}
-    {waiting ? <p className="warn">Les vidéos du jour se fabriquent tôt le matin (avant 8 h). Si la liste d’aujourd’hui est vide, revenez un peu plus tard.</p> : null}
-    {!picks.length ? <p className="muted">Aucune vidéo pour l’instant.</p> : null}
-    {days.map(d => <section key={d}>
-      <h3>{d === today ? "Aujourd’hui" : fmtDay(d)}</h3>
-      {picks.filter(p => p.day === d).map((p, i) => <article key={p.id} className={`card${p.published ? " done" : ""}`}>
-        <small className="muted">Vidéo {i + 1}{p.duration ? ` · ${Math.round(p.duration)} s` : ""}{p.tiktok_inbox_at ? ` · 📥 dans votre boîte TikTok depuis ${new Date(p.tiktok_inbox_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</small>
-        <h2>{p.hook}</h2>
-        {p.url ? <video className="vid" src={p.url} controls playsInline preload="metadata" /> : null}
-        {p.downloadUrl ? <a className="go" href={p.downloadUrl}>⬇️ Télécharger la vidéo</a> : null}
-        <div className="cap"><p>{p.tiktok}</p><button className="mini" onClick={() => copy(p.tiktok)}>📋 Copier la légende + hashtags</button></div>
-        <label className="pub"><input type="checkbox" checked={p.published} onChange={e => done(p, e.target.checked)} /> Publiée sur TikTok</label>
-      </article>)}
-    </section>)}
+    <p className="nav"><a href="/studio">← Studio</a> · <a href="/studio/fabrique">🛠️ Atelier</a></p>
+    <DailyVideos code={code} />
     <style jsx>{css}</style>
   </main>;
 }

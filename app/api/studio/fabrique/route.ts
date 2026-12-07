@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { authorizeSection, logSection } from "../../../../lib/access";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import {
-  ANGLES, BUFFER, DAILY_MAX, DAILY_TARGET, MAX_PER_DAY, TIKTOK_PER_DAY, freshReady, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
+  ANGLES, BUFFER, DAILY_CLIENT, DAILY_COUNT, DAILY_MAX, DAILY_TARGET, DEALER_ANGLE, MAX_PER_DAY, TIKTOK_PER_DAY, dailyPlanStep, freshReady, listDaily, selectDaily, getProposal, listDays, listProposals, listTikTokPicks, parisDay, pickForTikTok, planDay, publishable, redoProposal, regenNext, renderNext, renderProposal,
   saveProposal, tiktokCaption, usable, type Proposal,
 } from "../../../../lib/fabrique";
 import { BUCKET } from "../../../../lib/studio-video";
@@ -44,6 +44,27 @@ export async function POST(req: Request) {
         ok: true, day, today: parisDay(), days: Array.from(new Set([parisDay(), ...days])), angles: ANGLES, proposals: await withUrls(db, ps),
         library: { total: lib.length, usable: lib.filter(usable).length, pending: lib.filter(i => i.status === "uploaded" || i.status === "analysing").length, needConsent: lib.filter(i => i.status === "analysed" && i.has_client && !i.consent).length },
       });
+    }
+    if (action === "daily_list") {
+      // « Les vidéos du jour » : 5 vidéos par jour (4 grand public + 1 revendeurs), les jours précédents à part, avec leur statut.
+      await selectDaily(db).catch(() => null);
+      const today = parisDay(); const list = await listDaily(db, 7);
+      const keys = list.map(p => `fabrique:${p.id}`);
+      const posted = new Map<string, Set<string>>();
+      if (keys.length) {
+        const { data } = await db.from("social_content_queue").select("platform,media_url").in("media_url", keys).eq("status", "published");
+        for (const r of (data || []) as { platform: string; media_url: string }[]) { const id = r.media_url.slice(9); posted.set(id, (posted.get(id) || new Set()).add(r.platform)); }
+      }
+      // Fabrication en cours pour aujourd'hui (brouillons écrits pour la liste du jour).
+      const { data: todo } = await db.from("video_proposals").select("id,status,attempts").eq("day", today).eq("daily_candidate", true).is("daily_date", null);
+      const inProgress = ((todo || []) as { status: string; attempts: number }[]).filter(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3)).length;
+      const items = (await withUrls(db, list)).map(p => ({
+        id: p.id, date: p.daily_date, rank: p.daily_rank, dealer: p.angle === DEALER_ANGLE, hook: p.hook, script: p.script, caption: tiktokCaption(p),
+        facebook: p.captions?.facebook || null, instagram: p.captions?.instagram || null, duration: p.duration, url: p.url, downloadUrl: p.downloadUrl,
+        published: p.published, tiktok_inbox_at: p.tiktok_inbox_at || null, tiktok_inbox_error: p.tiktok_inbox_error || null,
+        facebook_posted: posted.get(p.id)?.has("facebook") || false, instagram_posted: posted.get(p.id)?.has("instagram") || false,
+      }));
+      return NextResponse.json({ ok: true, today, perDay: DAILY_COUNT, consumer: DAILY_CLIENT, items, inProgress });
     }
     if (action === "tiktok_list") {
       // Page « À publier sur TikTok » : la sélection du jour est complétée si besoin (sans IA), puis les 7 derniers jours.
@@ -140,8 +161,13 @@ export async function GET(req: Request) {
     // Production continue, UNE étape lourde par passage (un rendu dure 1 à 3 minutes, limite de la fonction : 5 minutes) :
     // 1) propositions du jour si aucune ; 2) rendu de la prochaine vidéo en attente ; 3) sinon réécritures en attente (2 au plus) ;
     // 4) sinon nouvelles propositions si la réserve de vidéos fraîches est sous BUFFER ou si le jour n'a pas DAILY_TARGET vidéos.
+    // 0) « Les vidéos du jour » d'abord : s'il en manque et que rien n'est en cours pour les combler, on écrit de nouvelles
+    // propositions (prioritaires) ; sinon renderNext fabrique d'abord les brouillons de la liste du jour.
+    let daily: Record<string, unknown> | null = null;
+    try { daily = await dailyPlanStep(db, client, day); } catch (e) { steps.push({ step: "jour_erreur", error: (e as Error).message.slice(0, 300) }); }
     const ps = await listProposals(db, day);
-    if (!ps.length) { const r = await planDay(db, client, day); steps.push({ step: "plan", created: r.created, rejected: r.rejected.slice(0, 6) }); }
+    if (daily) steps.push(daily);
+    else if (!ps.length) { const r = await planDay(db, client, day); steps.push({ step: "plan", created: r.created, rejected: r.rejected.slice(0, 6) }); }
     else {
       let rendered = false;
       try {
@@ -165,6 +191,8 @@ export async function GET(req: Request) {
       }
     }
     await pickForTikTok(db, day).catch(() => null);
+    const jour = await selectDaily(db, day).catch(() => [] as Proposal[]);
+    steps.push({ step: "jour", selection: jour.map(p => `${p.daily_rank}:${p.id}`) });
     console.info("[fabrique] passage", JSON.stringify(steps).slice(0, 900));
     return NextResponse.json({ ok: true, steps, tiktok, ms: Date.now() - t0 });
   } catch (e) { return fail("Erreur : " + (e as Error).message.slice(0, 250), 500); }

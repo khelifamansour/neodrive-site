@@ -62,3 +62,11 @@ de stock « en région parisienne », pas de « STOP », « vente directe, en di
 - EBSCO Research Starters, *Loss aversion* (Kahneman et Tversky, 1979) : https://www.ebsco.com/research-starters/social-sciences-and-humanities/loss-aversion
 - ActiveCampaign, *Loss aversion marketing* (limites et usage éthique) : https://activecampaign.com/blog/loss-aversion-marketing
 - Légifrance, Code de la consommation (publicité comparative, art. L122-1 et suivants) : https://www.legifrance.gouv.fr/codes/id/LEGITEXT000006069565/
+
+## « Les vidéos du jour » (Studio, depuis le 7 décembre 2026)
+
+Chaque jour (heure de Paris), 5 vidéos neuves en haut du Studio, jamais montrées un autre jour (`video_proposals.daily_date`, `daily_rank`) :
+
+- **Rangs 1 à 4, grand public** : voix off de synthèse, son d'origine coupé, aucun plan du fondateur face caméra. Accroche « débat » avec un prix ou une comparaison de prix (« Pourquoi payer plus de 8 000 € ? Elle : dès 3 990 € »), « dès 3 990 € » dans le script, un seul appel : demander son prix (« Demande ton prix livré sur easydrive-auto.fr : on te rappelle. »). La légende lance le débat (question). Déposées dans la boîte de réception TikTok, une par passage (9 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris l'hiver).
+- **Rang 5, revendeurs (B2B)** : garages et concessions, plans de stock / lots autorisés (jamais de conteneur), aucun prix ni montant, jamais « fabricant » ni « entrepôt » (« récupérer les voitures par lots »), appel : « Contactez-nous sur easydrive-auto.fr, rubrique Devenir partenaire. » Facebook / Instagram seulement. Thème qui tourne chaque jour (marges et volume, qualité, accompagnement et pièces détachées, récupération par lots, marché qui grandit, vente directe).
+- Contrôle : `dailyCopyIssue` (lib/fabrique.ts) en plus de toutes les règles habituelles (`publicCheck`, `toneCheck`, `checkText`).

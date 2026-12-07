@@ -131,7 +131,7 @@
     },
     {
       "path": "/api/tiktok/inbox-drop",
-      "schedule": "5 8,12,17 * * *"
+      "schedule": "5 8,12,15,18 * * *"
     },
     {
       "path": "/api/crm/pedagogie-wa",

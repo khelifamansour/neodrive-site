@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import DailyVideos from "../DailyVideos";
 import {
   allBatches, dropBatch, keepAwake, readVideoMeta, registerUploadWorker, takeSharedFiles, uploadInPage, watchBackground,
   type JobState, type StoredBatch, type UploadJob,
@@ -252,6 +253,7 @@ export default function Bibliotheque() {
     <p className="nav"><a href="/studio/video">← Studio vidéo</a> · <a href="/studio/fabrique">🏭 Fabrique TikTok</a></p>
     <h1>Bibliothèque vidéo</h1>
     <p className="sub">Envoyez tous vos rushes d’un coup. L’IA les analysera ensuite pour fabriquer les vidéos TikTok.</p>
+    <DailyVideos code={code} />
     <a className="apk" href="/downloads/neodrive-studio.apk" download="neodrive-studio.apk">
       <b>📲 Sur Android, installez l’appli NeoDrive Pilotage : tout le site + envoi des vidéos en arrière-plan, même écran éteint</b>
       <small>Télécharger l’appli (APK) · puis « Choisir des vidéos » (galerie) ou Partager → NeoDrive Pilotage</small>
@@ -301,7 +303,7 @@ export default function Bibliotheque() {
       <p className="muted">{nPedLib} vidéo(s) de la bibliothèque cochée(s){ped.skipped.length ? ` · non envoyées : ${ped.skipped.map(x => `${x.title} (${x.why})`).join(", ")}` : ""}</p>
     </section> : null}
 
-    <h2>Vidéos ({items.length})</h2>
+    <details className="rushes"><summary><b>🎞️ Rushes bruts ({items.length})</b> <small>matière première avec le son d’origine : à ne pas publier telle quelle</small></summary>
     {items.some(i => i.status === "uploaded") ? <button className="go" disabled={!!batch} onClick={analyseAll}>🧠 Analyser les {items.filter(i => i.status === "uploaded").length} vidéo(s) en attente</button> : null}
     {nRetry ? <button className="go" disabled={!!batch} onClick={async () => { try { await api({ action: "retry_errors" }); await load(); await analyseAll(); } catch (e) { setErr((e as Error).message); } }}>🔁 Réessayer l’analyse des {nRetry} vidéo(s) en erreur</button> : null}
     {batch ? <div className="busy">{batch}<div className="bar pulse"><i /></div></div> : null}
@@ -333,13 +335,14 @@ export default function Bibliotheque() {
       </div>
     </article>)}</div>
     {!shown.length ? <p className="muted">Aucune vidéo pour l’instant.</p> : null}
+    </details>
     <style jsx>{css}</style>
   </main>;
 }
 
 const css = `.s{max-width:720px;margin:0 auto;padding:18px 16px 90px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;background:#fff;min-height:100vh;box-sizing:border-box}
 .nav{margin:0 0 6px}.nav a{color:#f05a28;font-weight:800;text-decoration:none}
-h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:20px;margin:18px 0 8px}.sub{color:#555;margin:4px 0 12px}
+h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:20px;margin:18px 0 8px}.rushes{margin-top:18px;border-top:1px solid #e5e7eb;padding-top:10px}.rushes>summary{cursor:pointer;padding:6px 0;display:grid;gap:2px}.rushes>summary small{color:#777;font-size:13px}.sub{color:#555;margin:4px 0 12px}
 .login{display:grid;gap:12px;text-align:center;margin-top:40px}.login p{color:#666;margin:0}.logo{justify-self:center;display:grid;place-items:center;width:56px;height:56px;border-radius:17px;background:linear-gradient(135deg,#ff7a00,#ff006e);color:#fff;font-weight:950;font-size:30px}
 input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d4d7db;border-radius:12px;font:inherit;font-size:16px}
 button{font:inherit;cursor:pointer}.login button{padding:15px;border:0;border-radius:14px;background:#111;color:#fff;font-weight:900;font-size:16px}

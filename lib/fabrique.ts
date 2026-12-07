@@ -71,7 +71,11 @@ export const ANGLES: Record<string, string> = {
   lifestyle: "Liberté et mode de vie : un ado qui va au lycée seul, un senior qui garde son autonomie, la vie à la campagne sans bus (sans inventer de client)",
   avant_apres: "Avant / après : la voiture en préparation ou sur la remorque, puis prête à rouler ou livrée chez le client, seulement avec les images qui le montrent",
   reponse_commentaire: "Réponse aux commentaires : une question qu'on lit souvent sous nos vidéos (« ça roule à combien ? », « il faut une borne ? »), sans pseudo ni commentaire inventé",
+  revendeurs: "Revendeurs (B2B) : garages et concessions qui veulent vendre la voiture sans permis (lots, marges, volume), sans aucun prix affiché",
 };
+/** Angle réservé à la vidéo « Revendeurs » de la liste du jour : jamais proposé dans les séries ordinaires. */
+export const DEALER_ANGLE = "revendeurs";
+const planAngles = () => Object.entries(ANGLES).filter(([k]) => k !== DEALER_ANGLE);
 /** Angles écartés de la sélection TikTok et des réseaux (mention légale du crédit). */
 const NOT_PUBLIC = new Set(["financement"]);
 
@@ -106,6 +110,9 @@ export type Proposal = {
   tiktok_inbox_at?: string | null; tiktok_inbox_error?: string | null; tiktok_inbox_tries?: number | null;
   /** Relance affichée à mi-vidéo (re-hook) et structure de script (social-rules STRUCTURES). */
   rehook?: string | null; structure?: string | null;
+  /** « Les vidéos du jour » : jour (Paris) où la vidéo est montrée, rang 1 à 5 (1 à 4 grand public, 5 revendeurs),
+   * et proposition écrite exprès pour cette liste (texte débat + prix, voix off, son d'origine coupé). */
+  daily_date?: string | null; daily_rank?: number | null; daily_candidate?: boolean | null;
 };
 export const parisDay = (d = new Date()) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const pid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -196,6 +203,17 @@ export function clipBeats(it: LibItem): Beat[] {
 }
 /** Rushes jamais choisis automatiquement pour un plan de coupe (vocabulaire de stock interdit : conteneur, entrepôt). */
 const stockLook = (it: LibItem) => /conteneur|entrepot|zone-logistique/.test([...(A(it).scenes || []), ...(it.tags || [])].join(" "));
+/** Conteneurs : jamais montrés, même dans la vidéo revendeurs. */
+const containerLook = (it: LibItem) => /conteneur|container/i.test([...(A(it).scenes || []), ...(it.tags || []), String(A(it).summary || "")].join(" "));
+/** Plusieurs voitures ensemble (stock, lots, remorque chargée) : plans recherchés pour la vidéo revendeurs. */
+const lotsLook = (it: LibItem) => /entrepot|zone-logistique|remorque|camion/.test((A(it).scenes || []).join(" "))
+  || /(plusieurs|rang[ée]e?s?|align[ée]es|lots?|parc|stock|nombreuses|dizaines?) (de )?(voitures|v[ée]hicules|voiturettes)|voitures (align[ée]es|gar[ée]es|en rang|c[ôo]te [àa] c[ôo]te)/i.test(String(A(it).summary || ""));
+/** Rushes des « vidéos du jour » : légers (rendu fiable sous 5 minutes), jamais le fondateur face caméra (le son d'origine est coupé,
+ * on ne le voit pas parler sans l'entendre) ; grand public : pas de stock ; revendeurs : stock et lots autorisés, jamais de conteneur. */
+export function dailyPool(items: LibItem[], dealer: boolean) {
+  const light = (it: LibItem) => (it.width || 0) * (it.height || 0) <= 1920 * 1088 && (!it.size || it.size <= 160e6);
+  return items.filter(it => usable(it) && light(it) && !A(it).founder_on_camera && !containerLook(it) && (dealer || !stockLook(it)));
+}
 
 function catalog(items: LibItem[], used: Map<string, number>) {
   return items.map(it => {
@@ -393,7 +411,7 @@ export async function planDay(db: Db, client: OpenAI, day = parisDay(), wanted =
   const rest = all.filter(it => !top.includes(it)).sort((a, b) => (used14.get(a.id) || 0) - (used14.get(b.id) || 0) || shuffle(a) - shuffle(b)).slice(0, 30);
   const items = [...top, ...rest];
   const clips = new Map(items.map(i => [i.id, i]));
-  const angles = Object.entries(ANGLES).map(([k, v]) => `"${k}" : ${v}`).join("\n");
+  const angles = planAngles().map(([k, v]) => `"${k}" : ${v}`).join("\n");
   // Ce qui marche sur nos réseaux (scores relevés chaque nuit sur Facebook et Instagram) : réinjecté dans la consigne.
   const perf = insightsPrompt(await socialInsights(db).catch(() => ({ topHooks: [], weakHooks: [], pillars: {}, styles: {}, scored: 0 })));
   const r = await client.responses.create({
@@ -455,7 +473,7 @@ export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback
     const r = await client.responses.create({
       model: LIB_MODEL(), max_output_tokens: 2500, text: { format: { type: "json_object" } },
       instructions: `Tu es le directeur de contenu TikTok de NeoDrive. Refais UNE proposition de vidéo en tenant compte de la remarque du fondateur.\n${RULES}${templatesPrompt(pickTemplates(p.day, checkText, 4, 8))}${lastErr ? `\nLa version précédente a été refusée par le contrôle : ${lastErr}. Corrige.` : ""}\nRéponds en json : {"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id (tts)","title":"…","hook":"…","rehook":"… (tts)","voice":"tts|original","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}`,
-      input: `Angles : ${Object.keys(ANGLES).join(", ")}.${variety}\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
+      input: `Angles : ${p.angle === DEALER_ANGLE ? DEALER_ANGLE : planAngles().map(([k]) => k).join(", ")}.${variety}\nProposition actuelle : ${JSON.stringify({ angle: p.angle, title: p.title, hook: p.hook, voice: p.voice, script: p.script, segments: p.segments, caption: p.caption })}\nRemarque du fondateur : « ${feedback} »\nClips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
     });
     const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as Record<string, unknown>;
     const n = toProposal(p.day, j, clips);
@@ -463,7 +481,7 @@ export async function redoProposal(db: Db, client: OpenAI, p: Proposal, feedback
     if (n.hook_family && near.some(x => x.hook_family === n.hook_family)) { lastErr = `même famille d'accroche (${n.hook_family}) qu'une vidéo voisine`; continue; }
     if (n.thematique && near.some(x => x.thematique === n.thematique)) { lastErr = `même thématique (${n.thematique}) qu'une vidéo voisine`; continue; }
     const twin = others.find(x => sameOpening(x.hook, n.hook)); if (twin) { lastErr = `ouverture trop proche de « ${twin.hook} »`; continue; }
-    const saved = await saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0, tiktok_pick: p.tiktok_pick, tiktok_rank: p.tiktok_rank, ...(p.regen_reason !== undefined ? { regen_reason: null } : {}) });
+    const saved = await saveProposal(db, { ...n, id: p.id, created_at: p.created_at, feedback, published: false, attempts: 0, tiktok_pick: p.tiktok_pick, tiktok_rank: p.tiktok_rank, daily_candidate: p.daily_candidate ?? false, ...(p.regen_reason !== undefined ? { regen_reason: null } : {}) });
     if (p.render_path) await db.storage.from(BUCKET).remove([p.render_path]).catch(() => null);
     return saved;
   }
@@ -521,7 +539,7 @@ const overlapsUsed = (used: Map<string, [number, number][]>, x: { clip: string; 
 
 /** Montage voix off : coupes de 1,5 à 3,5 s, au moins 3 rushes différents, chaque plan choisi pour le temps du script
  * (structure → plans), passages récents évités. Complète avec les moments forts des autres rushes de la bibliothèque. */
-export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: LibItem[], need: number, structure: string | null, used: Map<string, [number, number][]>, seedStr: string) {
+export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: LibItem[], need: number, structure: string | null, used: Map<string, [number, number][]>, seedStr: string, opts: { stock?: boolean } = {}) {
   const MAXCUT = 3.5;
   const out: Segment[] = [];
   // Les extraits longs proposés par l'IA sont découpés en coupes courtes (on garde le début, le meilleur du passage).
@@ -538,7 +556,7 @@ export function fillCuts(segs: Segment[], clips: Map<string, LibItem>, pool: Lib
   const h = (k: string) => parseInt(createHash("md5").update(seedStr + k).digest("hex").slice(0, 6), 16);
   // Rushes 4K exclus des plans ajoutés (leur décodage est trop lent pour la limite de 5 minutes de la fonction).
   const light = (it: LibItem) => (it.width || 0) * (it.height || 0) <= 1920 * 1088;
-  const cands = pool.filter(it => usable(it) && !stockLook(it) && light(it)).flatMap(it => {
+  const cands = pool.filter(it => usable(it) && (opts.stock ? !containerLook(it) : !stockLook(it)) && light(it)).flatMap(it => {
     const ms = (A(it).best_moments || []).map(m => [m.start, m.end] as [number, number]);
     if (!ms.length) ms.push([0.5, Math.min(it.duration || 0, 4)]);
     return ms.map(([a, b]) => ({ it, a: Math.max(0, a), b: Math.min(it.duration || 0, Math.max(b, a + 2.5)), beats: clipBeats(it) }));
@@ -590,8 +608,11 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
       } catch { voiceWords = null; }
       lap("transcription");
       // Montage multi-rushes : coupes courtes calées sur les temps du script, complétées depuis toute la bibliothèque.
-      const pool = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
-      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || "")).segs; lap(`montage ${segs.length} coupes`);
+      let pool = (await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable);
+      // Vidéos du jour : jamais de plan où le fondateur parle face caméra sous la voix off ; revendeurs : plans de stock (lots) en priorité.
+      const dealer = p.angle === DEALER_ANGLE;
+      if (p.daily_candidate) { const d = dailyPool(pool, dealer); const lots = d.filter(lotsLook); pool = dealer && lots.length >= 4 ? lots : d; }
+      segs = fillCuts(segs, clips, pool, voice.duration + 0.9, p.structure || null, await recentSegments(db, 3, p.id), p.id + (p.combo_key || ""), { stock: dealer }).segs; lap(`montage ${segs.length} coupes`);
     }
 
     // Assemblage des extraits en une vidéo 1080x1920 (fond flou si horizontal). Lire un rush par requêtes de plages sur le stockage
@@ -718,7 +739,9 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
 export async function renderNext(db: Db, client: OpenAI, day = parisDay()) {
   let list = await listProposals(db, day);
   const stale = Date.now() - 8 * 60000;
-  let next = list.find(p => p.status === "draft") || list.find(p => p.status === "rendering" && new Date(p.updated_at).getTime() < stale && p.attempts < 3)
+  // « Les vidéos du jour » d'abord : propositions écrites pour la liste du jour, en attente ou à réessayer.
+  let next = list.find(p => p.daily_candidate && p.status === "draft") || list.find(p => p.daily_candidate && p.status === "error" && p.attempts < 3)
+    || list.find(p => p.status === "draft") || list.find(p => p.status === "rendering" && new Date(p.updated_at).getTime() < stale && p.attempts < 3)
     || list.find(p => p.status === "error" && p.attempts < 2);
   // File de re-fabrication : vidéos des 6 jours précédents remises en brouillon (réécrites, ou son corrigé), non publiées.
   for (let i = 1; i <= 6 && !next; i++) {
@@ -778,7 +801,7 @@ export async function pickForTikTok(db: Db, day = parisDay(), wanted = TIKTOK_PE
   const alike = (p: Proposal) => [...picked.map(x => x.hook), ...recentHooks].some(h => sameOpening(h, p.hook));
   const score = (p: Proposal) => (p.voice === "tts" && picked.filter(x => x.voice === "tts").length < 2 ? 3 : 0) + (familyOf(p.hook_family)?.debate ? 3 : 0) + (p.hook_family ? 1 : 0) - 2 * (recent.get(p.angle) || 0)
     + ((p.duration || 0) >= 15 && (p.duration || 0) <= 40 ? 2 : 0) + (p.voice === "original" ? 1 : 0) - (alike(p) ? 4 : 0);
-  const pool = list.filter(p => !p.tiktok_pick && publishable(p)).sort((a, b) => score(b) - score(a) || a.created_at.localeCompare(b.created_at));
+  const pool = list.filter(p => !p.tiktok_pick && p.angle !== DEALER_ANGLE && publishable(p)).sort((a, b) => score(b) - score(a) || a.created_at.localeCompare(b.created_at));
   const angles = new Set(picked.map(p => p.angle)); const fams = new Set(picked.map(p => p.hook_family).filter(Boolean));
   let added = 0;
   for (const pass of [0, 1]) for (const p of pool) {
@@ -819,3 +842,167 @@ export async function listTikTokPicks(db: Db, days = 7) {
 
 /** Légende TikTok complète (texte + hashtags) prête à coller. */
 export const tiktokCaption = (p: Proposal) => `${p.caption.trim()}${p.hashtags.length ? "\n\n" + p.hashtags.join(" ") : ""}`;
+
+// ───────────── « Les vidéos du jour » : 5 vidéos par jour (4 grand public + 1 revendeurs) ─────────────
+/** Rangs 1 à 4 : grand public (ce sont elles qui partent dans la boîte de réception TikTok) ; rang 5 : revendeurs (Facebook / Instagram). */
+export const DAILY_CLIENT = 4;
+export const DAILY_DEALER_RANK = 5;
+export const DAILY_COUNT = DAILY_CLIENT + 1;
+/** Plafond de propositions « vidéos du jour » écrites par jour (si l'IA ou le rendu échouent souvent). */
+const DAILY_MAX_TRIES = 24;
+const nb = (t: string) => t.replace(/[  ]/g, " ");
+const DEBATE_IDS = HOOK_FAMILIES.filter(f => f.debate).map(f => f.id);
+const CLIENT_ANGLES = ["prix_total", "comparaison_prix", "pourquoi_prix", "societe", "idees_recues", "electrique", "permis_am", "prix_velo"];
+const DEALER_THEMES = [
+  "les marges et le volume : acheter par lots, en direct de l'usine, sans intermédiaire",
+  "la qualité du produit : voiture neuve 100 % électrique, stable, châssis et carrosserie en acier, garantie 2 ans",
+  "l'accompagnement du revendeur et les pièces détachées",
+  "la récupération des voitures par lots, préparées, prêtes à vendre",
+  "un marché qui grandit : ados dès 14 ans avec le permis AM, seniors, ZFE, prix du carburant",
+  "la vente directe : en direct de l'usine, sans intermédiaire, un concept qui fonctionne déjà",
+];
+
+/** Texte d'une vidéo du jour conforme à la demande du fondateur. Renvoie la raison du refus, ou null.
+ * Grand public : voix off, accroche « débat » avec un prix, « dès 3 990 € » dans le script, un seul appel : demander son prix (site / rappel).
+ * Revendeurs : voix off, AUCUN prix ni montant, jamais « fabricant », un seul appel : nous contacter (site). */
+export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "script" | "caption" | "hook_family" | "captions" | "title" | "rehook">): string | null {
+  if (p.voice !== "tts") return "voix off obligatoire (son d'origine coupé)";
+  const all = nb([p.hook, p.script, p.caption, p.title, p.rehook || "", p.captions?.facebook || "", p.captions?.instagram || ""].join("\n"));
+  const k = ctaKinds(p.script);
+  if (p.angle === DEALER_ANGLE) {
+    if (/€|\beuros?\b|%|\bHT\b|\bTTC\b/i.test(all)) return "revendeurs : aucun prix ni montant";
+    if (/fabricant|constructeur|notre usine|nos usines/i.test(all)) return "revendeurs : jamais « fabricant » ni « notre usine »";
+    if (/entrep[oô]t|conteneur|container|arrivage/i.test(all)) return "revendeurs : ni entrepôt, ni conteneur, ni arrivage (dire « récupérer par lots »)";
+    if (k.join() !== "site") return "revendeurs : un seul appel, nous contacter sur le site";
+    return null;
+  }
+  if (!DEBATE_IDS.includes(String(p.hook_family))) return "accroche « débat » obligatoire";
+  if (!/dès (3 990|4 789) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
+  if (!/€|prix|pay|paie|co[uû]t|budget|cher|scooter|permis|plein|occasion|leasing|carburant/i.test(p.hook)) return "accroche sans prix ni comparaison de prix";
+  if (k.join() !== "site") return "un seul appel à l'action : demander son prix (site ou rappel)";
+  return null;
+}
+/** Vidéo prête pour la liste du jour : fabriquée avec le son d'origine coupé, publiable, texte conforme. */
+export const dailyReady = (p: Proposal) => p.status === "rendered" && p.voice === "tts" && (p.render_v || 0) >= RENDER_V && !p.published && !p.tiktok_inbox_at
+  && (p.angle === DEALER_ANGLE ? !!p.render_path && (p.duration || 0) >= 12 && (p.duration || 0) <= 45 && !publicCheck(pubText(p)) && !checkText(pubText(p)) : publishable(p)) && !dailyCopyIssue(p);
+
+function dailyPrompt(kind: "client" | "dealer", n: number, day: string) {
+  if (kind === "dealer") {
+    const theme = DEALER_THEMES[Math.floor(new Date(day + "T12:00:00Z").getTime() / 86400000) % DEALER_THEMES.length];
+    return `MISSION DU JOUR (prioritaire sur toutes les consignes ci-dessus) : ${n} propositions pour la vidéo « Revendeurs » (B2B) du jour, "angle":"revendeurs", "voice":"tts" (voix de synthèse, le son d'origine est coupé).
+Public : garages, concessions, vendeurs de motos et scooters qui veulent vendre la voiture sans permis. Vouvoiement.
+Base (texte du fondateur, à retravailler et à varier chaque jour, jamais recopié à l'identique) : « Vous avez une concession ou un garage et vous voulez prendre la vague de la voiture sans permis ? Vous êtes au bon endroit. Voitures sans permis neuves, vendues par lots, à prix de gros, en direct de l'usine, sans intermédiaire : vous achetez très bas, vous faites de belles marges et du volume. Un concept qui fonctionne déjà. Un produit de qualité, stable, châssis en acier. Vous pouvez récupérer les voitures directement par lots. Vous voulez vous développer dans la voiture sans permis ces deux prochaines années ? Contactez-nous. »
+Thème principal du jour : ${theme}.
+Règles revendeurs : AUCUN prix, AUCUN montant, AUCUN pourcentage, aucune marge ni gain chiffrés ; jamais « fabricant », « constructeur », « notre usine », « nous fabriquons » (dire « en direct de l'usine, sans intermédiaire ») ; jamais « entrepôt » (dire « récupérer les voitures par lots ») ; jamais conteneur, arrivage, import ; ne commence pas par « Bonjour » ; aucune marque.
+Accroche (3 à 12 mots) qui interpelle les pros, ex. « Garagistes : la sans permis, c'est maintenant. », « Concession ou garage ? Faites du volume en sans permis. » ; "hook_family" : "question", "fait" ou "fondateur".
+Script : 60 à 95 mots ; termine par UN seul appel : « Contactez-nous sur easydrive-auto.fr, rubrique Devenir partenaire. » (aucune question pour les commentaires).
+Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieurs voitures ensemble, stock, remorque chargée).
+"caption", "facebook", "instagram" : ton professionnel B2B pour garages et concessions, ils finissent par « Devenir partenaire : easydrive-auto.fr/devenir-partenaire » ; hashtags pro (#garage #concession #voituresanspermis #partenaire #revendeur).`;
+  }
+  return `MISSION DU JOUR (prioritaire sur toutes les consignes ci-dessus) : ${n} propositions GRAND PUBLIC pour « Les vidéos du jour » du fondateur. Voix off de synthèse obligatoire ("voice":"tts") : le son d'origine est coupé, on n'entend jamais le fondateur. But : faire débattre ET faire demander son prix (appeler, être rappelé).
+- "angle" parmi : ${CLIENT_ANGLES.join(", ")} (tous différents) ; "hook_family" OBLIGATOIREMENT une famille « débat » : ${DEBATE_IDS.join(", ")}.
+- Débat / polémique assumé, toujours vrai et respectueux (une idée par vidéo, toutes différentes) :
+  1) le vrai prix : « souvent plus de 8 000 € en concession » face à « dès 3 990 € en direct de l'usine, sans intermédiaire » ;
+  2) le carburant : le plein augmente, elle se recharge sur une prise 220 V (aucun coût chiffré) ;
+  3) le permis B : souvent plus de 1 500 € d'auto-école et des mois d'attente, ou une voiture neuve dès 14 ans avec le permis AM ;
+  4) le pouvoir d'achat : réservation sans acompte, paiement à la livraison, dès 4 789 € tout compris livrée et immatriculée ;
+  5) les comparaisons : scooter 50 cm³ (souvent environ 2 000 € plus l'assurance, sous la pluie), voiture d'occasion (souvent plus de 1 000 € par an de frais), leasing (des mensualités pour une voiture qui ne vous appartient pas, SANS chiffre), smartphone (souvent plus de 1 000 €).
+- Accroche (3 à 12 mots) : un prix ou une comparaison de prix qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer plus de 8 000 € ? Elle : dès 3 990 € », « Ton permis B ou une voiture neuve ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Le plein augmente. Elle se branche sur une prise. ».
+- Le script cite « dès 3 990 € » (ou « dès 4 789 € » tout compris), 55 à 95 mots, phrases courtes, relance à mi-vidéo ("rehook").
+- Provocation oui, mais jamais insultant ni moqueur (ni les gens, ni les métiers, ni les concessions), jamais de peur, jamais de fausse urgence (« plus que », « dernière chance »), jamais « les moins chers ».
+- Fin du script : UN seul appel à l'action pour demander son prix, au choix : « Ton prix livré chez toi en une minute sur easydrive-auto.fr, ou demande à être rappelé. » ; « Demande ton prix livré sur easydrive-auto.fr : on te rappelle. ». Pas de question pour les commentaires dans le script.
+- "caption" TikTok : 2 à 3 lignes qui lancent le débat et finissent par une question (« Et toi, tu choisis quoi ? », « Team scooter ou team voiture ? ») puis « Ton prix livré : easydrive-auto.fr ».
+- Extraits : 6 à 10 coupes dans au moins 3 rushes différents (la liste ne contient aucun plan du fondateur face caméra).`;
+}
+
+/** Écrit de nouvelles propositions pour la liste du jour (grand public ou revendeurs), enregistrées en brouillon prioritaire. */
+export async function planDaily(db: Db, client: OpenAI, day: string, kind: "client" | "dealer", count: number) {
+  const dealer = kind === "dealer";
+  const pool = dailyPool((await listItems(db, { status: ["analysed"], limit: 1000 })).filter(usable), dealer);
+  if (pool.length < 3) throw new Error("Pas assez de rushes légers et utilisables pour les vidéos du jour.");
+  const recent = await recentSegments(db, 14);
+  const usedN = (it: LibItem) => (recent.get(it.id) || []).length;
+  const seed = createHash("md5").update(`${day}:${kind}:${Date.now()}`).digest();
+  const mix = (it: LibItem) => seed[(it.id.charCodeAt(it.id.length - 1) + it.id.length * 13) % seed.length];
+  const order = (xs: LibItem[]) => [...xs].sort((a, b) => usedN(a) - usedN(b) || (Number(A(b).quality) || 3) - (Number(A(a).quality) || 3) || mix(a) - mix(b));
+  const lots = dealer ? order(pool.filter(lotsLook)).slice(0, 30) : [];
+  const items = dealer ? [...lots, ...order(pool.filter(it => !lots.includes(it))).slice(0, 15)] : order(pool).slice(0, 45);
+  const clips = new Map(items.map(i => [i.id, i]));
+  const { data: hk } = await db.from("video_proposals").select("hook").gte("day", parisDay(new Date(Date.now() - 14 * 86400000))).order("created_at", { ascending: false }).limit(120);
+  const pastHooks = ((hk || []) as { hook: string }[]).map(x => x.hook).filter(Boolean);
+  const r = await client.responses.create({
+    model: LIB_MODEL(), max_output_tokens: 9000, text: { format: { type: "json_object" } },
+    instructions: `Tu es le directeur de contenu TikTok de NeoDrive.\n${RULES}\n\n${dailyPrompt(kind, count + 2, day)}\nRéponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id","title":"titre interne court","hook":"…","rehook":"…","voice":"tts","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
+    input: `Date : ${day}.\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\n${dealer ? `Rushes « LOTS » (plusieurs voitures ensemble) : ${lots.map(i => i.id).join(", ") || "aucun"}.\n` : ""}Clips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
+  });
+  const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
+  const rejected: string[] = []; const created: Proposal[] = []; const seen = [...pastHooks]; const t0 = Date.now();
+  for (const raw of j.proposals || []) {
+    if (created.length >= count) break;
+    const p = toProposal(day, { ...raw, voice: "tts", ...(dealer ? { angle: DEALER_ANGLE } : {}) }, clips);
+    if ("reject" in p) { rejected.push(`${String(raw.angle)} : ${p.reject}`); continue; }
+    const why = dailyCopyIssue(p); if (why) { rejected.push(`${p.angle} : ${why}`); continue; }
+    if (seen.some(h => sameOpening(h, p.hook))) { rejected.push(`${p.angle} : ouverture trop proche (« ${p.hook} »)`); continue; }
+    if (p.combo_key) { const { data } = await db.from("video_proposals").select("id").eq("combo_key", p.combo_key).limit(1); if (data?.length) { rejected.push(`${p.angle} : déjà fabriquée`); continue; } }
+    p.daily_candidate = true; p.created_at = new Date(t0 + created.length).toISOString();
+    created.push(await saveProposal(db, p)); seen.push(p.hook);
+  }
+  return { created: created.length, rejected };
+}
+
+/** Complète la liste du jour (jamais retirée, jamais montrée deux fois) : rang 5 = revendeurs, rangs 1 à 4 = grand public, accroches et
+ * familles variées. Candidates : vidéos voix off fabriquées depuis moins de 36 h, son d'origine coupé, textes conformes. */
+export async function selectDaily(db: Db, day = parisDay()) {
+  if (!(await hasTable(db))) return [] as Proposal[];
+  const { data: cur } = await db.from("video_proposals").select("*").eq("daily_date", day).order("daily_rank", { ascending: true });
+  const sel = (cur || []) as Proposal[];
+  if (sel.length >= DAILY_COUNT) return sel;
+  const { data } = await db.from("video_proposals").select("*").is("daily_date", null).eq("status", "rendered").eq("voice", "tts").eq("published", false)
+    .is("tiktok_inbox_at", null).gte("created_at", new Date(Date.now() - 36 * 3600000).toISOString()).order("created_at", { ascending: true }).limit(200);
+  const pool = ((data || []) as Proposal[]).filter(dailyReady).sort((a, b) => Number(!!b.daily_candidate) - Number(!!a.daily_candidate) || a.created_at.localeCompare(b.created_at));
+  const claim = async (p: Proposal, rank: number) => {
+    const { data: ok, error } = await db.from("video_proposals").update({ daily_date: day, daily_rank: rank, updated_at: new Date().toISOString() }).eq("id", p.id).is("daily_date", null).select("*");
+    if (!error && ok?.length) { sel.push(ok[0] as Proposal); return true; }
+    return false;
+  };
+  const taken = () => new Set(sel.map(p => p.daily_rank));
+  if (!taken().has(DAILY_DEALER_RANK)) { const d = pool.find(p => p.angle === DEALER_ANGLE); if (d) await claim(d, DAILY_DEALER_RANK); }
+  const clientPool = pool.filter(p => p.angle !== DEALER_ANGLE);
+  for (let rank = 1; rank <= DAILY_CLIENT; rank++) {
+    if (taken().has(rank)) continue;
+    const others = sel.filter(x => x.angle !== DEALER_ANGLE);
+    const free = clientPool.filter(p => !sel.some(x => x.id === p.id));
+    const p = free.find(p => !others.some(x => (p.hook_family && x.hook_family === p.hook_family) || x.angle === p.angle || sameOpening(x.hook, p.hook)))
+      || free.find(p => !others.some(x => sameOpening(x.hook, p.hook))) || free[0];
+    if (!p) break;
+    if (!(await claim(p, rank))) break;
+  }
+  return sel.sort((a, b) => (a.daily_rank || 0) - (b.daily_rank || 0));
+}
+
+/** Étape « vidéos du jour » de la tâche planifiée : sélection, puis, s'il manque des vidéos et qu'aucune n'est en cours de
+ * fabrication pour combler, écriture de nouvelles propositions prioritaires. Renvoie l'étape faite (null : rien à écrire, renderNext
+ * fabrique les brouillons du jour en priorité). */
+export async function dailyPlanStep(db: Db, client: OpenAI, day = parisDay()) {
+  if (!(await hasTable(db))) return null;
+  const sel = await selectDaily(db, day);
+  const needClient = DAILY_CLIENT - sel.filter(p => (p.daily_rank || 0) <= DAILY_CLIENT).length;
+  const needDealer = sel.some(p => p.daily_rank === DAILY_DEALER_RANK) ? 0 : 1;
+  if (needClient <= 0 && needDealer <= 0) return null;
+  const { data } = await db.from("video_proposals").select("id,angle,status,attempts,updated_at").eq("day", day).eq("daily_candidate", true);
+  const rows = (data || []) as Pick<Proposal, "id" | "angle" | "status" | "attempts" | "updated_at">[];
+  if (rows.length >= DAILY_MAX_TRIES) return null;
+  const live = rows.filter(r => r.status === "draft" || r.status === "rendering" || (r.status === "error" && r.attempts < 3));
+  const liveClient = live.filter(r => r.angle !== DEALER_ANGLE).length; const liveDealer = live.length - liveClient;
+  if (needClient > liveClient) { const r = await planDaily(db, client, day, "client", Math.min(6, needClient - liveClient + 1)); return { step: "jour_ecriture_grand_public", need: needClient, ...r, rejected: r.rejected.slice(0, 6) }; }
+  if (needDealer > liveDealer) { const r = await planDaily(db, client, day, "dealer", 1); return { step: "jour_ecriture_revendeurs", ...r, rejected: r.rejected.slice(0, 6) }; }
+  return null;
+}
+
+/** Vidéos du jour des derniers jours (page Studio), du plus récent au plus ancien, par rang. */
+export async function listDaily(db: Db, days = 7) {
+  if (!(await hasTable(db))) return [] as Proposal[];
+  const { data } = await db.from("video_proposals").select("*").not("daily_date", "is", null).gte("daily_date", parisDay(new Date(Date.now() - (days - 1) * 86400000)))
+    .order("daily_date", { ascending: false }).order("daily_rank", { ascending: true });
+  return (data || []) as Proposal[];
+}

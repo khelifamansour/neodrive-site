@@ -43,6 +43,8 @@ export type Media = {
   prewritten?: Partial<Record<Platform, string>>;
   /** Classement des vidéos de la Fabrique (rang TikTok, publiée, accroche « débat ») : départage les médias aussi récents. */
   rank?: number;
+  /** Vidéo de « Les vidéos du jour » d'aujourd'hui : publiée en priorité sur Facebook / Instagram. */
+  daily?: boolean;
 };
 
 type Pillar = {
@@ -272,7 +274,7 @@ async function fabriqueMedia(db: Db): Promise<Media[]> {
     const url = urls.get(p.render_path as string); if (!url) return [];
     const evidence = [`Vidéo montée à partir de nos rushes réels${p.published ? ", validée par le fondateur" : ""}.`, `Accroche à l'écran : ${clean(p.hook, 160)}`, `Texte de la vidéo : ${clean(p.script, 700)}`].join("\n");
     return [{ key: `fabrique:${p.id}`, sig: `fabrique:${p.id}`, source: "fabrique" as const, assetId: null, url, kind: "video" as const, created_at: p.created_at, title: clean(p.title, 120), evidence, text: `${p.title} ${p.hook} ${p.script}`, angle: p.angle, timesUsed: 0, prewritten: { facebook: p.captions?.facebook, instagram: p.captions?.instagram },
-      rank: (p.tiktok_pick ? 10 - Math.min(9, p.tiktok_rank || 5) : 0) + (p.published ? 4 : 0) + (HOOK_FAMILIES.find(f => f.id === p.hook_family)?.debate ? 1 : 0) }];
+      daily: p.daily_date === parisDay(), rank: (p.daily_date === parisDay() ? 20 - (p.daily_rank || 5) : 0) + (p.tiktok_pick ? 10 - Math.min(9, p.tiktok_rank || 5) : 0) + (p.published ? 4 : 0) + (HOOK_FAMILIES.find(f => f.id === p.hook_family)?.debate ? 1 : 0) }];
   });
 }
 
@@ -361,7 +363,7 @@ function chooseFrom(media: Media[], h: History, platform: Platform, studioOnly: 
   // Vraies vidéos récentes (moins de 10 jours) d'abord, puis les plus récentes, puis les moins utilisées.
   const recentVideo = (m: Media) => m.kind === "video" && Date.now() - new Date(m.created_at).getTime() < 10 * 86400000 ? 0 : 1;
   // Vidéos de la Fabrique du même jour : la mieux classée d'abord (rang TikTok, publiée, accroche « débat »).
-  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
+  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || Number(!!b.daily) - Number(!!a.daily) || (a.daily && b.daily ? (b.rank || 0) - (a.rank || 0) : 0) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
     || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
   const poolFor = (p: Pillar) => {
     // Vidéos du Studio en priorité : sur les sujets généraux, toute vidéo du Studio convient (la mieux classée d'abord).
