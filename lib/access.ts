@@ -13,6 +13,7 @@ export const SECTIONS = {
   recrutement: "Recrutement",
   stock: "Ancien stock",
   academy: "NeoDrive Academy",
+  rh: "Espace RH (documents, contrat)",
   crm: "Prospects (espace équipe)",
   clients: "Clients et avis",
   rentabilite: "Rentabilité (estimation)",
