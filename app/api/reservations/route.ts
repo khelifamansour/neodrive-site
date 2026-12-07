@@ -162,7 +162,7 @@ export async function POST(req: Request) {
           await applyStoredSecrets();
           if (brevoReady()) {
             await sendSms(process.env.OWNER_SMS_PHONE || "0689781710", `NeoDrive : paiement de ${client} recu, reserve de propriete levee. Si gardes : cles et papiers a remettre ou envoyer a ${client}, ${adresse || "adresse a verifier"}.`, "transactional");
-            if (p.telephone) await sendSms(p.telephone, `Bonjour ${String(p.prenom || "").split(/\s+/)[0]}, NeoDrive : paiement recu, merci ! Votre voiture vous appartient desormais, rien d'autre a signer. Si nous avons garde vos cles ou documents, ils vous sont remis ou envoyes tres vite. Bonne route ! L'equipe NeoDrive`, "transactional");
+            if (p.telephone) await sendSms(p.telephone, `Bonjour ${String(p.prenom || "").split(/\s+/)[0]}, NeoDrive : paiement recu, merci ! Votre voiture vous appartient desormais, rien d'autre a signer. Si nous avons garde vos cles ou documents, ils vous sont remis ou envoyes tres vite. Bonne route ! L'equipe NeoDrive`, "transactional", { force: true });
           }
         } catch (e) { console.error("[RESERVATIONS] SMS paiement apres livraison", e); }
       }

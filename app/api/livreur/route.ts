@@ -236,7 +236,7 @@ export async function POST(req: Request) {
         const code = newCode();
         await db.from("team_members").update({ code_hash: sha(code), active: true, revoked_at: null }).eq("id", id);
         const first = String(m.name || "").split(/\s+/)[0];
-        await sendSms(m.phone, `Bonjour ${first}, voici votre nouveau code NeoDrive : ${code}. Ouvrez ${SITE}/organisation?changer=1 puis « ${isSalarie(m.contract_type) ? "Mon espace" : "Espace prestataire"} ».`, "transactional");
+        await sendSms(m.phone, `Bonjour ${first}, voici votre nouveau code NeoDrive : ${code}. Ouvrez ${SITE}/organisation?changer=1 puis « ${isSalarie(m.contract_type) ? "Mon espace" : "Espace prestataire"} ».`, "transactional", { force: true });
         return NextResponse.json({ ok: true });
       }
       if (b.action === "admin_invite") {
@@ -430,7 +430,7 @@ export async function POST(req: Request) {
       await applyStoredSecrets();
       if (!brevoReady()) return NextResponse.json({ ok: false, error: "Envoi indisponible (Brevo non configuré)." }, { status: 503 });
       const sent = { sms: false, email: false };
-      if (r.telephone) { try { sent.sms = !!(await sendSms(r.telephone, text, "transactional")); } catch (e) { console.error("[LIVRAISON] SMS j'arrive", e); } }
+      if (r.telephone) { try { sent.sms = !!(await sendSms(r.telephone, text, "transactional", { force: true })); } catch (e) { console.error("[LIVRAISON] SMS j'arrive", e); } }
       if (r.email) { try { sent.email = !!(await sendEmail(r.email, `${r.prenom || ""} ${r.nom || ""}`.trim(), min ? `Votre livreur NeoDrive arrive dans environ ${min} min` : "Votre livreur NeoDrive est arrivé", `<p>Bonjour ${esc(first)},</p><p>${min ? `Votre livreur NeoDrive arrive dans environ ${min} minutes.` : "Votre livreur NeoDrive est arrivé."} À l'arrivée, vous pourrez signer le bon de livraison directement sur votre téléphone :</p><p><a href="${link}" style="display:inline-block;background:#e8592a;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ouvrir le bon de livraison</a></p><p>À tout de suite,<br>NeoDrive</p>`)); } catch (e) { console.error("[LIVRAISON] e-mail j'arrive", e); } }
       if (!sent.sms && !sent.email) return NextResponse.json({ ok: false, error: "Envoi impossible. Appelez le client." }, { status: 502 });
       const at = new Date().toISOString();

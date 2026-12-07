@@ -69,7 +69,7 @@ export async function POST(req: Request) {
       if (!brevoReady()) return fail("Envoi des codes indisponible pour le moment (Brevo non connecté).", 503);
       const channel = "phone" in c ? "sms" : "email";
       const code = await createLoginCode(db, u, channel);
-      if ("phone" in c) await sendSms(c.phone, `NeoDrive : votre code de connexion est ${code} (valable 10 minutes). Ne le communiquez a personne.`, "transactional");
+      if ("phone" in c) await sendSms(c.phone, `NeoDrive : votre code de connexion est ${code} (valable 10 minutes). Ne le communiquez a personne.`, "transactional", { force: true });
       else await sendEmail(c.email, u.name, `Code NeoDrive : ${code}`, `<p>Bonjour ${esc(u.name)},</p><p>Votre code de connexion à l'application NeoDrive :</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il est valable 10 minutes. Si vous n'avez rien demandé, ignorez ce message.</p>`);
       return ok({ channel });
     }

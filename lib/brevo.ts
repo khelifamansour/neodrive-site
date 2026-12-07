@@ -3,7 +3,7 @@
  * Clé et expéditeur enregistrés sur /connexions (BREVO_API_KEY, BREVO_SENDER_EMAIL).
  */
 import { createHmac } from "crypto";
-import { normalizePhone } from "./crm-agent";
+import { crmDatabase, normalizePhone } from "./crm-agent";
 import { dataClient, readJson, writeJson } from "./datastore";
 
 export const SITE = "https://www.easydrive-auto.fr";
@@ -31,12 +31,38 @@ export async function sendEmail(to: string, toName: string, subject: string, htm
   return j?.messageId || null;
 }
 
-/** type « transactional » pour les codes d'accès et confirmations (envoyés à toute heure) ; « marketing » pour la prospection (bloquée le soir). */
-export async function sendSms(phone: string, content: string, type: "marketing" | "transactional" = "marketing") {
+/** Numéros du fondateur (alertes internes) : jamais plafonnés. */
+const FOUNDER_PHONES = new Set(["33689781710", "33628261446", normalizePhone(process.env.OWNER_SMS_PHONE || "")].filter(Boolean));
+/** Jours pendant lesquels un client ne reçoit qu'UN SMS (décision du fondateur : un seul SMS, pas de harcèlement). */
+const SMS_CAP_DAYS = Number(process.env.SMS_CAP_DAYS || 60);
+
+/** Enlève les mentions qui font peur ou froid aux clients (STOP, désinscription, « TRÈS IMPORTANT »). */
+export function softenSms(text: string) {
+  return text
+    .replace(/\(?[^.!?\n()]*\bSTOP\b[^.!?\n()]*[.!?]?\)?/g, "")
+    .replace(/\bTR[EÈ]S IMPORTANT\b\s*:?\s*/gi, "")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/ {2,}/g, " ").trim();
+}
+
+function smsDb() { try { return crmDatabase(); } catch { return null; } }
+
+/** type « transactional » pour les codes d'accès et confirmations (envoyés à toute heure) ; « marketing » pour la prospection (bloquée le soir).
+ * Plafond : UN SMS par client sur SMS_CAP_DAYS jours. Seuls passent en plus les envois « force » (codes de connexion, jour de livraison,
+ * signature, paiement reçu, SMS demandés explicitement par le fondateur) et les alertes au fondateur. Un envoi bloqué renvoie null. */
+export async function sendSms(phone: string, content: string, type: "marketing" | "transactional" = "marketing", opts?: { force?: boolean }) {
   const to = normalizePhone(phone);
   if (!to) throw new Error("Numéro invalide");
   if (to.replace(/\D/g, "").endsWith("676192234")) throw new Error("Numéro de Hana (NeoDrive) : pas de SMS");
-  const j = await brevo("transactionalSMS/sms", { sender: "NeoDrive", recipient: to, content, type });
+  const founder = FOUNDER_PHONES.has(to), force = Boolean(opts?.force) || founder;
+  const db = founder ? null : smsDb();
+  if (!force && db) {
+    const since = new Date(Date.now() - SMS_CAP_DAYS * 86400000).toISOString();
+    const { data } = await db.from("sms_log").select("id").eq("phone", to).gte("sent_at", since).limit(1);
+    if (data?.length) { console.log(`[SMS] plafond : ${to} a déjà reçu un SMS, envoi ignoré`); return null; }
+  }
+  const text = founder ? content : softenSms(content);
+  const j = await brevo("transactionalSMS/sms", { sender: "NeoDrive", recipient: to, content: text, type });
+  if (db) await db.from("sms_log").insert({ phone: to, forced: force, preview: text.slice(0, 60) }).then(() => null, () => null);
   return j?.messageId ? String(j.messageId) : null;
 }
 

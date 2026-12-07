@@ -62,6 +62,5 @@ export function welcomePackage(lead: LeadLike, signature = "Hana") {
     "2️⃣ Votre code postal ?",
     "3️⃣ Pour quand en avez-vous besoin ?",
     "",
-    "(Répondez STOP si vous ne souhaitez plus être contacté.)",
   ].join("\n");
 }

@@ -21,7 +21,7 @@ const GUIDE_HTML = `<p style="background:#fff1ea;border:1px solid #f8c9b4;border
 export async function sendGuideSms(phone: string) {
   if (!phone) return false;
   const d = intlPhone(phone);
-  await sendSms("+" + d, `NeoDrive : bienvenue ! TRES IMPORTANT pour vos batteries et votre garantie : lisez nos consignes de recharge et de stockage avant la 1re recharge : easydrive-auto.fr/guide-batterie`, "transactional");
+  await sendSms("+" + d, `NeoDrive : bienvenue ! pour bien profiter de vos batteries, lisez nos consignes de recharge et de stockage avant la 1re recharge : easydrive-auto.fr/guide-batterie`, "transactional");
   return true;
 }
 /** Lien personnel « carte grise » (/carte-grise/preparer/<jeton>, jeton reservations.cg_prep_token créé au besoin) ; null si le dossier est déjà signé ou la colonne absente. */

@@ -19,7 +19,7 @@ async function run(req: Request) {
   for (const { phone: raw, text } of list) {
     const tel = normalizePhone(raw);
     try {
-      const id = await sendSms(tel, text, payload!.transactional ? "transactional" : "marketing");
+      const id = await sendSms(tel, text, payload!.transactional ? "transactional" : "marketing", { force: true });
       const { data: lead } = await db.from("leads").select("id,history").eq("telephone", tel).maybeSingle();
       if (lead) {
         const at = new Date().toISOString();

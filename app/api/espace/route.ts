@@ -326,7 +326,7 @@ export async function POST(req: Request) {
       if (r) {
         await applyStoredSecrets().catch(() => null);
         if (!brevoReady()) return fail("Envoi des codes momentanément indisponible. Appelez-nous au 06 89 78 17 10.", 503);
-        await sendSms(r.phone, `NeoDrive : votre code de connexion est ${r.code} (valable 10 minutes). Ne le communiquez a personne. L'equipe NeoDrive`, "transactional");
+        await sendSms(r.phone, `NeoDrive : votre code de connexion est ${r.code} (valable 10 minutes). Ne le communiquez a personne. L'equipe NeoDrive`, "transactional", { force: true });
         await audit(db, r.account.id, "titulaire", "code_envoye", null, meta.ip);
       }
       const spent = Date.now() - started; if (spent < 900) await sleep(900 - spent + Math.floor(Math.random() * 300));
