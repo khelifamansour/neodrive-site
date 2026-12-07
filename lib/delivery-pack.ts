@@ -104,7 +104,7 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
   let delivery: number | null = r.delivery_price ?? (quote.status === "estimated" ? quote.price : null);
   const opts = `${r.options || ""} ${r.message || ""}`;
   const noCg = /sans\s+carte\s*grise/i.test(opts);
-  // Frais de mise à la route : offerts pour les commandes passées jusqu'au 31/12/2026, facturés ensuite.
+  // Frais de mise à la route : offerts pour les commandes passées avant le 07/12/2026 18h, facturés ensuite.
   const mar = miseALaRoutePrice(r.created_at) * q;
   // Carte grise : montant de la commande (150 € avant le changement de tarif, 349 € après), jamais le tarif du jour.
   let cgUnit = registrationPriceForOrder(r);

@@ -359,7 +359,7 @@ export default function ReservationDevis(){
        <div><span>{VEHICLES[model].label}</span><strong>{euro(quote.vehiclePrice)}</strong></div>
        <div><span>Livraison à domicile{postal?` · ${postal}`:""}</span><strong>{quote.delivery.status==="estimated"?euro(quote.delivery.price):"À confirmer"}</strong></div>
        <div><span>{REGISTRATION_LABEL}{registration?"":" non demandée"}<small style={{display:"block",opacity:.75,fontSize:"0.85em"}}>{REGISTRATION_DETAIL.charAt(0).toUpperCase()+REGISTRATION_DETAIL.slice(1)} Dont {euro(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État.</small></span><strong>{euro(quote.registrationPrice)}</strong></div>
-       <div><span>{MISE_A_LA_ROUTE_LABEL}{quote.miseALaRoute===0?" · offerts pour toute commande avant le 31 décembre":""}</span><strong>{quote.miseALaRoute===0?"Offerts":euro(quote.miseALaRoute)}</strong></div>
+       <div><span>{MISE_A_LA_ROUTE_LABEL}</span><strong>{quote.miseALaRoute===0?"Offerts":euro(quote.miseALaRoute)}</strong></div>
        {promo?<div><span>Remise code {promo.code}</span><strong>- {euro(promo.discount)}</strong></div>:null}
       </div>
       <div className={s.quoteTotal}><span>Total TTC{total===null?" à confirmer":""}<small>Aucun acompte · payable à la livraison</small></span><strong>{total===null?"Sur devis":euro(total)}</strong></div>
@@ -415,7 +415,7 @@ export default function ReservationDevis(){
    <h2>Questions fréquentes</h2>
    <details><summary>Dois-je payer quelque chose pour réserver&nbsp;?</summary><p>Non. Aucun acompte n’est demandé. Vous réglez le montant convenu au moment de la livraison.</p></details>
    <details><summary>Comment est calculé le prix de livraison&nbsp;?</summary><p>Il dépend de votre code postal, selon notre barème par zone. Il s’ajoute automatiquement à votre devis ; pour certaines destinations (Corse, outre-mer…), un tarif personnalisé vous est communiqué avant toute confirmation.</p></details>
-   <details><summary>Que comprennent les frais de mise à la route&nbsp;?</summary><ul>{MISE_A_LA_ROUTE_PRESTATIONS.map(p=><li key={p}>{p}</li>)}</ul><p>{euro(MISE_A_LA_ROUTE_PRICE)} TTC, offerts pour toute commande passée avant le 31 décembre.</p></details>
+   <details><summary>Que comprennent les frais de mise à la route&nbsp;?</summary><ul>{MISE_A_LA_ROUTE_PRESTATIONS.map(p=><li key={p}>{p}</li>)}</ul><p>{euro(MISE_A_LA_ROUTE_PRICE)} TTC.</p></details>
    <details><summary>Que comprend la ligne «&nbsp;{REGISTRATION_LABEL}&nbsp;» ({euro(REGISTRATION_PRICE)})&nbsp;?</summary><p>{REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} Ce montant comprend {euro(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État ; le reste rémunère la prestation NeoDrive. Il est inclus dans votre devis.</p></details>
    <details><summary>Ma réservation m’engage-t-elle immédiatement&nbsp;?</summary><p>NeoDrive vous recontacte d’abord pour confirmer la disponibilité et le délai. Tout changement de montant nécessite votre accord.</p></details>
   </section>

@@ -97,11 +97,12 @@ export function deliveryPriceForDepartment(dept: string, orderDate: Date | strin
   return zonePrice(zone, orderDate);
 }
 /**
- * Frais de mise à la route : offerts pour toute commande passée jusqu'au 31/12/2026 inclus (heure de Paris),
- * facturés ensuite. Pour changer la date ou le prix, modifier uniquement ces constantes.
+ * Frais de mise à la route : offerts pour les commandes passées avant le 07/12/2026 à 18h (heure de Paris),
+ * facturés ensuite (fin anticipée de l'offre décidée par le fondateur). Pour changer la date ou le prix, modifier uniquement ces constantes.
  */
 export const MISE_A_LA_ROUTE_PRICE = 199;
-export const MISE_A_LA_ROUTE_FREE_UNTIL = "2026-12-31";
+/** Instant de fin de l'offre (les commandes passées avant gardent les frais offerts). */
+export const MISE_A_LA_ROUTE_FREE_UNTIL = "2026-12-07T18:00:00+01:00";
 export const MISE_A_LA_ROUTE_LABEL = "Frais de mise à la route";
 export const MISE_A_LA_ROUTE_PRESTATIONS = [
   "Contrôle des serrages (roues, direction, suspensions, freins)",
@@ -111,16 +112,11 @@ export const MISE_A_LA_ROUTE_PRESTATIONS = [
   "Montage et réglage des rétroviseurs",
   "Essai routier et mise à la route du véhicule",
 ] as const;
-const parisDay = (d: Date) => {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
-  const get = (t: string) => parts.find(p => p.type === t)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-};
 /** Prix des frais de mise à la route pour une commande passée à cette date (0 = offerts). */
 export function miseALaRoutePrice(orderDate: Date | string = new Date()): number {
   const d = typeof orderDate === "string" ? new Date(orderDate) : orderDate;
   if (Number.isNaN(d.getTime())) return MISE_A_LA_ROUTE_PRICE;
-  return parisDay(d) <= MISE_A_LA_ROUTE_FREE_UNTIL ? 0 : MISE_A_LA_ROUTE_PRICE;
+  return d.getTime() < Date.parse(MISE_A_LA_ROUTE_FREE_UNTIL) ? 0 : MISE_A_LA_ROUTE_PRICE;
 }
 export function calculateQuote(vehicle:VehicleKey, postal:string, registration:boolean, orderDate: Date = new Date()) {
   const delivery=quoteDelivery(postal, orderDate);
