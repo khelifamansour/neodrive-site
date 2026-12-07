@@ -3,7 +3,8 @@
  * Pour ajouter un modèle : une ligne de plus. Partagé client / serveur.
  */
 export const KNOWN_CNIT: { marque: string; type: string; reception: string; cnit: string }[] = [
-  { marque: "HAI BAO", type: "HB15W01A", reception: "e13*168/2013*02123*01", cnit: "L6EUVA4M000R002" },
+  // Fiche CNIT UTAC réf. OTC/EBR/2025/8346 (04/11/2025), variante HB15W01A0000, marque D.1 DOUYA.
+  { marque: "DOUYA", type: "HB15W01A", reception: "e13*168/2013*02123*01", cnit: "L6EXFL4M000P002" },
   { marque: "BAOTONG", type: "BT-A010000", reception: "e13*168/2013*02604*00", cnit: "L6EWWV4M000R002" },
 ];
 
