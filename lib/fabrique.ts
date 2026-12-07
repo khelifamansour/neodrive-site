@@ -878,7 +878,7 @@ export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "s
   }
   if (!DEBATE_IDS.includes(String(p.hook_family))) return "accroche « débat » obligatoire";
   if (!/dès (3 990|4 789) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
-  if (!/€|prix|pay|paie|co[uû]t|budget|cher|scooter|permis|plein|occasion|leasing|carburant/i.test(p.hook)) return "accroche sans prix ni comparaison de prix";
+  if (!/€|prix|pay|paie|co[uû]t|cher/i.test(p.hook)) return "accroche sans prix (« dès 3 990 € », « plus de 8 000 € », « prix »…)";
   if (k.join() !== "site") return "un seul appel à l'action : demander son prix (site ou rappel)";
   return null;
 }
@@ -908,7 +908,8 @@ Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieur
   4) le pouvoir d'achat : réservation sans acompte, paiement à la livraison, dès 4 789 € tout compris livrée et immatriculée ;
   5) les comparaisons : scooter 50 cm³ (souvent environ 2 000 € plus l'assurance, sous la pluie), voiture d'occasion (souvent plus de 1 000 € par an de frais), leasing (des mensualités pour une voiture qui ne vous appartient pas, SANS chiffre), smartphone (souvent plus de 1 000 €).
 - Accroche (3 à 12 mots) : un prix ou une comparaison de prix qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer plus de 8 000 € ? Elle : dès 3 990 € », « Ton permis B ou une voiture neuve ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Le plein augmente. Elle se branche sur une prise. ».
-- Le script cite « dès 3 990 € » (ou « dès 4 789 € » tout compris), 55 à 95 mots, phrases courtes, relance à mi-vidéo ("rehook").
+- CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 789 € » pour le prix tout compris), 55 à 95 mots, phrases courtes, relance à mi-vidéo ("rehook").
+- Les SEULS montants permis, à recopier EXACTEMENT avec leur mot d'avant : « dès 3 990 € », « dès 4 789 € », « souvent plus de 8 000 € », « souvent plus de 1 500 € », « souvent environ 2 000 € », « souvent plus de 1 000 € », « 349 € », « 450 à 890 € ». Jamais « à 3 990 € », « de 3 990 € », « pour 3 990 € », « de 8 000 € » sans « souvent plus de ».
 - Provocation oui, mais jamais insultant ni moqueur (ni les gens, ni les métiers, ni les concessions), jamais de peur, jamais de fausse urgence (« plus que », « dernière chance »), jamais « les moins chers ».
 - Fin du script : UN seul appel à l'action pour demander son prix, au choix : « Ton prix livré chez toi en une minute sur easydrive-auto.fr, ou demande à être rappelé. » ; « Demande ton prix livré sur easydrive-auto.fr : on te rappelle. ». Pas de question pour les commentaires dans le script.
 - "caption" TikTok : 2 à 3 lignes qui lancent le débat et finissent par une question (« Et toi, tu choisis quoi ? », « Team scooter ou team voiture ? ») puis « Ton prix livré : easydrive-auto.fr ».
@@ -930,13 +931,15 @@ export async function planDaily(db: Db, client: OpenAI, day: string, kind: "clie
   const clips = new Map(items.map(i => [i.id, i]));
   const { data: hk } = await db.from("video_proposals").select("hook").gte("day", parisDay(new Date(Date.now() - 14 * 86400000))).order("created_at", { ascending: false }).limit(120);
   const pastHooks = ((hk || []) as { hook: string }[]).map(x => x.hook).filter(Boolean);
+  const rejected: string[] = []; const created: Proposal[] = []; const seen = [...pastHooks]; const t0 = Date.now();
+  // Jusqu'à 3 séries d'écriture dans le même passage (moins de 2 minutes) : les refus de la série précédente sont renvoyés à l'IA.
+  for (let round = 0; round < 3 && created.length < count && (round === 0 || Date.now() - t0 < 110000); round++) {
   const r = await client.responses.create({
     model: LIB_MODEL(), max_output_tokens: 9000, text: { format: { type: "json_object" } },
-    instructions: `Tu es le directeur de contenu TikTok de NeoDrive.\n${RULES}\n\n${dailyPrompt(kind, count + 2, day)}\nRéponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id","title":"titre interne court","hook":"…","rehook":"…","voice":"tts","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
+    instructions: `Tu es le directeur de contenu TikTok de NeoDrive.\n${RULES}\n\n${dailyPrompt(kind, count - created.length + 3, day)}${rejected.length ? `\nRefusées par le contrôle à la série précédente (corrige ces erreurs) : ${rejected.slice(-8).join(" ; ")}.` : ""}${created.length ? `\nDéjà retenues (ne pas reprendre leur idée ni leur ouverture) : ${created.map(p => `« ${p.hook} »`).join(" ; ")}.` : ""}\nRéponds en json : {"proposals":[{"angle":"clé","hook_family":"famille","thematique":"id ou null","structure":"id","title":"titre interne court","hook":"…","rehook":"…","voice":"tts","script":"…","segments":[…],"caption":"…","hashtags":["…"],"facebook":"…","instagram":"…"}]}`,
     input: `Date : ${day}.\nAccroches des 14 derniers jours (interdit de les reprendre ou de commencer pareil) : ${pastHooks.slice(0, 60).map(h => `« ${h} »`).join(" ; ") || "aucune"}.\n${dealer ? `Rushes « LOTS » (plusieurs voitures ensemble) : ${lots.map(i => i.id).join(", ") || "aucun"}.\n` : ""}Clips disponibles :\n${catalog(items, new Map())}\nRéponds en json.`,
   });
   const j = JSON.parse(r.output_text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/, "")) as { proposals?: Record<string, unknown>[] };
-  const rejected: string[] = []; const created: Proposal[] = []; const seen = [...pastHooks]; const t0 = Date.now();
   for (const raw of j.proposals || []) {
     if (created.length >= count) break;
     const p = toProposal(day, { ...raw, voice: "tts", ...(dealer ? { angle: DEALER_ANGLE } : {}) }, clips);
@@ -946,6 +949,7 @@ export async function planDaily(db: Db, client: OpenAI, day: string, kind: "clie
     if (p.combo_key) { const { data } = await db.from("video_proposals").select("id").eq("combo_key", p.combo_key).limit(1); if (data?.length) { rejected.push(`${p.angle} : déjà fabriquée`); continue; } }
     p.daily_candidate = true; p.created_at = new Date(t0 + created.length).toISOString();
     created.push(await saveProposal(db, p)); seen.push(p.hook);
+  }
   }
   return { created: created.length, rejected };
 }
