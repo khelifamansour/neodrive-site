@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { seoCities } from "../../lib/seo-cities";
-import { seoDepartments, departmentPath, eur, CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE } from "../../lib/seo-local";
+import { seoDepartments, departmentPath, eur, CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, DELIVERY_RANGE_TEXT, DELIVERY_PRICES_TEXT } from "../../lib/seo-local";
 import { pageMeta } from "../../lib/seo-meta";
 import SocialLinks from "../_components/SocialLinks";
 
 export const metadata: Metadata = pageMeta(
   "/voiture-sans-permis",
   "Voiture sans permis près de chez vous : prix livré par ville",
-  `Voiture sans permis électrique neuve NeoDrive livrée partout en France : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison de 450 à 790 € selon le département, 0 € d'acompte, paiement à la livraison.`,
+  `Voiture sans permis électrique neuve NeoDrive livrée partout en France : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${DELIVERY_RANGE_TEXT} selon le département, 0 € d'acompte, paiement à la livraison.`,
 );
 
 export default function VoitureSansPermisHub() {
@@ -44,7 +44,7 @@ export default function VoitureSansPermisHub() {
 
       <section style={{marginTop:54}}>
         <h2 style={{fontSize:32,letterSpacing:-1}}>Voiture sans permis par département</h2>
-        <p style={{color:"#666",maxWidth:820}}>Le prix de livraison dépend uniquement du département : 450 €, 590 €, 690 € ou 790 €. Chaque page indique le prix total livré, carte grise comprise.</p>
+        <p style={{color:"#666",maxWidth:820}}>Le prix de livraison dépend uniquement du département : {DELIVERY_PRICES_TEXT} (Corse et outre-mer : sur devis). Chaque page indique le prix total livré, carte grise comprise.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:8,marginTop:18}}>
           {seoDepartments.map(d => <a key={d.code} href={departmentPath(d)} style={{padding:"9px 12px",borderRadius:12,border:"1px solid #e5e5e5",textDecoration:"none",color:"#111",fontSize:15}}>{d.name} ({d.code}) <span style={{color:"#888"}}>· {eur(d.delivery)}</span></a>)}
         </div>

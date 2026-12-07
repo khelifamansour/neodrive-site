@@ -79,6 +79,18 @@ export function zonePrice(zone: number, orderDate: Date | string = new Date()): 
   const grid = !Number.isNaN(d.getTime()) && d.getTime() < new Date(DELIVERY_GRID_2_FROM).getTime() ? OLD_GRID : NEW_GRID;
   return grid[Math.min(4, Math.max(1, zone)) - 1];
 }
+/** Grille en vigueur pour les nouvelles commandes, zone 1 à 4 (index 0 à 3). Source unique pour l'affichage public. */
+export const CURRENT_DELIVERY_GRID: readonly number[] = NEW_GRID;
+export const DELIVERY_PRICE_MIN = Math.min(...NEW_GRID);
+export const DELIVERY_PRICE_MAX = Math.max(...NEW_GRID);
+/** Départements des zones 1 à 3 (la zone 4 = reste de la France métropolitaine ; Corse et outre-mer sur devis). */
+export const DELIVERY_ZONE_DEPARTMENTS: Record<1 | 2 | 3, readonly string[]> = { 1: [...Z1], 2: [...Z2], 3: [...Z3] };
+/** Zone de livraison (1 à 4) d'un département métropolitain, null si sur devis (Corse, outre-mer, inconnu). */
+export function deliveryZoneForDepartment(dept: string): number | null {
+  const d = (dept || "").trim().toUpperCase();
+  if (!d || d === "2A" || d === "2B" || d === "20" || d.length === 3 || !DEPARTMENTS.has(d)) return null;
+  return Z1.has(d) ? 1 : Z2.has(d) ? 2 : Z3.has(d) ? 3 : 4;
+}
 export type DeliveryQuote = { status:"estimated"; department:string; price:number; zone:number } | { status:"manual"; department:string|null; reason:string };
 export function quoteDelivery(postal:string, orderDate: Date | string = new Date()): DeliveryQuote {
   const dept=departmentFromPostalCode(postal);
@@ -97,11 +109,11 @@ export function deliveryPriceForDepartment(dept: string, orderDate: Date | strin
   return zonePrice(zone, orderDate);
 }
 /**
- * Frais de mise à la route : offerts pour les commandes passées avant le 07/12/2026 à 18h (heure de Paris),
- * facturés ensuite (fin anticipée de l'offre décidée par le fondateur). Pour changer la date ou le prix, modifier uniquement ces constantes.
+ * Frais de mise à la route : n'existent plus comme ligne séparée. La mise à la route est incluse dans la ligne
+ * « Carte grise et mise à la route » (REGISTRATION_PRICE). Constantes conservées pour compatibilité (anciens documents).
  */
 export const MISE_A_LA_ROUTE_PRICE = 199;
-/** Instant de fin de l'offre (les commandes passées avant gardent les frais offerts). */
+/** Ancienne date de fin d'offre (historique, plus utilisée dans le calcul). */
 export const MISE_A_LA_ROUTE_FREE_UNTIL = "2026-12-07T18:00:00+01:00";
 export const MISE_A_LA_ROUTE_LABEL = "Frais de mise à la route";
 export const MISE_A_LA_ROUTE_PRESTATIONS = [
@@ -112,11 +124,10 @@ export const MISE_A_LA_ROUTE_PRESTATIONS = [
   "Montage et réglage des rétroviseurs",
   "Essai routier et mise à la route du véhicule",
 ] as const;
-/** Prix des frais de mise à la route pour une commande passée à cette date (0 = offerts). */
-export function miseALaRoutePrice(orderDate: Date | string = new Date()): number {
-  const d = typeof orderDate === "string" ? new Date(orderDate) : orderDate;
-  if (Number.isNaN(d.getTime())) return MISE_A_LA_ROUTE_PRICE;
-  return d.getTime() < Date.parse(MISE_A_LA_ROUTE_FREE_UNTIL) ? 0 : MISE_A_LA_ROUTE_PRICE;
+/** Ligne séparée « frais de mise à la route » : toujours 0 (incluse dans « Carte grise et mise à la route »). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function miseALaRoutePrice(_orderDate: Date | string = new Date()): number {
+  return 0;
 }
 export function calculateQuote(vehicle:VehicleKey, postal:string, registration:boolean, orderDate: Date = new Date()) {
   const delivery=quoteDelivery(postal, orderDate);

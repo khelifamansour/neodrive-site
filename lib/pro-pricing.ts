@@ -2,7 +2,7 @@
  * Barème professionnel NeoDrive (Confort uniquement). Montants HT, véhicule au dépôt de Gennevilliers.
  * Décision du fondateur (29/11) : minimum 3 voitures, plus de voiture de démonstration à prix coûtant,
  * marge NeoDrive d'au moins 1 000 € par voiture. Transport à la charge du partenaire (notre transporteur, ou enlèvement
- * gratuit au dépôt). Prix de revente conseillé 5 990 à 6 290 € TTC (le client en direct paie 4 990 € + 590 à 890 € + carte grise).
+ * gratuit au dépôt). Prix de revente conseillé 5 990 à 6 290 € TTC (le client en direct paie 4 990 € + livraison 450 à 890 € + carte grise et mise à la route 349 €).
  * Vendu sans garantie constructeur. Pièces : −40 % ; pièces défectueuses −50 % pendant 2 ans après la vente au client final.
  */
 import { departmentFromPostalCode } from "./neodrive-pricing";

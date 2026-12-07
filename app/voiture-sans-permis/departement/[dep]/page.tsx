@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ dep: stri
   return pageMeta(
     departmentPath(d),
     `Voiture sans permis ${d.name} (${d.code}) : dès 3 990 €, livrée chez vous`,
-    `Voiture sans permis électrique neuve livrée ${inDep(d.name)} (${d.code}) : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${eur(d.delivery)} soit ${eur(CONFORT_PRICE + d.delivery)} livrée. 0 € d'acompte, paiement à la livraison, garantie 2 ans.`,
+    `Voiture sans permis électrique neuve livrée ${inDep(d.name)} (${d.code}) : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${eur(d.delivery)}, soit ${eur(CONFORT_PRICE + d.delivery + REGISTRATION_PRICE)} tout compris avec carte grise et mise à la route. 0 € d'acompte, paiement à la livraison, garantie 2 ans.`,
   );
 }
 

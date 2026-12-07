@@ -1,12 +1,13 @@
 /** Règles communes aux textes publics des réseaux sociaux (Fabrique TikTok, publications automatiques Facebook / Instagram) :
  * mots interdits, écriture des prix, familles d'accroches (dont les accroches « débat ») et thèmes d'accroche pour l'anti-répétition. */
+import { VEHICLES, REGISTRATION_PRICE, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 
 /** Prix public : toujours écrit « dès 3 990 € ». */
 export const PRICE_FROM = "dès 3 990 €";
 
 /** Angle « prix total » (chiffres donnés par le fondateur) : NeoDrive neuve livrée et immatriculée, à comparer au prix d'une
  * voiture sans permis neuve en concession (souvent plus de 8 000 €, hors frais de mise à la route). */
-export const TOTAL_PRICE = { vehicle: 3990, registration: 349, deliveryMin: 450, deliveryMax: 890, market: 8000 } as const;
+export const TOTAL_PRICE = { vehicle: VEHICLES.essentielle.price, registration: REGISTRATION_PRICE, deliveryMin: DELIVERY_PRICE_MIN, deliveryMax: DELIVERY_PRICE_MAX, market: 8000 } as const;
 /** Total le plus bas : véhicule + carte grise et mise à la route + livraison de la zone la moins chère. Toujours écrit « dès 4 789 € ». */
 export const TOTAL_FROM = TOTAL_PRICE.vehicle + TOTAL_PRICE.registration + TOTAL_PRICE.deliveryMin;
 const fr = (n: number) => n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");

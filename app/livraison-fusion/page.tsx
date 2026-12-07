@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_SENTENCE, REGISTRATION_STATE_TAX } from "../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_SENTENCE, REGISTRATION_STATE_TAX, VEHICLES, CURRENT_DELIVERY_GRID, quoteDelivery } from "../../lib/neodrive-pricing";
 
 type Model = { id: string; name: string; price: number };
 type Simulation = {
@@ -10,38 +10,35 @@ type Simulation = {
   distanceOneWay: number;
   roundTripDistance: number;
   totalMissionHours: number;
-  deliveryPrice: number;
+  /** null = sur devis (Corse, outre-mer). */
+  deliveryPrice: number | null;
 };
 
 const MODELS: Model[] = [
-  { id: "confort", name: "NeoDrive Confort", price: 4990 },
-  { id: "essentielle", name: "NeoDrive Essentielle", price: 3990 },
-  { id: "lithium", name: "NeoDrive Confort Plus", price: 5990 },
+  { id: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
+  { id: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
+  { id: "lithium", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
 ];
 
 // Ligne « Carte grise et mise à la route » des nouvelles commandes (lib/neodrive-pricing).
 const REGISTRATION_PACKAGE_PRICE = REGISTRATION_PRICE;
 const ORIGIN = { lat: 43.4607, lon: 1.3256, label: "Muret (31)" };
-const ZONE_1 = new Set(["31", "81", "82", "32", "09"]);
-const ZONE_2 = new Set(["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"]);
-const ZONE_3 = new Set(["75", "92", "93", "94", "95", "77", "78", "91", "13", "69", "63", "16", "17", "86"]);
-
+// Grille en vigueur (lib/neodrive-pricing) : ne jamais recopier les montants ici.
 const ZONES = [
-  { title: "Zone 1", price: 450, text: "Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège" },
-  { title: "Zone 2", price: 590, text: "Sud-Ouest et départements proches : Aude, Aveyron, Lot, Lot-et-Garonne, Gironde, Hautes-Pyrénées, Pyrénées-Orientales, Hérault, Gard, Landes, Dordogne, Corrèze, Haute-Vienne, Cantal" },
-  { title: "Zone 3", price: 690, text: "Île-de-France et plusieurs grandes zones : Paris, petite et grande couronne, Bouches-du-Rhône, Rhône, Puy-de-Dôme, Charente, Charente-Maritime, Vienne" },
-  { title: "Zone 4", price: 790, text: "Bretagne, Pays de la Loire, Alsace, Nord, Normandie, Grand Est et autres départements éloignés" },
-];
+  { title: "Zone 1", price: CURRENT_DELIVERY_GRID[0], text: "Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège" },
+  { title: "Zone 2", price: CURRENT_DELIVERY_GRID[1], text: "Sud-Ouest et départements proches : Aude, Aveyron, Lot, Lot-et-Garonne, Gironde, Hautes-Pyrénées, Pyrénées-Orientales, Hérault, Gard, Landes, Dordogne, Corrèze, Haute-Vienne, Cantal" },
+  { title: "Zone 3", price: CURRENT_DELIVERY_GRID[2], text: "Île-de-France et plusieurs grandes zones : Paris, petite et grande couronne, Bouches-du-Rhône, Rhône, Puy-de-Dôme, Charente, Charente-Maritime, Vienne" },
+  { title: "Zone 4", price: CURRENT_DELIVERY_GRID[3], text: "Reste de la France métropolitaine : Bretagne, Pays de la Loire, Normandie, Nord, Grand Est, Provence et Côte d’Azur (hors Bouches-du-Rhône), Alpes, Bourgogne, Centre… Corse et outre-mer : sur devis." },
+]
 
 function money(value: number) {
   return `${Math.round(value).toLocaleString("fr-FR")} €`;
 }
 
-function deliveryPriceFor(department: string) {
-  if (ZONE_1.has(department)) return 450;
-  if (ZONE_2.has(department)) return 590;
-  if (ZONE_3.has(department)) return 690;
-  return 790;
+/** Tarif de livraison en vigueur pour un code postal (null = sur devis). */
+function deliveryPriceFor(postalCode: string): number | null {
+  const quote = quoteDelivery(postalCode);
+  return quote.status === "estimated" ? quote.price : null;
 }
 
 function departmentFromPostalCode(postalCode: string) {
@@ -125,8 +122,7 @@ export default function LivraisonFusionPage() {
     setLoading(true);
     try {
       const route = await getRouteForPostalCode(clean);
-      const department = departmentFromPostalCode(clean);
-      const deliveryPrice = deliveryPriceFor(department);
+      const deliveryPrice = deliveryPriceFor(clean);
       const roundTripDistance = route.distanceKm * 2;
       const drivingHours = route.durationHours * 2;
       const pauseHours = Math.floor(drivingHours / 4.5) * 0.5;
@@ -147,7 +143,7 @@ export default function LivraisonFusionPage() {
     }
   }
 
-  const total = simulation
+  const total = simulation && simulation.deliveryPrice != null
     ? selectedModel.price + simulation.deliveryPrice + REGISTRATION_PACKAGE_PRICE
     : null;
 
@@ -233,13 +229,8 @@ export default function LivraisonFusionPage() {
             <div className="resultTop">
               <div>
                 <span className="eyebrow">VOTRE BUDGET GLOBAL</span>
-                <h3>{money(total ?? 0)} TTC</h3>
+                <h3>{total != null ? `${money(total)} TTC` : "Sur devis"}</h3>
                 <p>{selectedModel.name} livrée à {simulation.city} ({simulation.department})</p>
-              </div>
-              <div className="resultPrice">
-                <span>Livraison + préparation</span>
-                <strong>{money(simulation.deliveryPrice)}</strong>
-                <small>Préparation du véhicule, transport et remise des clés</small>
               </div>
             </div>
 
@@ -249,9 +240,9 @@ export default function LivraisonFusionPage() {
                 <strong>{money(selectedModel.price)}</strong>
               </article>
               <article>
-                <span>Livraison, préparation & remise</span>
-                <strong>{money(simulation.deliveryPrice)}</strong>
-                <small>Préparation du véhicule, contrôle des serrages et points de contrôle, chargement, arrimage, transport, déchargement, remise des clés, inspection et prise en main.</small>
+                <span>Livraison à domicile</span>
+                <strong>{simulation.deliveryPrice != null ? money(simulation.deliveryPrice) : "Sur devis"}</strong>
+                <small>Transport, déchargement, remise des clés et prise en main.</small>
               </article>
               <article>
                 <span>{REGISTRATION_LABEL}</span>

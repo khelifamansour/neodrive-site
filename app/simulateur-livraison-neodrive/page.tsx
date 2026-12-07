@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, quoteDelivery } from "../../lib/neodrive-pricing";
 
 type Model = {
   id: string;
@@ -12,24 +13,20 @@ type Simulation = {
   city: string;
   department: string;
   distanceOneWay: number;
-  deliveryPrice: number;
-  totalVehiclePrice: number;
+  /** null = sur devis (Corse, outre-mer). */
+  deliveryPrice: number | null;
+  totalVehiclePrice: number | null;
   roundTripDistance: number;
   totalMissionHours: number;
 };
 
 const MODELS: Model[] = [
-  { id: "confort", name: "NeoDrive Confort", price: 4990 },
-  { id: "essentielle", name: "NeoDrive Essentielle", price: 3990 },
-  { id: "lithium", name: "NeoDrive Confort Plus", price: 5990 },
+  { id: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
+  { id: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
+  { id: "lithium", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
 ];
 
-const ZONE_1 = new Set(["31", "81", "82", "32", "09"]);
-const ZONE_2 = new Set(["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"]);
-const ZONE_3 = new Set(["75", "92", "93", "94", "95", "77", "78", "91", "13", "69", "63", "16", "17", "86"]);
-
 const ORIGIN = { lat: 43.4607, lon: 1.3256, label: "Muret (31)" };
-const PREPARATION_PRICE = 150;
 const PREPARATION_AND_HANDOVER_HOURS = 2.5;
 const TOULOUSE_PICKUP_PRICE = 249;
 const REGIONAL_PICKUP_PRICE = 450;
@@ -38,11 +35,10 @@ function money(value: number) {
   return `${Math.round(value).toLocaleString("fr-FR")} €`;
 }
 
-function deliveryPriceFor(department: string) {
-  if (ZONE_1.has(department)) return 450;
-  if (ZONE_2.has(department)) return 590;
-  if (ZONE_3.has(department)) return 690;
-  return 790;
+/** Tarif de livraison en vigueur (lib/neodrive-pricing) ; null = sur devis. */
+function deliveryPriceFor(postalCode: string): number | null {
+  const quote = quoteDelivery(postalCode);
+  return quote.status === "estimated" ? quote.price : null;
 }
 
 function departmentFromPostalCode(postalCode: string) {
@@ -139,8 +135,7 @@ export default function SimulateurLivraisonNeoDrive() {
 
     try {
       const route = await getRouteForPostalCode(cleanPostalCode);
-      const department = departmentFromPostalCode(cleanPostalCode);
-      const deliveryPrice = deliveryPriceFor(department);
+      const deliveryPrice = deliveryPriceFor(cleanPostalCode);
       const roundTripDistance = route.distanceKm * 2;
       const roundTripDrivingHours = route.durationHours * 2;
       const pauseHours = Math.floor(roundTripDrivingHours / 4.5) * 0.5;
@@ -151,7 +146,7 @@ export default function SimulateurLivraisonNeoDrive() {
         department: route.department,
         distanceOneWay: route.distanceKm,
         deliveryPrice,
-        totalVehiclePrice: selectedModel.price + PREPARATION_PRICE + deliveryPrice,
+        totalVehiclePrice: deliveryPrice != null ? selectedModel.price + deliveryPrice + REGISTRATION_PRICE : null,
         roundTripDistance,
         totalMissionHours,
       });
@@ -231,7 +226,7 @@ export default function SimulateurLivraisonNeoDrive() {
             <div className="summaryHeader">
               <div>
                 <span className="eyebrow">VOTRE BUDGET GLOBAL</span>
-                <h2>{money(simulation.totalVehiclePrice)} TTC</h2>
+                <h2>{simulation.totalVehiclePrice != null ? `${money(simulation.totalVehiclePrice)} TTC` : "Sur devis"}</h2>
                 <p>{selectedModel.name} livrée à {simulation.city} ({simulation.department})</p>
               </div>
               <div className="serviceTag">Livraison individualisée</div>
@@ -239,10 +234,10 @@ export default function SimulateurLivraisonNeoDrive() {
 
             <div className="summaryGrid">
               <article><span>Véhicule</span><strong>{money(selectedModel.price)}</strong></article>
-              <article><span>Préparation / mise en route</span><strong>{money(PREPARATION_PRICE)}</strong></article>
-              <article className="deliveryCard"><span>Forfait livraison à domicile</span><strong>{money(simulation.deliveryPrice)}</strong></article>
+              <article className="deliveryCard"><span>Livraison à domicile</span><strong>{simulation.deliveryPrice != null ? money(simulation.deliveryPrice) : "Sur devis"}</strong></article>
+              <article><span>{REGISTRATION_LABEL}</span><strong>{money(REGISTRATION_PRICE)}</strong></article>
             </div>
-            <p className="smallNote">Hors frais de carte grise éventuels.</p>
+            <p className="smallNote">{REGISTRATION_LABEL} : {REGISTRATION_DETAIL}</p>
           </section>
 
           <section className="mission section">
@@ -251,11 +246,6 @@ export default function SimulateurLivraisonNeoDrive() {
                 <span className="eyebrow">VOTRE MISSION DE LIVRAISON</span>
                 <h2>{Math.round(simulation.roundTripDistance).toLocaleString("fr-FR")} km aller-retour</h2>
                 <p>Départ de {ORIGIN.label} · destination estimée : {simulation.city}</p>
-              </div>
-              <div className="deliveryPriceBox">
-                <span>Votre forfait livraison</span>
-                <strong>{money(simulation.deliveryPrice)}</strong>
-                <small>Tarif forfaitaire selon votre zone de livraison</small>
               </div>
             </div>
 

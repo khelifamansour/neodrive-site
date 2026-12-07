@@ -205,7 +205,7 @@ export default function RentabilitePage() {
       </table></div>
       <How><ul>
         <li><b>Modèle et prix</b> : ceux de la réservation liée au VIN (suivi des voitures → réservation du planificateur). Sinon le modèle par défaut. Vous pouvez forcer le modèle ou le prix TTC réellement payé (vente Leboncoin, remise…).</li>
-        <li><b>Livraison facturée</b> : barème par département (450 / 590 / 690 / 790 € TTC) d’après le code postal du client, + carte grise 150 € TTC (commandes passées avant le changement de tarif du 6 décembre 2026) ou « carte grise et mise à la route » 349 € TTC (commandes suivantes) si elle est incluse dans le total de la réservation.</li>
+        <li><b>Livraison facturée</b> : barème par département d’après le code postal du client (450 / 590 / 690 / 790 € TTC pour les commandes passées avant le 4 décembre 2026 à 16h30, 450 / 690 / 790 / 890 € TTC ensuite), + carte grise 150 € TTC (commandes passées avant le changement de tarif du 6 décembre 2026) ou « carte grise et mise à la route » 349 € TTC (commandes suivantes) si elle est incluse dans le total de la réservation.</li>
         <li><b>Livraison réelle</b> : coût de la tournée (carburant, péages, chauffeur, repas, hôtel) ÷ nombre de clients de la tournée. Sans tournée calculée : {eur(set.deliveryCost)} par voiture.</li>
         <li><b>Stockage</b> : {eur(set.storage)} par voiture et par mois passé au dépôt (de l’arrivée au dépôt à la livraison).</li>
         <li><b>Marge</b> = vente HT + livraison et carte grise facturées HT − coût de revient − livraison réelle − stockage − coût réel carte grise ({eur(set.registrationCost)}).</li>

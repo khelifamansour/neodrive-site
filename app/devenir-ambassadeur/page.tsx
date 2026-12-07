@@ -5,9 +5,9 @@ import { AMBASSADOR, LEVELS, MONTHLY_BONUS } from "../../lib/ambassadors";
 
 export const metadata: Metadata = {
   title: "Devenir ambassadeur NeoDrive | 100 € par voiture vendue grâce à vous",
-  description: "Créateurs de contenu, influenceurs, clients : recommandez NeoDrive, la voiture sans permis électrique neuve, avec votre code promo et touchez 100 € par voiture vendue.",
+  description: "Créateurs de contenu, influenceurs, clients : recommandez NeoDrive, la voiture sans permis électrique neuve, avec votre code personnel et touchez 100 € par voiture vendue.",
   alternates: { canonical: "https://www.easydrive-auto.fr/devenir-ambassadeur" },
-  openGraph: { title: "Devenir ambassadeur NeoDrive", description: "100 € pour chaque voiture vendue grâce à votre code promo.", url: "https://www.easydrive-auto.fr/devenir-ambassadeur", type: "website", images: ["/catalogue/page-1.jpg"] },
+  openGraph: { title: "Devenir ambassadeur NeoDrive", description: "100 € pour chaque voiture vendue grâce à votre code personnel.", url: "https://www.easydrive-auto.fr/devenir-ambassadeur", type: "website", images: ["/catalogue/page-1.jpg"] },
 };
 
 const euro = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} €`;
@@ -19,10 +19,10 @@ export default function AmbassadorPage() {
       <section className={s.whyTop}>
         <span className={s.eyebrow}>PROGRAMME AMBASSADEUR NEODRIVE</span>
         <h1>Gagnez <em>{euro(c)}</em> pour chaque voiture vendue grâce à vous.</h1>
-        <p className={s.lead}>Vous créez du contenu, vous avez une communauté, ou vous aimez simplement votre NeoDrive ? Recommandez-la avec votre code promo personnel. Pas de stock, pas d’avance, pas de minimum : vous gagnez à chaque vente.</p>
+        <p className={s.lead}>Vous créez du contenu, vous avez une communauté, ou vous aimez simplement votre NeoDrive ? Recommandez-la avec votre code personnel. Pas de stock, pas d’avance, pas de minimum : vous gagnez à chaque vente.</p>
         <div className={s.market}>
           <article><b>{euro(c)}</b><span>par voiture livrée et payée avec votre code</span></article>
-          <article><b>Immédiat</b><span>votre code promo et votre lien sont créés dès l’inscription</span></article>
+          <article><b>Immédiat</b><span>votre code personnel et votre lien sont créés dès l’inscription</span></article>
           <article><b>Sans limite</b><span>5 ventes = {euro(5 * c)}, 20 ventes = {euro(20 * c)}, 50 ventes = {euro(50 * c)}</span></article>
         </div>
         <div className={s.actions}>
@@ -34,7 +34,7 @@ export default function AmbassadorPage() {
       <section className={s.facts} style={{ marginTop: 40 }}>
         <article><b>1. Inscription</b><span>2 minutes : vous recevez votre code (ex. NEOJULIE27), votre lien et le kit vidéos NeoDrive</span></article>
         <article><b>2. Publication</b><span>vous parlez de NeoDrive à votre façon, avec votre code ou votre lien</span></article>
-        <article><b>3. Vente</b><span>vos abonnés réservent avec votre code et profitent d’une petite remise</span></article>
+        <article><b>3. Vente</b><span>vos abonnés réservent avec votre code ou votre lien</span></article>
         <article><b>4. Paiement</b><span>{euro(c)} par voiture, versés sous {AMBASSADOR.payDelayDays} jours après la livraison</span></article>
       </section>
 
@@ -78,7 +78,7 @@ export default function AmbassadorPage() {
             <ul>
               <li>Indiquer <b>« collaboration commerciale »</b> (ou l’option « contenu de marque ») sur chaque publication : c’est la loi.</li>
               <li>Donner les vrais prix : <b>neuve dès 3 990 €</b>, la <b>Confort à 4 990 €</b>, prix livré selon le code postal sur le site.</li>
-              <li>Parler de <b>votre code</b> ou de <b>votre lien</b> : « avec mon code, vous avez une petite remise ».</li>
+              <li>Parler de <b>votre code</b> ou de <b>votre lien</b> : « réservez avec mon code ou mon lien ».</li>
               <li>Renvoyer les questions précises vers le site ou le WhatsApp NeoDrive.</li>
               <li>Rester respectueux en commentaires, même face aux critiques.</li>
             </ul>

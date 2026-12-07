@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Script from "next/script";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE, type VehicleKey } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, type VehicleKey } from "../../lib/neodrive-pricing";
 import s from "../reservation-devis/reservation.module.css";
 import c from "./carte-grise.module.css";
 import SignOnScreen, { type Signature } from "./SignOnScreen";
@@ -343,7 +343,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     const prices: [string, string][] = [[`${VERSION_FORM[model].devis} x${quantity}`, pdfEuros(vehiclesTotal)]];
     prices.push(noDelivery ? ["Retrait sur place", pdfEuros(0)] : [`Livraison à domicile${postalComplete ? ` (code postal ${postal})` : ""}`, transport === null ? "sur devis" : pdfEuros(transport)]);
     if (wantsCarteGrise) prices.push([cgNew ? `${REGISTRATION_LABEL} x${quantity} : ${REGISTRATION_DETAIL}` : `${cgLineLabel} x${quantity}`, pdfEuros(registrationTotal)]);
-    if (!dossierOnly) prices.push([`${MISE_A_LA_ROUTE_LABEL} x${quantity}`, miseALaRouteTotal === 0 ? "offerts" : pdfEuros(miseALaRouteTotal)]);
+    if (miseALaRouteTotal > 0) prices.push([`${MISE_A_LA_ROUTE_LABEL} x${quantity}`, pdfEuros(miseALaRouteTotal)]);
     if (discount > 0) prices.push(["Remise commerciale", `- ${pdfEuros(discount)}`]);
     prices.push(["Total TTC", totalTTC === null ? "sur devis" : pdfEuros(totalTTC)]);
     const pdf = writeCertificat(new jsPDF(), {
@@ -410,7 +410,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
       <div><dt>Véhicule</dt><dd>{euro(vehiclesTotal)}</dd></div>
       <div><dt>{noDelivery ? "Retrait sur place" : "Livraison à domicile"}{!noDelivery && quote.delivery.status === "estimated" ? <small> · {postal}</small> : null}</dt><dd className={deliveryOk ? "" : s.muted}>{noDelivery ? euro(0) : deliveryLabel}</dd></div>
       <div><dt>{cgNew ? <>{REGISTRATION_LABEL}{wantsCarteGrise ? <small> · {REGISTRATION_DETAIL}</small> : null}</> : "Carte grise (formalités)"}</dt><dd className={wantsCarteGrise ? "" : s.muted}>{wantsCarteGrise ? euro(registrationTotal) : "Non demandée"}</dd></div>
-      {!dossierOnly ? <div><dt>{MISE_A_LA_ROUTE_LABEL}</dt><dd>{miseALaRouteTotal === 0 ? <><s style={{ opacity: .6, marginRight: 6 }}>{euro(MISE_A_LA_ROUTE_PRICE * quantity)}</s>Offerts</> : euro(miseALaRouteTotal)}</dd></div> : null}
+      {miseALaRouteTotal > 0 ? <div><dt>{MISE_A_LA_ROUTE_LABEL}</dt><dd>{euro(miseALaRouteTotal)}</dd></div> : null}
       {discount > 0 ? <div><dt>Remise</dt><dd>- {euro(discount)}</dd></div> : null}
     </dl>
     <div className={s.summaryTotal}><span>Total TTC</span>{totalLabel && totalTTC !== null ? <strong>{totalLabel}</strong> : <em>{totalLabel || "Saisissez votre code postal pour voir le prix livré"}</em>}</div>

@@ -1,12 +1,12 @@
 /** Articles saisonniers (Noël 2026) et prix livré : contenu factuel, prix NeoDrive réels, aucun avis ni chiffre inventé. */
 import type { Landing } from "./seo-landing";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, CURRENT_DELIVERY_GRID as G, DELIVERY_PRICE_MIN as DMIN, DELIVERY_PRICE_MAX as DMAX } from "./neodrive-pricing";
 import { eur, NOEL_NOTE } from "./seo-local";
 
 const C = VEHICLES.confort.price;
 const E = VEHICLES.essentielle.price;
 const P = VEHICLES.confortPlus.price;
-const ZONES: [string, number][] = [["Zone 1 : Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège", 450], ["Zone 2 : grand Sud-Ouest (Gironde, Hérault, Aude, Landes…)", 590], ["Zone 3 : Île-de-France, Rhône, Bouches-du-Rhône, Puy-de-Dôme, Charente, Charente-Maritime, Vienne", 690], ["Zone 4 : reste de la France métropolitaine", 790]];
+const ZONES: [string, number][] = [["Zone 1 : Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège", G[0]], ["Zone 2 : grand Sud-Ouest (Gironde, Hérault, Aude, Landes…)", G[1]], ["Zone 3 : Île-de-France, Rhône, Bouches-du-Rhône, Puy-de-Dôme, Charente, Charente-Maritime, Vienne", G[2]], ["Zone 4 : reste de la France métropolitaine", G[3]]];
 const BLOG = [{ name: "Blog", path: "/blog" }];
 
 export const ARTICLE_NOEL: Landing = {
@@ -48,7 +48,7 @@ export const ARTICLE_NOEL: Landing = {
   ],
   faq: [
     { q: "Une voiture sans permis commandée en décembre peut-elle arriver avant Noël ?", a: `Oui pour la NeoDrive Confort, qui est en stock et livrée en 2 à 3 semaines environ : réservée tôt en décembre, elle peut arriver avant Noël. La date est confirmée à la réservation. L'Essentielle, fabriquée sur commande (6 à 8 mois), ne peut pas être livrée pour Noël.` },
-    { q: "Combien coûte une voiture sans permis offerte à Noël ?", a: `La NeoDrive Confort coûte ${eur(C)} TTC. Ajoutez la livraison (de 450 à 790 € selon le département) et, si vous le souhaitez, la carte grise et la mise à la route par nos soins (${eur(REGISTRATION_PRICE)}) : de ${eur(C + 450)} à ${eur(C + 790 + REGISTRATION_PRICE)} au total.` },
+    { q: "Combien coûte une voiture sans permis offerte à Noël ?", a: `La NeoDrive Confort coûte ${eur(C)} TTC. Ajoutez la livraison (de ${DMIN} à ${DMAX} € selon le département) et, si vous le souhaitez, la carte grise et la mise à la route par nos soins (${eur(REGISTRATION_PRICE)}) : de ${eur(C + DMIN)} à ${eur(C + DMAX + REGISTRATION_PRICE)} au total.` },
     { q: "Faut-il payer à la commande ?", a: "Non : 0 € d'acompte. Le paiement se fait à la livraison, après avoir vu la voiture." },
     { q: "À partir de quel âge peut-on recevoir une voiture sans permis en cadeau ?", a: "La conduite d'une voiture sans permis (quadricycle léger L6e) est possible dès 14 ans avec le permis AM." },
     { q: "Peut-on faire livrer la voiture à une autre adresse que la sienne ?", a: "Oui, la livraison se fait à l'adresse convenue lors de la réservation, en France métropolitaine, sur rendez-vous. Le tarif de livraison dépend du département de cette adresse." },
@@ -69,7 +69,7 @@ export const ARTICLE_PRIX_LIVRE: Landing = {
   path: "/blog/prix-voiture-sans-permis-neuve-livree",
   title: "Prix d'une voiture sans permis neuve livrée",
   metaTitle: "Prix voiture sans permis neuve livrée chez vous : le vrai total 2026",
-  description: `Combien coûte vraiment une voiture sans permis électrique neuve livrée à domicile ? Prix NeoDrive dès ${eur(E)}, livraison de 450 à 790 €, carte grise et mise à la route ${eur(REGISTRATION_PRICE)} : le total par zone, sans surprise.`,
+  description: `Combien coûte vraiment une voiture sans permis électrique neuve livrée à domicile ? Prix NeoDrive dès ${eur(E)}, livraison de ${DMIN} à ${DMAX} €, carte grise et mise à la route ${eur(REGISTRATION_PRICE)} : le total par zone, sans surprise.`,
   eyebrow: "PRIX ET BUDGET 2026",
   h1: "Voiture sans permis neuve : le vrai prix livrée chez vous",
   intro: `Le prix affiché n'est qu'une partie du budget. Livraison, carte grise, délai : voici le total réel d'une NeoDrive neuve livrée à domicile, version par version et zone par zone. La Confort (${eur(C)} TTC) est en stock ; l'Essentielle (${eur(E)} TTC) est sur commande.`,
@@ -87,8 +87,8 @@ export const ARTICLE_PRIX_LIVRE: Landing = {
       "La livraison à domicile sur rendez-vous, avec inspection et prise en main.",
     ] },
     { h2: "Moins de 5 000 € : quelles options ?", paras: [
-      `La NeoDrive Essentielle reste sous 5 000 € livrée partout en France métropolitaine (de ${eur(E + 450)} à ${eur(E + 790)} hors carte grise), mais elle est fabriquée sur commande avec 6 à 8 mois de délai.`,
-      `La Confort est affichée ${eur(C)} TTC et elle est en stock : c'est la seule option neuve livrable en 2 à 3 semaines. Livrée, elle coûte de ${eur(C + 450)} à ${eur(C + 790)} selon votre département.`,
+      `La NeoDrive Essentielle reste sous 5 000 € livrée partout en France métropolitaine (de ${eur(E + DMIN)} à ${eur(E + DMAX)} hors carte grise), mais elle est fabriquée sur commande avec 6 à 8 mois de délai.`,
+      `La Confort est affichée ${eur(C)} TTC et elle est en stock : c'est la seule option neuve livrable en 2 à 3 semaines. Livrée, elle coûte de ${eur(C + DMIN)} à ${eur(C + DMAX)} selon votre département.`,
     ] },
     { h2: "Les coûts à prévoir ensuite", bullets: [
       "L'assurance, obligatoire : le tarif dépend du conducteur, de son âge et de la formule. Faites un devis avant la livraison.",
@@ -100,8 +100,8 @@ export const ARTICLE_PRIX_LIVRE: Landing = {
     ] },
   ],
   faq: [
-    { q: "Quel est le prix d'une voiture sans permis neuve livrée ?", a: `Chez NeoDrive, de ${eur(E + 450)} (Essentielle en zone 1, sur commande) à ${eur(P + 790 + REGISTRATION_PRICE)} (Confort Plus en zone 4 avec carte grise et mise à la route). La Confort en stock coûte de ${eur(C + 450)} à ${eur(C + 790)} livrée.` },
-    { q: "Combien coûte la livraison d'une voiture sans permis ?", a: "Chez NeoDrive, 450 € en zone 1 (Haute-Garonne et départements voisins), 590 € en zone 2, 690 € en zone 3 et 790 € dans le reste de la France métropolitaine." },
+    { q: "Quel est le prix d'une voiture sans permis neuve livrée ?", a: `Chez NeoDrive, de ${eur(E + DMIN)} (Essentielle en zone 1, sur commande) à ${eur(P + DMAX + REGISTRATION_PRICE)} (Confort Plus en zone 4 avec carte grise et mise à la route). La Confort en stock coûte de ${eur(C + DMIN)} à ${eur(C + DMAX)} livrée.` },
+    { q: "Combien coûte la livraison d'une voiture sans permis ?", a: `Chez NeoDrive, ${G[0]} € en zone 1 (Haute-Garonne et départements voisins), ${G[1]} € en zone 2, ${G[2]} € en zone 3 et ${G[3]} € dans le reste de la France métropolitaine (Corse et outre-mer : sur devis).` },
     { q: "La carte grise est-elle obligatoire ?", a: `Oui, comme pour tout véhicule immatriculé. NeoDrive peut s'en charger avec la mise à la route pour ${eur(REGISTRATION_PRICE)} (${REGISTRATION_DETAIL.replace(/\.$/, "")}), ou vous pouvez la faire vous-même avec le certificat de conformité fourni.` },
     { q: "Faut-il verser un acompte ?", a: "Non. La réservation est à 0 € et le paiement se fait à la livraison, après avoir vu la voiture." },
     { q: "Quelle est l'autonomie d'une NeoDrive ?", a: "L'autonomie indicative est de 50 à 70 km selon l'usage, la température et le relief." },

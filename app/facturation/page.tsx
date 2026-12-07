@@ -2,7 +2,8 @@
 
 import React, { useRef, useState } from "react";
 import Script from "next/script";
-import { deliveryPriceForDepartment, REGISTRATION_2_FROM, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
+import { DEPARTEMENTS } from "../../lib/departements";
+import { deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, REGISTRATION_2_FROM, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
 
 const versions = {
   essentiel: {
@@ -438,7 +439,7 @@ export default function Facturation() {
             Sélectionner le département
           </option>
 
-          <optgroup label="Zone 1 — 450 €">
+          <optgroup label={`Zone 1 — ${CURRENT_DELIVERY_GRID[0]} €`}>
             <option value="31">Haute-Garonne (31)</option>
             <option value="81">Tarn (81)</option>
             <option value="82">
@@ -448,7 +449,7 @@ export default function Facturation() {
             <option value="09">Ariège (09)</option>
           </optgroup>
 
-          <optgroup label="Zone 2 — 590 €">
+          <optgroup label={`Zone 2 — ${CURRENT_DELIVERY_GRID[1]} €`}>
             <option value="11">Aude (11)</option>
             <option value="12">Aveyron (12)</option>
             <option value="46">Lot (46)</option>
@@ -471,7 +472,7 @@ export default function Facturation() {
             <option value="15">Cantal (15)</option>
           </optgroup>
 
-          <optgroup label="Zone 3 — 690 €">
+          <optgroup label={`Zone 3 — ${CURRENT_DELIVERY_GRID[2]} €`}>
             <option value="75">Paris (75)</option>
             <option value="77">
               Seine-et-Marne (77)
@@ -502,24 +503,10 @@ export default function Facturation() {
             <option value="86">Vienne (86)</option>
           </optgroup>
 
-          <optgroup label="Zone 4 — 790 €">
-            <option value="44">
-              Loire-Atlantique (44)
-            </option>
-            <option value="35">
-              Ille-et-Vilaine (35)
-            </option>
-            <option value="56">Morbihan (56)</option>
-            <option value="29">Finistère (29)</option>
-            <option value="22">
-              Côtes-d’Armor (22)
-            </option>
-            <option value="53">Mayenne (53)</option>
-            <option value="49">
-              Maine-et-Loire (49)
-            </option>
-            <option value="67">Bas-Rhin (67)</option>
-            <option value="68">Haut-Rhin (68)</option>
+          <optgroup label={`Zone 4 — ${CURRENT_DELIVERY_GRID[3]} €`}>
+            {Object.entries(DEPARTEMENTS).filter(([code]) => deliveryZoneForDepartment(code) === 4).map(([code, [name]]) => (
+              <option key={code} value={code}>{name} ({code})</option>
+            ))}
           </optgroup>
         </select>
         {!noDelivery && transportPersonnalise === null && departementCalcule.length >= 2 && tarifTransportAutomatique === null ? (

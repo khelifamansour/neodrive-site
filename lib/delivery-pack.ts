@@ -12,7 +12,7 @@ import PDFDocument from "pdfkit";
 import { safeText } from "./pdf-text";
 import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL, MISE_A_LA_ROUTE_PRICE } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL } from "./neodrive-pricing";
 import type { Reservation } from "./reservations";
 
 export const RIB = {
@@ -104,7 +104,7 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
   let delivery: number | null = r.delivery_price ?? (quote.status === "estimated" ? quote.price : null);
   const opts = `${r.options || ""} ${r.message || ""}`;
   const noCg = /sans\s+carte\s*grise/i.test(opts);
-  // Frais de mise à la route : offerts pour les commandes passées avant le 07/12/2026 18h, facturés ensuite.
+  // Plus de ligne séparée « frais de mise à la route » (comprise dans « Carte grise et mise à la route ») : 0 €.
   const mar = miseALaRoutePrice(r.created_at) * q;
   // Carte grise : montant de la commande (150 € avant le changement de tarif, 349 € après), jamais le tarif du jour.
   let cgUnit = registrationPriceForOrder(r);
@@ -126,9 +126,7 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
     lines.push({ label: "Carte grise : taxes d'immatriculation", detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
     lines.push({ label: "Carte grise : frais de dossier NeoDrive", detail: "TTC", amount: cgUnit - CG_DEBOURS });
   }
-  lines.push(mar > 0
-    ? { label: MISE_A_LA_ROUTE_LABEL, detail: "Contrôle des serrages et mise à la route du véhicule", amount: mar }
-    : { label: `${MISE_A_LA_ROUTE_LABEL} (${MISE_A_LA_ROUTE_PRICE * q} €) : offerts`, detail: "Contrôle des serrages et mise à la route du véhicule", amount: 0 });
+  if (mar > 0) lines.push({ label: MISE_A_LA_ROUTE_LABEL, detail: "Contrôle des serrages et mise à la route du véhicule", amount: mar });
   const sum = lines.reduce((a, l) => a + l.amount, 0);
   if (r.total != null && delivery != null && Math.round(r.total - sum) !== 0) lines.push({ label: r.total < sum ? "Remise" : "Options et frais complémentaires", amount: r.total - sum });
   const total = r.total != null ? r.total : delivery != null ? sum : null;

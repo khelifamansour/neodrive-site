@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 import OpenAI, { toFile } from "openai";
 import type { crmDatabase } from "./crm-agent";
 import { FINANCE, monthlyPayment } from "./neodrive-finance";
-import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
+import { AVAILABILITY, VEHICLES, CURRENT_DELIVERY_GRID, REGISTRATION_PRICE } from "./neodrive-pricing";
 import { BUCKET, PAD, defaultPlan, ffmpegPath, probe, renderVideo, sanitizePlan, type Transcript } from "./studio-video";
 import type { Analysis } from "./video-analysis";
 import { LIB_MODEL } from "./video-analysis";
@@ -48,7 +48,10 @@ export const FACTS = [
 ].join("\n");
 const ALLOWED = new Set<number>([
   VEHICLES.confort.price, VEHICLES.essentielle.price, FROM_MONTHLY,
-  450, 590, 690, 790, 45, 14, 220, 50, 70, 100, 2026, 24, 1988, ...PRICE_FIGURES,
+  // Tarifs de livraison en vigueur et totaux livrés (véhicule + livraison + carte grise et mise à la route) de chaque version et zone.
+  ...CURRENT_DELIVERY_GRID, ...Object.values(VEHICLES).flatMap(v => CURRENT_DELIVERY_GRID.map(d => v.price + d + REGISTRATION_PRICE)),
+  VEHICLES.confortPlus.price, REGISTRATION_PRICE,
+  45, 14, 220, 50, 70, 100, 2026, 24, 1988, ...PRICE_FIGURES,
 ]);
 const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citro[eë]n|ami\b|topolino|fiat|twizy|mobilize|opel|rocks-e|renault|dacia|tesla|silence\s*s0[14])/i;
 

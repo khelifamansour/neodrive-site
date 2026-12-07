@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getSeoCity, seoCities } from "../../../lib/seo-cities";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../lib/seo-meta";
 import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, ZONE_LABEL, inDep, atCity } from "../../../lib/seo-local";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "../../../lib/neodrive-pricing";
 import SocialLinks from "../../_components/SocialLinks";
 import { CITY_DETAILS, distanceFromMuret } from "../../../lib/seo-city-details";
 
@@ -33,7 +33,9 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
   const city = getSeoCity(ville);
   if (!city) notFound();
   const dep = departmentByCode(city.departmentCode);
-  const delivery = dep?.delivery ?? 790;
+  // Tarif en vigueur (lib/neodrive-pricing) ; aucune ville du référentiel n'est sur devis (Corse, outre-mer).
+  const delivery = dep?.delivery ?? deliveryPriceForDepartment(city.departmentCode);
+  if (delivery == null) notFound();
   const rows = totals(delivery);
   const faq = localFaq(`${atCity(city.city)}`, delivery);
   const path = `/voiture-sans-permis/${city.slug}`;

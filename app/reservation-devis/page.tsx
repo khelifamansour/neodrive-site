@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useState,useEffect} from "react";
-import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,REGISTRATION_STATE_TAX,calculateQuote,AVAILABILITY,MISE_A_LA_ROUTE_LABEL,MISE_A_LA_ROUTE_PRICE,MISE_A_LA_ROUTE_PRESTATIONS,type VehicleKey} from "../../lib/neodrive-pricing";
+import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,REGISTRATION_STATE_TAX,calculateQuote,AVAILABILITY,type VehicleKey} from "../../lib/neodrive-pricing";
 import s from "./reservation.module.css";
 import GoogleReviews from "../_components/GoogleReviews";
 import SignaturePad from "../livreur/SignaturePad";
@@ -145,8 +145,8 @@ export default function ReservationDevis(){
   // Détail de la ligne carte grise et mise à la route (contenu de la prestation + part reversée à l'État).
   pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.setTextColor(100,112,128);
   pdf.text(pdf.splitTextToSize(REGISTRATION_DETAIL.charAt(0).toUpperCase()+REGISTRATION_DETAIL.slice(1)+" Dont "+amount(REGISTRATION_STATE_TAX)+" de taxes d'immatriculation reversées à l'État.",160),22,151.5);
-  row(MISE_A_LA_ROUTE_LABEL+(quote.miseALaRoute===0?" ("+amount(MISE_A_LA_ROUTE_PRICE)+" offerts)":""),quote.miseALaRoute===0?"Offerts":amount(quote.miseALaRoute),163);
-  if(promo)row("Remise code "+promo.code,"- "+amount(promo.discount),171);
+  // La mise à la route est comprise dans la ligne « Carte grise et mise à la route » : pas de ligne séparée.
+  if(promo)row("Remise code "+promo.code,"- "+amount(promo.discount),163);
   pdf.setFillColor(22,32,46);pdf.roundedRect(margin,183,176,22,3,3,"F");
   pdf.setFont("helvetica","bold");pdf.setFontSize(13);pdf.setTextColor(255,255,255);text("TOTAL TTC",22,197);
   pdf.setFontSize(18);pdf.text(total===null?"Sur devis":amount(total),187,197,{align:"right"});
@@ -230,7 +230,6 @@ export default function ReservationDevis(){
    <div><dt>Véhicule</dt><dd>{euro(quote.vehiclePrice)}</dd></div>
    <div><dt>Livraison à domicile{quote.delivery.status==="estimated"?<small> · {postal}</small>:null}</dt><dd className={quote.delivery.status==="estimated"?"":s.muted}>{deliveryLabel}</dd></div>
    <div><dt>{REGISTRATION_LABEL}<small> · {REGISTRATION_DETAIL}</small></dt><dd>{euro(quote.registrationPrice)}</dd></div>
-   <div><dt>{MISE_A_LA_ROUTE_LABEL}</dt><dd>{quote.miseALaRoute===0?<><s style={{opacity:.6,marginRight:6}}>{euro(MISE_A_LA_ROUTE_PRICE)}</s>Offerts</>:euro(quote.miseALaRoute)}</dd></div>
    {promo?<div><dt>Remise code {promo.code}</dt><dd>- {euro(promo.discount)}</dd></div>:null}
   </dl>
   <div className={s.summaryTotal}><span>Total TTC</span>{total===null?<em>{postal.length===5?"Sur devis":"Saisissez votre code postal pour voir le prix livré"}</em>:<strong>{euro(total)}</strong>}</div>
@@ -359,7 +358,6 @@ export default function ReservationDevis(){
        <div><span>{VEHICLES[model].label}</span><strong>{euro(quote.vehiclePrice)}</strong></div>
        <div><span>Livraison à domicile{postal?` · ${postal}`:""}</span><strong>{quote.delivery.status==="estimated"?euro(quote.delivery.price):"À confirmer"}</strong></div>
        <div><span>{REGISTRATION_LABEL}{registration?"":" non demandée"}<small style={{display:"block",opacity:.75,fontSize:"0.85em"}}>{REGISTRATION_DETAIL.charAt(0).toUpperCase()+REGISTRATION_DETAIL.slice(1)} Dont {euro(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État.</small></span><strong>{euro(quote.registrationPrice)}</strong></div>
-       <div><span>{MISE_A_LA_ROUTE_LABEL}</span><strong>{quote.miseALaRoute===0?"Offerts":euro(quote.miseALaRoute)}</strong></div>
        {promo?<div><span>Remise code {promo.code}</span><strong>- {euro(promo.discount)}</strong></div>:null}
       </div>
       <div className={s.quoteTotal}><span>Total TTC{total===null?" à confirmer":""}<small>Aucun acompte · payable à la livraison</small></span><strong>{total===null?"Sur devis":euro(total)}</strong></div>
@@ -415,7 +413,6 @@ export default function ReservationDevis(){
    <h2>Questions fréquentes</h2>
    <details><summary>Dois-je payer quelque chose pour réserver&nbsp;?</summary><p>Non. Aucun acompte n’est demandé. Vous réglez le montant convenu au moment de la livraison.</p></details>
    <details><summary>Comment est calculé le prix de livraison&nbsp;?</summary><p>Il dépend de votre code postal, selon notre barème par zone. Il s’ajoute automatiquement à votre devis ; pour certaines destinations (Corse, outre-mer…), un tarif personnalisé vous est communiqué avant toute confirmation.</p></details>
-   <details><summary>Que comprennent les frais de mise à la route&nbsp;?</summary><ul>{MISE_A_LA_ROUTE_PRESTATIONS.map(p=><li key={p}>{p}</li>)}</ul><p>{euro(MISE_A_LA_ROUTE_PRICE)} TTC.</p></details>
    <details><summary>Que comprend la ligne «&nbsp;{REGISTRATION_LABEL}&nbsp;» ({euro(REGISTRATION_PRICE)})&nbsp;?</summary><p>{REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} Ce montant comprend {euro(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État ; le reste rémunère la prestation NeoDrive. Il est inclus dans votre devis.</p></details>
    <details><summary>Ma réservation m’engage-t-elle immédiatement&nbsp;?</summary><p>NeoDrive vous recontacte d’abord pour confirmer la disponibilité et le délai. Tout changement de montant nécessite votre accord.</p></details>
   </section>

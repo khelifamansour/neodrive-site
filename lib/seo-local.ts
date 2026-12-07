@@ -1,6 +1,6 @@
 /** Données SEO locales (villes et départements) : prix réels, zone de livraison, délai, FAQ. Aucune donnée inventée. */
 import { DEPARTEMENTS } from "./departements";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 import { seoCities, type SeoCity } from "./seo-cities";
 
 /** Message de disponibilité : la Confort est en stock et livrée en 2 à 3 semaines. */
@@ -39,14 +39,16 @@ export function atCity(city: string) {
 
 export type SeoDepartment = { code: string; name: string; slug: string; delivery: number; zone: number; cities: SeoCity[] };
 
-const ZONE_OF: Record<number, number> = { 450: 1, 590: 2, 690: 3, 790: 4 };
+/** Fourchette et liste des tarifs de livraison en vigueur, pour les textes (« de 450 à 890 € », « 450 €, 690 €, 790 € ou 890 € »). */
+export const DELIVERY_RANGE_TEXT = `de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} €`;
+export const DELIVERY_PRICES_TEXT = `${CURRENT_DELIVERY_GRID.slice(0, -1).map(p => `${p} €`).join(", ")} ou ${CURRENT_DELIVERY_GRID[CURRENT_DELIVERY_GRID.length - 1]} €`;
 
 /** Départements de métropole continentale (la Corse et l'outre-mer sont sur devis). */
 export const seoDepartments: SeoDepartment[] = Object.entries(DEPARTEMENTS)
   .filter(([code]) => code !== "2A" && code !== "2B")
   .map(([code, [name]]) => {
     const delivery = deliveryPriceForDepartment(code) as number;
-    return { code, name, slug: `${slugify(name)}-${code.toLowerCase()}`, delivery, zone: ZONE_OF[delivery], cities: seoCities.filter(c => c.departmentCode === code) };
+    return { code, name, slug: `${slugify(name)}-${code.toLowerCase()}`, delivery, zone: deliveryZoneForDepartment(code) as number, cities: seoCities.filter(c => c.departmentCode === code) };
   });
 
 export const getSeoDepartment = (slug: string) => seoDepartments.find(d => d.slug === slug);
@@ -75,7 +77,7 @@ export const ZONE_LABEL: Record<number, string> = {
 /** FAQ locale factuelle (sert à la fois au contenu visible et au JSON-LD FAQPage). */
 export function localFaq(inPlace: string, delivery: number): [string, string][] {
   return [
-    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison ${inPlace} est facturée ${eur(delivery)}, soit ${eur(CONFORT_PRICE + delivery)} livrée, ou ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} avec la carte grise et la mise à la route faites par nos soins (${eur(REGISTRATION_PRICE)} : ${REGISTRATION_DETAIL.replace(/\.$/, "")}).`],
+    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison ${inPlace} est facturée ${eur(delivery)}, soit ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} tout compris avec la carte grise et la mise à la route faites par nos soins (${eur(REGISTRATION_PRICE)} : ${REGISTRATION_DETAIL.replace(/\.$/, "")}).`],
     [`Quel est le délai de livraison ${inPlace} ?`, `${NOEL_NOTE} L'Essentielle (${eur(VEHICLES.essentielle.price)}) est fabriquée sur commande, avec un délai de 6 à 8 mois.`],
     [`Faut-il payer un acompte ?`, `Non : 0 € d'acompte. Vous réservez en ligne et vous payez à la livraison, après avoir vu la voiture devant chez vous.`],
     [`Qui peut conduire une voiture sans permis ${inPlace} ?`, `Une voiture sans permis (quadricycle léger L6e, 45 km/h, 2 places) se conduit dès 14 ans avec le permis AM, ou sans formation pour les personnes nées avant 1988.`],

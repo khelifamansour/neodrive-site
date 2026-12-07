@@ -1,5 +1,6 @@
 /** Contenu des pages piliers et comparatifs (prix concurrents = prix constatés en novembre 2026, sources citées). */
 import type { Landing } from "./seo-landing";
+import { DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 
 export const DATE = "Prix constatés en novembre 2026 dans les sources citées en bas de page ; ils peuvent évoluer, vérifiez auprès de chaque marque.";
 export const S = {
@@ -24,7 +25,7 @@ const NEO_ROWS = [
 export const COMMON_FAQ = [
   { q: "Les voitures NeoDrive sont-elles homologuées ?", a: "Oui. Chaque NeoDrive est homologuée en catégorie L6e (quadricycle léger, 45 km/h) et livrée avec son certificat de conformité (COC), indispensable pour la carte grise." },
   { q: "Comment se passe le paiement ?", a: "Vous réservez sans acompte. Le paiement se fait à la livraison, après avoir vu la voiture, selon les modalités confirmées par l'équipe." },
-  { q: "Combien coûte la livraison ?", a: "Le prix de livraison dépend de votre département (de 450 à 790 €). Le total exact s'affiche sur la page de réservation avec votre code postal." },
+  { q: "Combien coûte la livraison ?", a: `Le prix de livraison dépend de votre département (de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} €). Le total exact s'affiche sur la page de réservation avec votre code postal.` },
 ];
 
 export const PILLARS: Record<string, Landing> = {

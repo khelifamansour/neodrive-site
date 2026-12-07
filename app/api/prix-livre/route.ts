@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../lib/crm-agent";
-import { AVAILABILITY, miseALaRoutePrice, quoteDelivery, VEHICLES, type VehicleKey } from "../../../lib/neodrive-pricing";
+import { AVAILABILITY, miseALaRoutePrice, quoteDelivery, REGISTRATION_PRICE, VEHICLES, type VehicleKey } from "../../../lib/neodrive-pricing";
 import { upsertContact } from "../../../lib/callback-request";
 
 /**
@@ -47,12 +47,13 @@ export async function GET(req: Request) {
   const mar = miseALaRoutePrice();
   const models = (Object.keys(VEHICLES) as VehicleKey[]).map(k => ({
     key: k, label: VEHICLES[k].label, price: VEHICLES[k].price, availability: AVAILABILITY[k].short, inStock: AVAILABILITY[k].inStock,
-    total: delivery.status === "estimated" ? VEHICLES[k].price + delivery.price + mar : null,
+    // Total = véhicule + livraison + carte grise et mise à la route (toujours comprise dans une réservation en ligne).
+    total: delivery.status === "estimated" ? VEHICLES[k].price + delivery.price + REGISTRATION_PRICE + mar : null,
   }));
   return NextResponse.json({
     ok: true, ...place, departement: delivery.department || place.departement,
     delivery: delivery.status === "estimated" ? { price: delivery.price } : { price: null, reason: delivery.reason },
-    miseALaRoute: mar, models,
+    miseALaRoute: mar, registration: REGISTRATION_PRICE, models,
   });
 }
 
