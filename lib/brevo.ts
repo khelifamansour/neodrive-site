@@ -122,7 +122,7 @@ export async function brevoEvents(email: string) {
 
 /* ---------- Budget des e-mails marketing / en masse (quota Brevo) ----------
  * Règle du fondateur : les envois automatiques, marketing ou en masse ne doivent JAMAIS épuiser le quota Brevo.
- * On garde toujours EMAIL_RESERVE e-mails (30 minimum, variable BREVO_EMAIL_RESERVE pour monter plus haut) pour les e-mails
+ * On garde toujours EMAIL_RESERVE e-mails (50 minimum, variable BREVO_EMAIL_RESERVE pour monter plus haut) pour les e-mails
  * prioritaires : messages manuels du fondateur (mail-now, email-docs), carte grise, alertes au fondateur, confirmations de réservation,
  * bons de livraison, codes d'accès. Garde centrale dans sendEmail : tout envoi sans { priority: true } est refusé (EmailQuotaError,
  * rien n'est envoyé) dès que le crédit restant est ≤ EMAIL_RESERVE. Les boucles marketing passent en plus par marketingEmailGate.
@@ -137,8 +137,8 @@ export async function brevoEvents(email: string) {
  * - Lecture du crédit impossible (Brevo injoignable, clé absente, réponse inattendue) : prudence, budget 0 et erreur signalée.
  */
 const envInt = (v: string | undefined, d: number) => { const n = Number(v); return v !== undefined && v !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : d; };
-/** Nombre d'e-mails toujours gardés en réserve pour les envois prioritaires (règle du fondateur : 30 minimum). */
-export const EMAIL_RESERVE = Math.max(30, envInt(process.env.BREVO_EMAIL_RESERVE, 30));
+/** Nombre d'e-mails toujours gardés en réserve pour les envois prioritaires (règle du fondateur : 50 minimum, relevé le 07/12/2026). */
+export const EMAIL_RESERVE = Math.max(50, envInt(process.env.BREVO_EMAIL_RESERVE, 50));
 /** Plafond quotidien des e-mails marketing (null = illimité). */
 export const MARKETING_DAILY_MAX: number | null = /^(0|illimit[ée]|unlimited)$/i.test(String(process.env.BREVO_MARKETING_DAILY_MAX || "").trim()) ? null : envInt(process.env.BREVO_MARKETING_DAILY_MAX, 280);
 /** Seuil d'alerte au fondateur (crédit du jour restant). */
