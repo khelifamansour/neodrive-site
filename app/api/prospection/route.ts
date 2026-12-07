@@ -1,0 +1,337 @@
+import { NextResponse } from "next/server";
+import { authorizeSection, logSection, type Access } from "../../../lib/access";
+import { applyStoredSecrets } from "../../../lib/integrations";
+import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
+import { brevoReady, marketingEmailGate, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
+import { departmentFromPostalCode } from "../../../lib/neodrive-pricing";
+import {
+  CLOSED_STATUSES, FOLLOW_STATUSES, MEMBER_DAILY_EMAILS, POOL_ALERT, RECENT_DAYS, RELANCE_AFTER_DAYS, RESULTS, WEEKLY_SIZE,
+  buildEmail, competitorReason, fold, isResult, isoWeek, prospectScore, type EmailTemplate, type Prospect,
+} from "../../../lib/prospection";
+
+/**
+ * Prospection revendeurs (/prospection). POST { passcode?, action, ... }.
+ * Membre : cookie d'équipe + section « prospection » ; ne voit que les prospects de ses listes.
+ * Fondateur : code principal ; voit tout (vue d'ensemble, ajout, import CSV, concurrents).
+ * Tables : supabase/sql/2026-12-07-prospection-revendeurs.sql.
+ */
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+type Db = ReturnType<typeof crmDatabase>;
+type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Assignment = { id: number; member_id: number; prospect_id: number; week: string; origin: string; rank: number | null; assigned_at: string };
+type EmailRow = { id: number; prospect_id: number; member_id: number | null; actor: string; template: string; to_email: string; subject: string; sent_at: string };
+
+const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
+const clean = (v: unknown, n = 300) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
+const validEmail = (e: unknown) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(e || "").trim());
+const parisDayStart = (d = new Date()) => { const p = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Paris" })); const off = d.getTime() - p.getTime(); p.setHours(0, 0, 0, 0); return new Date(p.getTime() + off); };
+const stamp = () => new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+const actorOf = (a: Access) => a.who === "owner" ? { actor: "Mansour", member_id: null as number | null } : { actor: a.member.name, member_id: a.member.id };
+
+async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>) {
+  const { data, error } = await p; if (error) throw new Error(error.message); return data as T;
+}
+
+/* ───────────── Liste de la semaine ───────────── */
+
+/** Prépare la liste de la semaine d'un membre si elle n'existe pas : ses suivis en cours d'abord, puis les meilleurs prospects libres. */
+async function ensureWeek(db: Db, memberId: number, week = isoWeek()) {
+  const { count } = await db.from("pro_prospect_assignments").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("week", week);
+  if (count) return 0;
+  const [all, assigns] = await Promise.all([
+    must<Prospect[]>(db.from("pro_prospects").select("*")),
+    must<Assignment[]>(db.from("pro_prospect_assignments").select("*").order("assigned_at", { ascending: true })),
+  ]);
+  // Dernier membre qui a eu chaque prospect ; prospects déjà pris cette semaine.
+  const owner = new Map<number, number>(); const takenThisWeek = new Set<number>();
+  for (const a of assigns) { owner.set(a.prospect_id, a.member_id); if (a.week === week) takenThisWeek.add(a.prospect_id); }
+  const now = Date.now(); const weekEnd = now + 7 * 86400e3;
+
+  // Détection des concurrents (prospects ajoutés ou notes modifiées depuis) : marqués et jamais listés.
+  const flagged: Prospect[] = [];
+  for (const p of all) if (!p.competitor && !p.competitor_checked) { const r = competitorReason(p); if (r) { p.competitor = true; p.competitor_reason = r; flagged.push(p); } }
+  for (const p of flagged) await db.from("pro_prospects").update({ competitor: true, competitor_reason: p.competitor_reason, ...(p.status === "à qualifier" ? { status: "concurrent" } : {}), updated_at: new Date().toISOString() }).eq("id", p.id);
+
+  // Sans téléphone ni e-mail : listés en dernier (score bas), le membre retrouve le numéro avec « Carte et avis » et le complète.
+  const open = all.filter(p => !p.competitor && !CLOSED_STATUSES.includes(String(p.status || "")) && !takenThisWeek.has(p.id));
+  const follow = open.filter(p => owner.get(p.id) === memberId && FOLLOW_STATUSES.includes(String(p.status || "")))
+    .sort((a, b) => new Date(a.next_action_at || 0).getTime() - new Date(b.next_action_at || 0).getTime()).slice(0, WEEKLY_SIZE);
+  const followIds = new Set(follow.map(p => p.id));
+  const fresh = open.filter(p => !followIds.has(p.id)
+    && !(owner.has(p.id) && owner.get(p.id) !== memberId && FOLLOW_STATUSES.includes(String(p.status || ""))) // suivi par quelqu'un d'autre
+    && (!p.contacted_at || now - new Date(p.contacted_at).getTime() > RECENT_DAYS * 86400e3 || (p.next_action_at && new Date(p.next_action_at).getTime() <= weekEnd)))
+    .sort((a, b) => prospectScore(b, now) - prospectScore(a, now)).slice(0, Math.max(0, WEEKLY_SIZE - follow.length));
+  const rows = [...follow.map(p => ({ p, origin: "suivi" })), ...fresh.map(p => ({ p, origin: "nouveau" }))]
+    .map(({ p, origin }, i) => ({ member_id: memberId, prospect_id: p.id, week, origin, rank: i + 1 }));
+  if (rows.length) await must(db.from("pro_prospect_assignments").upsert(rows, { onConflict: "week,prospect_id", ignoreDuplicates: true }).select("id"));
+  return rows.length;
+}
+
+async function emailsOf(db: Db, ids: number[]) {
+  if (!ids.length) return [] as EmailRow[];
+  return must<EmailRow[]>(db.from("pro_prospect_emails").select("*").in("prospect_id", ids));
+}
+async function memberEmailsToday(db: Db, memberId: number) {
+  const { count } = await db.from("pro_prospect_emails").select("id", { count: "exact", head: true }).eq("member_id", memberId).gte("sent_at", parisDayStart().toISOString());
+  return count || 0;
+}
+const emailState = (emails: EmailRow[], id: number) => {
+  const pres = emails.find(e => e.prospect_id === id && e.template === "presentation"); const rel = emails.find(e => e.prospect_id === id && e.template === "relance");
+  return { presentation: pres?.sent_at || null, relance: rel?.sent_at || null, relanceFrom: pres ? new Date(new Date(pres.sent_at).getTime() + RELANCE_AFTER_DAYS * 86400e3).toISOString() : null };
+};
+
+async function weekList(db: Db, memberId: number, week = isoWeek()) {
+  const as = await must<Assignment[]>(db.from("pro_prospect_assignments").select("*").eq("member_id", memberId).eq("week", week).order("rank", { ascending: true }));
+  const ids = as.map(a => a.prospect_id);
+  const [ps, emails] = await Promise.all([ids.length ? must<Prospect[]>(db.from("pro_prospects").select("*").in("id", ids)) : Promise.resolve([] as Prospect[]), emailsOf(db, ids)]);
+  const byId = new Map(ps.map(p => [p.id, p]));
+  return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id) }));
+}
+
+/* ───────────── Entrée ───────────── */
+
+export async function POST(req: Request) {
+  const b = await req.json().catch(() => ({})) as Body;
+  const who = await authorizeSection(req, b.passcode, "prospection");
+  if (!who) return fail("Non connecté", 401);
+  const db = crmDatabase();
+  try {
+    if (b.action === "me") {
+      if (who.who === "owner") return NextResponse.json({ ok: true, me: { who: "owner", name: "Mansour" } });
+      await ensureWeek(db, who.member.id);
+      const [list, sentToday] = await Promise.all([weekList(db, who.member.id), memberEmailsToday(db, who.member.id)]);
+      return NextResponse.json({ ok: true, me: { who: "member", name: who.member.name }, week: isoWeek(), list, emailsToday: sentToday, emailsMax: MEMBER_DAILY_EMAILS });
+    }
+    if (who.who === "owner") { const r = await ownerAction(db, b); if (r) return r; }
+    return await prospectAction(db, b, who, req);
+  } catch (e) {
+    console.error("[PROSPECTION]", e);
+    return fail((e as Error).message || "Erreur serveur", 500);
+  }
+}
+
+/** Actions sur un prospect (membre : seulement ceux de ses listes ; fondateur : tous). */
+async function prospectAction(db: Db, b: Body, who: Access, req: Request) {
+  void req;
+  const id = Number(b.id) || 0; if (!id) return fail("Prospect manquant.");
+  const p = await must<Prospect | null>(db.from("pro_prospects").select("*").eq("id", id).maybeSingle());
+  if (!p) return fail("Prospect introuvable.", 404);
+  if (who.who === "member") {
+    const { count } = await db.from("pro_prospect_assignments").select("id", { count: "exact", head: true }).eq("member_id", who.member.id).eq("prospect_id", id);
+    if (!count) return fail("Ce prospect n'est pas dans votre liste.", 403);
+    if (p.competitor) return fail("Prospect retiré (concurrent).", 403);
+  }
+  const { actor, member_id } = actorOf(who);
+  const at = new Date().toISOString();
+  const history = (action: string, extra: { result?: string | null; note?: string | null; next_action_at?: string | null } = {}) => must(db.from("pro_prospect_actions").insert({ prospect_id: id, member_id, actor, action, ...extra }).select("id"));
+  const appendNote = (line: string) => (p.notes ? `${p.notes}\n` : "") + `[${stamp()} ${actor}] ${line}`;
+
+  if (b.action === "history") {
+    const [acts, emails] = await Promise.all([must(db.from("pro_prospect_actions").select("actor,action,result,note,next_action_at,created_at").eq("prospect_id", id).order("created_at", { ascending: false }).limit(50)), emailsOf(db, [id])]);
+    return NextResponse.json({ ok: true, actions: acts, emails: emails.map(e => ({ template: e.template, actor: e.actor, to_email: e.to_email, sent_at: e.sent_at })) });
+  }
+
+  if (b.action === "call") {
+    await history("appel");
+    await logSection(who, "pro_call", { prospect_id: id });
+    const to = normalizePhone(p.phone); if (!to) return fail("Numéro de téléphone manquant ou invalide.");
+    if (who.who === "member" && who.member.ringover_number) {
+      await applyStoredSecrets();
+      const key = process.env.RINGOVER_API_KEY;
+      if (key) {
+        const r = await fetch("https://public-api.ringover.com/v2/callback", { method: "POST", headers: { Authorization: key, "Content-Type": "application/json" }, body: JSON.stringify({ from_number: Number(String(who.member.ringover_number).replace(/\D/g, "")), to_number: Number(to), timeout: 30, device: "ALL" }) }).catch(() => null);
+        if (r?.ok) return NextResponse.json({ ok: true, mode: "ringover", message: "Appel lancé : décrochez sur Ringover." });
+      }
+    }
+    return NextResponse.json({ ok: true, mode: "lien", href: `tel:+${to}` });
+  }
+
+  if (b.action === "result") {
+    const result = String(b.result || ""); if (!isResult(result)) return fail("Choisissez un résultat.");
+    const def = RESULTS[result]; const note = clean(b.note, 1500);
+    let next: string | null = null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(b.next || ""))) { const d = new Date(String(b.next).length === 10 ? `${b.next}T09:00:00+01:00` : String(b.next)); if (!isNaN(d.getTime())) next = d.toISOString(); }
+    if (def.needsDate && !next) return fail("Choisissez la date du rappel.");
+    if (!next && def.nextDays) next = new Date(Date.now() + def.nextDays * 86400e3).toISOString();
+    if (def.final) next = null;
+    await must(db.from("pro_prospects").update({ status: result, last_result: result, contacted_at: at, next_action_at: next, updated_at: at, ...(note ? { notes: appendNote(`${result} : ${note}`) } : {}) }).eq("id", id).select("id"));
+    await history("résultat", { result, note: note || null, next_action_at: next });
+    await logSection(who, "pro_result", { prospect_id: id, result });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "note") {
+    const note = clean(b.note, 1500); if (note.length < 2) return fail("Note vide.");
+    let next: string | null | undefined;
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(b.next || ""))) { const d = new Date(String(b.next).length === 10 ? `${b.next}T09:00:00+01:00` : String(b.next)); if (!isNaN(d.getTime())) next = d.toISOString(); }
+    await must(db.from("pro_prospects").update({ notes: appendNote(note), updated_at: at, ...(next ? { next_action_at: next } : {}) }).eq("id", id).select("id"));
+    await history("note", { note, next_action_at: next || null });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "contact") {
+    const phone = clean(b.phone, 30); const email = String(b.email || "").trim().toLowerCase();
+    if (phone && normalizePhone(phone).length < 9) return fail("Numéro de téléphone invalide.");
+    if (email && !validEmail(email)) return fail("Adresse e-mail invalide.");
+    if (!phone && !email) return fail("Indiquez un téléphone ou un e-mail.");
+    await must(db.from("pro_prospects").update({ ...(phone ? { phone } : {}), ...(email ? { email } : {}), updated_at: at }).eq("id", id).select("id"));
+    await history("coordonnées", { note: [phone && `tél. ${phone}`, email && `e-mail ${email}`].filter(Boolean).join(", ") });
+    return NextResponse.json({ ok: true, message: "✅ Coordonnées enregistrées." });
+  }
+
+  if (b.action === "next") {
+    const d = new Date(String(b.next || "").length === 10 ? `${b.next}T09:00:00+01:00` : String(b.next || ""));
+    if (isNaN(d.getTime())) return fail("Date invalide.");
+    await must(db.from("pro_prospects").update({ next_action_at: d.toISOString(), updated_at: at }).eq("id", id).select("id"));
+    await history("prochaine action", { next_action_at: d.toISOString() });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "preview" || b.action === "email") {
+    const template = String(b.template) as EmailTemplate;
+    if (template !== "presentation" && template !== "relance") return fail("Modèle inconnu.");
+    const to = String(p.email || "").trim().toLowerCase();
+    if (!validEmail(to)) return fail("Ce prospect n'a pas d'adresse e-mail valide.");
+    const emails = await emailsOf(db, [id]);
+    if (emails.some(e => e.template === template)) return fail("Ce modèle a déjà été envoyé à ce prospect.");
+    const pres = emails.find(e => e.template === "presentation");
+    if (template === "relance") {
+      if (!pres) return fail("Envoyez d'abord la présentation.");
+      if (Date.now() - new Date(pres.sent_at).getTime() < RELANCE_AFTER_DAYS * 86400e3) return fail(`La relance est possible ${RELANCE_AFTER_DAYS} jours après la présentation (à partir du ${new Date(new Date(pres.sent_at).getTime() + RELANCE_AFTER_DAYS * 86400e3).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}).`);
+      if (["pas intéressé", "client"].includes(String(p.status))) return fail("Pas de relance : le prospect a déjà répondu.");
+    }
+    const mail = buildEmail(template, p, pres?.sent_at);
+    if (b.action === "preview") return NextResponse.json({ ok: true, to, subject: mail.subject, text: mail.text });
+
+    if (who.who === "member" && (await memberEmailsToday(db, who.member.id)) >= MEMBER_DAILY_EMAILS) return fail(`Limite atteinte : ${MEMBER_DAILY_EMAILS} e-mails de prospection par jour. Reprenez demain.`);
+    await applyStoredSecrets();
+    if (!brevoReady()) return fail("L'envoi d'e-mails n'est pas disponible pour le moment.");
+    // Réserve un créneau : la contrainte unique (prospect, modèle) empêche tout double envoi, même en cas de double clic.
+    const { data: claim, error: claimErr } = await db.from("pro_prospect_emails").insert({ prospect_id: id, member_id, actor, template, to_email: to, subject: mail.subject }).select("id").single();
+    if (claimErr || !claim) return fail(/duplicate|unique/i.test(claimErr?.message || "") ? "Ce modèle a déjà été envoyé à ce prospect." : claimErr?.message || "Erreur");
+    const gate = marketingEmailGate("prospection-revendeurs");
+    let messageId: string | null = null;
+    try {
+      if (!(await gate.take())) { await db.from("pro_prospect_emails").delete().eq("id", claim.id); await gate.finish(); return fail("Quota d'e-mails du jour presque atteint (réserve gardée pour le travail). Réessayez demain."); }
+      messageId = await sendEmail(to, p.name, mail.subject, mail.html, undefined, { cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL });
+    } catch (e) {
+      gate.giveBack(); await gate.finish();
+      await db.from("pro_prospect_emails").delete().eq("id", claim.id);
+      return fail(`Envoi impossible : ${(e as Error).message}`, 502);
+    }
+    await gate.finish();
+    await db.from("pro_prospect_emails").update({ message_id: messageId }).eq("id", claim.id);
+    const follow = template === "presentation" ? new Date(Date.now() + RELANCE_AFTER_DAYS * 86400e3).toISOString() : null;
+    await db.from("pro_prospects").update({ contacted_at: at, updated_at: at, ...(p.status === "à qualifier" ? { status: "contacté (e-mail)" } : {}), ...(follow && (!p.next_action_at || new Date(p.next_action_at).getTime() < Date.now()) ? { next_action_at: follow } : {}) }).eq("id", id);
+    await history("e-mail", { result: template, note: mail.subject });
+    await logSection(who, "pro_email", { prospect_id: id, template });
+    return NextResponse.json({ ok: true, message: "✅ E-mail envoyé (copie à Mansour)." });
+  }
+
+  return fail("Action inconnue.");
+}
+
+/* ───────────── Fondateur ───────────── */
+
+function normKind(v: unknown) {
+  const k = fold(v);
+  if (!k) return "autre";
+  if (/moto|scoot|2 ?roues|cycle/.test(k)) return "moto-scooter";
+  if (/multi/.test(k)) return "multimarque";
+  if (/^vo$|occasion/.test(k)) return "VO";
+  if (/mobil/.test(k)) return "mobilité";
+  if (/marchand|negoc/.test(k)) return "marchand";
+  if (/reseau|franchis|concession/.test(k)) return "réseau franchise";
+  return clean(v, 40);
+}
+function prospectRow(x: Body) {
+  const postal = clean(x.postal_code, 10).replace(/\s/g, "");
+  const row = {
+    name: clean(x.name, 160), kind: normKind(x.kind), city: clean(x.city, 80) || null, postal_code: postal || null,
+    department: postal ? departmentFromPostalCode(postal) : null, phone: clean(x.phone, 30) || null,
+    email: validEmail(x.email) ? String(x.email).trim().toLowerCase() : null, website: clean(x.website, 300) || null,
+    brand_network: clean(x.brand_network, 80) || null, notes: clean(x.notes, 1500) || null,
+    rating: Number(String(x.rating || "").replace(",", ".")) || null, source: clean(x.source, 60) || "ajout manuel", added_by: "Mansour",
+  };
+  const reason = competitorReason(row);
+  return { ...row, competitor: Boolean(reason), competitor_reason: reason, status: reason ? "concurrent" : "à qualifier" };
+}
+
+async function ownerAction(db: Db, b: Body) {
+  if (b.action === "overview") {
+    const week = isoWeek();
+    const [ps, assigns, emails, members] = await Promise.all([
+      must<Prospect[]>(db.from("pro_prospects").select("*").order("id", { ascending: true })),
+      must<Assignment[]>(db.from("pro_prospect_assignments").select("*").order("assigned_at", { ascending: true })),
+      must<EmailRow[]>(db.from("pro_prospect_emails").select("*").order("sent_at", { ascending: false })),
+      must<{ id: number; name: string; sections: string[] | null; active: boolean }[]>(db.from("team_members").select("id,name,sections,active")),
+    ]);
+    const acts = await must<{ prospect_id: number; member_id: number | null; actor: string; action: string; result: string | null; created_at: string }[]>(db.from("pro_prospect_actions").select("prospect_id,member_id,actor,action,result,created_at").order("created_at", { ascending: false }).limit(2000));
+    const names = new Map(members.map(m => [m.id, m.name]));
+    const last = new Map<number, Assignment>(); for (const a of assigns) last.set(a.prospect_id, a);
+    const ever = new Set(assigns.map(a => a.prospect_id));
+    const open = ps.filter(p => !p.competitor && !CLOSED_STATUSES.includes(String(p.status || "")));
+    const pool = { total: ps.length, competitors: ps.filter(p => p.competitor).length, open: open.length, unassigned: open.filter(p => !ever.has(p.id)).length, withEmail: open.filter(p => validEmail(p.email)).length, alert: POOL_ALERT };
+    const dayStart = parisDayStart().getTime();
+    const team = members.filter(m => (m.sections || []).includes("prospection")).map(m => {
+      const mine = assigns.filter(a => a.member_id === m.id && a.week === week);
+      const myActs = acts.filter(a => a.member_id === m.id && a.action === "résultat");
+      const byResult: Record<string, number> = {}; for (const a of myActs) byResult[a.result || "?"] = (byResult[a.result || "?"] || 0) + 1;
+      const myEmails = emails.filter(e => e.member_id === m.id);
+      const treated = mine.filter(a => { const p = ps.find(x => x.id === a.prospect_id); return p?.contacted_at && new Date(p.contacted_at) >= new Date(a.assigned_at); }).length;
+      return { id: m.id, name: m.name, active: m.active, week: mine.length, treated, byResult, emailsToday: myEmails.filter(e => new Date(e.sent_at).getTime() >= dayStart).length, emailsTotal: myEmails.length, emailsByTemplate: { presentation: myEmails.filter(e => e.template === "presentation").length, relance: myEmails.filter(e => e.template === "relance").length } };
+    });
+    const list = ps.map(p => { const a = last.get(p.id); return { ...p, assigned: a ? { member: names.get(a.member_id) || `#${a.member_id}`, member_id: a.member_id, week: a.week, current: a.week === week } : null, emails: emailState(emails, p.id) }; });
+    return NextResponse.json({ ok: true, week, pool, team, prospects: list, emails: emails.slice(0, 60).map(e => ({ ...e, prospect: ps.find(p => p.id === e.prospect_id)?.name || "" })) });
+  }
+
+  if (b.action === "add") {
+    const row = prospectRow(b);
+    if (row.name.length < 2) return fail("Nom manquant.");
+    if (!row.phone && !row.email) return fail("Indiquez au moins un téléphone ou un e-mail.");
+    const { data, error } = await db.from("pro_prospects").insert(row).select("id").single();
+    if (error) return fail(/duplicate|unique/i.test(error.message) ? "Ce prospect existe déjà (même nom et même ville)." : error.message);
+    await db.from("pro_prospect_actions").insert({ prospect_id: data.id, actor: "Mansour", action: "ajout", note: row.competitor ? row.competitor_reason : null });
+    return NextResponse.json({ ok: true, id: data.id, competitor: row.competitor, reason: row.competitor_reason });
+  }
+
+  if (b.action === "import") {
+    const lines = String(b.csv || "").replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean).slice(0, 1000);
+    if (!lines.length) return fail("Collez au moins une ligne.");
+    const sep = lines[0].includes("\t") ? "\t" : (lines[0].split(";").length >= lines[0].split(",").length ? ";" : ",");
+    const split = (l: string) => { const out: string[] = []; let cur = ""; let q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ""; } else cur += ch; } out.push(cur); return out.map(s => s.trim()); };
+    let rows = lines.map(split);
+    if (/^(name|nom)$/.test(fold(rows[0][0]))) rows = rows.slice(1);
+    const cols = ["name", "kind", "city", "postal_code", "phone", "email", "website"];
+    const prepared = rows.map(r => prospectRow(Object.fromEntries(cols.map((c, i) => [c, r[i] || ""])) as Body)).map(r => ({ ...r, source: "import CSV" }));
+    const valid = prepared.filter(r => r.name.length >= 2 && (r.phone || r.email));
+    const seen = new Set<string>(); const uniq = valid.filter(r => { const k = `${fold(r.name)}|${fold(r.city)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    let inserted: { id: number; competitor: boolean }[] = [];
+    if (uniq.length) inserted = await must(db.from("pro_prospects").upsert(uniq, { onConflict: "name,city", ignoreDuplicates: true }).select("id,competitor"));
+    if (inserted.length) await db.from("pro_prospect_actions").insert(inserted.map(x => ({ prospect_id: x.id, actor: "Mansour", action: "import" })));
+    return NextResponse.json({ ok: true, lines: rows.length, inserted: inserted.length, competitors: inserted.filter(x => x.competitor).length, skipped: rows.length - inserted.length });
+  }
+
+  if (b.action === "competitor") {
+    const id = Number(b.id) || 0; const value = Boolean(b.value);
+    const p = await must<Prospect | null>(db.from("pro_prospects").select("id,status").eq("id", id).maybeSingle());
+    if (!p) return fail("Prospect introuvable.", 404);
+    const status = value && p.status === "à qualifier" ? "concurrent" : !value && p.status === "concurrent" ? "à qualifier" : p.status;
+    await must(db.from("pro_prospects").update({ competitor: value, competitor_checked: true, competitor_reason: value ? "Marqué concurrent par le fondateur" : null, status, updated_at: new Date().toISOString() }).eq("id", id).select("id"));
+    if (value) await db.from("pro_prospect_assignments").delete().eq("prospect_id", id).eq("week", isoWeek());
+    await db.from("pro_prospect_actions").insert({ prospect_id: id, actor: "Mansour", action: value ? "marqué concurrent" : "retiré des concurrents" });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "prepare_week") {
+    const mid = Number(b.member_id) || 0;
+    const m = await must<{ id: number; sections: string[] | null } | null>(db.from("team_members").select("id,sections").eq("id", mid).maybeSingle());
+    if (!m || !(m.sections || []).includes("prospection")) return fail("Ce membre n'a pas la section « prospection ».");
+    const n = await ensureWeek(db, mid);
+    return NextResponse.json({ ok: true, added: n });
+  }
+
+  return null;
+}

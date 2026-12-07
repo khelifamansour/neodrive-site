@@ -19,7 +19,7 @@ export default function EquipeAdmin() {
   const [form, setForm] = useState({ name: "", role: "closer", phone: "", email: "", days: 7, ringover_number: "", can_see_numbers: false, max_views: 60, sections: ROLE_SECTIONS.closer as string[] });
   const [newCode, setNewCode] = useState<{ name: string; code: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [detail, setDetail] = useState<Detail | null>(null); const [evalr, setEvalr] = useState<Record<string, any> | null>(null);
-  const [assign, setAssign] = useState({ n: 20, statut: "Nouveau" });
+  const [assign, setAssign] = useState({ n: 20, statut: "Nouveau", source: "", order: "recents" });
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
   const load = async (pc = code) => { try { const j = await call({ action: "list" }, pc); setMembers(j.members); setRoles(j.roles); setSections(j.sections || {}); setFree(j.freeLeads); setAuthed(true); try { sessionStorage.setItem("nd_pc", pc); } catch { /* privé */ } } catch (e) { setMsg((e as Error).message); } };
@@ -81,6 +81,8 @@ export default function EquipeAdmin() {
             <input type="number" value={assign.n} onChange={e => setAssign({ ...assign, n: Number(e.target.value) })} style={{ ...input, width: 80 }} />
             <span>prospects</span>
             <select value={assign.statut} onChange={e => setAssign({ ...assign, statut: e.target.value })} style={input}>{["Nouveau", "Contacté", "Chaud", "Réfléchit", ""].map(s => <option key={s} value={s}>{s || "tous statuts"}</option>)}</select>
+            <select value={assign.source} onChange={e => setAssign({ ...assign, source: e.target.value })} style={input}><option value="">toutes sources</option><option value="leboncoin">Leboncoin</option><option value="pub_meta">Pub Meta</option><option value="whatsapp">WhatsApp</option><option value="telephone">Téléphone</option></select>
+            <select value={assign.order} onChange={e => setAssign({ ...assign, order: e.target.value })} style={input}><option value="recents">les plus récents</option><option value="anciens">les plus anciens</option></select>
             <button onClick={() => run({ action: "assign", id: m.id, ...assign }, "✅ Prospects attribués.")} style={btn("#f05a28")}>Attribuer</button>
             <button onClick={() => { if (confirm("Retirer tous ses prospects ?")) run({ action: "unassign", id: m.id }, "Prospects retirés."); }} style={btn("#777")}>Tout retirer</button>
           </div>

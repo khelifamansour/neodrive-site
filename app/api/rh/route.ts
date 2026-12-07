@@ -228,6 +228,8 @@ async function admin(db: Db, b: Record<string, any>) {
     const publish = b.publish === true;
     if (body.length < 200) return fail("Texte du contrat trop court.");
     if (publish && body.includes(DRAFT_MARKER)) return fail(`Retirez la ligne « ${DRAFT_MARKER} … » avant de publier.`);
+    const holes = [...new Set(body.match(/\[[^\]\n]{1,80}\]/g) || [])];
+    if (publish && holes.length) return fail(`Complétez d'abord les mentions entre crochets : ${holes.slice(0, 8).join(", ")}${holes.length > 8 ? "…" : ""}.`);
     if (publish && /\{\{[A-Z_]+\}\}/.test(body.replace(/\{\{(NOM_COMPLET|DATE_NAISSANCE|LIEU_NAISSANCE|ADRESSE|NIF|TELEPHONE|EMAIL|MOYEN_PAIEMENT)\}\}/g, ""))) return fail("Le texte contient un champ {{…}} inconnu.");
     const cs = await contracts(db, mid);
     const open = cs.find(c => c.status === "brouillon" || c.status === "publie");

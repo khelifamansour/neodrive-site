@@ -80,8 +80,10 @@ export async function PUT(req: Request) {
   if (b.action === "sections") { const sections = pickSections(b.sections); const { error } = await db.from("team_members").update({ sections }).eq("id", id); if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 }); return NextResponse.json({ ok: true, sections }); }
   if (b.action === "assign") {
     const n = Math.min(Math.max(Number(b.n) || 20, 1), 200);
-    let q = db.from("leads").select("id").is("assigned_to", null).is("opted_out_at", null).order("created_at", { ascending: false }).limit(n);
+    // source (ex. « leboncoin ») et ordre (« anciens » : les plus anciens d'abord) facultatifs.
+    let q = db.from("leads").select("id").is("assigned_to", null).is("opted_out_at", null).order("created_at", { ascending: b.order === "anciens" }).limit(n);
     if (b.statut) q = q.eq("statut", String(b.statut));
+    if (b.source) q = q.eq("source", clean(b.source, 40));
     const { data } = await q; const ids = (data || []).map(x => x.id);
     if (ids.length) await db.from("leads").update({ assigned_to: String(id) }).in("id", ids);
     return NextResponse.json({ ok: true, assigned: ids.length });

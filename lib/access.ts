@@ -15,6 +15,7 @@ export const SECTIONS = {
   academy: "NeoDrive Academy",
   rh: "Espace RH (documents, contrat)",
   crm: "Prospects (espace équipe)",
+  prospection: "Prospection revendeurs (listes, appels, e-mails)",
   clients: "Clients et avis",
   rentabilite: "Rentabilité (estimation)",
   giga: "Giga Analyse",
