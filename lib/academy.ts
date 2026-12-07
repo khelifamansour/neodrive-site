@@ -6,12 +6,38 @@
  * et les consignes du fondateur. Ne rien ajouter qui ne soit pas vérifié.
  */
 
+import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
+
 export const PASS_MARK = 80;
 
-export type Lesson = { title: string; text?: string[]; list?: string[] };
+/** Photo d'une leçon : uniquement des images déjà présentes dans /public (celles du catalogue et des pages produit / réservation). */
+export type LessonImage = { src: string; alt: string; caption?: string; width: number; height: number };
+export type Lesson = { title: string; text?: string[]; list?: string[]; image?: LessonImage | LessonImage[] };
+
+/* Photos réelles de la NeoDrive SWITCH Confort (page /produit) et illustrations des versions (pages réservation et financement). */
+const PHOTO = (file: string, alt: string, caption?: string): LessonImage => ({ src: `/neodrive-switch/photos/${file}`, alt, caption, width: 1536, height: 1152 });
+const IMG = {
+  confortAvant: PHOTO("confort-exterieur-avant.jpg", "Vue avant réelle de la NeoDrive SWITCH Confort", "NeoDrive SWITCH Confort, photo réelle"),
+  confortArriere: PHOTO("confort-exterieur-arriere.jpg", "Vue arrière réelle de la NeoDrive SWITCH Confort", "Vue arrière, photo réelle"),
+  confortTableau: PHOTO("confort-tableau-de-bord.jpg", "Tableau de bord réel de la NeoDrive SWITCH Confort", "Poste de conduite de la Confort"),
+  confortSieges: PHOTO("confort-interieur-sieges.jpg", "Les deux sièges de la NeoDrive SWITCH Confort", "Deux places, au chaud et au sec"),
+  confortCoffre: PHOTO("confort-interieur-coffre.jpg", "Habitacle et espace arrière de la NeoDrive SWITCH Confort", "L’espace arrière, pour les courses"),
+  livraison: { src: "/neodrive-switch/photos/confort-transport-dechargement.jpg", alt: "NeoDrive SWITCH transportées sur plateau avant leur livraison", caption: "Transport sur plateau jusqu’à la porte du client", width: 1152, height: 1536 },
+  essentielle: { src: "/reservation/essentielle.svg", alt: "Illustration de la NeoDrive Essentielle", caption: "Essentielle · dès 3 990 € (illustration)", width: 320, height: 190 },
+  confort: { src: "/reservation/confort.svg", alt: "Illustration de la NeoDrive Confort", caption: "Confort · 4 990 € (illustration)", width: 320, height: 190 },
+  confortPlus: { src: "/reservation/confort-plus.svg", alt: "Illustration de la NeoDrive Confort Plus", caption: "Confort Plus · 5 990 € (illustration)", width: 320, height: 190 },
+} satisfies Record<string, LessonImage>;
 export type Question = { q: string; options: string[]; answer: number; why: string };
+/** A : techniques de vente générales · B : formation NeoDrive en interne. */
+export type Part = "A" | "B";
+export const PARTS: Record<Part, { title: string; summary: string }> = {
+  A: { title: "Partie A · Techniques de vente générales", summary: "Les méthodes de vente reconnues, pour apprendre le métier en partant de zéro." },
+  B: { title: "Partie B · Formation NeoDrive en interne", summary: "La parole du fondateur, puis l’entreprise, les produits, les objections et nos façons de travailler." },
+};
 export type Module = {
   key: string;
+  /** Partie de la formation (B par défaut). */
+  part?: Part;
   icon: string;
   title: string;
   summary: string;
@@ -21,8 +47,303 @@ export type Module = {
   quiz: Question[];
 };
 
-export const MODULES: Module[] = [
-  // ───────────────────────────── 1
+const ALL_MODULES: Module[] = [
+  // ═════════════════════════════ PARTIE A : techniques de vente générales
+  // ───────────────────────────── A1
+  {
+    key: "bases",
+    part: "A",
+    icon: "🧭",
+    title: "Les bases de la vente",
+    summary: "Pour partir de zéro : l’attitude, les questions (méthode SPIN), l’écoute, la reformulation, parler en bénéfices et les principes de persuasion utilisés honnêtement.",
+    lessons: [
+      {
+        title: "Vendre, c’est aider",
+        text: [
+          "Les grands formateurs en vente le répètent, à commencer par Zig Ziglar, l’un des plus connus : vendre, c’est aider quelqu’un à obtenir ce dont il a besoin. Si vous aidez assez de clients à trouver la bonne solution, les ventes viennent toutes seules.",
+          "Un client achète quand il a confiance : confiance en vous, en l’entreprise, et dans le produit. Votre travail, c’est de construire cette confiance, appel après appel.",
+        ],
+      },
+      {
+        title: "L’attitude : la moitié du travail",
+        list: [
+          "Souriez au téléphone : ça s’entend dans la voix.",
+          "Croyez à ce que vous proposez : une voiture neuve, garantie, payée à la livraison. Si vous y croyez, le client le sent.",
+          "Restez calme et positif, même après plusieurs « non » : chaque appel est une nouvelle chance. Un « non » aujourd’hui est souvent un « pas encore ».",
+          "Préparez-vous avant d’appeler : relire la fiche du client, ses questions, sa ville. On ne découvre pas le client en même temps que lui.",
+          "Parlez simplement, sans jargon, à la vitesse du client.",
+        ],
+      },
+      {
+        title: "La méthode SPIN : poser les bonnes questions",
+        text: [
+          "SPIN est une méthode tirée d’une grande étude sur des milliers d’entretiens de vente (Neil Rackham). Elle montre que les meilleurs vendeurs posent plus de questions qu’ils ne parlent. Quatre types de questions, dans cet ordre :",
+        ],
+        list: [
+          "S comme Situation : comprendre sa vie. « Pour qui serait la voiture ? », « Vous habitez où ? », « Vous vous déplacez comment aujourd’hui ? »",
+          "P comme Problème : trouver ce qui le gêne. « Qu’est-ce qui est compliqué aujourd’hui pour vos déplacements ? », « Votre fils va au lycée comment ? »",
+          "I comme Implication : faire sentir ce que ce problème lui coûte. « Et quand le bus ne passe pas, comment faites-vous pour le médecin ? », « Ça vous oblige à le conduire tous les matins ? »",
+          "N comme Need-payoff (bénéfice) : lui faire dire ce que la solution lui apporterait. « Si vous pouviez faire vos courses seule, quand vous voulez, qu’est-ce que ça changerait pour vous ? »",
+          "Quand le client dit lui-même le bénéfice (« je serais libre », « je serais tranquille »), il est prêt à entendre la solution : la Confort.",
+        ],
+      },
+      {
+        title: "Questions ouvertes, questions fermées",
+        list: [
+          "Question ouverte (on ne peut pas répondre par oui ou non) : pour découvrir. « Comment se passent vos déplacements aujourd’hui ? », « Qu’est-ce qui compte le plus pour vous ? »",
+          "Question fermée (oui ou non) : pour confirmer et conclure. « C’est bien pour vous ? », « On la réserve ? »",
+          "La règle : on ouvre au début, on ferme à la fin. Et une seule question à la fois, puis on écoute.",
+        ],
+      },
+      {
+        title: "L’écoute active et la reformulation",
+        text: [
+          "Écouter, c’est laisser le client finir ses phrases, noter ses mots, et montrer qu’on a compris (« d’accord », « je vois »). Le client parle au moins autant que vous.",
+          "Reformuler, c’est redire avec ses mots ce que le client a dit. Il se sent compris, et on vérifie qu’on a bien compris.",
+        ],
+        list: [
+          "« Si je comprends bien, c’est pour votre fils de 15 ans, pour aller au lycée à 8 km, et ce qui compte pour vous c’est la sécurité. C’est bien ça ? »",
+          "« Vous me dites que le prix vous va, mais que vous avez peur d’acheter sans voir la voiture. C’est ça qui vous retient ? »",
+          "Après une reformulation, on attend le « oui, c’est ça » du client avant de répondre.",
+        ],
+      },
+      {
+        title: "Parler en bénéfices, pas en caractéristiques",
+        image: { src: "/neodrive-switch/photos/confort-tableau-de-bord.jpg", alt: "Tableau de bord réel de la NeoDrive SWITCH Confort", caption: "Une caméra de recul… pour se garer sans stress", width: 1536, height: 1152 },
+        text: ["Une caractéristique dit ce qu’est la voiture. Un bénéfice dit ce qu’elle change pour le client. Le client achète des bénéfices. On relie toujours les deux avec « ce qui veut dire que… »."],
+        list: [
+          "« Caméra de recul, ce qui veut dire que vous vous garez sans stress, sans accrocher personne. »",
+          "« Carrosserie en acier, ce qui veut dire plus de sécurité pour votre fils. »",
+          "« Recharge sur une prise normale, ce qui veut dire pas besoin de borne : vous branchez le soir, c’est prêt le matin. »",
+          "« Paiement à la livraison, ce qui veut dire que vous ne prenez aucun risque. »",
+        ],
+      },
+      {
+        title: "Les principes de persuasion, utilisés honnêtement",
+        text: ["Le chercheur Robert Cialdini a décrit des principes qui font dire « oui ». Ils sont puissants : on ne les utilise qu’avec des faits vrais, jamais pour manipuler."],
+        list: [
+          "Réciprocité : donner d’abord. Envoyer une vidéo, calculer le prix exact, expliquer le financement, sans rien demander en échange.",
+          "Engagement et cohérence : obtenir de petits « oui » (« C’est bien pour votre fils ? », « Le budget vous convient ? ») avant le grand oui.",
+          "Preuve sociale : « La plupart de nos clients choisissent la Confort », les vidéos de vraies livraisons, les avis clients sur notre site.",
+          "Autorité : des faits précis (garantie 2 ans, structure en acier, homologation L6e) dits avec assurance.",
+          "Sympathie : être chaleureux, utiliser le prénom ou le nom du client, s’intéresser vraiment à son projet.",
+          "Rareté : seulement si c’est vrai (la Confort est en stock, les autres versions sont sur commande, 6 à 8 mois). Jamais de faux stock limité.",
+        ],
+      },
+      {
+        title: "« Ressentir, ressenti, découvert »",
+        text: ["Une méthode simple et très utilisée pour accueillir une inquiétude sans la contredire :"],
+        list: [
+          "« Je comprends ce que vous ressentez… »",
+          "« … beaucoup de nos clients ont ressenti la même chose avant de commander… »",
+          "« … et ils ont découvert qu’en payant seulement à la livraison, ils ne prenaient aucun risque. »",
+        ],
+      },
+    ],
+    say: [
+      "« Pour qui serait la voiture ? »",
+      "« Si je comprends bien, ce qui compte pour vous, c’est… C’est bien ça ? »",
+      "« Si vous pouviez vous déplacer seul(e), quand vous voulez, qu’est-ce que ça changerait pour vous ? »",
+      "« Caméra de recul, ce qui veut dire que vous vous garez sans stress. »",
+      "« Je comprends ce que vous ressentez ; beaucoup de nos clients ont ressenti la même chose, et ils ont découvert que… »",
+    ],
+    never: [
+      "Parler plus que le client.",
+      "Enchaîner plusieurs questions d’un coup ou couper la parole.",
+      "Réciter une fiche technique sans dire ce qu’elle apporte au client.",
+      "Utiliser un principe de persuasion avec un fait faux (faux stock, faux avis, fausse urgence).",
+    ],
+    quiz: [
+      { q: "D’après les grands formateurs comme Zig Ziglar, qu’est-ce que vendre ?", options: ["Aider quelqu’un à obtenir ce dont il a besoin", "Parler le plus possible", "Forcer le client à signer", "Baisser le prix jusqu’au oui"], answer: 0, why: "Vendre, c’est aider ; la confiance fait le reste." },
+      { q: "Que signifie le « S » de la méthode SPIN ?", options: ["Situation : comprendre la vie du client", "Signature : faire signer vite", "Silence : ne rien dire", "Stock : parler du stock"], answer: 0, why: "Situation, Problème, Implication, Need-payoff (bénéfice)." },
+      { q: "Quelle question est une question d’implication (le « I » de SPIN) ?", options: ["« Et quand le bus ne passe pas, comment faites-vous pour aller chez le médecin ? »", "« Vous habitez où ? »", "« On la réserve ? »", "« Vous voulez la Confort ? »"], answer: 0, why: "L’implication fait sentir ce que le problème coûte au client." },
+      { q: "Laquelle de ces questions est une question ouverte ?", options: ["« Comment se passent vos déplacements aujourd’hui ? »", "« Vous voulez la Confort ? »", "« Vous êtes d’accord ? »", "« C’est pour vous ? »"], answer: 0, why: "Une question ouverte ne se répond pas par oui ou non : elle sert à découvrir." },
+      { q: "Quand utilise-t-on surtout les questions fermées ?", options: ["À la fin, pour confirmer et conclure", "Au tout début de l’appel", "Jamais", "Seulement par écrit"], answer: 0, why: "On ouvre au début, on ferme à la fin." },
+      { q: "Qu’est-ce qu’une bonne reformulation ?", options: ["« Si je comprends bien, c’est pour votre fils, pour le lycée, et la sécurité compte avant tout. C’est bien ça ? »", "« Bon, alors, vous la prenez ? »", "Répéter le prix trois fois", "Lire la fiche technique au client"], answer: 0, why: "On redit le besoin avec ses mots, puis on attend la confirmation du client." },
+      { q: "Quelle phrase présente un bénéfice, et pas seulement une caractéristique ?", options: ["« Caméra de recul, ce qui veut dire que vous vous garez sans stress. »", "« La voiture a une caméra. »", "« Le moteur fait 3 kW. »", "« Elle mesure 2,50 m. »"], answer: 0, why: "On relie la caractéristique à ce qu’elle change pour le client." },
+      { q: "Quel usage du principe de « rareté » est autorisé ?", options: ["Dire que la Confort est en stock alors que les autres versions sont sur commande (6 à 8 mois)", "« Il n’en reste qu’une, décidez ce soir »", "« L’offre se termine à minuit »", "« Le prix augmente demain »"], answer: 0, why: "Uniquement des faits vrais : jamais de faux stock ni de fausse échéance." },
+      { q: "Quel est un bon exemple de « preuve sociale » ?", options: ["« La plupart de nos clients choisissent la Confort » et les vidéos de vraies livraisons", "Inventer un avis client", "Dire que la voiture est la moins chère du monde", "Critiquer les concurrents"], answer: 0, why: "Des faits vrais sur ce que font les autres clients." },
+      { q: "Que veut dire « engagement et cohérence » ?", options: ["Obtenir de petits « oui » avant de demander la réservation", "Faire signer un engagement de 3 ans", "Demander un acompte", "Rappeler le client tous les jours"], answer: 0, why: "Les petits oui préparent le grand oui." },
+      { q: "Complétez : « Je comprends ce que vous ressentez, beaucoup de nos clients ont ressenti la même chose, et… »", options: ["« … ils ont découvert qu’en payant seulement à la livraison, ils ne prenaient aucun risque. »", "« … ils ont quand même payé un acompte. »", "« … ils sont allés ailleurs. »", "« … ce n’est pas mon problème. »"], answer: 0, why: "Ressentir, ressenti, découvert : on accueille l’inquiétude puis on apporte un fait." },
+      { q: "Avant d’appeler un client, que faites-vous ?", options: ["Je relis sa fiche : ses questions, sa ville, son besoin", "Rien, j’improvise", "Je prépare une remise", "Je lui envoie le RIB"], answer: 0, why: "Préparer l’appel fait partie de la bonne attitude." },
+    ],
+  },
+
+  // ───────────────────────────── A2
+  {
+    key: "closing",
+    part: "A",
+    icon: "🤝",
+    title: "Techniques de closing",
+    summary: "Le cœur de la formation : signaux d’achat, alternative, récapitulatif, silence, urgence honnête, demande de réservation, et des jeux de rôle complets.",
+    lessons: [
+      {
+        title: "Conclure, c’est aider à décider",
+        text: [
+          "Le closing est la compétence la plus importante du poste. Un appel peut être sympathique et bien informé : s’il ne se termine pas par une décision (une réservation, ou un rappel daté), il n’a pas fait avancer le client.",
+          "Le closing n’est pas un tour de passe-passe : c’est le moment où l’on aide le client à prendre une décision qui lui convient. Zig Ziglar a décrit des dizaines de façons de conclure ; elles reposent toutes sur la même idée : le client décide quand il a confiance et qu’on lui pose clairement la question.",
+          "Nos clients sont souvent des seniors, des parents d’adolescents ou des personnes sans permis. Ils ont besoin de calme, de clarté et de confiance. Toutes les techniques ci-dessous se font avec douceur, une question à la fois, sans jamais forcer.",
+        ],
+      },
+      {
+        title: "Repérer les signaux d’achat",
+        text: ["Certaines questions montrent que le client se voit déjà avec la voiture. Quand vous les entendez, arrêtez d’argumenter et passez au closing."],
+        list: [
+          "« Elle existe en quelle couleur ? »",
+          "« Vous livrez quand, chez moi ? »",
+          "« Comment je paie le jour de la livraison ? »",
+          "« Et pour la carte grise, je dois faire quoi ? »",
+          "« Mon fils pourra la conduire à 14 ans ? »",
+        ],
+      },
+      {
+        title: "La question test",
+        text: ["Avant de demander la réservation, on vérifie où en est le client avec une question douce. Si la réponse est positive, on conclut ; sinon, on découvre ce qui bloque."],
+        list: [
+          "« À ce stade, qu’est-ce que vous en pensez ? »",
+          "« Est-ce que la Confort correspond à ce que vous cherchiez ? »",
+        ],
+      },
+      {
+        title: "Le closing par alternative",
+        image: { src: "/neodrive-switch/photos/confort-exterieur-avant.jpg", alt: "Vue avant réelle de la NeoDrive SWITCH Confort", caption: "La Confort : en stock, payée à la livraison", width: 1536, height: 1152 },
+        text: ["On propose deux options qui avancent toutes les deux. Le client choisit, au lieu de se demander « oui ou non »."],
+        list: [
+          "« On fait la réservation ensemble maintenant au téléphone, ou je vous envoie le lien et vous la faites ce soir ? »",
+          "« Pour la livraison, vous êtes plus disponible en semaine, ou plutôt en fin de semaine ? Je le note pour l’équipe. »",
+          "« Vous préférez payer comptant à la livraison, ou que je vous aide à faire la simulation de mensualités ? »",
+          "Attention : on ne propose que des choix vrais. On note une préférence de livraison, on ne promet pas de date.",
+        ],
+      },
+      {
+        title: "Le closing récapitulatif",
+        text: ["En fin d’appel, on résume en quelques phrases le besoin du client et la réponse NeoDrive, puis on pose la question de la réservation."],
+        list: [
+          "« Je récapitule : c’est pour vous, pour les courses et le médecin, à moins de 15 km. La Confort a le chauffage et la caméra de recul, elle se recharge sur une prise de la maison. Elle est en stock, et le total est de … € tout compris, livraison comprise. Vous ne payez qu’à la livraison, quand vous avez le sourire. On la réserve ? »",
+        ],
+      },
+      {
+        title: "Gérer le silence",
+        text: [
+          "Après le prix ou après la question de closing, on se tait. Le silence laisse le client réfléchir ; celui qui parle le premier relance souvent la discussion au mauvais endroit.",
+          "Comptez tranquillement jusqu’à 5 dans votre tête. Si le silence dure, une question douce : « Qu’est-ce que vous en pensez ? »",
+          "Avec un senior, le silence est souvent du temps de réflexion : on ne le comble pas, on ne presse pas.",
+        ],
+      },
+      {
+        title: "L’urgence honnête, sans pression",
+        text: ["On ne fabrique jamais de fausse urgence (« dernier jour », « il n’en reste qu’une »). On utilise seulement des faits vrais, qui servent le client :"],
+        list: [
+          "Son propre calendrier : « Vous m’avez dit que votre fils commence son stage en janvier : la Confort est en stock, elle peut être chez vous à temps. »",
+          "Le délai réel : la Confort est en stock (en général 2 à 3 semaines), les autres versions sont sur commande (6 à 8 mois).",
+          "Le temps de préparer le paiement : ajouter le RIB en bénéficiaire peut prendre 24 à 72 h selon les banques.",
+        ],
+      },
+      {
+        title: "Demander la réservation, clairement",
+        text: [
+          "Beaucoup d’appels se perdent simplement parce qu’on n’a pas posé la question. Quand le client est prêt, on la pose, avec des mots simples : « On vous réserve la Confort ? »",
+          "Rappelez que la réservation est gratuite, sans paiement : il ne paie qu’à la livraison, aucun acompte.",
+          "Réservation ne veut pas dire livraison programmée : avant de programmer la livraison, on fait toujours la confirmation ferme (les 3 questions du module « Le premier appel »).",
+        ],
+      },
+      {
+        title: "Le closing par présomption, en douceur",
+        text: ["Quand le client a dit oui à tout (le modèle, le prix, le paiement à la livraison), on parle naturellement de la suite, comme d’une évidence. Le client peut toujours dire non : on ne force rien, on lui facilite le oui."],
+        list: [
+          "« Parfait. Je prépare la réservation : elle serait à quel nom ? »",
+          "« La livraison se ferait à quelle adresse exactement ? »",
+        ],
+      },
+      {
+        title: "Jeu de rôle 1 : une cliente senior",
+        text: ["Entraînez-vous à deux : l’un joue la cliente, l’autre le commercial. Puis inversez les rôles."],
+        list: [
+          "Cliente : « Je ne sais pas trop, à mon âge, conduire une voiture électrique… »",
+          "Commercial (reformulation) : « Si je comprends bien, vous avez peur que ce soit compliqué ? »",
+          "Cliente : « Oui, voilà. »",
+          "Commercial (bénéfice) : « Elle est très simple : on avance, on freine, c’est tout. Et le jour de la livraison, le livreur vous explique tout, chez vous. Ce qui veut dire que vous ne serez jamais seule devant la voiture. »",
+          "Commercial (question test) : « Qu’est-ce que vous en pensez ? »",
+          "Cliente : « Ça me rassure. Mais c’est cher… »",
+          "Commercial (récapitulatif) : « Je récapitule : la Confort, avec le chauffage, livrée et expliquée chez vous, … € tout compris, et vous ne payez qu’à la livraison, quand vous avez le sourire. »",
+          "Commercial (alternative) : « On fait la réservation ensemble maintenant, ou vous préférez que je vous rappelle demain avec votre fils ? »",
+          "Puis : silence. On laisse la cliente répondre.",
+        ],
+      },
+      {
+        title: "Jeu de rôle 2 : un parent pour son adolescent",
+        list: [
+          "Parent : « C’est pour mon fils, il a 15 ans. Je veux surtout qu’il soit en sécurité. »",
+          "Commercial (SPIN, implication) : « Aujourd’hui, il va au lycée comment ? Ça vous oblige à l’emmener tous les matins ? »",
+          "Parent : « Oui, et c’est compliqué avec mon travail. »",
+          "Commercial (bénéfice) : « La Confort a une structure et une carrosserie en acier, une caméra et un radar de recul, et une alarme. Ce qui veut dire qu’il est protégé, et vous, vous êtes tranquille. Il lui faut le permis AM, et pensez à l’assurance. »",
+          "Parent (signal d’achat) : « Et vous livrez quand ? »",
+          "Commercial : « Elle est en stock : en général en 2 à 3 semaines, parfois plus rapide. Vous êtes dans quel département ? Je vous donne le total exact. » … « On vous réserve la Confort ? »",
+        ],
+      },
+      {
+        title: "Jeu de rôle 3 : « Je vais réfléchir »",
+        list: [
+          "Client : « Bon, je vais réfléchir. »",
+          "Commercial : « Bien sûr. Qu’est-ce qui vous empêche d’avancer aujourd’hui ? »",
+          "Client : « J’ai peur de payer et de ne jamais voir la voiture. »",
+          "Commercial (ressentir, ressenti, découvert) : « Je comprends ce que vous ressentez. Beaucoup de nos clients ont ressenti la même chose, et ils ont découvert qu’ils ne payaient qu’à la livraison, voiture devant eux. Aucun acompte. »",
+          "Commercial (question test) : « Si c’est réglé, est-ce qu’il reste autre chose qui vous fait hésiter ? »",
+          "Client : « Non, c’était surtout ça. »",
+          "Commercial (demande claire) : « Alors on fait la réservation ensemble ? C’est gratuit, et vous signez vous-même avec le lien que je vous envoie. »",
+        ],
+      },
+      {
+        title: "Adapter le closing au profil",
+        list: [
+          "Senior : parler lentement, phrases courtes, répéter le total. Proposer qu’un proche soit présent au prochain appel ou à la livraison. Mettre en avant : simple à conduire, chauffage, livrée et expliquée à domicile.",
+          "Parent d’adolescent : sécurité de l’acier, caméra et radar de recul, alarme ; permis AM dès 14 ans ; assurance à prévoir. Le parent paie : c’est lui qu’on conclut.",
+          "Adulte sans permis : son trajet travail ou courses, l’autonomie jusqu’à 70 km, la recharge la nuit ; la liberté retrouvée.",
+        ],
+      },
+      {
+        title: "Après le « oui »",
+        list: [
+          "Remercier et féliciter simplement : « Très bon choix, vous allez vous régaler. »",
+          "Expliquer la suite : réservation, appel pour fixer le jour et l’heure, page « Préparer ma livraison » (paiement, prise en main, carte grise).",
+          "Ne plus argumenter : on ne relance pas un sujet déjà réglé.",
+          "Écrire le compte-rendu de l’appel tout de suite.",
+        ],
+      },
+    ],
+    say: [
+      "« À ce stade, qu’est-ce que vous en pensez ? »",
+      "« On fait la réservation ensemble maintenant, ou je vous envoie le lien pour ce soir ? »",
+      "« Je récapitule… Vous ne payez qu’à la livraison, quand vous avez le sourire. On la réserve ? »",
+      "« On vous réserve la Confort ? »",
+    ],
+    never: [
+      "Inventer une urgence ou un stock limité.",
+      "Combler chaque silence ou couper la parole au client.",
+      "Proposer une alternative fausse (une date de livraison promise, une couleur non vérifiée).",
+      "Programmer une livraison sans la confirmation ferme.",
+      "Continuer à argumenter après le « oui ».",
+    ],
+    quiz: [
+      { q: "Le client demande : « Vous livrez quand chez moi ? » C’est…", options: ["Un signal d’achat : on passe au closing", "Une objection à combattre", "Une question sans importance", "Un refus poli"], answer: 0, why: "Délai, paiement, carte grise, couleur : le client se voit déjà avec la voiture." },
+      { q: "À quoi sert la « question test » (« À ce stade, qu’est-ce que vous en pensez ? ») ?", options: ["À vérifier si le client est prêt avant de demander la réservation", "À terminer l’appel", "À changer de sujet", "À annoncer une remise"], answer: 0, why: "Réponse positive : on conclut ; sinon, on découvre ce qui bloque." },
+      { q: "Quel est un bon closing par alternative ?", options: ["« On fait la réservation ensemble maintenant, ou je vous envoie le lien pour ce soir ? »", "« Vous la prenez ou pas ? »", "« Il faut décider aujourd’hui, sinon c’est trop tard. »", "« Je vous livre mardi à 10 h, c’est promis. »"], answer: 0, why: "Deux choix vrais qui avancent tous les deux, sans promesse de date." },
+      { q: "Que contient un closing récapitulatif ?", options: ["Le besoin du client, la réponse NeoDrive, le total tout compris, le paiement à la livraison, puis « On la réserve ? »", "Une liste de tous les concurrents", "Une remise de fin d’appel", "Le RIB et la date de livraison exacte"], answer: 0, why: "On résume, puis on pose la question de la réservation." },
+      { q: "Après avoir posé la question de closing, que faites-vous ?", options: ["Je me tais et je laisse le client réfléchir (compter jusqu’à 5)", "Je parle tout de suite pour éviter le blanc", "Je baisse le prix", "Je repose trois autres questions"], answer: 0, why: "Le silence laisse le client décider ; on ne le comble pas." },
+      { q: "Lequel de ces arguments est une « urgence honnête » ?", options: ["« Votre fils commence en janvier : la Confort est en stock, elle peut être chez vous à temps. »", "« Il n’en reste qu’une, décidez ce soir. »", "« Le prix augmente demain. »", "« Cette offre est réservée aux 10 premiers. »"], answer: 0, why: "On ne s’appuie que sur des faits vrais : le calendrier du client et le délai réel." },
+      { q: "La réservation est faite. Peut-on programmer la livraison tout de suite ?", options: ["Non : il faut d’abord la confirmation ferme (les 3 questions)", "Oui, toujours", "Oui, si le client a l’air sympathique", "Oui, après avoir demandé un acompte"], answer: 0, why: "Réservation ≠ livraison programmée : la confirmation ferme reste obligatoire." },
+      { q: "Le client vient de dire oui. Que faites-vous ?", options: ["Je le remercie, j’explique la suite et j’arrête d’argumenter", "Je lui présente encore la Confort Plus", "Je lui demande ses coordonnées bancaires", "Je reprends tous les arguments depuis le début"], answer: 0, why: "Après le oui, on n’argumente plus : on rassure et on explique la suite." },
+      { q: "Quelle est la compétence la plus importante du poste ?", options: ["Le closing : aider le client à prendre une décision", "Connaître tous les concurrents par cœur", "Parler vite", "Envoyer beaucoup de messages"], answer: 0, why: "Un appel qui ne se termine pas par une décision (réservation ou rappel daté) n’a pas fait avancer le client." },
+      { q: "Avec un client senior, quelle attitude adopter pour conclure ?", options: ["Parler lentement, phrases courtes, répéter le total, proposer qu’un proche soit présent", "Parler vite pour ne pas le fatiguer", "Le presser de décider seul", "Éviter de répéter le prix"], answer: 0, why: "Calme, clarté et confiance : c’est ce qui fait décider un senior." },
+      { q: "Pour un parent d’adolescent, qui faut-il convaincre et avec quoi ?", options: ["Le parent, qui paie : sécurité de l’acier, caméra et radar de recul, alarme, permis AM dès 14 ans", "L’adolescent seul, avec la vitesse", "Personne, il suffit d’envoyer le lien", "Le grand-père, avec une remise"], answer: 0, why: "Le parent décide et paie : on lui parle sécurité." },
+    ],
+  },
+
+  // ═════════════════════════════ PARTIE B : formation NeoDrive en interne
+  // ───────────────────────────── B0 : la parole du fondateur, toujours en tête de la partie B
+  ...FONDATEUR_MODULES,
+
+  // ───────────────────────────── B1
   {
     key: "decouvrir",
     icon: "🏠",
@@ -38,6 +359,7 @@ export const MODULES: Module[] = [
       },
       {
         title: "Notre modèle : la vente directe",
+        image: IMG.livraison,
         text: [
           "NeoDrive achète directement à l’usine et vend directement au particulier. Il n’y a ni concession, ni magasin, ni intermédiaire, ni vendeur à payer en plus.",
           "C’est exactement ce qui nous permet d’avoir un des prix les plus bas du marché pour une voiture sans permis électrique neuve.",
@@ -46,6 +368,7 @@ export const MODULES: Module[] = [
       },
       {
         title: "Ce qui rassure le client",
+        image: IMG.confortAvant,
         text: ["Beaucoup de clients ont peur d’acheter à distance. Notre rôle est de les accompagner, pas de les pousser. Les faits qui rassurent :"],
         list: [
           "Pour la Confort (en stock) : le client voit et essaie la voiture à la livraison, et il ne paie qu’à ce moment-là. Aucun acompte.",
@@ -96,7 +419,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 2
+  // ───────────────────────────── B2
   {
     key: "gamme",
     icon: "🚗",
@@ -105,18 +428,20 @@ export const MODULES: Module[] = [
     lessons: [
       {
         title: "Une voiture, trois versions",
+        image: [IMG.confortAvant, IMG.essentielle, IMG.confort, IMG.confortPlus],
         text: [
           "Notre voiture s’appelle la NeoDrive SWITCH. C’est une voiture sans permis électrique (catégorie L6e) : 45 km/h, 2 places, un grand coffre, un moteur électrique de 3 kW. Dimensions : 2,50 m de long, 1,30 m de large, 1,65 m de haut.",
           "Elle se recharge sur une prise électrique classique de la maison (220 V), en 6 h environ.",
         ],
         list: [
-          "Confort — 4 990 € : EN STOCK, livrée en 2 à 3 semaines. Paiement à la livraison.",
+          "Confort — 4 990 € : EN STOCK, livrée en général en 2 à 3 semaines (parfois plus rapide, selon le transporteur). Paiement à la livraison.",
           "Essentielle — 3 990 € : la plus simple. Fabriquée sur commande : 6 à 8 mois. Paiement à la commande.",
           "Confort Plus — 5 990 € : la plus complète, plus d’autonomie (jusqu’à 80 km) et une recharge plus rapide. Fabriquée sur commande : 6 à 8 mois. Paiement à la commande.",
         ],
       },
       {
         title: "Notre objectif : orienter vers la Confort",
+        image: IMG.confortArriere,
         text: [
           "La Confort est la version la plus demandée. C’est le meilleur équilibre entre le prix, l’équipement et l’autonomie, et c’est la seule disponible tout de suite.",
           "Si un client demande le délai de l’Essentielle ou de la Confort Plus, on répond honnêtement : elles sont fabriquées uniquement sur commande, 6 à 8 mois. La Confort est produite à l’avance parce que c’est celle que la plupart de nos clients choisissent. Si le client veut quand même une version sur commande, on respecte son choix.",
@@ -124,6 +449,7 @@ export const MODULES: Module[] = [
       },
       {
         title: "Ce que la Confort a en plus de l’Essentielle",
+        image: [IMG.confortTableau, IMG.confortSieges],
         text: ["Pour 1 000 € de plus, la Confort apporte :"],
         list: [
           "le chauffage ;",
@@ -164,12 +490,12 @@ export const MODULES: Module[] = [
         title: "Expliquer le prix de la livraison",
         text: [
           "Ce n’est pas un colis : c’est un vrai transport sur plateau (remorquage) depuis la région de Toulouse jusqu’à la porte du client, aller et retour, avec l’explication de la voiture à la remise.",
-          "Même avec la livraison, le total reste très accessible : une voiture neuve, livrée chez vous, pour moins de 6 000 € tout compris (Confort et Essentielle).",
+          "Même avec la livraison, le total reste très accessible : une voiture neuve, livrée chez vous, carte grise comprise, autour de 6 000 € pour la Confort (de 5 789 € à 6 229 € selon la zone), et encore moins pour l’Essentielle.",
         ],
       },
     ],
     say: [
-      "« La Confort est notre version la plus demandée : elle est en stock, livrée chez vous en 2 à 3 semaines, et vous payez à la livraison. »",
+      "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée : elle est en stock, livrée chez vous en général en 2 à 3 semaines, et vous payez à la livraison. »",
       "« Pour 1 000 € de plus que l’Essentielle, vous avez le chauffage, la caméra et le radar de recul, l’assistance en côte, la radio Bluetooth… et vous roulez dans quelques semaines au lieu d’attendre 6 à 8 mois. »",
       "« Elle a jusqu’à 70 km d’autonomie et se recharge sur une prise normale de la maison. »",
       "« Avec la livraison chez vous et la carte grise, le total est de … € tout compris. »",
@@ -184,7 +510,7 @@ export const MODULES: Module[] = [
     ],
     quiz: [
       { q: "Quel est le prix de la Confort ?", options: ["4 990 €", "3 990 €", "5 990 €", "6 990 €"], answer: 0, why: "Confort 4 990 €, Essentielle 3 990 €, Confort Plus 5 990 €." },
-      { q: "Quel modèle est en stock et livré en 2 à 3 semaines ?", options: ["La Confort", "L’Essentielle", "La Confort Plus", "Aucun"], answer: 0, why: "Seule la Confort est en stock. Les deux autres sont fabriquées sur commande." },
+      { q: "Quel modèle est en stock et livré en général en 2 à 3 semaines ?", options: ["La Confort", "L’Essentielle", "La Confort Plus", "Aucun"], answer: 0, why: "Seule la Confort est en stock. Les deux autres sont fabriquées sur commande." },
       { q: "Quel est le délai de l’Essentielle ?", options: ["6 à 8 mois, fabriquée sur commande", "2 à 3 semaines", "48 heures", "1 an"], answer: 0, why: "L’Essentielle et la Confort Plus sont fabriquées sur commande : 6 à 8 mois." },
       { q: "Quand le client paie-t-il une Essentielle ou une Confort Plus ?", options: ["À la commande", "À la livraison", "Jamais", "En 10 fois"], answer: 0, why: "Les versions sur commande se paient à la commande. Seule la Confort se paie à la livraison." },
       { q: "Quelle autonomie annoncez-vous pour la Confort ?", options: ["Jusqu’à 70 km", "50 km", "150 km", "Illimitée"], answer: 0, why: "On dit toujours « jusqu’à 70 km », jamais « 50 km »." },
@@ -198,7 +524,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 3
+  // ───────────────────────────── B3
   {
     key: "loi",
     icon: "⚖️",
@@ -274,7 +600,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 4
+  // ───────────────────────────── B4
   {
     key: "paiement",
     icon: "💳",
@@ -301,16 +627,17 @@ export const MODULES: Module[] = [
       {
         title: "Financement",
         text: [
-          "NeoDrive ne propose pas de paiement en plusieurs fois.",
-          "Si le client veut étaler le paiement, il peut demander un prêt à sa propre banque ou à son assureur (Macif, MAIF, Groupama…). Il peut aussi consulter la page Financement du site : il y fait une simulation et dépose son dossier ; c’est l’organisme prêteur qui décide.",
-          "On ne donne jamais soi-même un taux ni une mensualité.",
+          "NeoDrive ne fait pas elle-même de paiement en plusieurs fois. Mais le commercial propose les mensualités grâce à un crédit : un prêt de la banque du client ou de son assureur (par exemple Macif, MAIF, Groupama… à vérifier avec le client et son organisme).",
+          "Le plus simple : faire la simulation avec le client sur la page Financement du site, puis il dépose son dossier en ligne ; c’est l’organisme prêteur qui décide.",
+          "On ne donne jamais soi-même un taux ni une mensualité, et on ne promet jamais l’acceptation. Mention à rappeler : « Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »",
         ],
       },
       {
         title: "La livraison",
         text: [
           "La voiture est livrée sur plateau, jusqu’à la porte du client, partout en France métropolitaine. Le livreur décharge la voiture, la vérifie avec le client et lui explique la prise en main (recharge, commandes, autonomie).",
-          "Nous appelons le client à l’avance pour fixer le jour et l’heure. Les dates peuvent varier un peu selon les conditions de route : on le dit honnêtement au client.",
+          "Délai de la Confort (en stock) : en général 2 à 3 semaines, et ça peut être plus rapide : une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau de livraison.",
+          "Nous appelons le client à l’avance pour fixer le jour et l’heure. On ne promet jamais une date ferme avant la confirmation du transporteur. Les dates peuvent varier un peu selon les conditions de route : on le dit honnêtement au client.",
           "Le client doit être présent (ou une personne de confiance), avec un endroit facile d’accès pour décharger.",
           "En attendant la livraison, on dit au client : « Votre voiture est en cours de préparation. »",
         ],
@@ -330,7 +657,7 @@ export const MODULES: Module[] = [
       "Dire « entrepôt » ou « les voitures arrivent dans notre entrepôt » au client.",
       "Proposer un paiement en plusieurs fois NeoDrive : il n’existe pas.",
       "Donner un taux de crédit ou une mensualité.",
-      "Promettre une date de livraison exacte sans l’accord de Mansour.",
+      "Promettre une date de livraison ferme avant la confirmation du transporteur (et sans l’accord de Mansour).",
       "Demander des coordonnées bancaires au client, ou envoyer un autre RIB que celui de MK HOLDING.",
     ],
     quiz: [
@@ -344,10 +671,11 @@ export const MODULES: Module[] = [
       { q: "Que fait le livreur à la remise ?", options: ["Il décharge, vérifie la voiture avec le client et explique la prise en main", "Il laisse la voiture devant la porte sans rien dire", "Il demande au client de venir la chercher au camion, au bout de la rue", "Il repart avec les clés"], answer: 0, why: "Livraison sur plateau, inspection avec le client et explication de la voiture." },
       { q: "Quelle page du site envoyer au client avant sa livraison ?", options: ["« Préparer ma livraison »", "La page recrutement", "La page d’un concurrent", "Aucune"], answer: 0, why: "Elle explique le paiement, la prise en main et la carte grise." },
       { q: "Quand se paie une Confort Plus ?", options: ["À la commande", "À la livraison", "Six mois après", "Elle est gratuite"], answer: 0, why: "Versions sur commande (Essentielle, Confort Plus) : paiement à la commande." },
+      { q: "Un client commande la Confort cette semaine. Quand peut-il être livré ?", options: ["En général 2 à 3 semaines, parfois dès la semaine suivante selon le transporteur et les créneaux, sans date ferme avant confirmation", "Demain, c’est garanti", "Dans 6 à 8 mois", "On ne sait jamais"], answer: 0, why: "La Confort est en stock ; la date est fixée quand le transporteur confirme." },
     ],
   },
 
-  // ───────────────────────────── 5
+  // ───────────────────────────── B5
   {
     key: "appel",
     icon: "📞",
@@ -408,53 +736,146 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 6
+  // ───────────────────────────── B6
   {
     key: "objections",
     icon: "🛡️",
     title: "Répondre aux objections",
-    summary: "Le prix, la confiance, l’autonomie, « je vais réfléchir », les concurrents.",
+    summary: "Les vraies objections de nos clients, de la plus fréquente à la plus rare : pourquoi ils le disent, quoi répondre, quelle question poser ensuite.",
     lessons: [
       {
         title: "La méthode",
         text: [
-          "Une objection n’est pas un refus : c’est une question. On écoute jusqu’au bout, on reformule (« Si je comprends bien, vous avez peur de… »), on répond avec un fait, puis on pose une question.",
+          "Une objection n’est pas un refus : c’est une question. On écoute jusqu’au bout, on reformule (« Si je comprends bien, vous avez peur de… »), on répond avec un fait, puis on pose une question de closing.",
           "Si le client refuse vraiment, on le remercie poliment et on s’arrête.",
         ],
       },
       {
-        title: "« C’est trop beau, c’est une arnaque ? » / « C’est chinois ? »",
-        text: [
-          "Le prix est bas parce que nous travaillons en direct avec l’usine, sans concession ni intermédiaire. Pour la Confort, le client n’a rien à payer avant la livraison : il voit et essaie la voiture avant de payer.",
-          "La voiture est fabriquée en usine et importée par NeoDrive, marque toulousaine. Elle est neuve, garantie 2 ans, avec une structure en acier. On peut envoyer une vidéo d’une vraie livraison, et nos réseaux sont pleins de vidéos de clients livrés.",
+        title: "En premier : « J’ai peur » (arnaque, achat en ligne)",
+        list: [
+          "Pourquoi il le dit : NeoDrive n’existe qu’en ligne, sans concession ; il a souvent vu l’annonce près de chez lui puis découvert que nous sommes à Toulouse.",
+          "Réponse : on reprend les arguments du module 1 « Enlever la peur ». Vente directe, en direct de l’usine, sans intermédiaire ni concession : c’est ce qui permet un prix dès 3 990 €. Marque toulousaine, les voitures partent de Toulouse et nous livrons jusqu’à sa porte (« Vous êtes à Brest ? On livre à Brest. »). Des vidéos détaillées sur le site pour tout voir. Et surtout : paiement uniquement à la livraison, aucun acompte, il l’essaie le jour de la livraison.",
+          "Phrase clé : « Vous ne payez qu’à la livraison, quand vous avez le sourire. »",
+          "Question de closing : « Si vous voyez la voiture chez vous et que vous ne payez qu’à ce moment-là, qu’est-ce qui vous retiendrait encore ? »",
         ],
       },
       {
-        title: "« C’est trop cher » / « La livraison est chère »",
-        text: [
-          "On compare : une Citroën Ami neuve coûte environ 8 000 €, avec beaucoup moins d’équipements (ni caméra de recul, ni radio d’origine). Chez Aixam ou Ligier, une sans permis électrique neuve coûte souvent 15 000 € ou plus.",
-          "La livraison est un vrai transport sur plateau, aller et retour, jusqu’à sa porte. Même avec la livraison, la Confort reste sous les 6 000 € tout compris. Si le budget est vraiment serré : la page Financement, ou un prêt de sa banque.",
+        title: "En premier aussi : « Je vais réfléchir »",
+        list: [
+          "On ne raccroche pas. On demande calmement : « Bien sûr. Qu’est-ce qui vous empêche d’avancer aujourd’hui ? »",
+          "On écoute la réponse en entier : c’est là qu’est le vrai frein (le prix, le paiement, le délai, la peur, l’avis d’un proche…). On traite ce frein précis avec la fiche ci-dessous.",
+          "Puis on propose de réserver : « La réservation est gratuite, et vous ne payez qu’à la livraison, aucun acompte. On la fait ensemble ? »",
+          "Si le client veut vraiment en parler à un proche : on fixe un rappel à une date précise, sans programmer de livraison.",
         ],
       },
       {
-        title: "« 70 km, ce n’est pas assez »",
-        text: ["La plupart des trajets du quotidien font moins de 70 km. On recharge la nuit, à la maison, sur une simple prise. On demande au client combien de kilomètres il fait par jour : souvent, c’est bien moins."],
-      },
-      {
-        title: "« Je n’ose pas acheter à distance »",
-        text: ["C’est normal, beaucoup de clients nous le disent. Pour la Confort : aucun acompte, il voit la voiture chez lui, l’essaie, et paie seulement à ce moment-là. Le droit de rétractation de 14 jours s’applique aussi."],
-      },
-      {
-        title: "« Je vais réfléchir »",
+        title: "Ce que nos clients disent vraiment",
         text: [
-          "On relance avec une question : « Bien sûr. Qu’est-ce qui vous fait hésiter ? Le prix, le délai, ou autre chose ? » Puis on répond à ce point précis.",
-          "On peut proposer la réservation gratuite, sans paiement, sur le site : il n’y a aucun acompte à verser.",
+          "Nous avons relu les conversations WhatsApp de notre assistante Hana (environ 320 clients différents, novembre et début décembre 2026) et compté combien de clients ont soulevé chaque sujet. Voici le classement, du plus fréquent au plus rare :",
+        ],
+        list: [
+          "1. Paiement et financement (« en plusieurs fois ? », « crédit ? ») : 63 clients.",
+          "2. Délai et disponibilité (« quand ? », « en stock ? ») : 57 clients.",
+          "3. Autonomie et recharge : 48 clients.",
+          "4. Confiance : voir, essayer, peur de l’arnaque : 30 clients.",
+          "5. SAV, pièces et réparation (« et s’il y a un problème près de chez moi ? ») : 26 clients.",
+          "6. Prix et budget : 14 clients.",
+          "7. Occasion, reprise et revente : 13 clients.",
+          "8. Carte grise : 12 clients.",
+          "9. Qualité, origine (« elle vient de Chine ? ») : 10 clients.",
+          "10. Assurance : 6 clients.",
+          "À retenir : les clients parlent surtout d’argent, de délai et d’autonomie. Préparez ces trois réponses par cœur.",
+        ],
+      },
+      {
+        title: "1. « Je peux payer en plusieurs fois ? »",
+        list: [
+          "Pourquoi il le dit : beaucoup de clients n’ont pas la somme d’un coup (« je n’ai pas autant d’argent », « je ne peux pas la régler en une fois »). Certains ont un apport et cherchent à financer le reste.",
+          "Réponse : on propose les mensualités grâce à un crédit. NeoDrive ne fait pas elle-même de paiement en plusieurs fois, mais le client peut passer par un prêt de sa banque ou de son assureur (par exemple Macif ou Groupama, à vérifier avec lui), ou faire la simulation sur la page Financement du site et déposer son dossier en ligne (il peut indiquer un apport). C’est l’organisme prêteur qui décide. On ne donne jamais de taux ni de mensualité, et on rappelle : « Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »",
+          "Question de closing : « Je vous envoie le lien de la page Financement, et pendant ce temps je vous réserve la Confort gratuitement ? »",
+        ],
+      },
+      {
+        title: "2. « Quand est-ce que je l’aurai ? » / « C’est long ? »",
+        list: [
+          "Pourquoi il le dit : il a souvent besoin de la voiture vite (voiture en panne, travail, rentrée de l’ado), ou il a lu qu’il fallait attendre plusieurs mois.",
+          "Réponse : la Confort est en stock : en général 2 à 3 semaines, et ça peut être plus rapide (une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau). On ne promet jamais de date ferme avant la confirmation du transporteur. L’Essentielle et la Confort Plus sont fabriquées sur commande : 6 à 8 mois. Nous l’appelons pour fixer le jour et l’heure. Une couleur précise : selon disponibilité (souvent gris), on fait vérifier.",
+          "Question de closing : « Vous en auriez besoin pour quand ? La Confort est en stock : on peut vous la livrer rapidement. On la réserve ? »",
+        ],
+      },
+      {
+        title: "3. « 70 km, ce n’est pas assez » / « Comment je la recharge ? »",
+        list: [
+          "Pourquoi il le dit : il ne connaît pas encore ses vrais besoins, ou il a peur de tomber en panne de batterie. Certains n’ont pas de prise à la maison.",
+          "Réponse : jusqu’à 70 km pour la Confort et l’Essentielle (jusqu’à 80 km pour la Confort Plus). La plupart des trajets du quotidien font moins. Elle se recharge sur une prise classique de la maison (220 V), en 6 h environ, la nuit. L’autonomie réelle dépend du froid, des côtes, du poids et de la conduite. Pour une question précise (borne publique, panneaux solaires…), on fait vérifier.",
+          "Question de closing : « Vous faites combien de kilomètres par jour, à peu près ? » Puis : « Alors la Confort couvre largement vos trajets. On la réserve ? »",
+        ],
+      },
+      {
+        title: "4. « Je peux la voir ? L’essayer ? Ce n’est pas une arnaque ? »",
+        image: { src: "/neodrive-switch/photos/confort-transport-dechargement.jpg", alt: "NeoDrive SWITCH transportées sur plateau avant leur livraison", caption: "Livraison sur plateau, essai chez le client", width: 1152, height: 1536 },
+        list: [
+          "Pourquoi il le dit : il n’y a pas de magasin ; il veut toucher la voiture avant de s’engager. Certains proposent de venir la chercher à Toulouse.",
+          "Réponse : nous n’avons pas d’accueil du public, c’est ce qui permet nos prix. Des vidéos détaillées sur notre site lui montrent tout. Pour l’essayer : on la lui livre et il ne paie qu’à la livraison ; le jour J, il l’essaie avant de payer. Droit de rétractation de 14 jours. On ne demande jamais de coordonnées bancaires, et la réservation est gratuite.",
+          "Question de closing : « Le plus simple, c’est que vous la découvriez chez vous et que vous ne payiez qu’à ce moment-là. On réserve votre livraison ? »",
+        ],
+      },
+      {
+        title: "5. « Et s’il y a un problème ? Il n’y a pas de garage près de chez moi. »",
+        list: [
+          "Pourquoi il le dit : il n’a pas de concession NeoDrive près de chez lui et a peur de rester bloqué ; certains ont déjà eu une sans permis que personne ne savait réparer.",
+          "Réponse : la voiture est très fiable (zéro panne sur les 12 derniers mois, sauf un cas dû au non-respect des consignes) et repose sur 3 composants principaux : moteur, contrôleur, onduleur. Elle est garantie 2 ans. En cas de problème, nous envoyons un technicien chez le client qui répare la voiture ; pour une petite pièce (une ampoule), on lui envoie la pièce. Les pièces sont disponibles sur notre site, et le SAV s’ouvre en ligne avec un suivi.",
+          "Pour un cas précis (est-ce couvert, quand passe le technicien), c’est Mansour qui décide : on ne promet ni date ni prise en charge.",
+          "Question de closing : « Avec un technicien qui se déplace et les pièces disponibles en ligne, est-ce que ça vous rassure pour avancer ? »",
+        ],
+      },
+      {
+        title: "6. « C’est trop cher » / « La livraison est chère »",
+        list: [
+          "Pourquoi il le dit : il compare avec une sans permis d’occasion, ou il découvre le prix de la livraison depuis Toulouse.",
+          "Réponse : le client économise 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de revendeur qui prend 3 000 à 4 000 € de marge ; il achète en direct de l’usine. Une Citroën Ami neuve démarre autour de 8 000 €, en plastique et peu équipée ; chez Aixam ou Ligier, une électrique neuve coûte souvent 15 000 € ou plus. Chez NeoDrive : neuve dès 3 990 €, la Confort à 4 990 € avec un excellent équipement. Pas de remise : le prix est déjà au plus juste.",
+          "La livraison : c’est un vrai transport en camion depuis Toulouse jusque chez lui (le carburant, le chauffeur qui lui amène la voiture), avec la prise en main expliquée. Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs.",
+          "Le coût d’utilisation aussi est bas : pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel.",
+          "Question de closing : « Je vous calcule le prix exact tout compris, livré chez vous ? Vous êtes dans quel département ? »",
+        ],
+      },
+      {
+        title: "7. « Vous avez de l’occasion ? Vous reprenez mon ancienne voiture ? Et à la revente ? »",
+        list: [
+          "Pourquoi il le dit : il cherchait une occasion moins chère, ou il veut se débarrasser de son ancien véhicule, ou il pense à la valeur future.",
+          "Réponse : nous vendons uniquement du neuf, dès 3 990 €, garanti 2 ans. Par rapport à une vieille sans permis d’occasion : garantie, zéro frais, pas de contrôle technique pendant 5 ans, environ 2 000 € d’économies sur 3 ans, la voiture est quasiment remboursée par les économies. Pas de reprise : le mieux est de vendre l’ancien véhicule de son côté. On ne promet jamais de valeur de revente ; on rappelle ce qui garde une voiture en bon état : carrosserie en acier qui ne se fissure pas, conception simple, pièces disponibles.",
+          "Question de closing : « Pour le prix d’une bonne occasion, vous avez une voiture neuve et garantie. On regarde le total livré chez vous ? »",
+        ],
+      },
+      {
+        title: "8. « Et la carte grise ? »",
+        list: [
+          "Pourquoi il le dit : il ne sait pas qui s’en occupe ni combien ça coûte ; après livraison, certains s’inquiètent du délai de la carte grise définitive.",
+          "Réponse : la ligne « Carte grise et mise à la route » (349 € pour une nouvelle commande) est comprise dans le prix total : certificat provisoire d’immatriculation (CPI), immatriculation, préparation, mise à la route. Le COC original est remis à la livraison. La carte grise définitive est envoyée par l’administration : on ne promet pas de délai.",
+          "Question de closing : « Tout est compris dans le total que je vous ai donné. On passe à la réservation ? »",
+        ],
+      },
+      {
+        title: "9. « Elle vient de Chine ? C’est de la qualité ? »",
+        image: { src: "/neodrive-switch/photos/confort-exterieur-arriere.jpg", alt: "Vue arrière réelle de la NeoDrive SWITCH Confort", caption: "Structure et carrosserie en acier", width: 1536, height: 1152 },
+        list: [
+          "Pourquoi il le dit : il associe « importé » à « fragile », ou il veut savoir si la voiture est conforme.",
+          "Réponse : on reste honnête : la voiture est fabriquée en usine et importée par NeoDrive, marque toulousaine, en vente directe. Elle est homologuée en voiture sans permis (catégorie L6e) et livrée avec son certificat de conformité (COC). Neuve, garantie 2 ans, structure et carrosserie en acier, conception simple, zéro panne sur les 12 derniers mois sauf un cas dû au non-respect des consignes.",
+          "Question de closing : « Avec la garantie 2 ans et le paiement à la livraison, vous ne prenez aucun risque. On la réserve ? »",
+        ],
+      },
+      {
+        title: "10. « Et l’assurance ? »",
+        list: [
+          "Pourquoi il le dit : il veut connaître le coût total, ou son assureur lui demande des informations pour le devis.",
+          "Réponse : l’assurance est obligatoire avant de rouler, à la charge du client, et il choisit librement son assureur. Pour le devis : voiture sans permis électrique, catégorie L6e, 2 places, 45 km/h, moteur électrique de 3 kW. S’il manque une information à l’assureur, on fait vérifier et on la lui envoie.",
+          "Question de closing : « Vous pouvez faire votre devis tranquillement pendant que je vous réserve la voiture : la réservation est gratuite. On y va ? »",
         ],
       },
       {
         title: "Les comparaisons avec les concurrents",
         list: [
-          "Citroën Ami : environ 8 000 € neuve, beaucoup moins équipée (pas de caméra de recul ni de radio d’origine).",
+          "Citroën Ami : autour de 7 990 à 8 190 € neuve, panneaux en plastique, équipement minimaliste avec packs en option. Elle annonce 75 km d’autonomie.",
           "Fiat Topolino : un design connu, mais un équipement plutôt simple, un coffre limité, et un prix souvent plus élevé selon la version et les options. NeoDrive : grand coffre, caméra de recul, chauffage, Bluetooth, alarme.",
           "Aixam, Ligier : marques connues, mais une sans permis électrique neuve coûte souvent 15 000 € ou plus.",
         ],
@@ -462,33 +883,204 @@ export const MODULES: Module[] = [
       },
     ],
     say: [
-      "« Je comprends tout à fait. Pour la Confort, vous ne payez rien avant d’avoir vu la voiture chez vous. »",
-      "« Une Citroën Ami neuve coûte environ 8 000 €, sans caméra de recul ni radio. La Confort est à 4 990 €, bien équipée. »",
+      "« Vous ne payez qu’à la livraison, quand vous avez le sourire. »",
+      "« Bien sûr. Qu’est-ce qui vous empêche d’avancer aujourd’hui ? »",
+      "« Nous ne faisons pas de paiement en plusieurs fois, mais vous pouvez faire une simulation sur notre page Financement, ou demander à votre banque. »",
+      "« La Confort est en stock : livrée chez vous en général en 2 à 3 semaines, parfois plus rapide. »",
       "« Vous faites combien de kilomètres par jour, à peu près ? »",
-      "« Qu’est-ce qui vous fait hésiter : le prix, le délai, ou autre chose ? »",
+      "« En cas de problème, nous envoyons un technicien chez vous ; pour une petite pièce, on vous l’envoie. »",
       "« Vous pouvez réserver gratuitement sur le site, sans aucun paiement. »",
     ],
     never: [
-      "Critiquer une autre marque ou dire du mal d’un concurrent.",
+      "Raccrocher sur un « je vais réfléchir » sans avoir demandé ce qui bloque.",
+      "Critiquer une autre marque ou dire du mal d’un concurrent avec autre chose que des faits.",
       "Envoyer un client vers l’occasion, Leboncoin ou un concurrent.",
-      "Promettre une remise pour convaincre.",
+      "Promettre une remise, une valeur de revente, un taux de crédit ou une date de carte grise.",
+      "Promettre, pour un cas précis, une prise en charge ou une date de passage du technicien : c’est Mansour qui décide.",
       "Insister quand le client a clairement dit non.",
     ],
     quiz: [
-      { q: "Un client dit : « C’est trop beau pour être vrai, c’est une arnaque ? » Votre meilleure réponse ?", options: ["Pour la Confort, rien à payer avant la livraison : vous voyez et essayez la voiture avant de payer", "Faites-moi confiance, c’est tout", "Payez un acompte, vous verrez bien", "Je ne sais pas"], answer: 0, why: "Le paiement à la livraison est l’argument le plus rassurant." },
-      { q: "Combien coûte environ une Citroën Ami neuve ?", options: ["Environ 8 000 €", "Environ 2 000 €", "Environ 30 000 €", "Elle est gratuite"], answer: 0, why: "Environ 8 000 €, avec beaucoup moins d’équipements." },
-      { q: "Chez Aixam ou Ligier, une sans permis électrique neuve coûte souvent…", options: ["15 000 € ou plus", "3 000 €", "Moins de 1 000 €", "Le même prix que NeoDrive"], answer: 0, why: "Souvent 15 000 € ou plus." },
-      { q: "Le client dit « 70 km, ce n’est pas assez ». Que faites-vous ?", options: ["Je lui demande combien de km il fait par jour et j’explique la recharge à la maison", "Je lui dis que c’est 150 km", "Je lui conseille un concurrent", "Je change de sujet"], answer: 0, why: "La plupart des trajets font moins de 70 km, et on recharge la nuit." },
-      { q: "Le client dit « je vais réfléchir ». Quelle est la meilleure relance ?", options: ["« Bien sûr. Qu’est-ce qui vous fait hésiter ? »", "« Décidez-vous maintenant ou c’est trop tard. »", "« D’accord, au revoir. »", "« Je vous fais une remise si vous signez. »"], answer: 0, why: "On relance avec une question pour comprendre le vrai frein." },
-      { q: "Que peut-on proposer à un client qui hésite ?", options: ["La réservation gratuite, sans paiement", "Un acompte de 500 €", "Une remise exceptionnelle", "Un paiement en espèces"], answer: 0, why: "La réservation est gratuite, aucun acompte." },
-      { q: "Un client compare avec une Fiat Topolino. Que dites-vous ?", options: ["On compare des faits : chez NeoDrive, grand coffre, caméra de recul, chauffage, Bluetooth, alarme, à un prix accessible", "La Topolino est une mauvaise voiture", "Achetez plutôt une Topolino", "Je ne connais pas"], answer: 0, why: "On compare avec respect, sur les faits." },
-      { q: "Un client demande s’il peut trouver moins cher d’occasion sur Leboncoin. Vous…", options: ["Ne le renvoyez jamais vers l’occasion ; vous rappelez neuf, garantie 2 ans, paiement à la livraison pour la Confort", "Lui conseillez Leboncoin", "Lui donnez le lien d’un concurrent", "Lui dites que l’occasion est interdite"], answer: 0, why: "On ne renvoie jamais vers l’occasion, Leboncoin ou un concurrent." },
-      { q: "« La voiture est chinoise ? » Quelle réponse est correcte ?", options: ["Elle est fabriquée en usine et importée par NeoDrive, marque toulousaine ; neuve, garantie 2 ans, structure en acier", "Non, elle est 100 % fabriquée à Toulouse", "Je ne veux pas en parler", "Oui, et il n’y a pas de garantie"], answer: 0, why: "On reste honnête et on rassure avec les faits." },
-      { q: "Le client dit clairement « non merci, ça ne m’intéresse pas ». Vous…", options: ["Le remerciez poliment et vous arrêtez", "Le rappelez tous les jours", "Lui proposez une remise", "Insistez encore 10 minutes"], answer: 0, why: "Si le client refuse, on le remercie et on s’arrête." },
+      { q: "Le client dit : « Je vais réfléchir. » Que faites-vous en premier ?", options: ["Je ne raccroche pas et je demande calmement : « Qu’est-ce qui vous empêche d’avancer aujourd’hui ? »", "Je dis « d’accord, au revoir » et je raccroche", "Je lui propose une remise pour décider tout de suite", "Je lui dis que l’offre se termine ce soir"], answer: 0, why: "On cherche le vrai frein, on le traite, puis on propose de réserver." },
+      { q: "D’après les conversations de Hana, quel sujet revient le plus souvent ?", options: ["Le paiement et le financement", "L’assurance", "La couleur de la voiture", "La vitesse maximale"], answer: 0, why: "Paiement et financement (63 clients), puis le délai (57) et l’autonomie (48)." },
+      { q: "Un client demande : « Je peux payer en plusieurs fois ? » Votre réponse ?", options: ["Je propose des mensualités par un crédit : sa banque ou son assureur, ou la simulation et le dossier sur la page Financement", "Oui, en 4 fois sans frais", "Oui, avec un acompte de 30 %", "Non, il faut avoir tout l’argent, tant pis"], answer: 0, why: "On oriente vers la banque, l’assureur ou la page Financement, sans jamais donner de taux." },
+      { q: "« C’est long ? » Quel délai annoncez-vous pour la Confort ?", options: ["En stock : en général 2 à 3 semaines, parfois dès la semaine suivante, sans date ferme avant confirmation du transporteur", "6 à 8 mois", "Livraison garantie le lendemain", "Je ne sais pas"], answer: 0, why: "Seule la Confort est en stock ; les deux autres versions sont sur commande (6 à 8 mois)." },
+      { q: "« Je veux l’essayer avant d’acheter. » Quelle est la bonne réponse ?", options: ["On vous la livre, vous ne payez qu’à la livraison : le jour J, vous l’essayez avant de payer", "Venez l’essayer dans notre magasin de Toulouse", "Payez un acompte et on vous prête la voiture une semaine", "L’essai n’est pas possible"], answer: 0, why: "Pas d’accueil du public : l’essai se fait chez le client, le jour de la livraison." },
+      { q: "« Il n’y a pas de garage près de chez moi, et s’il y a un problème ? » Que répondez-vous ?", options: ["Voiture très fiable, garantie 2 ans ; en cas de problème on envoie un technicien chez vous, et pour une petite pièce on vous l’envoie", "Il faudra ramener la voiture à Toulouse", "Débrouillez-vous avec un garage", "Il n’y aura jamais de problème, c’est garanti à vie"], answer: 0, why: "Technicien chez le client ou envoi de la pièce ; pour un cas précis, Mansour décide." },
+      { q: "Un client cherche une occasion moins chère. Vous…", options: ["Rappelez le neuf dès 3 990 €, garanti 2 ans, et environ 2 000 € d’économies sur 3 ans face à une vieille sans permis d’occasion", "Lui conseillez Leboncoin", "Lui proposez une reprise de son ancienne voiture", "Lui promettez une bonne valeur de revente"], answer: 0, why: "Pas d’occasion, pas de reprise, pas de promesse de revente, jamais de renvoi vers l’occasion." },
+      { q: "« La carte grise, c’est en plus ? » Pour une nouvelle commande, vous répondez…", options: ["La ligne « Carte grise et mise à la route » (349 €) est comprise dans le prix total", "Oui, elle coûte 1 000 € en plus", "Le client doit tout faire seul, sans COC", "Elle est gratuite et arrive en 24 h"], answer: 0, why: "349 € compris dans le total ; on ne promet pas le délai de la carte grise définitive." },
+      { q: "« Elle vient de Chine ? » Quelle réponse est correcte ?", options: ["Elle est fabriquée en usine et importée par NeoDrive, marque toulousaine ; homologuée L6e avec son COC, garantie 2 ans, en acier", "Non, elle est entièrement fabriquée à Toulouse", "Je préfère ne pas en parler", "Oui, et elle n’a pas de garantie"], answer: 0, why: "On reste honnête et on rassure avec des faits." },
+      { q: "L’assureur du client lui demande des informations pour le devis. Que lui donnez-vous ?", options: ["Voiture sans permis électrique L6e, 2 places, 45 km/h, moteur de 3 kW ; et on fait vérifier s’il manque quelque chose", "Un tarif d’assurance inventé", "On lui dit que l’assurance est comprise", "On lui dit que l’assurance n’est pas obligatoire"], answer: 0, why: "L’assurance est obligatoire, à sa charge, chez l’assureur de son choix." },
+      { q: "Après avoir répondu à une objection, que faites-vous ?", options: ["Je pose une question de closing (par exemple : « On la réserve ? »)", "Je raccroche", "J’enchaîne sur un autre sujet sans rien demander", "Je répète l’objection du client"], answer: 0, why: "Chaque réponse se termine par une question qui fait avancer." },
+      { q: "Le client dit clairement « non merci, ça ne m’intéresse pas ». Vous…", options: ["Le remerciez poliment et vous arrêtez", "Le rappelez tous les jours", "Lui proposez une remise", "Insistez encore 10 minutes"], answer: 0, why: "Un « je vais réfléchir » se travaille ; un non clair se respecte." },
     ],
   },
 
-  // ───────────────────────────── 7
+  // ───────────────────────────── B : sécuriser la vente
+  {
+    key: "securiser",
+    icon: "🔒",
+    title: "Méthodologie : sécuriser la vente",
+    summary: "Ne planifier une livraison qu’avec un client vraiment engagé : vérifier, confirmer, prendre la commande avec lui, lui faire signer lui-même.",
+    lessons: [
+      {
+        title: "Le risque : un camion pour rien",
+        image: { src: "/neodrive-switch/photos/confort-transport-dechargement.jpg", alt: "NeoDrive SWITCH transportées sur plateau avant leur livraison", caption: "Chaque livraison mobilise un camion et un chauffeur", width: 1152, height: 1536 },
+        text: [
+          "Pour chaque livraison, nous organisons un vrai transport en camion depuis Toulouse, avec un chauffeur. Si le client se désiste le jour de la livraison, tout ce déplacement est perdu : c’est très coûteux pour l’entreprise.",
+          "Notre règle : on ne planifie une livraison qu’avec un client clairement engagé. Ce n’est pas de la méfiance envers le client : c’est ce qui nous permet de garder des prix bas pour tout le monde.",
+        ],
+      },
+      {
+        title: "Vérifier que le client est vraiment prêt",
+        text: ["Avant de planifier, on vérifie calmement chaque point. Si un seul point est flou, on ne planifie pas encore."],
+        list: [
+          "Le budget : le client a bien le montant total, ou son financement est accepté par écrit par l’organisme.",
+          "L’adresse : l’adresse exacte de livraison, avec un endroit facile d’accès pour décharger.",
+          "La date : un créneau où il est sûr d’être disponible (on ne promet pas de date avant la confirmation du transporteur).",
+          "Qui sera présent : le client lui-même (ou une personne de confiance), et c’est bien la personne qui paie.",
+          "Le mode de paiement à la livraison : virement instantané prêt (banque prévenue, RIB ajouté en bénéficiaire, plafond suffisant).",
+        ],
+      },
+      {
+        title: "Confirmer clairement l’engagement",
+        text: ["On termine par les 3 questions de la confirmation ferme, et on attend 3 « oui » clairs :"],
+        list: [
+          "« Je vous confirme : c’est bien la NeoDrive Confort, pour un total de … € tout compris, livraison et carte grise incluses ? »",
+          "« C’est bien vous qui serez présent à la livraison et qui ferez le paiement ? »",
+          "« Votre virement instantané est prêt : votre banque est prévenue et votre plafond est suffisant ? »",
+          "Un « je pense », « normalement » ou « on verra » n’est pas un oui : on note « À rappeler » avec une date, et on ne planifie pas.",
+        ],
+      },
+      {
+        title: "Prendre la commande avec le client, au téléphone",
+        text: [
+          "N’hésitez pas à prendre la commande directement avec le client pendant l’appel, sur notre site de réservation : vous l’aidez à remplir chaque étape, ensemble, pendant qu’il est décidé.",
+          "MAIS la signature est toujours faite par le client lui-même. Vous lui envoyez le lien, et c’est lui qui signe, de sa main, sur son téléphone ou son ordinateur. Le commercial ne signe jamais à la place du client, même s’il le demande.",
+        ],
+        list: [
+          "« Je vous accompagne pour la réservation : on la remplit ensemble, ça prend quelques minutes. »",
+          "« Je vous envoie le lien : c’est vous qui signez, directement sur votre téléphone. Dites-moi quand c’est fait. »",
+        ],
+      },
+      {
+        title: "Après la signature",
+        list: [
+          "Vérifier que la réservation signée est bien arrivée.",
+          "Envoyer la page « Préparer ma livraison » (paiement, prise en main, carte grise).",
+          "Noter dans le CRM : modèle, total, adresse, qui sera présent, mode de paiement, préférences de créneau.",
+          "Rappeler le client quelques jours avant la livraison pour reconfirmer que tout est prêt.",
+        ],
+      },
+    ],
+    say: [
+      "« Pour que tout se passe bien le jour J, je vérifie trois petites choses avec vous. »",
+      "« Je vous accompagne pour la réservation : on la remplit ensemble. »",
+      "« Je vous envoie le lien : c’est vous qui signez, directement sur votre téléphone. »",
+    ],
+    never: [
+      "Planifier une livraison sans les 3 « oui » clairs.",
+      "Planifier une livraison si le budget, l’adresse, la date, la personne présente ou le paiement ne sont pas clairs.",
+      "Signer à la place du client, même s’il le demande.",
+      "Présenter cette vérification comme de la méfiance : on l’explique avec le sourire, c’est pour que tout se passe bien.",
+    ],
+    quiz: [
+      { q: "Pourquoi faut-il sécuriser la vente avant de planifier une livraison ?", options: ["Un désistement le jour J fait perdre un transport en camion avec chauffeur, très coûteux", "Parce que la loi l’impose", "Pour pouvoir demander un acompte", "Ce n’est pas important"], answer: 0, why: "Chaque livraison mobilise un camion et un chauffeur depuis Toulouse." },
+      { q: "Quels points vérifier avant de planifier ?", options: ["Budget, adresse, date, qui sera présent, mode de paiement à la livraison", "La couleur préférée et le signe astrologique", "Seulement le prénom", "Rien, on planifie et on verra"], answer: 0, why: "Si un seul point est flou, on ne planifie pas encore." },
+      { q: "Le client dit : « Normalement je serai là. » Vous…", options: ["Considérez que ce n’est pas un oui clair : vous fixez un rappel et ne planifiez pas encore", "Planifiez la livraison", "Lui demandez un acompte", "Annulez sa réservation"], answer: 0, why: "« Normalement », « je pense », « on verra » ne sont pas des oui." },
+      { q: "Le client paie avec un crédit. Quand peut-on planifier ?", options: ["Quand le financement est accepté par écrit par l’organisme", "Dès qu’il a fait la simulation", "Dès qu’il en a parlé à sa banque", "Jamais"], answer: 0, why: "Le budget doit être sûr avant de mobiliser un transport." },
+      { q: "Peut-on prendre la commande avec le client au téléphone, sur le site de réservation ?", options: ["Oui, on la remplit ensemble, mais c’est le client qui signe lui-même via le lien", "Non, jamais", "Oui, et le commercial signe à sa place", "Oui, si le client paie d’abord"], answer: 0, why: "On accompagne, le client signe." },
+      { q: "Le client vous dit : « Signez pour moi, je vous fais confiance. » Que faites-vous ?", options: ["Je refuse gentiment et je lui envoie le lien : c’est lui qui signe", "Je signe pour lui", "Je demande à un collègue de signer", "Je signe et je le préviens après"], answer: 0, why: "Le commercial ne signe jamais à la place du client." },
+      { q: "Quelle est la 3e question de la confirmation ferme ?", options: ["« Votre virement instantané est prêt : banque prévenue et plafond suffisant ? »", "« Vous avez un garage ? »", "« Vous préférez quelle couleur ? »", "« Vous connaissez un concurrent ? »"], answer: 0, why: "1) modèle et total, 2) présent et paie, 3) virement prêt." },
+      { q: "Après la signature, que faites-vous ?", options: ["Vérifier la réservation, envoyer « Préparer ma livraison », tout noter dans le CRM, rappeler avant la livraison", "Rien, c’est fini", "Lui proposer la Confort Plus", "Lui demander son code bancaire"], answer: 0, why: "Le suivi après signature évite les mauvaises surprises le jour J." },
+      { q: "Comment présenter ces vérifications au client ?", options: ["Avec le sourire : « Pour que tout se passe bien le jour J, je vérifie trois petites choses »", "« Je ne vous fais pas confiance »", "« Si vous annulez, vous paierez »", "On ne lui dit rien"], answer: 0, why: "On rassure, on ne fait jamais peur." },
+      { q: "À qui doit-on livrer ?", options: ["À un client clairement engagé, présent, qui a préparé son paiement", "À tous ceux qui ont rempli le formulaire", "À n’importe quelle personne à l’adresse", "Aux clients qui n’ont pas répondu"], answer: 0, why: "Nous livrons uniquement des clients sûrs." },
+    ],
+  },
+
+  // ───────────────────────────── B : suivi des clients
+  {
+    key: "suivi",
+    icon: "📅",
+    title: "Suivi des clients",
+    summary: "Quand rappeler, combien de fois sans harceler, quoi noter dans le CRM, et comment écrire une relance courte et rassurante.",
+    lessons: [
+      {
+        title: "Pourquoi le suivi fait la vente",
+        text: [
+          "Très peu de clients décident au premier appel. La plupart réservent après un deuxième ou un troisième échange, quand ils ont eu le temps d’en parler et de se rassurer. Un client bien suivi, c’est un client qui revient vers nous plutôt que vers un autre.",
+          "Le bon suivi est régulier, utile et respectueux : on rappelle quand c’est prévu, on apporte une réponse ou une information, et on n’insiste jamais lourdement.",
+        ],
+      },
+      {
+        title: "Quand rappeler",
+        list: [
+          "Un nouveau contact : le jour même ou le lendemain. Plus on rappelle vite, plus le client se souvient de nous.",
+          "Un client qui a demandé un rappel : exactement au jour et à l’heure convenus. C’est une promesse.",
+          "Un client qui doit « en parler » à un proche : on fixe ensemble la date du rappel avant de raccrocher (« Je vous rappelle jeudi à 18 h, ça vous va ? »).",
+          "Un client qui a réservé : quelques jours avant la livraison, pour reconfirmer que tout est prêt.",
+          "Toujours dans les horaires : du lundi au vendredi, 10 h – 13 h et 14 h – 20 h (heure de France). Jamais le week-end ni les jours fériés.",
+        ],
+      },
+      {
+        title: "Combien de fois, sans harceler",
+        list: [
+          "Pas plus d’un appel par jour au même client.",
+          "Injoignable : 3 essais sur une semaine, à des moments différents (matin, début d’après-midi, fin de journée), puis un message écrit court.",
+          "Après le message, si rien ne revient : on laisse le client tranquille et on note la fiche. Il peut revenir vers nous quand il veut.",
+          "Avant d’écrire, regardez l’historique de la fiche : Hana envoie déjà au plus 2 relances WhatsApp automatiques par prospect. On ne double pas une relance.",
+          "STOP, « ne me rappelez plus » ou un non clair : on arrête tout de suite et définitivement, et on le note.",
+        ],
+      },
+      {
+        title: "Que noter dans le CRM après chaque appel",
+        text: ["Le compte-rendu est court, mais complet : un collègue doit pouvoir reprendre le client sans rien lui redemander."],
+        list: [
+          "Le résultat de l’appel (Injoignable, Messagerie, À rappeler, Intéressé, Devis envoyé, Réservation, Pas intéressé, Mauvais numéro).",
+          "Pour qui est la voiture, l’usage, la ville ou le département.",
+          "Le modèle qui l’intéresse et le total tout compris annoncé.",
+          "Son vrai frein (paiement, délai, peur, avis d’un proche…) et ce que vous avez répondu.",
+          "La date et l’heure du prochain rappel.",
+          "Exemple : « Mme D., 64 ans, Albi (81). Pour elle, courses et médecin. Confort, total 5 789 €. Frein : veut l’avis de son fils. Rappel jeudi 18 h. »",
+        ],
+      },
+      {
+        title: "Les relances écrites : courtes et rassurantes",
+        text: ["Un message de relance tient en 3 ou 4 phrases : un rappel du contexte, un fait rassurant, une seule question. Vouvoiement, sans faute, jamais de pression."],
+        list: [
+          "« Bonjour Madame Durand, c’est Julie de NeoDrive. Je reviens vers vous au sujet de la Confort : pour rappel, vous ne payez qu’à la livraison, aucun acompte. Avez-vous pu en parler à votre fils ? Je reste à votre disposition. »",
+          "« Bonjour Monsieur Martin, je n’ai pas réussi à vous joindre. La Confort est en stock et je peux vous calculer le prix exact livré chez vous. Quel moment vous arrange pour un appel ? »",
+          "Si la fenêtre WhatsApp de 24 h est fermée, on ne peut pas écrire librement : on appelle.",
+        ],
+      },
+    ],
+    say: [
+      "« Je vous rappelle jeudi à 18 h, ça vous va ? »",
+      "« Avez-vous pu en parler à votre fils ? »",
+      "« Quel moment vous arrange pour un appel ? »",
+      "« C’est noté, nous ne vous recontacterons plus. Bonne journée. »",
+    ],
+    never: [
+      "Appeler le même client plusieurs fois dans la journée.",
+      "Relancer quelqu’un qui a dit STOP ou non clairement.",
+      "Oublier un rappel promis.",
+      "Écrire un long message, ou un message qui met la pression.",
+      "Laisser une fiche sans compte-rendu ni date de rappel.",
+    ],
+    quiz: [
+      { q: "Quand rappeler un nouveau contact ?", options: ["Le jour même ou le lendemain", "Dans un mois", "Jamais, il rappellera", "Le dimanche matin"], answer: 0, why: "Plus on rappelle vite, plus le client se souvient de nous." },
+      { q: "Un client a demandé à être rappelé mardi à 17 h. Vous…", options: ["Le rappelez exactement mardi à 17 h", "Le rappelez quand vous avez le temps", "Attendez qu’il rappelle", "Lui envoyez 5 SMS"], answer: 0, why: "Un rappel convenu est une promesse." },
+      { q: "Combien d’appels par jour au même client, au maximum ?", options: ["Un seul", "Cinq", "Autant qu’il faut", "Dix"], answer: 0, why: "On suit sans harceler." },
+      { q: "Un client est injoignable. Quelle méthode suivre ?", options: ["3 essais sur une semaine à des moments différents, puis un message écrit court", "Appeler toutes les heures", "Abandonner au premier essai", "Appeler le samedi"], answer: 0, why: "Varier les horaires, puis écrire, puis laisser le client tranquille." },
+      { q: "Avant d’écrire une relance WhatsApp, que vérifiez-vous ?", options: ["L’historique de la fiche : Hana a peut-être déjà envoyé une relance automatique", "La météo", "Rien", "Le compte Instagram du client"], answer: 0, why: "On ne double pas une relance automatique." },
+      { q: "Le client dit « ne me rappelez plus ». Vous…", options: ["Arrêtez tout de suite et définitivement, et vous le notez", "Le rappelez dans une semaine", "Lui écrivez sur WhatsApp à la place", "Lui proposez une remise"], answer: 0, why: "Le refus se respecte, immédiatement et pour toujours." },
+      { q: "Que doit contenir le compte-rendu CRM ?", options: ["Résultat, pour qui et usage, ville, modèle et total, vrai frein, date du prochain rappel", "Seulement « RAS »", "Les coordonnées bancaires du client", "Rien si l’appel était court"], answer: 0, why: "Un collègue doit pouvoir reprendre le client sans rien lui redemander." },
+      { q: "Quelle est une bonne relance écrite ?", options: ["3 ou 4 phrases : le contexte, un fait rassurant, une seule question", "Un long texte avec tous les arguments", "« Dernière chance, décidez-vous ! »", "Un message sans formule de politesse"], answer: 0, why: "Courte, rassurante, une seule question." },
+      { q: "Quels sont les horaires d’appel des particuliers ?", options: ["Lundi au vendredi, 10 h – 13 h et 14 h – 20 h (heure de France)", "Tous les jours, 8 h – 22 h", "Le week-end uniquement", "La nuit"], answer: 0, why: "Jamais le week-end ni les jours fériés." },
+      { q: "Le client a réservé. Quel suivi faire ?", options: ["Le rappeler quelques jours avant la livraison pour reconfirmer que tout est prêt", "Plus aucun contact", "L’appeler tous les jours", "Lui proposer une autre voiture"], answer: 0, why: "La reconfirmation sécurise la livraison." },
+    ],
+  },
+
+  // ───────────────────────────── B7
   {
     key: "ecrit",
     icon: "💬",
@@ -531,7 +1123,7 @@ export const MODULES: Module[] = [
       },
     ],
     say: [
-      "« Bonjour Madame Martin, merci pour votre message. La NeoDrive Confort vous revient à 5 830 € tout compris, livrée chez vous. Je reste à votre disposition. »",
+      "« Bonjour Madame Martin, merci pour votre message. La NeoDrive Confort vous revient à 6 029 € tout compris, livrée chez vous. Je reste à votre disposition. »",
       "« Excusez-moi pour l’attente, je reviens vers vous avec la réponse. »",
       "« C’est noté, nous ne vous recontacterons plus. Bonne journée. »",
     ],
@@ -555,7 +1147,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 8
+  // ───────────────────────────── B8
   {
     key: "sav",
     icon: "🛠️",
@@ -605,7 +1197,7 @@ export const MODULES: Module[] = [
       "« Par sécurité, n’utilisez plus la voiture et ne la rechargez pas pour le moment. »",
     ],
     never: [
-      "Promettre une prise en charge, un remboursement, un délai ou une intervention à domicile.",
+      "Promettre, pour un cas précis, une prise en charge, un remboursement, un délai ou la date de passage d’un technicien : c’est Mansour qui organise.",
       "Guider un démontage ou une manipulation électrique.",
       "Prendre une décision technique à la place de Mansour.",
       "Envoyer le client vers l’outil NeoDiag (pas encore disponible).",
@@ -624,7 +1216,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 9
+  // ───────────────────────────── B9
   {
     key: "outils",
     icon: "🧰",
@@ -699,7 +1291,7 @@ export const MODULES: Module[] = [
     ],
   },
 
-  // ───────────────────────────── 10
+  // ───────────────────────────── B10
   {
     key: "conteneurs",
     icon: "🚢",
@@ -762,32 +1354,77 @@ export const MODULES: Module[] = [
   },
 ];
 
+/** Parcours du commercial : les étapes dans l’ordre, chacune regroupant un ou plusieurs modules. */
+export const PARCOURS: { title: string; modules: string[] }[] = [
+  { title: "Techniques de vente et closing", modules: ["bases", "closing"] },
+  { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "decouvrir"] },
+  { title: "Les produits, les équipements et la loi", modules: ["gamme", "loi"] },
+  { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
+  { title: "Les objections", modules: ["objections"] },
+  { title: "Sécuriser la vente", modules: ["appel", "securiser"] },
+  { title: "Le suivi des clients", modules: ["suivi", "ecrit"] },
+  { title: "Les outils, le CRM et le SAV", modules: ["outils", "sav", "conteneurs"] },
+];
+
+/** Les modules, dans l’ordre du parcours. */
+export const MODULES: Module[] = PARCOURS.flatMap(step => step.modules.map(key => {
+  const m = ALL_MODULES.find(x => x.key === key);
+  if (!m) throw new Error(`Module Academy inconnu dans le parcours : ${key}`);
+  return m;
+}));
+
+/** Récapitulatif final, à garder sous les yeux. */
+export const CHECKLISTS: { title: string; items: string[] }[] = [
+  {
+    title: "Avant chaque appel",
+    items: [
+      "Je souris, je suis calme et positif.",
+      "J’ai relu la fiche : pour qui, la ville, les questions déjà posées, le dernier compte-rendu.",
+      "Je connais le total tout compris pour sa zone (voiture + livraison + 349 €).",
+      "Je suis dans les horaires : lundi au vendredi, 10 h – 13 h ou 14 h – 20 h (heure de France).",
+      "J’ai en tête mes arguments « Enlever la peur » et ma question de closing.",
+      "J’appelle avec Ringover, jamais avec mon téléphone personnel.",
+    ],
+  },
+  {
+    title: "Avant de planifier une livraison",
+    items: [
+      "Le client a donné 3 « oui » clairs : le modèle et le total, il sera présent et paiera, son virement instantané est prêt.",
+      "Le budget est sûr (ou le financement accepté par écrit).",
+      "L’adresse exacte et l’accès pour décharger sont notés.",
+      "La réservation est signée par le client lui-même, avec le lien envoyé.",
+      "La page « Préparer ma livraison » lui a été envoyée.",
+      "Aucune date ferme promise avant la confirmation du transporteur.",
+      "Tout est noté dans le CRM.",
+    ],
+  },
+];
+
 export type ArgItem = { theme: string; objection: string; reponse: string };
 
 /** Argumentaire rapide, à garder ouvert pendant les appels. */
 export const ARGUMENTAIRE: ArgItem[] = [
+  ...FONDATEUR_ARGUMENTAIRE,
   { theme: "Confiance", objection: "« C’est une arnaque ? C’est trop beau. »", reponse: "Je comprends. Pour la Confort, vous ne payez rien avant la livraison : vous voyez la voiture chez vous, vous l’essayez, et vous payez à ce moment-là. Je peux vous envoyer la vidéo d’une vraie livraison." },
   { theme: "Confiance", objection: "« Je n’ose pas acheter à distance. »", reponse: "C’est normal, beaucoup de nos clients nous l’ont dit. Aucun acompte, paiement à la livraison pour la Confort, garantie 2 ans, et vous avez 14 jours de rétractation comme pour tout achat à distance." },
   { theme: "Confiance", objection: "« C’est chinois ? »", reponse: "La voiture est fabriquée en usine et importée par NeoDrive, marque toulousaine. Elle est neuve, garantie 2 ans, avec une structure et une carrosserie en acier, pas en plastique." },
-  { theme: "Prix", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Nous achetons directement à l’usine et nous vous livrons sans intermédiaire : pas de concession, pas de magasin, pas de vendeur à payer. C’est ça qui fait le prix." },
   { theme: "Prix", objection: "« C’est trop cher. »", reponse: "Une Citroën Ami neuve coûte environ 8 000 €, sans caméra de recul ni radio. Chez Aixam ou Ligier, une électrique neuve coûte souvent 15 000 € ou plus. La Confort est à 4 990 €, bien équipée, garantie 2 ans." },
   { theme: "Prix", objection: "« Vous pouvez me faire une remise ? »", reponse: "Le prix est déjà au plus juste, grâce à l’achat direct à l’usine. Par contre, je peux vous calculer le prix exact tout compris, livré chez vous." },
-  { theme: "Prix", objection: "« La livraison est chère. »", reponse: "C’est un vrai transport sur plateau, aller et retour, jusqu’à votre porte, avec l’explication de la voiture. Même avec la livraison et la carte grise, la Confort reste sous les 6 000 € tout compris." },
   { theme: "Prix", objection: "« Je peux venir la chercher ? »", reponse: "Nous n’avons pas d’accueil du public : c’est justement ce qui nous permet d’avoir des prix très bas. En échange, nous vous la livrons chez vous, et vous la voyez avant de payer." },
-  { theme: "Paiement", objection: "« Je peux payer en plusieurs fois ? »", reponse: "Nous ne faisons pas de paiement en plusieurs fois. Le plus simple : demander un prêt à votre banque ou à votre assureur (Macif, MAIF, Groupama…). Vous pouvez aussi regarder notre page Financement sur le site." },
+  { theme: "Paiement", objection: "« Je peux payer en plusieurs fois ? »", reponse: "Nous ne faisons pas nous-mêmes de paiement en plusieurs fois, mais vous pouvez payer en mensualités avec un crédit : votre banque, votre assureur (par exemple Macif ou Groupama, à vérifier), ou la simulation sur notre page Financement. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
   { theme: "Paiement", objection: "« Comment je paie ? »", reponse: "Pour la Confort : par virement instantané le jour de la livraison, devant le livreur. Pensez à prévenir votre banque, ajouter notre RIB (envoyé quelques jours avant) et vérifier votre plafond." },
   { theme: "Produit", objection: "« 70 km, ce n’est pas assez. »", reponse: "Vous faites combien de kilomètres par jour ? La plupart des trajets du quotidien font moins de 70 km, et vous rechargez la nuit, à la maison, sur une simple prise." },
   { theme: "Produit", objection: "« Ça se recharge comment ? »", reponse: "Sur une prise électrique normale de la maison, en 6 h environ. Pas besoin de borne." },
-  { theme: "Produit", objection: "« Pourquoi la Confort plutôt que l’Essentielle ? »", reponse: "Pour 1 000 € de plus : chauffage, caméra et radar de recul, assistance en côte, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs, alarme. Et elle est en stock : livrée en 2 à 3 semaines au lieu de 6 à 8 mois." },
+  { theme: "Produit", objection: "« Pourquoi la Confort plutôt que l’Essentielle ? »", reponse: "Pour 1 000 € de plus : chauffage, caméra et radar de recul, assistance en côte, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs, alarme. Et elle est en stock : livrée en général en 2 à 3 semaines au lieu de 6 à 8 mois." },
   { theme: "Produit", objection: "« C’est solide ? »", reponse: "Structure et carrosserie en acier, pas en plastique : c’est robuste et rassurant. Et une conception simple avec peu de composants : la voiture est extrêmement fiable." },
   { theme: "Produit", objection: "Question technique que je ne connais pas (poids, pente, puissance…)", reponse: "« Je préfère vous donner une information exacte : je fais vérifier et je vous rappelle. » Puis demander à Mansour." },
-  { theme: "Délai", objection: "« Quand est-ce que je l’aurai ? »", reponse: "La Confort est en stock : livrée en 2 à 3 semaines. Nous vous appelons à l’avance pour fixer le jour et l’heure ; la date peut varier un peu selon la route." },
+  { theme: "Délai", objection: "« Quand est-ce que je l’aurai ? »", reponse: "La Confort est en stock : en général 2 à 3 semaines, parfois plus rapide selon le transporteur et les créneaux. Nous vous appelons pour fixer le jour et l’heure dès que le transporteur confirme." },
   { theme: "Délai", objection: "« Je veux l’Essentielle (ou la Confort Plus). »", reponse: "Avec plaisir. Elle est fabriquée sur commande : 6 à 8 mois, avec paiement à la commande. La Confort est disponible tout de suite et se paie à la livraison. Si vous préférez quand même attendre, je respecte votre choix." },
   { theme: "Hésitation", objection: "« Je vais réfléchir. »", reponse: "Bien sûr. Qu’est-ce qui vous fait hésiter : le prix, le délai, ou autre chose ? (Répondre à ce point.) Vous pouvez aussi réserver gratuitement sur le site, sans aucun paiement." },
   { theme: "Hésitation", objection: "« Je dois demander à ma fille. »", reponse: "Bien sûr, c’est important. Je vous rappelle quel jour, après en avoir parlé ? (Noter « À rappeler » avec la date : pas de livraison programmée.)" },
   { theme: "Concurrents", objection: "« La Citroën Ami ? »", reponse: "Environ 8 000 € neuve, avec beaucoup moins d’équipements : pas de caméra de recul ni de radio d’origine. La Confort : 4 990 €, structure en acier, chauffage, caméra, Bluetooth." },
   { theme: "Concurrents", objection: "« La Fiat Topolino ? »", reponse: "Un joli design, mais un équipement plutôt simple, un coffre limité et un prix souvent plus élevé selon la version. Chez NeoDrive : grand coffre, caméra de recul, chauffage, Bluetooth, alarme." },
-  { theme: "Concurrents", objection: "« Aixam, Ligier ? »", reponse: "Ce sont des marques connues, mais une sans permis électrique neuve chez elles coûte souvent 15 000 € ou plus. Avec NeoDrive, vous avez une voiture neuve, garantie 2 ans, pour moins de 6 000 € livrée." },
+  { theme: "Concurrents", objection: "« Aixam, Ligier ? »", reponse: "Ce sont des marques connues, mais une sans permis électrique neuve chez elles coûte souvent 15 000 € ou plus. Avec NeoDrive, vous avez une voiture neuve, garantie 2 ans, dès 3 990 €, et la Confort livrée chez vous autour de 6 000 € tout compris." },
   { theme: "Loi", objection: "« Mon fils a 14 ans, il peut conduire ? »", reponse: "Oui, dès 14 ans, avec le permis AM (l’ancien BSR). Pensez aussi à l’assurance, obligatoire avant de rouler." },
   { theme: "Loi", objection: "« C’est garanti ? »", reponse: "Oui, la voiture est garantie 2 ans à partir de la livraison. Pour un problème, le client ouvre une demande sur la page SAV et un technicien l’étudie." },
   { theme: "Reprise", objection: "« Vous reprenez mon ancienne voiture ? »", reponse: "Nous ne faisons pas de reprise. Le mieux est de vendre votre ancien véhicule de votre côté." },

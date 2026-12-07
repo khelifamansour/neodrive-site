@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ARGUMENTAIRE, MODULES, PASS_MARK, type Module } from "../../lib/academy";
+import Image from "next/image";
+import { ARGUMENTAIRE, CHECKLISTS, MODULES, PARCOURS, PARTS, PASS_MARK, type LessonImage, type Module, type Part } from "../../lib/academy";
 
 /* NeoDrive Academy : formation closer (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu + suivi de l'équipe). */
 
@@ -88,6 +89,8 @@ export default function Academy() {
     <h1 style={{ fontSize: 28, margin: "14px 0 6px" }}>🎓 NeoDrive Academy</h1>
     <p style={{ fontSize: 17, lineHeight: 1.55, margin: "0 0 12px" }}>{me.who === "owner" ? "Aperçu fondateur : vous voyez la formation comme un membre de l’équipe. Vos réponses aux QCM ne sont pas enregistrées." : <>Bienvenue {first} ! Voici votre formation de closer NeoDrive. Lisez chaque module, puis passez son QCM : il faut <b>{PASS_MARK} %</b> de bonnes réponses pour le valider. Vous pouvez recommencer autant de fois que nécessaire.</>}</p>
 
+    <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 <b>Le closing est la compétence la plus importante du poste.</b> Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B).</p>
+
     {me.who === "member" ? <div style={{ ...card, marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 700 }}><span>Votre progression</span><span>{passed} / {MODULES.length} modules validés</span></div>
       <div style={{ height: 10, background: "#eee8df", borderRadius: 99, marginTop: 8, overflow: "hidden" }}><div style={{ width: `${(passed / MODULES.length) * 100}%`, height: "100%", background: passed === MODULES.length ? C.green : C.brand, borderRadius: 99, transition: "width .4s" }} /></div>
@@ -103,11 +106,27 @@ export default function Academy() {
       </button> : null}
     </div>
 
+    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>🧭 Votre parcours de commercial</h2>
+    <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>{PARCOURS.map((step, si) => {
+      const mods = step.modules.map(k => MODULES.find(m => m.key === k)!).filter(Boolean);
+      const done = mods.filter(m => byKey[m.key]?.passed_at).length;
+      const started = mods.some(m => byKey[m.key]?.read_at || byKey[m.key]?.attempts);
+      const target = mods.find(m => !byKey[m.key]?.passed_at) || mods[0];
+      const st = me.who !== "member" ? null : done === mods.length ? { t: "✅ Validé", fg: C.green, bg: C.greenBg } : started || done ? { t: `En cours · ${done}/${mods.length}`, fg: "#075985", bg: "#e0f2fe" } : { t: "À faire", fg: "#555", bg: "#f1f1f1" };
+      return <li key={si}><button onClick={() => go(`module:${target.key}`)} style={{ ...card, width: "100%", display: "flex", gap: 10, alignItems: "center", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, padding: "10px 12px" }}>
+        <span style={{ width: 30, height: 30, flex: "none", borderRadius: 99, background: st?.t.startsWith("✅") ? C.green : C.brand, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800 }}>{si + 1}</span>
+        <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 16 }}>{step.title}</b><br /><span style={{ color: C.mute, fontSize: 13 }}>{mods.map(m => m.title).join(" · ")}</span></span>
+        {st ? <span style={{ flex: "none", background: st.bg, color: st.fg, borderRadius: 99, padding: "3px 9px", fontSize: 12, fontWeight: 700 }}>{st.t}</span> : null}
+      </button></li>;
+    })}</ol>
+
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>Les {MODULES.length} modules</h2>
     <div style={{ display: "grid", gap: 8 }}>{MODULES.map((m, i) => {
+      const part: Part = m.part || "B";
+      const head = i === 0 || (MODULES[i - 1].part || "B") !== part ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
       const p = byKey[m.key];
       const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
-      return <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%" }}>
+      return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%" }}>
         <span style={{ fontSize: 28, lineHeight: 1 }} aria-hidden>{m.icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ color: C.brand, fontWeight: 800, fontSize: 12, letterSpacing: .5 }}>MODULE {i + 1}</span><br />
@@ -115,8 +134,14 @@ export default function Academy() {
           <span style={{ color: C.mute, fontSize: 14 }}>{m.summary}</span><br />
           {me.who === "member" ? <span style={{ display: "inline-block", marginTop: 6, background: st.bg, color: st.fg, borderRadius: 99, padding: "3px 10px", fontSize: 13, fontWeight: 700 }}>{st.t}</span> : <span style={{ display: "inline-block", marginTop: 6, color: "#888", fontSize: 13 }}>{m.lessons.length} leçons · QCM de {m.quiz.length} questions</span>}
         </span>
-      </button>;
+      </button>];
     })}</div>
+
+    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>✅ Le récapitulatif</h2>
+    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>{CHECKLISTS.map(c => <section key={c.title} style={card}>
+      <h3 style={{ fontSize: 17, margin: "0 0 6px" }}>{c.title}</h3>
+      <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{c.items.map((t, j) => <li key={j} style={{ margin: "4px 0" }}>{t}</li>)}</ul>
+    </section>)}</div>
   </Shell>;
 }
 
@@ -181,6 +206,7 @@ function LessonView({ mod, n, p, onOpen, go }: { mod: Module; n: number; p?: Pro
 
     {mod.lessons.map((l, i) => <section key={i} style={{ ...card, marginTop: 10 }}>
       <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>{i + 1}. {l.title}</h2>
+      {l.image ? <LessonImages images={Array.isArray(l.image) ? l.image : [l.image]} /> : null}
       {(l.text || []).map((t, j) => <p key={j} style={{ margin: "6px 0" }}>{t}</p>)}
       {l.list?.length ? <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>{l.list.map((t, j) => <li key={j} style={{ margin: "4px 0" }}>{t}</li>)}</ul> : null}
     </section>)}
@@ -199,6 +225,17 @@ function LessonView({ mod, n, p, onOpen, go }: { mod: Module; n: number; p?: Pro
       <button onClick={() => go(`qcm:${mod.key}`)} style={{ ...btn(C.brand), width: "100%", maxWidth: 360 }}>📝 Passer le QCM</button>
     </div>
   </article>;
+}
+
+/** Photos d'une leçon : pleine largeur sur mobile, en grille dès que l'écran le permet. */
+function LessonImages({ images }: { images: LessonImage[] }) {
+  const many = images.length > 1;
+  return <div style={{ display: "grid", gap: 8, gridTemplateColumns: many ? "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" : "1fr", margin: "8px 0 10px" }}>
+    {images.map(im => <figure key={im.src} style={{ margin: 0, background: "#f3efe8", borderRadius: 12, overflow: "hidden", maxWidth: many ? undefined : 560 }}>
+      <Image src={im.src} alt={im.alt} width={im.width} height={im.height} unoptimized={im.src.endsWith(".svg")} sizes={many ? "(max-width: 600px) 100vw, 260px" : "(max-width: 600px) 100vw, 560px"} style={{ display: "block", width: "100%", height: "auto", maxHeight: many ? 220 : 420, objectFit: "cover" }} />
+      {im.caption ? <figcaption style={{ fontSize: 13, color: C.mute, padding: "6px 10px", lineHeight: 1.35 }}>{im.caption}</figcaption> : null}
+    </figure>)}
+  </div>;
 }
 
 function QuizView({ mod, n, next, owner, go, submit }: { mod: Module; n: number; next?: Module; owner: boolean; go: (v: string) => void; submit: (answers: number[]) => Promise<Result> }) {
