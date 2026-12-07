@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { claimSlot, consumeDryToken, planAutoPost, recordAutoPost } from "@/lib/social-autopost";
+import { claimSlot, consumeDryToken, planAutoPost, recordAutoPost, recordAutoPostFailure } from "@/lib/social-autopost";
 import { applyStoredSecrets } from "../../../../lib/integrations";
 
 export const dynamic="force-dynamic";
@@ -76,7 +76,7 @@ export async function GET(req:Request){
   const plan=await planAutoPost("facebook",{manual:sp.get("manual")==="1"||sp.get("dry")==="1"});
   if("skip" in plan)return NextResponse.json({ok:true,skipped:true,reason:plan.skip});
   const m=plan.choice.media;
-  const info={pillar:plan.choice.pillar.id,source:m.source,media:m.source==="fabrique"?m.key:m.url,type:m.kind,hook:plan.hook,caption:plan.caption,ai:plan.ai,rejected:plan.rejected};
+  const info={pillar:plan.choice.pillar.id,source:m.source,media:m.source==="bibliotheque"?m.url:m.key,type:m.kind,hook:plan.hook,caption:plan.caption,ai:plan.ai,rejected:plan.rejected};
   if(sp.get("dry")==="1")return NextResponse.json({ok:true,dryRun:true,...info});
   if(sp.get("manual")!=="1"&&!(await claimSlot("facebook")))return NextResponse.json({ok:true,skipped:true,reason:"Créneau déjà pris (tâche lancée deux fois)"});
   try{
@@ -84,6 +84,7 @@ export async function GET(req:Request){
     await recordAutoPost("facebook",plan,id);
     return NextResponse.json({ok:true,published:true,postId:id,...info});
   }catch(e){
+    await recordAutoPostFailure("facebook",plan,e instanceof Error?e.message:"Unknown").catch(()=>null);
     console.error("[FACEBOOK] publication failed",{error:e instanceof Error?e.message:"Unknown",media:m.key});
     return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Unknown",...info},{status:500});
   }

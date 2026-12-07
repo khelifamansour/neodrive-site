@@ -8,16 +8,20 @@
  *   une même famille d'accroche pendant les 6 dernières publications, un même thème d'accroche (prix, acompte, recharge…) pendant les 3 dernières.
  * - Jamais le même média ni la même accroche sur un réseau pendant 14 jours (historique : social_content_queue), y compris
  *   une même vidéo envoyée deux fois (même nom de fichier de la galerie). Pas assez de médias neufs : on publie moins, jamais une répétition.
+ * - Rushes bruts du fondateur (bibliothèque vidéo, video_library) publiés TELS QUELS, son d'origine : ceux jamais publiés sur le réseau
+ *   passent en premier (RAW_PER_DAY par jour tant qu'il en reste au moins RAW_PLENTY, puis 1 par jour jusqu'au dernier), les vidéos de la
+ *   Fabrique comblent le reste. Jamais un rush avec un client sans accord, une info personnelle, un conteneur ou une parole non conforme.
  * - Les vidéos réelles les plus récentes passent en premier.
  * - Légende écrite par l'IA avec contraintes de variété, contrôlée (chiffres, concurrents, type de batterie, citations),
  *   sinon modèle de secours. Serveur uniquement. */
 import "server-only";
 import OpenAI from "openai";
 import { crmDatabase } from "./crm-agent";
-import { audioOk, checkText, listDays, listProposals, parisDay, type Proposal } from "./fabrique";
+import { audioOk, checkText, listDays, listProposals, parisDay, rawIgSafe, rawPostable, rawScore, rawSpeech, type Proposal } from "./fabrique";
 import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
+import { listItems, type LibItem } from "./video-library";
 import { DEBATE_QUOTE, HOOK_FAMILIES, PRICE_FIGURES, PRICE_FROM, publicCheck, themesOf } from "./social-rules";
 import { insightsPrompt, socialInsights, type Insights } from "./social-metrics";
 
@@ -27,6 +31,8 @@ export type PillarId = "livraison" | "temoignage" | "faq" | "prix_stock" | "comp
 type Kind = "image" | "video";
 
 export const NO_REPEAT_DAYS = 14;
+/** Média dont la publication a échoué : mis de côté ce nombre de jours sur ce réseau. */
+const FAILED_DAYS = 3;
 /** Un même sujet n'est pas repris sur un réseau pendant ce nombre de jours (sauf s'il ne reste aucun autre sujet avec un média neuf). */
 export const PILLAR_GAP_DAYS = 2;
 /** Publications automatiques par jour et par réseau, et écart minimal entre deux (évite un doublon si la tâche repasse). */
@@ -37,7 +43,7 @@ const SITE = "https://www.easydrive-auto.fr";
 export type Media = {
   key: string;
   /** Identité du contenu : le nom de fichier de la galerie (1000160849.mp4) pour une vidéo envoyée plusieurs fois, sinon la clé. */
-  sig: string; source: "bibliotheque" | "fabrique"; assetId: string | null; url: string; kind: Kind; created_at: string;
+  sig: string; source: "bibliotheque" | "fabrique" | "brut"; assetId: string | null; url: string; kind: Kind; created_at: string;
   title: string; evidence: string; text: string; angle: string | null; timesUsed: number;
   /** Légendes relues par le fondateur dans la Fabrique (prioritaires si elles passent les contrôles). */
   prewritten?: Partial<Record<Platform, string>>;
@@ -45,6 +51,12 @@ export type Media = {
   rank?: number;
   /** Vidéo de « Les vidéos du jour » d'aujourd'hui : publiée en priorité sur Facebook / Instagram. */
   daily?: boolean;
+  /** Publiable sur Instagram (rush brut : 1920 px et 25 Mb/s au plus). */
+  igSafe?: boolean;
+  /** Autres identités du même contenu (clé et URL de sa copie dans la bibliothèque réseaux sociaux) : son historique compte aussi. */
+  aliases?: string[];
+  /** Noms de fichier des doublons du même rush (même parole), écartés au profit de celui-ci. */
+  altSigs?: string[];
 };
 
 type Pillar = {
@@ -234,6 +246,13 @@ export function checkCaption(text: string, evidence: string, recent: string[], r
 const isVideo = (type: string, url: string) => /video|reel/i.test(type || "") || /\.(mp4|mov|m4v)(\?|$)/i.test(url || "");
 const clean = (v: unknown, n = 400) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
+/** Nom de fichier d'origine (galerie du téléphone), sans le préfixe uuid ajouté à l'envoi : même vidéo = même nom. */
+const galleryName = (n: string) => n.trim().toLowerCase().split("/").pop()!.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, "");
+const fileSig = (name: string | null | undefined, fallback: string) => {
+  const g = galleryName(name || "");
+  return /^(?!(video|image|img|photo|movie)\.)[\w.-]{6,}\.(mp4|mov|m4v|jpe?g|png|heic)$/i.test(g) ? `file:${g}` : fallback;
+};
+
 type AssetRow = { id: string; storage_path: string; public_url: string; media_type: string; title: string | null; context: string | null; ai_summary: string | null; ai_tags: string[] | null; times_used: number | null; created_at: string };
 
 async function libraryMedia(db: Db): Promise<Media[]> {
@@ -247,10 +266,51 @@ async function libraryMedia(db: Db): Promise<Media[]> {
       const evidence = [a.context && `Note de l'équipe : ${clean(a.context)}`, a.ai_summary && `Analyse du média : ${clean(a.ai_summary)}`,
         a.ai_tags?.length && `Tags : ${a.ai_tags.slice(0, 8).join(", ")}`, a.title && `Nom du fichier : ${clean(a.title, 120)}`].filter(Boolean).join("\n");
       return {
-        key: `asset:${a.id}`, sig: /^\d{6,}\.(mp4|mov|m4v|jpe?g|png|heic)$/i.test(a.title || "") ? `file:${(a.title || "").toLowerCase()}` : `asset:${a.id}`, source: "bibliotheque" as const, assetId: a.id, url: a.public_url, kind: isVideo(a.media_type, a.public_url) ? "video" as const : "image" as const,
+        key: `asset:${a.id}`, sig: fileSig(a.title || a.storage_path, `asset:${a.id}`), source: "bibliotheque" as const, assetId: a.id, url: a.public_url, kind: isVideo(a.media_type, a.public_url) ? "video" as const : "image" as const,
         created_at: a.created_at, title: clean(a.title, 120), evidence, text: `${a.context || ""} ${a.title || ""} ${a.ai_summary || ""} ${(a.ai_tags || []).join(" ")}`, angle: null, timesUsed: Number(a.times_used || 0),
       };
     });
+}
+
+/** Rushes bruts du fondateur (video_library) publiables tels quels (rawPostable) : vidéo d'origine, son compris, sans montage.
+ * Renvoie aussi les noms (sig) des rushes à ne JAMAIS publier (client sans accord, info personnelle…) : leur copie éventuelle dans
+ * la bibliothèque réseaux sociaux est écartée elle aussi. */
+async function rawMedia(db: Db): Promise<{ media: Media[]; blocked: Set<string> }> {
+  let items: LibItem[] = [];
+  try { items = await listItems(db, { status: ["analysed"], limit: 1000 }); } catch { return { media: [], blocked: new Set() }; }
+  const blocked = new Set<string>(); const ok: LibItem[] = [];
+  for (const it of items) {
+    const why = rawPostable(it);
+    // Format, durée ou parole : la copie de la bibliothèque réseaux sociaux reste soumise à ses propres règles ; client ou info perso : jamais.
+    if (why && /client|personnelle|conteneur/.test(why)) blocked.add(fileSig(it.name, `raw:${it.id}`));
+    else if (!why) ok.push(it);
+  }
+  // Même rush exporté deux fois sous deux noms (VID_… et 2026-12-01-…) : même parole = même vidéo, une seule fiche gardée (la meilleure, puis la plus ancienne).
+  ok.sort((a, b) => rawScore(b) - rawScore(a) || a.created_at.localeCompare(b.created_at));
+  const bySpeech = new Map<string, LibItem>(); const alt = new Map<string, string[]>();
+  for (const it of [...ok]) {
+    const w = norm(rawSpeech(it)).split(" ").filter(Boolean);
+    if (w.length < 12) continue;
+    const k = w.slice(0, 25).join(" "); const first = bySpeech.get(k);
+    if (!first) { bySpeech.set(k, it); continue; }
+    alt.set(first.id, [...(alt.get(first.id) || []), fileSig(it.name, `raw:${it.id}`)]);
+    ok.splice(ok.indexOf(it), 1);
+  }
+  if (!ok.length) return { media: [], blocked };
+  const { data: signed } = await db.storage.from(BUCKET).createSignedUrls(ok.map(it => it.path), 6 * 3600);
+  const urls = new Map((signed || []).map(s => [s.path, s.signedUrl]));
+  const media = ok.flatMap(it => {
+    const url = urls.get(it.path); if (!url) return [];
+    const a = (it.analysis || {}) as { summary?: string; scenes?: string[]; topics?: string[]; founder_on_camera?: boolean };
+    const said = rawSpeech(it);
+    const evidence = [`Vidéo brute filmée par le fondateur, publiée telle quelle avec le son d'origine${a.founder_on_camera ? " (le fondateur parle face caméra)" : ""}.`,
+      a.summary && `Ce qu'on voit : ${clean(a.summary, 500)}`, said && `Ce qui est dit dans la vidéo : ${clean(said, 700)}`,
+      a.topics?.length && `Sujets : ${a.topics.slice(0, 8).join(", ")}`].filter(Boolean).join("\n");
+    return [{ key: `raw:${it.id}`, sig: fileSig(it.name, `raw:${it.id}`), source: "brut" as const, assetId: null, url, kind: "video" as const, created_at: it.created_at,
+      title: clean(it.name, 120), evidence, text: `${it.name} ${a.summary || ""} ${(a.scenes || []).join(" ")} ${(it.tags || []).join(" ")} ${(a.topics || []).join(" ")} ${said}`,
+      angle: null, timesUsed: 0, rank: rawScore(it), igSafe: rawIgSafe(it), altSigs: alt.get(it.id) }];
+  });
+  return { media, blocked };
 }
 
 /** Toutes les vidéos fabriquées par le Studio (Fabrique), hors financement (mention légale du crédit), qui passent les contrôles :
@@ -295,6 +355,10 @@ export type History = {
   perf?: Insights;
   /** Vidéos du Studio (Fabrique) publiées aujourd'hui sur ce réseau. */
   studioToday: number;
+  /** Rushes bruts publiés aujourd'hui sur ce réseau. */
+  rawToday?: number;
+  /** Tout ce qui a déjà été publié sur ce réseau, depuis toujours (clés de média et URL) : rushes jamais publiés en premier. */
+  everKeys?: Set<string>; everUrls?: Set<string>;
 };
 
 export function parseBrief(b: string | null) {
@@ -314,6 +378,12 @@ export async function loadHistory(db: Db, platform: Platform, now = new Date()):
   const cutoff = now.getTime() - NO_REPEAT_DAYS * 86400000;
   const recent = rows.filter(r => postedAt(r) >= cutoff);
   const usedKeys = new Set(recent.map(r => parseBrief(r.media_brief)?.key).filter((x): x is string => !!x));
+  // Échec de publication ces FAILED_DAYS derniers jours (format refusé par Meta…) : média mis de côté, pour ne pas bloquer chaque créneau.
+  const { data: failed } = await db.from("social_content_queue").select("media_brief").eq("platform", platform).eq("status", "failed")
+    .like("media_brief", "auto|%").gte("publish_at", new Date(now.getTime() - FAILED_DAYS * 86400000).toISOString()).limit(200);
+  for (const r of (failed || []) as { media_brief: string | null }[]) { const k = parseBrief(r.media_brief)?.key; if (k) usedKeys.add(k); }
+  const { data: ever } = await db.from("social_content_queue").select("media_url,media_brief").eq("platform", platform).in("status", ["published", "publishing"]).limit(5000);
+  const everRows = (ever || []) as { media_url: string | null; media_brief: string | null }[];
   const usedUrls = new Set(recent.map(r => (r.media_url || "").split("?")[0]).filter(Boolean));
   const pillarsOrder = rows.map(r => parseBrief(r.media_brief)?.pillar).filter((x): x is PillarId => !!x);
   const today = parisDay(now);
@@ -329,16 +399,36 @@ export async function loadHistory(db: Db, platform: Platform, now = new Date()):
     lastTags: rows[0]?.caption?.match(/#\w+/g)?.join(" ") || "",
     today: rows.filter(r => parisDay(new Date(postedAt(r))) === today).length,
     studioToday: rows.filter(r => parisDay(new Date(postedAt(r))) === today && /^fabrique:/.test(r.media_url || "")).length,
+    rawToday: rows.filter(r => parisDay(new Date(postedAt(r))) === today && /^raw:/.test(r.media_url || "")).length,
+    everKeys: new Set(everRows.map(r => parseBrief(r.media_brief)?.key).filter((x): x is string => !!x)),
+    everUrls: new Set(everRows.map(r => (r.media_url || "").split("?")[0]).filter(Boolean)),
   };
 }
 
 // ───────────── choix du sujet et du média ─────────────
 export type Choice = { pillar: Pillar; media: Media; style: number };
 
-/** Au moins 3 des 4 publications du jour par réseau sont des vidéos du Studio (Reels), quand il y en a de disponibles. */
+/** Vidéos du Studio (Reels) par jour et par réseau, après les rushes bruts jamais publiés (voir choose) : elles comblent les jours sans rushes neufs. */
 export const STUDIO_PER_DAY = 3;
 
+/** Rushes bruts jamais publiés sur le réseau : jusqu'à RAW_PER_DAY par jour tant qu'il en reste au moins RAW_PLENTY, puis 1 par jour. */
+export const RAW_PER_DAY = 3;
+export const RAW_PLENTY = 20;
+
+/** Rushes bruts jamais publiés sur ce réseau (ni eux, ni la même vidéo envoyée dans la bibliothèque réseaux sociaux). */
+export function unpostedRaw(media: Media[], h: History) {
+  const keys = h.everKeys || new Set<string>(), urls = h.everUrls || new Set<string>();
+  const posted = new Set(media.filter(m => keys.has(m.key) || urls.has(m.url.split("?")[0]) || (m.aliases || []).some(a => keys.has(a) || urls.has(a))).map(m => m.sig));
+  return media.filter(m => m.source === "brut" && !posted.has(m.sig) && !keys.has(m.key));
+}
+
 export function choose(media: Media[], h: History, platform: Platform): Choice | null {
+  if (platform === "instagram") media = media.filter(m => m.igSafe !== false);
+  // 1. Rushes bruts du fondateur jamais publiés sur ce réseau (les meilleurs d'abord).
+  const raw = unpostedRaw(media, h);
+  const rawTarget = raw.length >= RAW_PLENTY ? RAW_PER_DAY : raw.length ? 1 : 0;
+  if ((h.rawToday ?? 0) < rawTarget) { const c = chooseFrom(raw, h, platform, true); if (c) return c; }
+  // 2. Vidéos de la Fabrique (IA / remix) : elles comblent les jours sans rushes neufs.
   if ((h.studioToday ?? 0) < STUDIO_PER_DAY) {
     const studio = media.filter(m => m.source === "fabrique");
     if (studio.length) { const c = chooseFrom(studio, h, platform, true); if (c) return c; }
@@ -346,8 +436,9 @@ export function choose(media: Media[], h: History, platform: Platform): Choice |
   return chooseFrom(media, h, platform, false);
 }
 
-function chooseFrom(media: Media[], h: History, platform: Platform, studioOnly: boolean): Choice | null {
-  const used = (m: Media) => h.usedKeys.has(m.key) || h.usedUrls.has(m.url.split("?")[0]);
+/** restricted : le lot est déjà choisi (rushes bruts ou vidéos du Studio) ; sur les sujets généraux, toute vidéo du lot convient. */
+function chooseFrom(media: Media[], h: History, platform: Platform, restricted: boolean): Choice | null {
+  const used = (m: Media) => h.usedKeys.has(m.key) || h.usedUrls.has(m.url.split("?")[0]) || (m.aliases || []).some(a => h.usedKeys.has(a) || h.usedUrls.has(a));
   // Même contenu (même vidéo envoyée deux fois) déjà publié : exclu aussi.
   for (const m of media) if (used(m)) h.usedSigs.add(m.sig);
   const seen = new Set<string>();
@@ -363,11 +454,12 @@ function chooseFrom(media: Media[], h: History, platform: Platform, studioOnly: 
   // Vraies vidéos récentes (moins de 10 jours) d'abord, puis les plus récentes, puis les moins utilisées.
   const recentVideo = (m: Media) => m.kind === "video" && Date.now() - new Date(m.created_at).getTime() < 10 * 86400000 ? 0 : 1;
   // Vidéos de la Fabrique du même jour : la mieux classée d'abord (rang TikTok, publiée, accroche « débat »).
-  const newest = (a: Media, b: Media) => recentVideo(a) - recentVideo(b) || Number(!!b.daily) - Number(!!a.daily) || (a.daily && b.daily ? (b.rank || 0) - (a.rank || 0) : 0) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
+  // Rushes bruts entre eux : le meilleur d'abord (intérêt visuel, fondateur face caméra, qualité), puis le plus ancien.
+  const newest = (a: Media, b: Media) => (a.source === "brut" && b.source === "brut" ? (b.rank || 0) - (a.rank || 0) || a.created_at.localeCompare(b.created_at) : 0) || recentVideo(a) - recentVideo(b) || Number(!!b.daily) - Number(!!a.daily) || (a.daily && b.daily ? (b.rank || 0) - (a.rank || 0) : 0) || (a.source === "fabrique" && b.source === "fabrique" && a.created_at.slice(0, 10) === b.created_at.slice(0, 10) ? (b.rank || 0) - (a.rank || 0) : 0)
     || b.created_at.localeCompare(a.created_at) || a.timesUsed - b.timesUsed;
   const poolFor = (p: Pillar) => {
     // Vidéos du Studio en priorité : sur les sujets généraux, toute vidéo du Studio convient (la mieux classée d'abord).
-    if (studioOnly) return fresh.filter(m => matches(p, m) || !p.match).sort((a, b) => (matches(p, b) ? 1 : 0) - (matches(p, a) ? 1 : 0) || newest(a, b));
+    if (restricted) return fresh.filter(m => matches(p, m) || !p.match).sort((a, b) => (matches(p, b) ? 1 : 0) - (matches(p, a) ? 1 : 0) || newest(a, b));
     let pool = fresh.filter(m => matches(p, m));
     // Sujets généraux (question, prix, comparaison, débat…) : n'importe quelle vraie photo / vidéo, en gardant les livraisons et témoignages pour leur sujet.
     if (!p.match) pool = [...pool.sort(newest), ...fresh.filter(m => !m.angle && !specific(m)).sort(newest)];
@@ -465,6 +557,21 @@ Réponds uniquement en JSON : {"hook":"première phrase (max 12 mots)","caption"
 // ───────────── point d'entrée ─────────────
 export type Plan = { skip: string } | { choice: Choice; hook: string; caption: string; brief: string; ai: boolean; rejected: string | null };
 
+/** Tous les médias candidats : rushes bruts, bibliothèque réseaux sociaux, vidéos de la Fabrique. */
+export async function loadMedia(db: Db): Promise<Media[]> {
+  const raw = await rawMedia(db);
+  // Copie d'un rush dans la bibliothèque réseaux sociaux : jamais si le rush est interdit (client sans accord, info perso), et
+  // pas en double du rush brut (même vidéo, même nom de fichier).
+  const bySig = new Map(raw.media.flatMap(m => [m.sig, ...(m.altSigs || [])].map(x => [x, m] as const)));
+  const lib = (await libraryMedia(db)).filter(m => {
+    if (raw.blocked.has(m.sig)) return false;
+    const twin = m.kind === "video" ? bySig.get(m.sig) : undefined;
+    if (twin) twin.aliases = [...(twin.aliases || []), m.key, m.url.split("?")[0]];
+    return !twin;
+  });
+  return [...raw.media, ...lib, ...await fabriqueMedia(db)];
+}
+
 export async function planAutoPost(platform: Platform, opts: { manual?: boolean } = {}): Promise<Plan> {
   const db = crmDatabase();
   // Anciens créneaux de l'ancien planificateur (4 par jour) : on les retire pour qu'ils ne repassent jamais.
@@ -473,7 +580,7 @@ export async function planAutoPost(platform: Platform, opts: { manual?: boolean 
   h.perf = await socialInsights(db).catch(() => undefined);
   if (!opts.manual && h.today >= PER_DAY) return { skip: `Déjà ${h.today} publications aujourd'hui sur ${platform} (${PER_DAY} par jour maximum).` };
   if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 2 h 30 : on attend le prochain créneau.` };
-  const media = [...await libraryMedia(db), ...await fabriqueMedia(db)];
+  const media = await loadMedia(db);
   if (!media.length) return { skip: "Aucune vraie photo ou vidéo dans la bibliothèque." };
   const choice = choose(media, h, platform);
   if (!choice) return { skip: `Tous les médias ont déjà été publiés sur ${platform} ces ${NO_REPEAT_DAYS} derniers jours : ajoutez de nouvelles vidéos (/social-upload).` };
@@ -487,11 +594,21 @@ export async function recordAutoPost(platform: Platform, plan: Extract<Plan, { c
   const m = plan.choice.media;
   const { error } = await db.from("social_content_queue").insert({
     platform, content_type: m.kind === "video" ? "reel" : "post", hook: plan.hook, caption: plan.caption, hashtags: plan.caption.match(/#\w+/g) || [],
-    media_brief: plan.brief, media_url: m.source === "fabrique" ? `fabrique:${m.key.slice(9)}` : m.url, cta: "easydrive-auto.fr",
+    media_brief: plan.brief, media_url: m.source === "fabrique" ? `fabrique:${m.key.slice(9)}` : m.source === "brut" ? m.key : m.url, cta: "easydrive-auto.fr",
     publish_at: now, status: "published", requires_human_review: false, external_post_id: externalId, retry_count: 0, max_retries: 3, updated_at: now,
   });
   if (m.assetId) await db.from("social_media_assets").update({ times_used: m.timesUsed + 1, last_used_at: now, updated_at: now }).eq("id", m.assetId);
   if (error) throw new Error("Publication réussie mais enregistrement impossible : vérifier le réseau avant de relancer");
+}
+
+/** Échec de publication : gardé dans l'historique (status failed) pour que le même média ne bloque pas les créneaux suivants. */
+export async function recordAutoPostFailure(platform: Platform, plan: Extract<Plan, { choice: Choice }>, message: string) {
+  const m = plan.choice.media; const now = new Date().toISOString();
+  await crmDatabase().from("social_content_queue").insert({
+    platform, content_type: m.kind === "video" ? "reel" : "post", hook: plan.hook, caption: plan.caption, hashtags: [],
+    media_brief: plan.brief, media_url: m.source === "bibliotheque" ? m.url : m.key, cta: "easydrive-auto.fr",
+    publish_at: now, status: "failed", requires_human_review: false, retry_count: 3, max_retries: 3, error_message: message.slice(0, 500), updated_at: now,
+  });
 }
 
 /** Aperçu sans publier (?dry=1&once=…) autorisé par un jeton à usage unique (admin_once_tokens, purpose « social-dry »). */

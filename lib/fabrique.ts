@@ -932,8 +932,32 @@ export function talkingClip(it: LibItem) {
   return speech >= REMIX_MIN && words >= 50 && words / Math.max(1, speech) >= 1.6 && (face || (!it.has_client && speech >= 0.5 * (it.duration || 0)));
 }
 
+/** Rush publiable TEL QUEL (sans montage, son d'origine) sur Facebook / Instagram : aucune personne qui pourrait être un client
+ * sans accord (fiche, analyse ou étiquettes), aucune info personnelle (rien n'est bipé ni flouté), jamais de conteneur ni de stock,
+ * format accepté par Instagram, et parole conforme aux règles publiques (mots interdits, prix « dès 3 990 € », concurrents).
+ * Renvoie la raison du refus, ou null. */
+export function rawPostable(it: LibItem): string | null {
+  if (!usable(it)) return "pas analysé ou client sans accord";
+  const a = A(it); const look = [...(a.scenes || []), ...(it.tags || [])].join(" ");
+  if ((it.has_client || a.client_present || /\bclient/.test(look)) && !it.consent) return "client sans accord";
+  if ((a.pii || []).length) return "info personnelle (non bipée en brut)";
+  if (containerLook(it) || stockLook(it)) return "conteneur ou stock";
+  if (!/\.(mp4|m4v|mov)$/i.test(it.path) || (it.duration || 0) < 3 || (it.duration || 0) > 180 || (it.size || 0) > 250e6) return "format ou durée";
+  if ((Number(a.quality) || 3) < 3) return "qualité";
+  const said = (trOf(it).segments || []).filter(x => !WHISPER_JUNK.test(x.t)).map(x => x.t).join(" ") || (WHISPER_JUNK.test(String(trOf(it).text || "")) ? "" : String(trOf(it).text || ""));
+  const spoken = normSpeech(said);
+  const bad = publicCheck(spoken) || (COMPETITORS.exec(spoken)?.[0] ? "concurrent cité" : null);
+  return bad ? `parole : ${bad}` : null;
+}
+/** Instagram (Reels) : 1920 px de côté au plus et 25 Mb/s au plus ; Facebook accepte plus. */
+export const rawIgSafe = (it: LibItem) => Math.max(it.width || 0, it.height || 0) <= 1920 && (!it.duration || (it.size || 0) * 8 / it.duration <= 25e6);
+/** Intérêt d'un rush publié tel quel : intérêt visuel, fondateur face caméra (il parle, le son est gardé), qualité. */
+export const rawScore = (it: LibItem) => clipScore(it) + (A(it).founder_on_camera ? 2 : 0) + ((Number(A(it).quality) || 3) - 3);
+/** Texte dit dans le rush (sans les phrases inventées par Whisper), pour la légende. */
+export const rawSpeech = (it: LibItem) => normSpeech((trOf(it).segments || []).filter(x => !WHISPER_JUNK.test(x.t)).map(x => x.t).join(" "));
+
 /** Prix dit à l'oral (« à partir de 3990 euros ») réécrit dans la seule forme autorisée, « dès 3 990 € » (texte et contrôles). */
-const normSpeech = (t: string) => t.replace(/(?<![\p{L}\p{N}])(?:(?:à|a) partir de\s+|(?:dès|des|à|a|pour|de)\s+)?3[\s  .]?990\s*(?:€|euros?(?!\p{L}))/giu, " dès 3 990 €").replace(/\s+/g, " ").trim();
+const normSpeech =(t: string) => t.replace(/(?<![\p{L}\p{N}])(?:(?:à|a) partir de\s+|(?:dès|des|à|a|pour|de)\s+)?3[\s  .]?990\s*(?:€|euros?(?!\p{L}))/giu, " dès 3 990 €").replace(/\s+/g, " ").trim();
 const FILLER = /^(euh|heu|bon|donc|alors|et|voilà|voila|ouais|ok|okay|bah|ben)\b/i;
 const STRONG = /dès 3 990 €|prix|\bneuves?\b|permis|14 ans|livr|électrique|recharge|garantie|acompte|usine|intermédiaire|concession|pourquoi|vraiment|jamais|tout le monde|sans permis/gi;
 /** Force d'une phrase d'ouverture : question, mots qui accrochent (prix, neuve, permis…), longueur parlée ; « euh, donc… » pénalisé. */
