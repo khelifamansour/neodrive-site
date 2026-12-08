@@ -265,6 +265,7 @@ export default function ReservationDevis(){
     <span className={s.kicker}><i/> Réservation en ligne · 100 % électrique</span>
     <h1>Votre NeoDrive,<br/><span>livrée devant chez vous.</span></h1>
     <p>Choisissez votre version, obtenez votre prix livré en direct et réservez en 3 minutes. <b>Aucun acompte&nbsp;:</b> vous payez tout le jour de la livraison.</p>
+    <p style={{marginTop:10,fontSize:15}}>💳 Besoin d’un crédit&nbsp;? Faites d’abord votre demande avec la Macif&nbsp;: <a href="/financement" style={{color:"inherit",fontWeight:800}}>devis et numéro ici →</a></p>
     <div className={s.heroPrice}><small>À partir de</small><strong>{euro(VEHICLES.essentielle.price)}</strong><span>TTC</span></div>
     <div className={s.heroCtas}>
      <a href="#configurer" className={s.btnPrimary}>Calculer mon prix livré</a>
