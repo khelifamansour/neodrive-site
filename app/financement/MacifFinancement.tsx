@@ -31,7 +31,7 @@ export default function MacifFinancement(){
   <section style={{...card,marginTop:0,background:"#f6efe4",textAlign:"center",padding:"30px 18px"}}>
    <span className={r.kicker}><i/> Financement avec la Macif</span>
    <h1 style={{fontSize:"clamp(28px,6vw,44px)",lineHeight:1.1,margin:"16px 0 8px"}}>Votre NeoDrive<br/><span style={{color:"#e8592a"}}>dès {lowest} €/mois<sup>*</sup></span></h1>
-   <p style={{maxWidth:560,margin:"0 auto",fontSize:16,lineHeight:1.5}}>Faites votre demande de crédit directement auprès de la Macif, par téléphone ou en ligne. Tout se fait à distance.</p>
+   <p style={{maxWidth:560,margin:"0 auto",fontSize:16,lineHeight:1.5}}>Vous contactez la Macif, et tout se fait en ligne avec eux. La Macif vous verse le prêt, puis vous réglez votre NeoDrive.</p>
 
    <a href={"tel:+33"+MACIF_PHONE.replace(/\s/g,"").slice(1)} style={{display:"block",margin:"22px auto 6px",maxWidth:460,background:"#0f2f7a",color:"#fff",borderRadius:20,padding:"18px 14px",textDecoration:"none",boxShadow:"0 10px 26px rgba(15,47,122,.28)"}}>
     <small style={{display:"block",fontSize:14,opacity:.85,fontWeight:700}}>📞 Appelez la Macif</small>
@@ -42,9 +42,9 @@ export default function MacifFinancement(){
   </section>
 
   <ol className={s.howto}>
-   <li><b>1</b><div><strong>Téléchargez votre devis</strong><small><a href="/reservation-devis" style={{color:"inherit"}}>Sur la page réservation</a></small></div></li>
-   <li><b>2</b><div><strong>Appelez la Macif</strong><small>{MACIF_PHONE} · « demande de crédit »</small></div></li>
-   <li><b>3</b><div><strong>La Macif vous verse le prêt</strong><small>Vous réglez NeoDrive à la livraison</small></div></li>
+   <li><b>1</b><div><strong>Téléchargez votre devis NeoDrive</strong><small><a href="/reservation-devis" style={{color:"inherit"}}>Sur la page réservation</a></small></div></li>
+   <li><b>2</b><div><strong>Contactez la Macif</strong><small>{MACIF_PHONE} · « demande de crédit » · tout se fait en ligne avec eux</small></div></li>
+   <li><b>3</b><div><strong>La Macif vous verse le prêt</strong><small>Vous réglez ensuite votre NeoDrive</small></div></li>
   </ol>
 
   <section style={card}>
