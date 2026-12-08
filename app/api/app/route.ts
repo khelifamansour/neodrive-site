@@ -142,6 +142,29 @@ export async function POST(req: Request) {
       return ok({ plan: data || [] });
     }
 
+    // ── Journal logistique (fondateur) : chaque information reçue, avec captures comme preuve
+    if (b.action === "journal" || b.action === "journal_file" || b.action === "journal_note") {
+      if (v.user.role !== "fondateur") return fail("Réservé au fondateur.", 403);
+      if (b.action === "journal_file") {
+        const id = Number(b.id), i = Number(b.index);
+        if (!id || !Number.isInteger(i) || i < 0) return fail("Fichier inconnu.");
+        const { data, error } = await db.from("logistics_journal").select("files").eq("id", id).maybeSingle();
+        if (error || !data) return fail("Fichier introuvable.", 404);
+        const f = (data.files as { name: string; mime: string; b64: string }[] | null)?.[i];
+        if (!f) return fail("Fichier introuvable.", 404);
+        return ok({ name: f.name, url: `data:${f.mime};base64,${f.b64}` });
+      }
+      if (b.action === "journal_note") {
+        const id = Number(b.id); if (!id || typeof b.note !== "string") return fail("Note invalide.");
+        const { error } = await db.from("logistics_journal").update({ note: clean(b.note, 1000) }).eq("id", id);
+        if (error) return fail("Enregistrement impossible.", 500);
+      }
+      const { data, error } = await db.from("logistics_journal").select("id,event_at,reservation_id,client,partner,kind,title,summary,note,next_action,files").order("event_at", { ascending: false }).limit(300);
+      if (error) return ok({ journal: [] });
+      const journal = (data || []).map(r => ({ ...r, files: ((r.files as { name: string }[] | null) || []).map(f => f.name) }));
+      return ok({ journal });
+    }
+
     // ── Missions (sans aucun montant)
     if (b.action === "missions") {
       const missions = await missionsFor(db, v.user);
