@@ -5,6 +5,10 @@ import {FINANCE,FINANCE_DOCS,FINANCE_MAX_FILE,monthlyPayment,type FinanceDocKey}
 import {supabase} from "../../lib/supabase";
 import r from "../reservation-devis/reservation.module.css";
 import s from "./financement.module.css";
+import MacifFinancement from "./MacifFinancement";
+
+/** false = simulateur + dépôt de dossier masqués (code conservé) : le client passe par la Macif. */
+const SHOW_DOSSIER=false;
 
 const eur0=(n:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n);
 const eur2=(n:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
@@ -78,6 +82,7 @@ export default function Financement(){
   finally{setSending(false);setProgress("");}
  };
 
+ if(!SHOW_DOSSIER)return <MacifFinancement/>;
  if(doneRef){
   return <main className={r.page}><section className={r.successCard}>
    <div className={r.successIcon}><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div>

@@ -146,6 +146,9 @@ export default function ReservationDevis(){
   // Détail de la ligne carte grise et mise à la route (contenu de la prestation + part reversée à l'État).
   pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.setTextColor(100,112,128);
   pdf.text(pdf.splitTextToSize(REGISTRATION_DETAIL.charAt(0).toUpperCase()+REGISTRATION_DETAIL.slice(1)+" "+REGISTRATION_TAX_NOTE,160),22,151.5);
+  // Caractéristiques du véhicule (utile au dossier de crédit) : le n° de série figure sur le certificat de conformité remis à la livraison.
+  pdf.setFont("helvetica","normal");pdf.setFontSize(7.5);pdf.setTextColor(58,68,82);
+  pdf.text(pdf.splitTextToSize("Véhicule neuf : marque DOUYA · type HB15W01A · CNIT L6EXFL4M000P002 · réception e13*168/2013*02123*01 · quadricycle léger L6e électrique · N° de série communiqué à la livraison (certificat de conformité).",160),22,161.8);
   // La mise à la route est comprise dans la ligne « Carte grise et mise à la route » : pas de ligne séparée.
   if(promo)row("Remise code "+promo.code,"- "+amount(promo.discount),170);
   pdf.setFillColor(22,32,46);pdf.roundedRect(margin,183,176,22,3,3,"F");
