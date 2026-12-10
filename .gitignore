@@ -5,3 +5,7 @@ node_modules/
 !.env.example
 npm-debug.log*
 *.tsbuildinfo
+
+# Notes de recherche locales
+research_notes/
+reports/
