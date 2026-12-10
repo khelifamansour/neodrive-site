@@ -19,6 +19,36 @@ export const MARKETING_PLAN: { title: string; updated: string; summary: string; 
     "L'argent et le produit ne sont plus la limite : 30 voitures sur le parc, 60 payées qui arrivent, 100 en production, et des conditions de paiement étalées avec l'usine. **La seule limite, c'est la visibilité.** Il faut passer d'environ 43 réservations par mois à environ 180 (une réservation sur deux à peu près est livrée). Le marché est assez grand : environ 25 000 voitures sans permis neuves et 42 000 d'occasion vendues en France en 2025, soit ~67 000 ventes par an. 100 voitures par mois, c'est moins de 2 % de ce marché. La stratégie : **être vu là où les acheteurs d'occasion cherchent, rassurer avec des voitures visibles près de chez eux, et lever les deux freins concrets : le financement et le permis AM.**",
   sections: [
     {
+      id: "confiance80",
+      title: "0. La stratégie à 80 % de confiance",
+      intro: "Hypothèse : le stock, l'argent, la livraison, la carte grise et le SAV suivent. Pour être sûr à ~80 % d'atteindre 100 voitures livrées par mois, on ne mise pas sur un canal : on construit **un portefeuille de 10 canaux indépendants, dimensionné pour ~150 voitures**. Si trois canaux échouent, on atteint quand même 100. Règles : aucun canal ne dépasse 30 % des ventes ; on ne garde que ce qui livre à moins de ~350 € de marketing par voiture (publicité et commissions) ; on réaffecte l'argent chaque semaine.",
+      table: {
+        head: ["Canal (à maturité, ~9-12 mois)", "Livrées par mois (plan)", "Si ça marche mal"],
+        rows: [
+          ["Leboncoin : 250-300 annonces, remontées, options sur les grandes villes", "25", "15"],
+          ["Points d'exposition : 40 garages en dépôt-vente (~0,6 vente par point et par mois)", "25", "10"],
+          ["Google Ads + pages par ville du site", "15", "6"],
+          ["Meta corrigé (rappel < 1 h, reciblage, parents d'ados, 55 ans et plus)", "15", "5"],
+          ["Financement en plusieurs fois et crédit (ventes débloquées sur tous les canaux)", "15", "5"],
+          ["Sites d'occasion (Marketplace, La Centrale, Autoscout24, ParuVendu)", "10", "4"],
+          ["TikTok du fondateur + publicité sur les vidéos qui marchent", "10", "3"],
+          ["Clients ambassadeurs et parrainage", "10", "5"],
+          ["Auto-écoles permis AM (50 partenaires)", "10", "3"],
+          ["Clients professionnels (flottes)", "10", "2"],
+          ["Radio et presse régionales (zones fortes)", "5", "0"],
+          ["**Total**", "**~150**", "**~58**"],
+        ],
+      },
+      items: [
+        "**Pourquoi 80 %** : il faudrait que presque tous les canaux tombent dans la colonne « si ça marche mal » pour rester sous 100. En visant ~150, on garde une marge de 50 %. Estimation : 100 livrées par mois atteintes d'ici 12 mois ~80 % ; d'ici 6 mois ~30-35 %.",
+        "**150 par mois** : ~50 % à 12 mois, ~75-80 % à 18 mois, avec 60 points d'exposition et un budget de ~50 000 € par mois.",
+        "**200 par mois** : ~80 % seulement à ~24 mois. Il faut en plus les autres produits (PMR, tricycles, scooters, pick-up) vendus par les mêmes canaux, et environ 80 points d'exposition.",
+        "**Le multiplicateur commun** : rappel en moins d'une heure et financement. Ils augmentent le rendement de tous les canaux à la fois, donc ils passent en premier.",
+        "**Budget** : ~350 € par voiture livrée tout compris, soit ~35 000 € par mois à 100 voitures et ~70 000 € à 200, sur ~2 000 € de marge par voiture.",
+      ],
+      note: "Ordres de grandeur à recalibrer tous les mois avec les vrais chiffres par canal (section 9).",
+    },
+    {
       id: "donnees",
       title: "1. Ce que disent nos données",
       intro: "Depuis fin avril 2026 : 93 réservations (52 livrées, 26 annulées) et 1 432 contacts. Les volumes sont petits : ce sont des tendances, pas des certitudes.",
