@@ -25,6 +25,7 @@ const TILES: Tile[] = [
   { href: "/espace-revendeur", icon: "🤝", title: "NeoDrive Pro (application revendeur)", text: "L’application des revendeurs : devis, factures, documents, catalogue pro, SAV.", section: "owner" },
   { href: "/annonces-leboncoin", icon: "🏷️", title: "Annonces Leboncoin", text: "Le modèle officiel, les villes publiées et les contacts reçus par annonce.", section: "crm" },
   { href: "https://claude.ai/artifact/WvzEbdvfGZgBY1GktAUmEU", icon: "📣", title: "Stratégie marketing", text: "TikTok, Meta, prospection des revendeurs, scripts vidéo et plan d’action (décembre 2026).", section: "owner" },
+  { href: "/marketing", icon: "🚀", title: "Plan marketing 100 voitures", text: "Nos données, pourquoi les clients achètent, visibilité en ligne et sur le terrain, calendrier vers 100 voitures par mois.", section: "owner" },
   { href: "/contenu", icon: "🎬", title: "Contenu", text: "Photos, vidéos, catalogue et documents à télécharger.", section: "contenu" },
   { href: "/studio/bibliotheque", icon: "📚", title: "Bibliothèque vidéo", text: "Envoyer tous les rushes d’un coup depuis la galerie du téléphone, même écran éteint.", section: "contenu" },
   { href: "/studio/fabrique", icon: "🏭", title: "Fabrique TikTok", text: "Chaque jour, 10 vidéos TikTok proposées à partir de la bibliothèque.", section: "contenu" },
