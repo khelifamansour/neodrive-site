@@ -36,7 +36,7 @@ export default function ReservationDevis(){
  const [model,setModel]=useState<VehicleKey>("confort");
  const [postal,setPostal]=useState("");
  const registration=true;
- const [customer,setCustomer]=useState({nom:"",prenom:"",email:"",telephone:"",adresse:"",ville:"",societe:""});
+ const [customer,setCustomer]=useState({nom:"",prenom:"",email:"",telephone:"",adresse:"",ville:"",societe:"",parrain:""});
  const [accepted,setAccepted]=useState(false);
  const [signed,setSigned]=useState("");
  const [sigPng,setSigPng]=useState<string|null>(null);
@@ -336,6 +336,7 @@ export default function ReservationDevis(){
       {field("adresse","Adresse de livraison",{autoComplete:"street-address",wide:true,placeholder:"N° et rue"})}
       {field("ville","Ville",{autoComplete:"address-level2",list:"rd-cities"})}
       {field("societe","Entreprise",{required:false,autoComplete:"organization"})}
+      {field("parrain","Recommandé par un client NeoDrive ?",{required:false,wide:true,placeholder:"Nom de la personne qui vous a recommandé"})}
       <div className={`${s.field} ${s.wide}`} style={{display:"grid",gap:10}}>
        <span><b>Documents pour la carte grise</b><em> · facultatif, vous pourrez aussi les envoyer plus tard</em></span>
        <label style={{display:"grid",gap:4}}><span>Pièce d’identité (recto) {docs.cni?"✅":""}</span><input type="file" accept="image/*,application/pdf" onChange={e=>pickDoc("cni",e.target.files?.[0])}/></label>

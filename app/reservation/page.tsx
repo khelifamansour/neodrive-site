@@ -186,6 +186,7 @@ const totalTTC =
           <input name="prenom" placeholder="Prénom" style={input} onChange={handleChange} required />
           <input name="telephone" placeholder="Téléphone" style={input} onChange={handleChange} required />
           <input name="email" type="email" placeholder="Email" style={input} onChange={handleChange} required />
+          <input name="parrain" placeholder="Recommandé par (nom d’un client NeoDrive) — facultatif" style={input} onChange={handleChange} />
           <input name="adresse" placeholder="Adresse" style={input} onChange={handleChange} required />
           <input name="code_postal" placeholder="Code postal (5 chiffres)" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" style={input} value={client.code_postal} onChange={(e) => setClient({ ...client, code_postal: e.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} required />
 <div style={{ padding: "12px 14px", borderRadius: 12, margin: "6px 0 10px", background: delivery.status === "estimated" || noDelivery || manualTransport ? "#eaf6ef" : "#fff6e8", color: delivery.status === "estimated" || noDelivery || manualTransport ? "#1d7a4c" : "#7a4a12", fontWeight: 700 }}>

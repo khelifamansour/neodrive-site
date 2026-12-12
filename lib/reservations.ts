@@ -127,6 +127,8 @@ async function storeSignedOrder(sb: SupabaseClient, r: Reservation, so: SignedOr
 /** Enregistre une réservation et la relie au prospect. */
 export async function saveReservation(sb: SupabaseClient, b: Record<string, unknown>, source: string, extra: { plan_client_id?: string | null; signed?: SignedOrder | null; docs?: ClientDocs | null } = {}) {
   const r = cleanReservation(b);
+  const parrain = s(r.raw.parrain, 120);
+  if (parrain) r.notes = `${r.notes ? r.notes + "\n" : ""}[${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}] PARRAINAGE : recommandé par « ${parrain} » — 150 € à verser au parrain après livraison et paiement.`;
   let lead_id: number | null = null;
   try { lead_id = await linkLead(sb, r, source); } catch (e) { console.error("[RESERVATIONS] lead", e); }
   const { data, error } = await sb.from("reservations").insert({ ...r, source, lead_id, plan_client_id: extra.plan_client_id ?? null }).select().single();
