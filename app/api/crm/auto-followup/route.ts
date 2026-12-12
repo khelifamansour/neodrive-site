@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { crmDatabase, firstMessage, generateCommercialReply, sendWhatsApp, whatsappConfigured } from "@/lib/crm-agent";
 import { applyStoredSecrets } from "../../../../lib/integrations";
+import { brevoReady, isEmailQuotaError, sendEmail as brevoSendEmail } from "../../../../lib/brevo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,9 +30,18 @@ function content(step:number, lead:Lead){
   return {subject:"NeoDrive — dernière relance concernant votre demande",html:`<p>${hello}</p><p>Dernier message concernant votre demande NeoDrive.</p><p>Si votre projet est toujours en cours, vous pouvez simplement répondre à cet email ou nous contacter avec votre ville, votre budget et le modèle qui vous intéresse.</p><p><a href="${SITE}">Voir NeoDrive</a></p><p>Cordialement,<br/>L’équipe NeoDrive</p><p style="font-size:12px;color:#666">Sans retour de votre part, nous arrêterons les relances automatiques.</p>`,next:null,phase:"Attente réponse"};
 }
 
+let brevoSentThisRun=0;
 async function sendEmail(to:string,subject:string,html:string){
   const key=process.env.RESEND_API_KEY; const from=process.env.CRM_FROM_EMAIL;
-  if(!key||!from) return {sent:false,reason:"Email provider not configured"};
+  // Sans Resend, on passe par Brevo (même compte que le reste du site, réserve de crédits respectée).
+  if(!key||!from){
+    if(!brevoReady()) return {sent:false,reason:"Email provider not configured"};
+    // Plafond par passage : on garde les crédits Brevo pour les campagnes (300/jour en offre gratuite).
+    if(brevoSentThisRun>=5) return {sent:false,reason:"Brevo per-run cap"};
+    brevoSentThisRun++;
+    try{ const id=await brevoSendEmail(to,"",subject,html,undefined,{label:"relance-auto"}); return {sent:true,id}; }
+    catch(e){ if(isEmailQuotaError(e)) return {sent:false,reason:"Brevo quota reached"}; throw e; }
+  }
   const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[to],subject,html})});
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j?.message||"Email send failed"); return {sent:true,id:j.id||null};
 }
@@ -66,8 +76,9 @@ export async function GET(req:Request){
     let rows:any; try{rows=raw?JSON.parse(raw):[];}catch{rows=raw;}
     if(!rr.ok){console.error("[AUTO-FOLLOWUP] Supabase SELECT failed",{status:rr.status,statusText:rr.statusText,response:rows});return NextResponse.json({ok:false,error:rows},{status:500});}
     if(!Array.isArray(rows)){console.error("[AUTO-FOLLOWUP] unexpected Supabase response",{rows});return NextResponse.json({ok:false,error:"Unexpected Supabase response"},{status:500});}
-    console.log("[AUTO-FOLLOWUP] due leads loaded",{count:rows.length,whatsappConfigured:whatsappConfigured(),emailConfigured:Boolean(process.env.RESEND_API_KEY&&process.env.CRM_FROM_EMAIL),templateConfigured:Boolean(process.env.WHATSAPP_TEMPLATE_NAME)});
+    console.log("[AUTO-FOLLOWUP] due leads loaded",{count:rows.length,whatsappConfigured:whatsappConfigured(),emailConfigured:Boolean(process.env.RESEND_API_KEY&&process.env.CRM_FROM_EMAIL)||brevoReady(),templateConfigured:Boolean(process.env.WHATSAPP_TEMPLATE_NAME)});
 
+    brevoSentThisRun=0;
     const results:any[]=[];
     for(const lead of rows as Lead[]){
       if(["Client","Perdu"].includes(String(lead.statut||""))) continue;
@@ -92,12 +103,14 @@ export async function GET(req:Request){
           results.push({id:lead.id,step,channel:"whatsapp",sent:true,next});continue;
         }catch(error){const message=error instanceof Error?error.message:"WhatsApp send failed";console.error("[AUTO-FOLLOWUP] WhatsApp failed, email fallback",{id:lead.id,step,error:message});results.push({id:lead.id,step,channel:"whatsapp",error:message,fallback:"email"});}
       }
-      if(!lead.email){results.push({id:lead.id,skipped:true,reason:"no email"});continue;}
+      // Sans email (et WhatsApp en échec), on repousse de 3 jours : sinon les mêmes 25 prospects
+      // bloquent la file à chaque passage horaire et les autres ne sont jamais relancés.
+      if(!lead.email){try{await patchLead(key,lead.id,{next_followup_at:addDays(3)});}catch{} results.push({id:lead.id,skipped:true,reason:"no email, postponed 3 days"});continue;}
       const previous=lastStep(lead); if(previous>=4){results.push({id:lead.id,skipped:true,reason:"sequence complete"});continue;}
       const step=previous+1; const msg=content(step,lead);
       try{
         const sent=await sendEmail(lead.email,msg.subject,msg.html);
-        if(!sent.sent){results.push({id:lead.id,step,skipped:true,reason:sent.reason});continue;}
+        if(!sent.sent){if(sent.reason==="Email provider not configured"){try{await patchLead(key,lead.id,{next_followup_at:addDays(3)});}catch{}} results.push({id:lead.id,step,skipped:true,reason:sent.reason});continue;}
         const history=[...historyOf(lead.history),{type:"auto_followup",step,channel:"email",sent_at:new Date().toISOString(),provider_id:sent.id}].slice(-50);
         await patchLead(key,lead.id,{history,statut:lead.statut==="Nouveau"?"Contacté":lead.statut,phase:msg.phase,last_contact_at:new Date().toISOString(),derniere_relance:new Date().toISOString(),next_followup_at:msg.next,documentation_sent_at:step>=2?(lead.documentation_sent_at||new Date().toISOString()):lead.documentation_sent_at});
         console.log("[AUTO-FOLLOWUP] email sent",{id:lead.id,step});
