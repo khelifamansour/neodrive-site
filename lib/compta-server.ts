@@ -158,6 +158,7 @@ async function brevoAttachment(token: string) {
 
 /** Rattache une facture lue à un prestataire logistique (domaine e-mail ou nom) et à un dossier conteneur (n° conteneur ou B/L),
  * pour que les coûts réels s'ajoutent à la vue v_logistics_costs. */
+const GENERIC_WORDS = new Set(["transports", "transport", "logistique", "logistics", "freight", "usine", "stockage", "propre", "exploitation", "international", "trade", "kevin", "lillian", "martin"]);
 async function linkLogistics(db: DB, receiptId: number, text: string) {
   const t = text.toLowerCase();
   const { data: partners } = await db.from("logistics_partners").select("id,name,email").eq("status", "partenaire");
@@ -165,8 +166,8 @@ async function linkLogistics(db: DB, receiptId: number, text: string) {
     const dom = String(p.email || "").split("@")[1]?.toLowerCase();
     if (dom && !/gmail|hotmail|outlook|yahoo/.test(dom) && t.includes(dom)) return true;
     if (p.email && t.includes(String(p.email).toLowerCase())) return true;
-    const key = String(p.name || "").toLowerCase().split(/[\s(–-]/)[0];
-    return key.length >= 4 && new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
+    const words = String(p.name || "").toLowerCase().split(/[^a-zà-ÿ0-9]+/).filter(w => w.length >= 4 && !GENERIC_WORDS.has(w));
+    return words.some(w => new RegExp(`\\b${w}\\b`).test(t));
   });
   const { data: ships } = await db.from("shipments").select("id,containers,bl_number,container_list,invoice_no");
   const codes = (s: { containers?: string | null; bl_number?: string | null; container_list?: unknown; invoice_no?: string | null }) => {
