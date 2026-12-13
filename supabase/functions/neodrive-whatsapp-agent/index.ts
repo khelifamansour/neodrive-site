@@ -231,11 +231,13 @@ async function handle(m: Row, v: Row) {
     resa = activeReservation(rs, from);
   }
   const isClient = !!(resa || cli);
+  // Client déjà livré : Hana fait le SAV de premier niveau (diagnostic, tests batterie, fiches, ticket) et le fondateur est prévenu.
+  const delivered = !!(resa && (resa.livre_at || /livr/i.test(String(resa.statut || ""))));
 
   // ── 2 bis. Client ayant réservé ou acheté (réservation non annulée) : Hana ne répond JAMAIS (règle du fondateur).
   // Le fondateur reçoit un SMS (nom, message, lien wa.me) pour répondre lui-même ; une alerte au plus par client et par 2 h,
   // les messages suivants sont regroupés dans l'alerte encore en attente ; de 22 h à 8 h, envoi à 8 h.
-  if (resa) {
+  if (resa && !delivered) {
     await patchProcessed(m.id, { status: "skipped", skip_reason: "client ayant commandé : pas de réponse, fondateur prévenu" });
     const resaName = [resa.prenom, resa.nom].filter(Boolean).join(" ").trim() || String(cli?.first_name || "") || profileName;
     await saveConv({ mode: "client", name: conv.name || resaName || null, last_user_at: nowIso });
@@ -337,7 +339,13 @@ async function handle(m: Row, v: Row) {
           await queueAlert(from, "chaud", alertBase());
           if (!leadPatch.statut) leadPatch.statut = "Chaud";
         }
-      } else if (out.besoin_humain || /je transmets/i.test(clean)) {
+        // Prospect : intention d'achat ou question sans réponse → SMS au fondateur (au plus une fois par 12 h).
+        if ((out.besoin_humain || /je transmets/i.test(clean)) && !patch.chaud_alert_at && !patch.rappel_alert_at
+          && (!conv.escalade_at || now.getTime() - new Date(conv.escalade_at).getTime() > 12 * 3600_000)) {
+          patch.escalade_at = nowIso;
+          await queueAlert(from, "transfert", { ...alertBase(), reason: "intention d'achat ou question à reprendre" });
+        }
+      } else if (delivered || out.besoin_humain || /je transmets/i.test(clean)) {
         if (!conv.escalade_at || now.getTime() - new Date(conv.escalade_at).getTime() > 12 * 3600_000) {
           patch.escalade_at = nowIso;
           await queueAlert(from, "escalade_client", alertBase());
