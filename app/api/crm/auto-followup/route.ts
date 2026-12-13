@@ -83,7 +83,8 @@ export async function GET(req:Request){
     for(const lead of rows as Lead[]){
       if(["Client","Perdu"].includes(String(lead.statut||""))) continue;
       if(lead.opted_out_at){results.push({id:lead.id,skipped:true,reason:"prospect opted out"});continue;}
-      if(lead.telephone&&lead.whatsapp_opt_in&&whatsappConfigured()){
+      // WhatsApp direct coupé (numéro non enregistré côté Meta, erreur 133010) : les relances WhatsApp passent par Hana (lib/hana-relance.ts).
+      if(lead.telephone&&lead.whatsapp_opt_in&&whatsappConfigured()&&process.env.AUTO_FOLLOWUP_WHATSAPP==="on"){
         const step=Number(lead.followup_step||0)+1;
         if(step>2){results.push({id:lead.id,skipped:true,reason:"WhatsApp sequence complete"});continue;}
         const withinWindow=Boolean(lead.last_inbound_at&&Date.now()-new Date(lead.last_inbound_at).getTime()<24*60*60*1000);
