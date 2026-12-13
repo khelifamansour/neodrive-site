@@ -16,3 +16,5 @@ Tout document ou information donné par le fondateur (facture, devis, photo, cap
 - Conteneur / commande / documents usine → `shipments`, `shipment_docs`, `shipment_followups`.
 - Décision, fait logistique ou stratégie → `logistics_journal` / `strategie_journal` (jamais « fait » s'il ne l'a pas dit clairement).
 Ensuite, dire en une ligne ce qui a été rangé et signaler l'écart avec les tarifs connus (facture plus chère que le tarif enregistré).
+# Fiche partenaire (règle du fondateur, 13/12)
+Chaque contact (nom, rôle, e-mail, téléphone, périmètre, absences) va dans `partner_contacts`, jamais seulement dans `logistics_partners.note`. Toute livraison confiée à un partenaire : `reservations.livraison_partner_id` (+ `livraison_cout_ht`). Chaque échange ou mail envoyé : `logistics_journal` avec `partner_id`. Avoirs / crédits chez un partenaire : `logistics_partners.avoir_note`. Vue tout-en-un : `v_partner_fiche` (contacts, tarifs, livraisons, factures, historique).
