@@ -34,7 +34,7 @@ const NEO_COLUMN = {
   garantie: "2 ans (garantie légale de conformité)",
   livraison: `À domicile partout en France : ${DELIVERY}, ou retrait gratuit à Muret (31)`,
   paiement: "0 € d'acompte, paiement à la livraison",
-  delai: "Confort en stock : livrée en 2 à 3 semaines",
+  delai: "Confort en stock : livrée en 1 à 4 semaines",
 };
 
 export const GUIDES: Record<string, Landing> = {
@@ -119,7 +119,7 @@ export const GUIDES: Record<string, Landing> = {
       { h2: "Autonomie et usage", paras: ["La Topolino annonce 75 km, la NeoDrive 50 à 70 km selon la version et les conditions. Pour des trajets quotidiens de quelques kilomètres à quelques dizaines de kilomètres avec recharge la nuit, la différence se ressent peu. Pour de longs trajets sans recharge, comparez l'autonomie réelle de chaque version."] },
       { h2: "Style ou équipement ?", paras: ["La Topolino plaît pour son design et son image. La NeoDrive Confort privilégie l'équipement de série : chauffage, ventilation, caméra de recul, Bluetooth / USB, alarme antivol, et une carrosserie en acier."] },
       { h2: "Quand choisir la Fiat Topolino", bullets: ["Le design est votre premier critère", "Vous voulez acheter et entretenir en concession", "Vous avez besoin de l'autonomie annoncée la plus élevée"] },
-      { h2: "Quand choisir NeoDrive", bullets: [`Un budget autour de ${C} au lieu de près de 10 000 €`, "Le chauffage et la caméra de recul de série", "Une livraison chez vous et un paiement à la livraison", "Une voiture en stock, livrée en 2 à 3 semaines"] },
+      { h2: "Quand choisir NeoDrive", bullets: [`Un budget autour de ${C} au lieu de près de 10 000 €`, "Le chauffage et la caméra de recul de série", "Une livraison chez vous et un paiement à la livraison", "Une voiture en stock, livrée en 1 à 4 semaines"] },
     ],
     faq: [
       { q: "Quelle est la différence de prix entre une Fiat Topolino et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Fiat Topolino démarre autour de 9 890 €. La NeoDrive Confort coûte ${C} TTC (en stock) et l'Essentielle ${E} TTC (sur commande), soit près de 5 000 € d'écart avec la Confort.` },
@@ -316,7 +316,7 @@ export const GUIDES: Record<string, Landing> = {
         "NeoDrive importe ses voitures par conteneurs entiers, les stocke et les prépare à Muret (31), puis les vend en direct et les livre chez le client. Moins d'étapes, donc un prix plus bas : une Linktour Alumi à environ 9 990 € coûte environ deux fois le prix d'une NeoDrive Confort.",
       ] },
       { h2: "Ce que vous payez en concession… et ce que vous obtenez", paras: ["Être honnête, c'est aussi dire ce que le réseau apporte : un essai sur place, un interlocuteur près de chez vous, un atelier local et parfois une reprise de votre ancien véhicule. Si ces services comptent plus que le prix pour vous, la concession reste une bonne option."] },
-      { h2: "Ce que NeoDrive propose à la place", bullets: [`Un prix de ${C} TTC pour la Confort en stock, livrée en 2 à 3 semaines`, "0 € d'acompte et paiement à la livraison, après avoir vu la voiture", `Livraison partout en France (${DELIVERY}) ou retrait à Muret`, "Garantie 2 ans, catalogue de pièces en ligne et diagnostic à distance", "Des vidéos de livraisons réelles et des avis clients publics"] },
+      { h2: "Ce que NeoDrive propose à la place", bullets: [`Un prix de ${C} TTC pour la Confort en stock, livrée en 1 à 4 semaines`, "0 € d'acompte et paiement à la livraison, après avoir vu la voiture", `Livraison partout en France (${DELIVERY}) ou retrait à Muret`, "Garantie 2 ans, catalogue de pièces en ligne et diagnostic à distance", "Des vidéos de livraisons réelles et des avis clients publics"] },
       { h2: "Les limites de NeoDrive, à connaître", bullets: ["Une autonomie annoncée de 50 à 70 km, inférieure à certains modèles", "L'Essentielle est fabriquée sur commande : 6 à 8 mois de délai", "Pas de réseau de concessions : l'accompagnement se fait à distance et à la livraison", "Une marque récente, basée près de Toulouse"] },
       { h2: "Comment vérifier une voiture sans permis chinoise, où qu'elle soit vendue", bullets: ["L'homologation L6e et le certificat de conformité (COC), indispensable pour la carte grise", "Un vendeur identifié en France (adresse, SIREN)", "Une garantie écrite et des pièces disponibles en France", "Des preuves : livraisons réelles, avis vérifiables", "Les conditions de paiement : méfiez-vous des gros acomptes"] },
     ],

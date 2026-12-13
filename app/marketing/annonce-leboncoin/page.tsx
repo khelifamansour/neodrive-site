@@ -157,7 +157,7 @@ ${pick([
 
   const versions = `🚙 ${pick(["TROIS VERSIONS", "3 VERSIONS AU CHOIX", "CHOISISSEZ VOTRE VERSION"])}
 
-⭐ Confort, 4 990 € : ${pick(["notre best-seller, EN STOCK, livrée en 2 à 3 semaines", "la plus demandée, EN STOCK, livrée sous 2 à 3 semaines", "EN STOCK, notre modèle phare, chez vous en 2 à 3 semaines"])}, paiement à la livraison
+⭐ Confort, 4 990 € : ${pick(["notre best-seller, EN STOCK, livrée en 1 à 4 semaines", "la plus demandée, EN STOCK, livrée sous 1 à 4 semaines", "EN STOCK, notre modèle phare, chez vous en 1 à 4 semaines"])}, paiement à la livraison
 Essentielle, 3 990 € : version de base, fabriquée sur commande (6 à 8 mois)
 Confort Plus, 5 990 € : plus d'autonomie, finition supérieure, sur commande (6 à 8 mois)`;
 

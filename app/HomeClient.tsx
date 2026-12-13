@@ -103,7 +103,7 @@ export default function HomeClient() {
             <p className="cardPrice">4 990 € TTC</p>
             <FinanceHint price={4990} />
             <p className="cardText">Le meilleur équilibre entre prix, équipement, délai et tranquillité.</p>
-            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livrée chez vous en 2 à 3 semaines</span></div>
+            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livrée chez vous en 1 à 4 semaines</span></div>
             <div className="warranty">
               <strong>🛡️ Garantie 2 ans</strong>
               <span>Garantie légale de conformité pendant 2 ans à compter de la livraison.</span>

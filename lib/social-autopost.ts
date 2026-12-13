@@ -110,7 +110,7 @@ const pillars = (): Pillar[] => [
   {
     id: "prix_stock", label: "Prix et stock", prefer: null, path: "/produit",
     match: null, angles: ["prix_velo", "prix_total", "comparaison_prix"], bank: ["prix", "choc/prix"],
-    brief: `Message prix et disponibilité : voiture sans permis neuve ${PRICE_FROM} TTC (écris le prix exactement ainsi), la Confort est en stock et livrée en 2 à 3 semaines, 0 € d'acompte, paiement à la livraison. Direct et concret.`,
+    brief: `Message prix et disponibilité : voiture sans permis neuve ${PRICE_FROM} TTC (écris le prix exactement ainsi), la Confort est en stock et livrée en 1 à 4 semaines, 0 € d'acompte, paiement à la livraison. Direct et concret.`,
     fallback: [
       { hook: `Une voiture sans permis neuve, ${PRICE_FROM}.`, body: "100 % électrique, livrée chez vous partout en France. La Confort est en stock : caméra de recul, chauffage, Bluetooth, alarme. 0 € d'acompte, vous payez à la livraison." },
       { hook: `Neuve, électrique, ${PRICE_FROM}. Et en stock.`, body: "Garantie 2 ans, livraison à domicile partout en France, paiement seulement à la livraison." },

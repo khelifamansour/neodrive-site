@@ -3,14 +3,14 @@ import { DEPARTEMENTS } from "./departements";
 import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 import { seoCities, type SeoCity } from "./seo-cities";
 
-/** Message de disponibilité : la Confort est en stock et livrée en 2 à 3 semaines. */
+/** Message de disponibilité : la Confort est en stock et livrée en 1 à 4 semaines. */
 // Règle éditoriale : aucune mention de Noël sur le site. Constante conservée pour les imports existants.
 export const NOEL_ACTIVE = false;
 export const CONFORT_PRICE = VEHICLES.confort.price;
-export const CONFORT_STOCK = NOEL_ACTIVE ? "en stock, livrée avant Noël" : "en stock, livrée en 2 à 3 semaines";
+export const CONFORT_STOCK = NOEL_ACTIVE ? "en stock, livrée avant Noël" : "en stock, livrée en 1 à 4 semaines";
 export const NOEL_NOTE = NOEL_ACTIVE
-  ? "La Confort est en stock et livrée en 2 à 3 semaines : réservée maintenant, elle peut arriver avant Noël. La date exacte est confirmée à la réservation, selon la tournée."
-  : "La Confort est en stock et livrée en 2 à 3 semaines environ ; la date exacte est confirmée à la réservation, selon la tournée.";
+  ? "La Confort est en stock et livrée en 1 à 4 semaines : réservée maintenant, elle peut arriver avant Noël. La date exacte est confirmée à la réservation, selon la tournée."
+  : "La Confort est en stock et livrée en 1 à 4 semaines environ ; la date exacte est confirmée à la réservation, selon la tournée.";
 
 export const eur = (n: number) => `${n.toLocaleString("fr-FR").replace(/ | /g, " ")} €`;
 
@@ -63,7 +63,7 @@ export function totals(delivery: number) {
     price: VEHICLES[k].price,
     delivered: VEHICLES[k].price + delivery,
     withRegistration: VEHICLES[k].price + delivery + REGISTRATION_PRICE,
-    availability: k === "confort" ? "En stock : livrée en 2 à 3 semaines" : k === "essentielle" ? "Sur commande : 6 à 8 mois" : "Sur commande : délai confirmé par un conseiller",
+    availability: k === "confort" ? "En stock : livrée en 1 à 4 semaines" : k === "essentielle" ? "Sur commande : 6 à 8 mois" : "Sur commande : délai confirmé par un conseiller",
   }));
 }
 

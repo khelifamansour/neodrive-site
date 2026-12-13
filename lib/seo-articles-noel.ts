@@ -13,7 +13,7 @@ export const ARTICLE_NOEL: Landing = {
   path: "/blog/voiture-sans-permis-cadeau-noel",
   title: "Voiture sans permis en cadeau de Noël",
   metaTitle: `Voiture sans permis cadeau de Noël : Confort ${eur(C)} en stock (guide 2026)`,
-  description: `Offrir une voiture sans permis à Noël : la NeoDrive Confort (${eur(C)} TTC) est en stock et livrée en 2 à 3 semaines. Budget livré, permis AM, assurance, carte grise : le guide pour ne rien oublier.`,
+  description: `Offrir une voiture sans permis à Noël : la NeoDrive Confort (${eur(C)} TTC) est en stock et livrée en 1 à 4 semaines. Budget livré, permis AM, assurance, carte grise : le guide pour ne rien oublier.`,
   eyebrow: "GUIDE CADEAU · NOËL 2026",
   h1: "Offrir une voiture sans permis à Noël : le guide pratique",
   intro: `Pour un adolescent de 14 ans et plus, un parent ou un grand-parent, une voiture sans permis électrique est un cadeau qui change le quotidien. Le point clé à Noël, c'est le délai : seule une voiture en stock peut arriver à temps. ${NOEL_NOTE}`,
@@ -25,7 +25,7 @@ export const ARTICLE_NOEL: Landing = {
   },
   sections: [
     { h2: "Quelle version choisir pour qu'elle soit là à Noël ?", paras: [
-      `La NeoDrive Confort (${eur(C)} TTC) est la seule version en stock : elle est livrée à domicile en 2 à 3 semaines environ. Pour Noël, il faut donc réserver le plus tôt possible en décembre ; la date de livraison exacte est confirmée au moment de la réservation, selon la tournée.`,
+      `La NeoDrive Confort (${eur(C)} TTC) est la seule version en stock : elle est livrée à domicile en 1 à 4 semaines environ. Pour Noël, il faut donc réserver le plus tôt possible en décembre ; la date de livraison exacte est confirmée au moment de la réservation, selon la tournée.`,
       `L'Essentielle (${eur(E)} TTC) et la Confort Plus (${eur(P)} TTC) sont fabriquées sur commande : l'Essentielle demande 6 à 8 mois. Elles ne seront pas livrées pour Noël 2026, mais peuvent être un cadeau « bon pour » à recevoir plus tard.`,
     ] },
     { h2: "Pour qui c'est un bon cadeau ?", bullets: [
@@ -47,7 +47,7 @@ export const ARTICLE_NOEL: Landing = {
     ] },
   ],
   faq: [
-    { q: "Une voiture sans permis commandée en décembre peut-elle arriver avant Noël ?", a: `Oui pour la NeoDrive Confort, qui est en stock et livrée en 2 à 3 semaines environ : réservée tôt en décembre, elle peut arriver avant Noël. La date est confirmée à la réservation. L'Essentielle, fabriquée sur commande (6 à 8 mois), ne peut pas être livrée pour Noël.` },
+    { q: "Une voiture sans permis commandée en décembre peut-elle arriver avant Noël ?", a: `Oui pour la NeoDrive Confort, qui est en stock et livrée en 1 à 4 semaines environ : réservée tôt en décembre, elle peut arriver avant Noël. La date est confirmée à la réservation. L'Essentielle, fabriquée sur commande (6 à 8 mois), ne peut pas être livrée pour Noël.` },
     { q: "Combien coûte une voiture sans permis offerte à Noël ?", a: `La NeoDrive Confort coûte ${eur(C)} TTC. Ajoutez la livraison (de ${DMIN} à ${DMAX} € selon le département) et, si vous le souhaitez, la carte grise et la mise à la route par nos soins (${eur(REGISTRATION_PRICE)}) : de ${eur(C + DMIN)} à ${eur(C + DMAX + REGISTRATION_PRICE)} au total.` },
     { q: "Faut-il payer à la commande ?", a: "Non : 0 € d'acompte. Le paiement se fait à la livraison, après avoir vu la voiture." },
     { q: "À partir de quel âge peut-on recevoir une voiture sans permis en cadeau ?", a: "La conduite d'une voiture sans permis (quadricycle léger L6e) est possible dès 14 ans avec le permis AM." },
@@ -88,7 +88,7 @@ export const ARTICLE_PRIX_LIVRE: Landing = {
     ] },
     { h2: "Moins de 5 000 € : quelles options ?", paras: [
       `La NeoDrive Essentielle reste sous 5 000 € livrée partout en France métropolitaine (de ${eur(E + DMIN)} à ${eur(E + DMAX)} hors carte grise), mais elle est fabriquée sur commande avec 6 à 8 mois de délai.`,
-      `La Confort est affichée ${eur(C)} TTC et elle est en stock : c'est la seule option neuve livrable en 2 à 3 semaines. Livrée, elle coûte de ${eur(C + DMIN)} à ${eur(C + DMAX)} selon votre département.`,
+      `La Confort est affichée ${eur(C)} TTC et elle est en stock : c'est la seule option neuve livrable en 1 à 4 semaines. Livrée, elle coûte de ${eur(C + DMIN)} à ${eur(C + DMAX)} selon votre département.`,
     ] },
     { h2: "Les coûts à prévoir ensuite", bullets: [
       "L'assurance, obligatoire : le tarif dépend du conducteur, de son âge et de la formule. Faites un devis avant la livraison.",

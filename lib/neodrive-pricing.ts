@@ -8,10 +8,10 @@ export type VehicleKey = keyof typeof VEHICLES;
 /** Disponibilité affichée au client (à tenir à jour avec le stock réel). */
 export const AVAILABILITY: Record<VehicleKey, { short: string; long: string; inStock: boolean }> = {
   essentielle: { short: "Sur commande : 6 à 8 mois", long: "Fabriquée sur commande : délai de 6 à 8 mois environ.", inStock: false },
-  confort: { short: "En stock : livrée en 2 à 3 semaines", long: "En stock : livraison chez vous en 2 à 3 semaines environ.", inStock: true },
+  confort: { short: "En stock : livrée en 1 à 4 semaines", long: "En stock : livraison chez vous en 1 à 4 semaines selon la période et votre région. Nous vous appelons pour fixer la date avec vous.", inStock: true },
   confortPlus: { short: "Sur commande : délai à confirmer", long: "Fabriquée sur commande : délai confirmé par un conseiller.", inStock: false },
 };
-export const AVAILABILITY_NOTICE = "Confort en stock : livrée chez vous en 2 à 3 semaines · Essentielle sur commande : 6 à 8 mois";
+export const AVAILABILITY_NOTICE = "Confort en stock : livrée chez vous en 1 à 4 semaines · Essentielle sur commande : 6 à 8 mois";
 /**
  * Carte grise. Commandes passées avant REGISTRATION_2_FROM (heure de Paris) : ligne « Carte grise », 150 € TTC.
  * Commandes passées à partir de cette date : ligne « Carte grise et mise à la route », 349 € TTC.

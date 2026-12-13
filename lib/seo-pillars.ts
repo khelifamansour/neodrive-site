@@ -142,7 +142,7 @@ export const COMPARATIFS: Record<string, Landing> = Object.fromEntries(RIVALS.ma
       ["Garantie", "selon constructeur", "2 ans"],
       ["Achat", r.network, "En direct, livraison à domicile partout en France"],
       ["Paiement", "selon le vendeur", "Sans acompte, paiement à la livraison"],
-      ["Délai", "selon le réseau", "Confort en stock : livrée en 2 à 3 semaines"],
+      ["Délai", "selon le réseau", "Confort en stock : livrée en 1 à 4 semaines"],
       ["Homologation", "L6e", "L6e, livrée avec son certificat de conformité (COC)"],
     ],
     note: DATE,

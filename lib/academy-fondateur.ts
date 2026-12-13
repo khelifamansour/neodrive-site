@@ -216,7 +216,7 @@ export const VALEUR_LESSONS: Lesson[] = [
   {
     title: "Les délais de la Confort",
     text: [
-      "La Confort est en stock. En général, elle est livrée en 2 à 3 semaines, et ça peut être plus rapide : par exemple, une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau de livraison.",
+      "La Confort est en stock. En général, elle est livrée en 1 à 4 semaines, et ça peut être plus rapide : par exemple, une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau de livraison.",
       "On ne promet jamais une date ferme avant la confirmation du transporteur. On appelle le client pour fixer le jour et l’heure.",
     ],
   },
@@ -228,7 +228,7 @@ export const VALEUR_SAY: string[] = [
   "« La livraison, c’est un vrai transport en camion depuis Toulouse jusque chez vous, avec le chauffeur qui vous l’amène. Et même livraison comprise, le total reste bien plus bas qu’ailleurs. »",
   "« Pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel : environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis d’occasion. »",
   "« Vous préférez payer en mensualités ? On fait la simulation ensemble sur notre page Financement. Un crédit vous engage et doit être remboursé : vérifiez vos capacités de remboursement avant de vous engager. »",
-  "« La Confort est en stock : en général 2 à 3 semaines, parfois plus rapide. On vous appelle pour fixer le jour dès que le transporteur confirme. »",
+  "« La Confort est en stock : en général 1 à 4 semaines, parfois plus rapide. On vous appelle pour fixer le jour dès que le transporteur confirme. »",
 ];
 
 export const VALEUR_NEVER: string[] = [
@@ -244,7 +244,7 @@ export const VALEUR_ARGUMENTAIRE: ArgItem[] = [
   { theme: "Valeur", objection: "« La livraison est chère. »", reponse: "C’est un vrai transport en camion depuis Toulouse jusque chez vous : le carburant, le chauffeur qui vous amène la voiture… Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs." },
   { theme: "Valeur", objection: "« Une occasion me coûterait moins cher. »", reponse: "À l’achat peut-être, mais pas à l’usage : garantie, zéro frais, pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel. Environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis d’occasion." },
   { theme: "Valeur", objection: "« Je ne peux pas payer d’un coup. »", reponse: "On peut passer par des mensualités avec un crédit : on fait la simulation ensemble sur notre page Financement, et vous déposez votre dossier en ligne. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
-  { theme: "Valeur", objection: "« C’est long ? »", reponse: "La Confort est en stock : en général 2 à 3 semaines, et parfois plus rapide, une commande de cette semaine peut être livrée la semaine suivante, selon le transporteur et les créneaux. On vous appelle pour fixer le jour dès que c’est confirmé." },
+  { theme: "Valeur", objection: "« C’est long ? »", reponse: "La Confort est en stock : en général 1 à 4 semaines, et parfois plus rapide, une commande de cette semaine peut être livrée la semaine suivante, selon le transporteur et les créneaux. On vous appelle pour fixer le jour dès que c’est confirmé." },
 ];
 
 export const VALEUR_QUIZ: Question[] = [
@@ -257,7 +257,7 @@ export const VALEUR_QUIZ: Question[] = [
   { q: "Quelle économie sur 3 ans par rapport à une vieille sans permis d’occasion ?", options: ["Environ 2 000 €", "Environ 50 €", "Environ 20 000 €", "Aucune"], answer: 0, why: "La voiture est quasiment remboursée par les économies." },
   { q: "Un client veut payer en mensualités. Que faites-vous ?", options: ["Je propose un crédit : simulation sur la page Financement et dossier en ligne, sans promettre l’acceptation", "Je lui donne de mémoire une mensualité de 59 €", "Je lui promets que son crédit sera accepté", "Je lui dis que c’est impossible"], answer: 0, why: "La mensualité exacte s’affiche dans la simulation ; c’est l’organisme prêteur qui décide." },
   { q: "Quelle mention faut-il toujours rappeler quand on parle de crédit ?", options: ["« Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »", "« Le crédit est gratuit. »", "« Le crédit est garanti accepté. »", "Aucune"], answer: 0, why: "C’est la mention légale obligatoire." },
-  { q: "Quel est le délai de livraison de la Confort ?", options: ["En stock : en général 2 à 3 semaines, parfois plus rapide (commande cette semaine, livraison la semaine suivante possible)", "6 à 8 mois", "Toujours le lendemain", "Un an"], answer: 0, why: "Sous réserve de la disponibilité du transporteur et d’un créneau de livraison." },
+  { q: "Quel est le délai de livraison de la Confort ?", options: ["En stock : en général 1 à 4 semaines, parfois plus rapide (commande cette semaine, livraison la semaine suivante possible)", "6 à 8 mois", "Toujours le lendemain", "Un an"], answer: 0, why: "Sous réserve de la disponibilité du transporteur et d’un créneau de livraison." },
   { q: "Un client veut une date ferme dès la commande. Vous…", options: ["Ne promettez pas de date avant la confirmation du transporteur ; on l’appelle pour fixer le jour", "Lui promettez lundi prochain", "Lui dites que ce sera dans 6 mois", "Lui donnez une date au hasard"], answer: 0, why: "Jamais de date ferme avant la confirmation du transporteur." },
   { q: "Quelle formule est correcte ?", options: ["« Vous achetez en direct de l’usine. »", "« Vous achetez dans notre usine. »", "« Nous sommes le fabricant. »", "« Nous fabriquons tout nous-mêmes. »"], answer: 0, why: "On dit « en direct de l’usine », jamais « notre usine »." },
 ];

@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
   return pageMeta(
     `/voiture-sans-permis/${city.slug}`,
     `Voiture sans permis ${city.city} : dès 3 990 €, livrée chez vous`,
-    `Voiture sans permis électrique neuve ${atCity(city.city)} (${city.departmentCode}) : NeoDrive Confort ${eur(CONFORT_PRICE)} TTC en stock, livrée chez vous en 2 à 3 semaines.${delivery} 0 € d'acompte, paiement à la livraison.`,
+    `Voiture sans permis électrique neuve ${atCity(city.city)} (${city.departmentCode}) : NeoDrive Confort ${eur(CONFORT_PRICE)} TTC en stock, livrée chez vous en 1 à 4 semaines.${delivery} 0 € d'acompte, paiement à la livraison.`,
   );
 }
 
@@ -86,7 +86,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
         <div style={card}><strong style={{fontSize:22}}>{eur(CONFORT_PRICE)} TTC</strong><p style={{color:"#666",marginBottom:0}}>NeoDrive Confort neuve, en stock, garantie 2 ans.</p></div>
         <div style={card}><strong style={{fontSize:22}}>Livraison {eur(delivery)}</strong><p style={{color:"#666",marginBottom:0}}>Tarif fixe pour {city.city} et tout le département {city.departmentCode}.</p></div>
         <div style={card}><strong style={{fontSize:22}}>0 € d&apos;acompte</strong><p style={{color:"#666",marginBottom:0}}>Paiement à la livraison, après avoir vu la voiture.</p></div>
-        <div style={card}><strong style={{fontSize:22}}>2 à 3 semaines</strong><p style={{color:"#666",marginBottom:0}}>Délai de livraison de la Confort en stock.</p></div>
+        <div style={card}><strong style={{fontSize:22}}>1 à 4 semaines</strong><p style={{color:"#666",marginBottom:0}}>Délai de livraison de la Confort en stock.</p></div>
       </section>
 
       <section style={{marginBottom:44}}>
@@ -111,7 +111,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
         <ul style={{fontSize:16,paddingLeft:22}}>
           {km ? <li><strong>Distance :</strong> environ {km} km à vol d&apos;oiseau entre notre base de Muret (Haute-Garonne) et {city.city}. La voiture est préparée à Muret puis livrée sur remorque, sans rouler.</li> : <li><strong>Départ :</strong> {city.city} est livrée directement depuis notre base de Muret.</li>}
           <li><strong>Tarif :</strong> {eur(delivery)} pour {city.city} comme pour {city.nearby.slice(0, 3).join(", ")}, {dep ? ZONE_LABEL[dep.zone] : "selon le département"}.</li>
-          <li><strong>Délai :</strong> Confort en stock livrée en 2 à 3 semaines environ ; la date est fixée avec vous selon la tournée.</li>
+          <li><strong>Délai :</strong> Confort en stock livrée en 1 à 4 semaines environ ; la date est fixée avec vous selon la tournée.</li>
           {detail.roads ? <li><strong>Sur la route :</strong> comme toute voiture sans permis (45 km/h), elle ne peut pas emprunter {detail.roads}. Prévoyez des itinéraires par les boulevards et routes départementales.</li> : null}
         </ul>
       </section> : null}
