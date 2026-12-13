@@ -97,6 +97,8 @@ export async function hanaRelances(opts: { limit?: number; dry?: boolean } = {})
     db.from("reservations").select("telephone").or("statut.is.null,statut.neq.Annulée").limit(5000),
   ]);
   const blocked = new Set([...(black || []).map((b: any) => normalizePhone(b.phone)), ...(optout || []).map((l: any) => normalizePhone(l.telephone)), ...(ordered || []).map((r: any) => normalizePhone(r.telephone)), OWNER, "33676192234", "33689781710"]);
+  const { data: sms } = await db.from("sms_log").select("phone").gte("sent_at", new Date(Date.now() - 2 * DAY).toISOString()).limit(5000);
+  const recentSms = new Set((sms || []).map((r: any) => normalizePhone(r.phone)));
   const byPhone = new Map<string, { step: number; at: string }[]>();
   for (const s of sent || []) { const p = normalizePhone((s as any).phone); byPhone.set(p, [...(byPhone.get(p) || []), { step: (s as any).step, at: (s as any).sent_at }]); }
 
@@ -104,6 +106,10 @@ export async function hanaRelances(opts: { limit?: number; dry?: boolean } = {})
   const todo: { c: Conv; step: 1 | 2; free: boolean }[] = []; const callbacks: Conv[] = []; const skipped: { tel: string; why: string }[] = [];
   for (const c of convs) {
     if (blocked.has(c.phone)) continue;
+    // Prospects français uniquement (mobiles), pas les fournisseurs ni l'étranger.
+    if (!/^33[67]\d{8}$/.test(c.phone)) continue;
+    // Déjà contacté par SMS dans les 48 h : on ne double pas.
+    if (recentSms.has(c.phone)) { skipped.push({ tel: c.phone, why: "SMS récent" }); continue; }
     const done = byPhone.get(c.phone) || [];
     const lastRel = done[done.length - 1];
     // Le client a répondu après une relance : on s'arrête ; s'il dit oui, on prévient le fondateur.
@@ -119,7 +125,8 @@ export async function hanaRelances(opts: { limit?: number; dry?: boolean } = {})
   }
   todo.sort((a, b) => a.step - b.step || new Date(b.c.last).getTime() - new Date(a.c.last).getTime());
 
-  if (opts.dry) return { dry: true, candidates: todo.map(t => ({ tel: t.c.phone, step: t.step, libre: t.free, msgs: t.c.msgs, dernier: t.c.lastUser.slice(0, 80) })), callbacks: callbacks.map(c => c.phone), skipped };
+  if (opts.dry) { let template: any = null; try { template = await conseillerTemplate(false); } catch (e: any) { template = { status: "ERREUR", reason: e?.message }; }
+    return { dry: true, template, candidates: todo.map(t => ({ tel: t.c.phone, step: t.step, libre: t.free, msgs: t.c.msgs, dernier: t.c.lastUser.slice(0, 80) })), callbacks: callbacks.map(c => c.phone), skipped }; }
   if (paris(new Date()) === "dimanche") return { sent: 0, skipped: "dimanche", results: [] as any[] };
 
   // Rappels demandés : on prévient le fondateur une seule fois.
