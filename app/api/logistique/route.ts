@@ -45,6 +45,13 @@ async function handle(b: Record<string, any>) {
       if (error) throw error;
       return NextResponse.json({ ok: true, partners: data });
     }
+    // Simulateur : tarifs connus d'un transporteur (par défaut Rabouin, partner 235).
+    if (b.action === "tarifs") {
+      const pid = Number(b.partner_id) || 235;
+      const { data, error } = await db.from("logistics_tariffs").select("id,service,unit,price,ht,conditions,valid_from").eq("partner_id", pid).eq("active", true).order("valid_from", { ascending: false });
+      if (error) throw error;
+      return NextResponse.json({ ok: true, tarifs: data });
+    }
     if (b.action === "update" && b.id) {
       const patch: Record<string, unknown> = {};
       for (const k of ["status", "note", "price_note", "phone", "email", "zone", "city", "services", "category"]) if (k in b.patch) patch[k] = String(b.patch[k] ?? "").slice(0, 1500);
