@@ -156,6 +156,29 @@ async function brevoAttachment(token: string) {
   return new Uint8Array(await r.arrayBuffer());
 }
 
+/** Rattache une facture lue à un prestataire logistique (domaine e-mail ou nom) et à un dossier conteneur (n° conteneur ou B/L),
+ * pour que les coûts réels s'ajoutent à la vue v_logistics_costs. */
+async function linkLogistics(db: DB, receiptId: number, text: string) {
+  const t = text.toLowerCase();
+  const { data: partners } = await db.from("logistics_partners").select("id,name,email").eq("status", "partenaire");
+  const partner = (partners || []).find(p => {
+    const dom = String(p.email || "").split("@")[1]?.toLowerCase();
+    if (dom && !/gmail|hotmail|outlook|yahoo/.test(dom) && t.includes(dom)) return true;
+    if (p.email && t.includes(String(p.email).toLowerCase())) return true;
+    const key = String(p.name || "").toLowerCase().split(/[\s(–-]/)[0];
+    return key.length >= 4 && new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
+  });
+  const { data: ships } = await db.from("shipments").select("id,containers,bl_number,container_list,invoice_no");
+  const codes = (s: { containers?: string | null; bl_number?: string | null; container_list?: unknown; invoice_no?: string | null }) => {
+    const raw = `${s.containers || ""} ${s.bl_number || ""} ${s.invoice_no || ""} ${JSON.stringify(s.container_list || [])}`;
+    return (raw.match(/[A-Z]{4}\d{7}|EGLV\d{6,}|[A-Z]\d{9}|HB-GH\d{10}/g) || []).map(c => c.toLowerCase());
+  };
+  const ship = (ships || []).find(s => codes(s).some(c => t.includes(c)));
+  if (!partner && !ship) return;
+  const kind = /fret|freight|ocean|o\/f/.test(t) ? "fret" : /douane|customs|d[ée]douan/.test(t) ? "douane" : /d[ée]potage|stockage|storage|magasinage/.test(t) ? "dépotage/stockage" : /transport|livraison|traction/.test(t) ? "transport" : /thc|isps|manutention|port/.test(t) ? "frais port" : "autre";
+  await db.from("receipts").update({ partner_id: partner?.id ?? null, shipment_id: ship?.id ?? null, cost_kind: kind }).eq("id", receiptId);
+}
+
 /** Enregistre un fichier reçu, le lit, supprime les doublons et les pièces qui ne sont pas des justificatifs, rapproche du débit Revolut. */
 async function ingest(db: DB, f: { buf: Uint8Array; mime: string; name: string; readAs?: { buf: Uint8Array; mime: string }; emailId: number; from: string; subject: string; month: string }) {
   const hash = createHash("sha256").update(f.buf).digest("hex");
@@ -172,6 +195,7 @@ async function ingest(db: DB, f: { buf: Uint8Array; mime: string; name: string; 
     if (!o.is_document) { await drop(); return "ignored" as const; }
     const { duplicateOf } = await applyReceiptRead(db, rc.id, o, f.month);
     if (duplicateOf) { await drop(); return "duplicate" as const; }
+    await linkLogistics(db, rc.id, `${f.from}\n${f.subject}\n${JSON.stringify(o)}`).catch(e => console.error("[COMPTA LOGISTIQUE]", e));
     return "created" as const;
   } catch (e) {
     await db.from("receipts").update({ status: "erreur", note: (e as Error).message.slice(0, 300), review: "lecture automatique impossible", updated_at: new Date().toISOString() }).eq("id", rc.id);

@@ -8,3 +8,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 Toujours utiliser le modèle `docs/marketing/MODELE-ANNONCE-LEBONCOIN.txt` mot pour mot : ne remplacer que la ville, les communes voisines et le département. Ne jamais réécrire le texte sans demande explicite du fondateur. Vérifier la table `leboncoin_villes` avant de proposer une ville.
 # Réponses aux clients Leboncoin
 Quand le fondateur demande « le message pour répondre aux clients Leboncoin », redonner mot pour mot `docs/marketing/MODELE-REPONSE-LEBONCOIN.txt` (numéro en premier, « Appelez-nous », pas de « écrivez-nous »).
+# Rangement automatique des informations (règle du fondateur, 13/12)
+Tout document ou information donné par le fondateur (facture, devis, photo, capture, message, tarif, contact) est lu, extrait et rangé dans la base SANS attendre qu'il le demande :
+- Prestataire / contact → `logistics_partners` (status, contact_name, role, email, phone).
+- Prix / devis / offre → `logistics_tariffs` (partner_id, service, unité, prix, HT, conditions, source, date).
+- Facture → `receipts` (ou adresse compta@factures.easydrive-auto.fr), rattachée à `partner_id`, `shipment_id`, `cost_kind` ; vue des coûts par dossier : `v_logistics_costs`.
+- Conteneur / commande / documents usine → `shipments`, `shipment_docs`, `shipment_followups`.
+- Décision, fait logistique ou stratégie → `logistics_journal` / `strategie_journal` (jamais « fait » s'il ne l'a pas dit clairement).
+Ensuite, dire en une ligne ce qui a été rangé et signaler l'écart avec les tarifs connus (facture plus chère que le tarif enregistré).
