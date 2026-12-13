@@ -60,6 +60,14 @@ export default function PrivacyPolicyPage() {
         notamment en répondant STOP à un message WhatsApp lorsque cette possibilité est proposée.
       </p>
 
+      <h2>Cookies publicitaires</h2>
+      <p>
+        Avec votre accord, le site utilise la balise Google Ads pour mesurer l’efficacité de nos annonces
+        (réservation envoyée, clic sur un numéro de téléphone ou sur WhatsApp). Sans votre accord, aucun cookie
+        publicitaire n’est déposé. Vous pouvez changer d’avis en effaçant les données du site dans votre navigateur :
+        le bandeau de choix réapparaîtra.
+      </p>
+
       <h2>Destinataires et sous-traitants</h2>
       <p>
         Les données peuvent être accessibles aux personnes autorisées de NeoDrive et à des prestataires techniques

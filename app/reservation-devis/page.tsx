@@ -1,5 +1,6 @@
 "use client";
 import {useMemo,useState,useEffect} from "react";
+import { adsConversion } from "../../lib/ads";
 import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,REGISTRATION_SHORT,REGISTRATION_PITCH,REGISTRATION_TAX_NOTE,calculateQuote,AVAILABILITY,type VehicleKey} from "../../lib/neodrive-pricing";
 import s from "./reservation.module.css";
 import GoogleReviews from "../_components/GoogleReviews";
@@ -209,6 +210,7 @@ export default function ReservationDevis(){
    if(!response.ok)throw new Error("La transmission a échoué. Réessayez ou contactez NeoDrive.");
    // Ajout automatique au planificateur de livraisons (sans bloquer le client en cas d'échec)
    fetch("/api/planificateur",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reservation",...customer,code_postal:postal,modele:VEHICLES[model].label,total,carte_grise:quote.registrationPrice,delivery_price:quote.delivery.status==="estimated"?quote.delivery.price:null,code_promo:promo?.code||"",remise:discount,signature:signed,signature_at:signature.at.toISOString(),cni_b64:docs.cni?.b64||"",domicile_b64:docs.domicile?.b64||"",mandat_cg:mandat,devis_pdf_b64:pdf.output("datauristring").split(",")[1]||""})}).catch(()=>null);
+   adsConversion("reservation",typeof total==="number"?total:null);
    setSignedSig(signature);setSent(true);
    if(typeof window!=="undefined")window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){setSendError(e instanceof Error?e.message:"Erreur d'envoi");}
