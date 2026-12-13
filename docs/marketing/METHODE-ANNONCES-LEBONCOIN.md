@@ -5,6 +5,7 @@
 - Une annonce expirée ou supprimée : `statut='expirée'` + date dans `note`.
 - Une ville proposée mais pas faite : `statut='préparée'` + `lot` (date du lot).
 - Une ville écartée : `statut='réserve'` (plus tard) ou `'à ne pas faire'` (jamais), avec la raison dans `note`.
+- Chaque donnée, observation ou décision du fondateur va dans la table `strategie_journal` (domaine, type, contenu, chiffres).
 - Chaque semaine : comparer l'export des contacts Leboncoin et le filtre « Performances » (Faibles / Sans contact) avec la table.
 
 ## Choix des villes
