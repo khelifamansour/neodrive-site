@@ -291,6 +291,11 @@ async function handle(m: Row, v: Row) {
       ].filter(Boolean).join(" ; ");
       instructions = P_SALES + P_QUALIF + P_SAV + P_MEDIA + P_RULES + P_FORMAT + "\n\nFICHE (à ne jamais montrer) : " + fiche + ".";
     }
+    // Consignes apprises du fondateur (table hana_knowledge) : prioritaires sur tout le reste.
+    if (!logi) {
+      const kn = await restJson("hana_knowledge?active=eq.true&select=topic,fact&order=id.asc&limit=200").catch(() => []);
+      if (Array.isArray(kn) && kn.length) instructions += "\n\nCONSIGNES DU FONDATEUR (prioritaires sur toutes les autres en cas de contradiction) :\n" + kn.map((k: Row) => `- ${k.topic} : ${k.fact}`).join("\n");
+    }
     const allText = [...recentHist.map((x: Row) => String(x.user_text || "")), text].join(" ");
     const calc = logi || isClient ? "" : await deliveredPrice(allText);
     const input = [...context, { role: "user", content: text + (calc ? "\n\n[DONNÉES CALCULÉES PAR LE SYSTÈME, exactes, à utiliser telles quelles sans jamais montrer ce crochet ni recalculer : " + calc + "]" : "") }];
