@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { activeReservation, alertDueAt, BOT_STREAK_MAX, CLIENT_ESCALADE_TEXT, FAILURE_TEXT, HANDOVER_SILENCE_MS, HANDOVER_TEXT, isClosing, isHot, isRepeat, mergeQualif, missing, NEVER_SEND, parseModelOut, qualifLine, quiet, REPLY_SCHEMA, sanitize, SESSION_GAP_MS, t9, type ModelOut, type Qualif } from "./logic.ts";
-import { logiPrompt, P_CLIENT, P_FORMAT, P_MEDIA, P_QUALIF, P_RULES, P_SALES, P_SAV } from "./prompts.ts";
+import { logiPrompt, P_CLIENT, P_FORMAT, P_MEDIA, P_METHODE, P_QUALIF, P_RULES, P_SALES, P_SAV } from "./prompts.ts";
 
 // Hana, l'assistante WhatsApp de NeoDrive (numéro 1468000813053875).
 // Le webhook Meta est acquitté tout de suite ; chaque message est traité en arrière-plan (EdgeRuntime.waitUntil).
@@ -289,7 +289,7 @@ async function handle(m: Row, v: Row) {
         conv.rappel_propose_at ? "la question « Souhaitez-vous être rappelé ? » a DÉJÀ été posée : ne la repose pas" : "la question du rappel n'a pas encore été posée",
         conv.rappel_demande_at ? `rappel demandé${conv.rappel_creneau ? " (" + conv.rappel_creneau + ")" : " : demande-lui le moment (matin, après-midi ou soir)"}` : "",
       ].filter(Boolean).join(" ; ");
-      instructions = P_SALES + P_QUALIF + P_SAV + P_MEDIA + P_RULES + P_FORMAT + "\n\nFICHE (à ne jamais montrer) : " + fiche + ".";
+      instructions = P_SALES + P_QUALIF + P_SAV + P_MEDIA + P_RULES + P_METHODE + P_FORMAT + "\n\nFICHE (à ne jamais montrer) : " + fiche + ".";
     }
     // Consignes apprises du fondateur (table hana_knowledge) : prioritaires sur tout le reste.
     if (!logi) {
