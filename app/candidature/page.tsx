@@ -49,12 +49,13 @@ export default function CandidaturePage() {
     <section className={s.whyTop}>
       <span className={s.eyebrow}>NEODRIVE RECRUTE · FREELANCE · ALGER</span>
       <h1>Rejoignez <em>NeoDrive</em></h1>
+      <p style={{ maxWidth: 760, margin: "10px auto 0", background: "#fef3c7", color: "#1f2937", border: "1px solid #fcd34d", borderRadius: 12, padding: "10px 14px", fontSize: 16, fontWeight: 700 }}>⏱ Prévoyez environ 45 minutes au calme, en une seule fois, avant de commencer.</p>
       <p className={s.lead}>Nous avons bien reçu votre candidature sur Emploitic, merci. NeoDrive est une marque française de voitures sans permis électriques neuves, livrées partout en France.</p>
       <figure style={{ maxWidth: 760, margin: "18px auto 6px" }}>
         <img src="/livraisons-clients/livraison-client-04.jpg" alt="Porte-voitures chargé de voitures sans permis NeoDrive" style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: 16, display: "block" }} />
         <figcaption style={{ fontSize: 13, opacity: 0.8, marginTop: 6 }}>Arrivée d&apos;un porte-voitures NeoDrive : nos voitures sont livrées chez nos clients partout en France.</figcaption>
       </figure>
-      <div style={{ maxWidth: 760, background: "#fff7ed", color: "#1f2937", textAlign: "left", border: "1px solid #fed7aa", borderRadius: 16, padding: "14px 16px", margin: "12px auto", fontSize: 15, lineHeight: 1.5 }}><b>Notre sélection est exigeante : nous recherchons des profils brillants.</b><ol style={{ margin: "8px 0 0", paddingLeft: 20 }}><li>Ce formulaire et ses tests (30-40 min)</li><li>Pour les meilleurs : un test d'excellence chronométré (24 questions, 40 secondes chacune)</li><li>Un entretien téléphonique avec le fondateur</li><li>Une semaine d'essai rémunérée</li><li>La NeoDrive Academy : formation intensive et certifications, avec une rémunération qui évolue avec votre niveau</li></ol></div>
+      <div style={{ maxWidth: 760, background: "#fff7ed", color: "#1f2937", textAlign: "left", border: "1px solid #fed7aa", borderRadius: 16, padding: "14px 16px", margin: "12px auto", fontSize: 15, lineHeight: 1.5 }}><b>Notre sélection est exigeante : nous recherchons des profils brillants.</b><ol style={{ margin: "8px 0 0", paddingLeft: 20 }}><li>Ce formulaire et ses tests (environ 45 min)</li><li>Pour les meilleurs : un test d'excellence chronométré (24 questions, 40 secondes chacune)</li><li>Un entretien téléphonique avec le fondateur</li><li>Une semaine d'essai rémunérée</li><li>La NeoDrive Academy : formation intensive et certifications, avec une rémunération qui évolue avec votre niveau</li></ol></div>
       <div style={{ maxWidth: 760, margin: "18px auto 0", background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 16, padding: "14px 18px", textAlign: "left", color: "#fff", lineHeight: 1.6 }}>
         <b>Conditions de la mission :</b><br />
         • Statut : <b>prestataire freelance</b> (vous facturez NeoDrive chaque mois), ce n'est pas un contrat salarié.<br />
@@ -71,7 +72,7 @@ export default function CandidaturePage() {
       </div>
     </section>
     {poste ? <section className={s.formSection} id="formulaire">
-      <div className={s.heading}><span className={s.eyebrow}>2. VOTRE CANDIDATURE</span><h2>{POSTES[poste].short}</h2><p>Comptez 30 à 40 minutes, en une seule fois. Le copier-coller est désactivé et le temps est mesuré : répondez avec vos propres mots, sans aide extérieure ni outil d’IA.</p></div>
+      <div className={s.heading}><span className={s.eyebrow}>2. VOTRE CANDIDATURE</span><h2>{POSTES[poste].short}</h2><p>Comptez environ 45 minutes, en une seule fois. Le copier-coller est désactivé et le temps est mesuré : répondez avec vos propres mots, sans aide extérieure ni outil d’IA.</p></div>
       <div style={{ background: "#b91c1c", color: "#fff", borderRadius: 16, padding: "18px 20px", margin: "0 0 18px", fontSize: 22, fontWeight: 950, lineHeight: 1.3, textAlign: "center" }}>⚠️ À FAIRE SEUL(E), SANS AUCUNE AIDE : NI PERSONNE, NI CHATGPT, NI AUCUN OUTIL D’INTELLIGENCE ARTIFICIELLE.<div style={{ fontSize: 15, fontWeight: 600, marginTop: 6 }}>Le copier-coller est bloqué, le temps est chronométré et les réponses sont vérifiées. Toute réponse rédigée par une IA entraîne l’élimination.</div></div>
       <form ref={formRef} className={s.form} onSubmit={submit}>
         <input type="hidden" name="poste" value={poste} />
