@@ -36,7 +36,7 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
 }
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number } } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
@@ -179,6 +179,15 @@ export default function Equipe() {
       </section> : <>
         <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        {(me?.tools || []).map(t => <div key={t.id} style={{ ...box, borderColor: "#bcd3f5", background: "#f3f8ff" }}>
+          <b>📞 {t.label}</b> <span style={{ color: C.mute, fontSize: 12 }}>· pour appeler les clients</span>
+          {([["Lien", t.url], ["Identifiant", t.login], ["Mot de passe", t.password]] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+            <span style={{ color: C.mute, fontSize: 13, minWidth: 92 }}>{k}</span>
+            <span style={{ fontWeight: 700, userSelect: "text", WebkitUserSelect: "text", wordBreak: "break-all" }}>{v}</span>
+            <button onClick={() => navigator.clipboard.writeText(String(v)).then(() => setMsg(`✅ ${k} copié.`)).catch(() => setErr("Copie impossible : sélectionnez le texte."))} style={{ ...btn(C.brand), padding: "6px 10px", fontSize: 13 }}>📋 Copier</button>
+          </div>)}
+          <a href={t.url} target="_blank" rel="noreferrer" style={{ ...btn(C.ink), display: "inline-block", marginTop: 10, textDecoration: "none" }}>Ouvrir {t.label.replace(/^Téléphone /, "")} ↗</a>
+        </div>)}
         {me?.crm && alerts.length ? <div {...noCopy} style={{ ...box, borderColor: "#f8c8b0", background: "#fff7f3", ...noCopy.style }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><b>🔔 Du nouveau dans {alertTotal} conversation{alertTotal > 1 ? "s" : ""}</b><button onClick={seenAll} disabled={busy === "seen"} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>Tout marquer comme vu</button></div>
           <p style={{ color: C.mute, fontSize: 12, margin: "4px 0 6px" }}>Messages du client ou réponses de Hana depuis votre dernière consultation de la fiche (14 derniers jours). Ouvrez la fiche pour lire la conversation et rappeler le client.</p>
