@@ -80,7 +80,8 @@ export async function POST(req: Request) {
     else if (b.filter === "nouveaux") q = q.eq("statut", "Nouveau");
     else if (b.filter === "chauds") q = q.eq("statut", "Chaud");
     const { data } = await q;
-    return NextResponse.json({ ok: true, leads: (data || []).map(card), page, more: (data || []).length === per });
+    const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" })), page, more: (data || []).length === per });
   }
 
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
@@ -103,6 +104,20 @@ export async function POST(req: Request) {
     if (hasCrm) await markSeen(db, member.id, [id]);
     const { data: resas } = await db.from("reservations").select("id,modele,couleur,total,statut,created_at,date_promise").eq("lead_id", id).in("statut", OPEN_RES).order("created_at", { ascending: false }).limit(5);
     return NextResponse.json({ ok: true, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+  }
+
+  // Numéro copié (pour appeler depuis QuickTalk) : tracé.
+  if (b.action === "copy_number") { await logActivity(member.id, "copy_number", id); return NextResponse.json({ ok: true }); }
+
+  // Commentaire libre sur la fiche, sans résultat d'appel.
+  if (b.action === "note") {
+    const note = clean(b.note, 1500); if (note.length < 3) return NextResponse.json({ ok: false, error: "Commentaire vide." }, { status: 400 });
+    const next = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : undefined;
+    const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+    const line = `[${stamp}] ${member.name} – 📝 ${note}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
+    await db.from("leads").update({ historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, operateur: member.name, updated_at: now.toISOString(), ...(next ? { next_followup_at: next } : {}) }).eq("id", id);
+    await logActivity(member.id, "note", id, { note });
+    return NextResponse.json({ ok: true, line });
   }
 
   if (b.action === "call") {

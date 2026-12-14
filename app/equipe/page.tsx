@@ -4,7 +4,7 @@ import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
 import Factures from "./Factures";
 
-type Card = { id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string };
+type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -46,6 +46,7 @@ export default function Equipe() {
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0);
   const [tab, setTab] = useState<"crm" | "dossier" | "factures">("crm");
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
+  const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
@@ -71,7 +72,7 @@ export default function Equipe() {
   const logout = async () => { try { await api({ action: "logout" }); } catch { /* déconnecté */ } setState("login"); setMe(null); setLead(null); };
   const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
   const call = async () => { if (!lead) return; setBusy("call"); try { const j = await api({ action: "call", id: lead.id }); if (j.mode === "lien") window.location.href = j.href; else setMsg(j.message); } catch (e) { fail(e); } finally { setBusy(""); } };
-  const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); setMsg("✅ Compte-rendu enregistré."); setLead(null); loadList(); loadMe(); } catch (e) { fail(e); } finally { setBusy(""); } };
+  const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); setMsg("✅ Compte-rendu enregistré."); const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; loadMe(); if (n) await open(n.id); else { setLead(null); loadList(); } } catch (e) { fail(e); } finally { setBusy(""); } };
   const draft = async () => { if (!lead) return; setBusy("draft"); try { const j = await api({ action: "draft", id: lead.id }); setWa(j.text || ""); } catch (e) { fail(e); } finally { setBusy(""); } };
   const sendWa = async () => { if (!lead) return; setBusy("wa"); try { await api({ action: "whatsapp", id: lead.id, text: wa }); setMsg("✅ Message WhatsApp envoyé."); setMsgs(m => [...m, { direction: "outbound", body: wa, created_at: new Date().toISOString() }]); setWa(""); loadMe(); } catch (e) { fail(e); } finally { setBusy(""); } };
   const saveConf = async () => {
@@ -83,6 +84,10 @@ export default function Equipe() {
   };
   const dApi = useCallback(async <T,>(body: object) => { try { return await dossierApi<T>(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
   const sendReport = async () => { setBusy("rep"); try { await api({ body: report }, "PUT"); setReport(""); setMsg("✅ Rapport envoyé. Bonne soirée !"); } catch (e) { fail(e); } finally { setBusy(""); } };
+
+  const copyNum = async (id: number, t: string) => { try { await navigator.clipboard.writeText(t.replace(/\s/g, "")); setCopied(id); setTimeout(() => setCopied(c => c === id ? null : c), 2500); api({ action: "copy_number", id }).catch(() => null); } catch { setErr("Copie impossible : appuyez longuement sur le numéro pour le sélectionner."); } };
+  const addNote = async () => { if (!lead) return; setBusy("note"); setErr(""); try { const j = await api({ action: "note", id: lead.id, note: cnote, next: next || undefined }); setLead({ ...lead, historique: `${lead.historique ? lead.historique + "\n" : ""}${j.line}` }); setCnote(""); setMsg("✅ Commentaire ajouté."); } catch (e) { fail(e); } finally { setBusy(""); } };
+  const openNext = () => { if (!lead) return; const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; if (n) open(n.id); else { setLead(null); if (more) setPage(page + 1); } };
 
   const noCopy = { onCopy: (e: React.ClipboardEvent) => e.preventDefault(), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), style: { userSelect: "none" as const, WebkitUserSelect: "none" as const } };
 
@@ -118,7 +123,8 @@ export default function Equipe() {
             <div><div style={{ fontWeight: 800, fontSize: 20 }}>{lead.nom}</div><div style={{ color: C.mute }}>{[lead.ville, lead.departement].filter(Boolean).join(" · ") || "Ville inconnue"} · {lead.statut}{lead.phase ? ` · ${lead.phase}` : ""}</div></div>
             <button onClick={() => { setLead(null); if (me?.crm) loadAlerts(); }} style={btn("#777")}>← Retour à la liste</button>
           </div>
-          <p style={{ margin: "8px 0" }}>📞 {tel || lead.tel} · ✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
+          {tel ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "8px 0" }}><span style={{ fontSize: 22, fontWeight: 800, letterSpacing: 1, userSelect: "text", WebkitUserSelect: "text" }}>{tel}</span><button onClick={() => copyNum(lead.id, tel)} style={btn(copied === lead.id ? C.ok : C.brand)}>{copied === lead.id ? "✅ Copié" : "📋 Copier le numéro"}</button></div> : null}
+          <p style={{ margin: "8px 0" }}>{tel ? "" : `📞 ${lead.tel} · `}✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13 }}>Origine : {lead.source} – {lead.annonce}</p> : null}
           <button onClick={call} disabled={busy === "call"} style={{ ...btn(C.ok), fontSize: 17, padding: "12px 20px" }}>📞 Appeler</button>
         </div>
@@ -144,7 +150,13 @@ export default function Equipe() {
           <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Compte rendu obligatoire (30 caractères minimum) : ce que le client a dit, ses questions, son budget, sa ville, la suite prévue…" style={input} />
           <label style={{ display: "block", margin: "8px 0 4px", color: C.mute, fontSize: 13 }}>Prochain rappel (facultatif)</label>
           <input type="datetime-local" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, maxWidth: 260 }} />
-          <div><button onClick={saveCall} disabled={busy === "res"} style={{ ...btn(C.brand), marginTop: 10 }}>Enregistrer le compte-rendu</button></div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><button onClick={saveCall} disabled={busy === "res"} style={btn(C.brand)}>Enregistrer et fiche suivante →</button><button onClick={openNext} disabled={busy === "lead"} style={btn("#777")}>Passer sans compte-rendu</button></div>
+        </div>
+
+        <div style={box}>
+          <b>📝 Ajouter un commentaire</b> <span style={{ color: C.mute, fontSize: 12 }}>· sans appel : info utile, à savoir pour la prochaine fois</span>
+          <textarea value={cnote} onChange={e => setCnote(e.target.value)} rows={2} placeholder="Ex. : préfère être appelé après 18 h ; attend la réponse de sa banque…" style={{ ...input, marginTop: 8 }} />
+          <button onClick={addNote} disabled={busy === "note" || cnote.trim().length < 3} style={{ ...btn(C.ink), marginTop: 8 }}>Ajouter à l'historique</button>
         </div>
 
         <div style={box}>
@@ -163,7 +175,7 @@ export default function Equipe() {
           </> : <p style={{ color: C.mute, fontSize: 13 }}>Le client n'a pas écrit depuis plus de 24 h : WhatsApp ne permet pas de lui écrire librement. Appelez-le.</p>}
         </div>
 
-        {lead.historique ? <div style={box}><b>Historique</b><pre style={{ whiteSpace: "pre-wrap", font: "inherit", fontSize: 13, color: "#333", margin: "8px 0 0" }}>{lead.historique}</pre></div> : null}
+        {lead.historique ? <div style={box}><b>🕘 Historique de la fiche</b><pre style={{ whiteSpace: "pre-wrap", font: "inherit", fontSize: 13, color: "#333", margin: "8px 0 0" }}>{lead.historique}</pre></div> : null}
       </section> : <>
         <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
@@ -178,10 +190,16 @@ export default function Equipe() {
         </div> : null}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "🆕 Nouveaux"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
         <div {...noCopy}>
-          {list.length ? list.map(l => <button key={l.id} onClick={() => open(l.id)} disabled={busy === "lead"} style={{ ...box, display: "block", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
+          {list.length ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 4px" }}>Copiez le numéro pour appeler sur QuickTalk, puis ouvrez la fiche pour noter le résultat, un commentaire ou un rappel.</p> : null}
+          {list.length ? list.map(l => <div key={l.id} style={{ ...box }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{l.nom}</b><span style={{ fontSize: 12, color: C.mute }}>{l.statut}{l.phase ? ` · ${l.phase}` : ""}</span></div>
             <div style={{ color: C.mute, fontSize: 13 }}>{[l.ville, l.modele].filter(Boolean).join(" · ") || "—"}{l.rappel ? ` · ⏰ ${dt(l.rappel)}` : ""}{l.dernier ? ` · dernier contact ${dt(l.dernier)}` : ""}</div>
-          </button>) : <p style={{ color: C.mute }}>Aucun client dans cette liste.</p>}
+            {l.last_note ? <div style={{ fontSize: 12, color: "#444", background: "#f7f7f5", borderRadius: 8, padding: "4px 8px", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🕘 {l.last_note}</div> : null}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              {/^[\d ]{10,}$/.test(l.tel) ? <><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.5, userSelect: "text", WebkitUserSelect: "text" }}>{l.tel}</span><button onClick={() => copyNum(l.id, l.tel)} style={{ ...btn(copied === l.id ? C.ok : C.brand), padding: "8px 12px" }}>{copied === l.id ? "✅ Copié" : "📋 Copier"}</button></> : null}
+              <button onClick={() => open(l.id)} disabled={busy === "lead"} style={{ ...btn(C.ink), padding: "8px 12px" }}>📝 Ouvrir la fiche</button>
+            </div>
+          </div>) : <p style={{ color: C.mute }}>Aucun client dans cette liste.</p>}
         </div>
         <div style={{ display: "flex", gap: 8 }}>{page > 0 ? <button onClick={() => setPage(page - 1)} style={btn("#777")}>← Précédents</button> : null}{more ? <button onClick={() => setPage(page + 1)} style={btn("#777")}>Suivants →</button> : null}</div>
 
