@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ARGUMENTAIRE, CHECKLISTS, MODULES, PARCOURS, PARTS, PASS_MARK, type LessonImage, type Module, type Part } from "../../lib/academy";
+import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 
-/* NeoDrive Academy : formation closer (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu + suivi de l'équipe). */
+/* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
 
 const C = { bg: "#f6f4f0", ink: "#141414", mute: "#666", line: "#e5e0d8", brand: "#f05a28", soft: "#fff1ea", green: "#15803d", greenBg: "#dcfce7", red: "#b91c1c", redBg: "#fee2e2" };
 const btn = (bg = C.ink, small = false): React.CSSProperties => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: small ? "8px 12px" : "13px 18px", borderRadius: 12, border: 0, background: bg, color: "#fff", fontWeight: 700, cursor: "pointer", font: "inherit", fontSize: small ? 14 : 16, textDecoration: "none", lineHeight: 1.2 });
@@ -13,10 +13,10 @@ const card: React.CSSProperties = { background: "#fff", border: `1px solid ${C.l
 const input: React.CSSProperties = { width: "100%", padding: 12, borderRadius: 12, border: "1px solid #d8d2c8", font: "inherit", fontSize: 16, boxSizing: "border-box", background: "#fff" };
 
 type Progress = { module_key: string; best_score: number; last_score: number | null; attempts: number; read_at: string | null; passed_at: string | null };
-type Me = { who: "owner" | "member"; name: string };
+type Me = { who: "owner" | "member"; name: string; track?: Track };
 type Result = { score: number; good: number; total: number; passed: boolean; best: number; attempts: number; firstPass: boolean; results: { chosen: number; correct: number; ok: boolean }[] };
 type AiRow = { kind: string; scenario: string | null; score: number | null; created_at: string };
-type AdminMember = { id: number; name: string; role: string; active: boolean; progress: Progress[]; ai?: AiRow[]; review?: { total: number; due: number; mastered: number; rate: number | null } };
+type AdminMember = { id: number; name: string; role: string; track?: Track; active: boolean; progress: Progress[]; ai?: AiRow[]; review?: { total: number; due: number; mastered: number; rate: number | null } };
 
 const isMemberCode = (c: string) => /^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(c.toUpperCase());
 const shuffle = (n: number) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -31,9 +31,12 @@ export default function Academy() {
   const [view, setView] = useState("");
   const [err, setErr] = useState("");
   const [due, setDue] = useState(0);
+  /** Parcours affiché en aperçu par le fondateur (un membre voit toujours le parcours de son rôle). */
+  const [ownerTrack, setOwnerTrack] = useState<Track>("closer");
+  const trackRef = useRef<Track>("closer");
 
   const api = useCallback(async (body: Record<string, unknown>, p = pc) => {
-    const r = await fetch("/api/academy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: p, ...body }) });
+    const r = await fetch("/api/academy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: p, track: trackRef.current, ...body }) });
     const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" }));
     if (r.status === 401) { setMe(null); throw new Error("Non connecté"); }
     if (!j.ok) throw new Error(j.error || "Erreur");
@@ -62,8 +65,12 @@ export default function Academy() {
   const go = (v: string) => { if (location.hash.slice(1) === v) window.scrollTo(0, 0); else location.hash = v; };
   const byKey = useMemo(() => Object.fromEntries(progress.map(p => [p.module_key, p])), [progress]);
   const upsert = (p: Progress) => setProgress(l => [...l.filter(x => x.module_key !== p.module_key), p]);
+  const track: Track = me?.who === "member" ? (me.track || "closer") : ownerTrack;
+  useEffect(() => { trackRef.current = track; }, [track]);
+  const MODULES = useMemo(() => trackModules(track), [track]);
+  const PARCOURS = PARCOURS_TRACKS[track];
   /** Parcours verrouillé : un membre n'ouvre un module que si le précédent est validé. Le fondateur voit tout. */
-  const open = (i: number) => me?.who !== "member" || isUnlocked(i, k => !!byKey[k]?.passed_at);
+  const open = (i: number) => me?.who !== "member" || isUnlocked(MODULES, i, k => !!byKey[k]?.passed_at);
 
   if (!ready) return <Shell><p style={{ color: C.mute }}>Chargement…</p></Shell>;
   if (!me) return <Shell><Login onOwner={async c => { if (await loadMe(c)) { try { sessionStorage.setItem("nd_pc", c); } catch { /* privé */ } setPc(c); return true; } return false; }} onMember={async () => loadMe("")} /></Shell>;
@@ -74,10 +81,10 @@ export default function Academy() {
 
   if ((kind === "module" || kind === "qcm") && mod && !open(idx)) return <Shell me={me}><Locked mod={mod} prev={MODULES[idx - 1]} go={go} /></Shell>;
   if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
-  if (kind === "script") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
+  if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
-    <LessonView mod={mod} n={idx + 1} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
+    <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
   </Shell>;
   if (kind === "qcm" && mod) return <Shell me={me}>
     <QuizView key={mod.key} mod={mod} n={idx + 1} next={MODULES[idx + 1]} owner={me.who === "owner"} go={go} submit={async answers => {
@@ -89,6 +96,7 @@ export default function Academy() {
   </Shell>;
   if (kind === "argumentaire") return <Shell me={me}><Argumentaire go={go} /></Shell>;
   if (kind === "suivi" && me.who === "owner") return <Shell me={me}><TeamProgress api={api} /></Shell>;
+  const T = TRACKS[track];
 
   const passed = MODULES.filter(m => byKey[m.key]?.passed_at).length;
   const first = me.name.split(/\s+/)[0];
@@ -96,13 +104,18 @@ export default function Academy() {
   return <Shell me={me}>
     {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
     <h1 style={{ fontSize: 28, margin: "14px 0 6px" }}>🎓 NeoDrive Academy</h1>
-    <p style={{ fontSize: 17, lineHeight: 1.55, margin: "0 0 12px" }}>{me.who === "owner" ? "Aperçu fondateur : vous voyez la formation comme un membre de l’équipe. Vos réponses aux QCM ne sont pas enregistrées." : <>Bienvenue {first} ! Voici votre formation de closer NeoDrive. Lisez chaque module, puis passez son QCM : il faut <b>{PASS_MARK} %</b> de bonnes réponses pour le valider. Vous pouvez recommencer autant de fois que nécessaire.</>}</p>
+    <p style={{ fontSize: 17, lineHeight: 1.55, margin: "0 0 12px" }}>{me.who === "owner" ? "Aperçu fondateur : vous voyez la formation comme un membre de l’équipe. Vos réponses aux QCM ne sont pas enregistrées." : <>Bienvenue {first} ! {T.welcome} Lisez chaque module, puis passez son QCM : il faut <b>{PASS_MARK} %</b> de bonnes réponses pour le valider. Vous pouvez recommencer autant de fois que nécessaire.</>}</p>
 
-    <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 <b>Le closing est la compétence la plus importante du poste.</b> Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B).</p>
+    {me.who === "owner" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}>
+      <span style={{ color: C.mute, fontSize: 14 }}>Parcours affiché :</span>
+      {(Object.keys(TRACKS) as Track[]).map(t => <button key={t} onClick={() => { setOwnerTrack(t); trackRef.current = t; }} style={{ ...btn(track === t ? C.ink : "#fff", true), color: track === t ? "#fff" : C.ink, border: `1px solid ${track === t ? C.ink : "#d8d2c8"}` }}>{TRACKS[t].label}</button>)}
+    </div> : null}
+
+    <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 {T.focus}</p>
 
     {me.who === "owner" || due > 0 || passed > 0 ? <div style={{ ...card, marginBottom: 12, background: due ? "#fffbeb" : "#fff", borderColor: due ? "#fcd34d" : C.line }}>
       <b style={{ fontSize: 17 }}>🔁 Révisions du jour</b>
-      <p style={{ margin: "4px 0 10px", color: C.mute, fontSize: 15 }}>{me.who === "owner" ? "Aperçu : 10 questions tirées du closing, des objections et de l’argumentaire du fondateur." : due ? <>Vous avez <b style={{ color: C.ink }}>{due} question{due > 1 ? "s" : ""}</b> à revoir aujourd’hui. Les questions ratées reviennent plus souvent ; les bonnes reviennent à J+3, J+7, J+14, puis J+30.</> : "Rien à revoir aujourd’hui : bravo ! Les prochaines révisions arrivent automatiquement."}</p>
+      <p style={{ margin: "4px 0 10px", color: C.mute, fontSize: 15 }}>{me.who === "owner" ? `Aperçu : 10 questions tirées des modules prioritaires du parcours ${T.label.toLowerCase()}.` : due ? <>Vous avez <b style={{ color: C.ink }}>{due} question{due > 1 ? "s" : ""}</b> à revoir aujourd’hui. Les questions ratées reviennent plus souvent ; les bonnes reviennent à J+3, J+7, J+14, puis J+30.</> : "Rien à revoir aujourd’hui : bravo ! Les prochaines révisions arrivent automatiquement."}</p>
       {me.who === "owner" || due ? <button onClick={() => go("revision")} style={{ ...btn(C.brand), width: "100%" }}>Commencer ma révision</button> : null}
     </div> : null}
 
@@ -116,9 +129,9 @@ export default function Academy() {
       <button onClick={() => go("argumentaire")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: C.soft, borderColor: "#f8c8b0" }}>
         <b style={{ fontSize: 17 }}>💡 Argumentaire</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Objection → réponse. À garder ouvert pendant les appels.</span>
       </button>
-      <button onClick={() => go("script")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
+      {track === "closer" ? <button onClick={() => go("script")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>✍️ Écris ton script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez ou dictez votre appel : l’IA le corrige et le note sur 20.</span>
-      </button>
+      </button> : null}
       <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>
       </button>
@@ -127,7 +140,7 @@ export default function Academy() {
       </button> : null}
     </div>
 
-    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>🧭 Votre parcours de commercial</h2>
+    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>🧭 Votre parcours {track === "support" ? "de chargée de support" : "de commercial"}</h2>
     <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>{PARCOURS.map((step, si) => {
       const mods = step.modules.map(k => MODULES.find(m => m.key === k)!).filter(Boolean);
       const done = mods.filter(m => byKey[m.key]?.passed_at).length;
@@ -145,7 +158,7 @@ export default function Academy() {
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>Les {MODULES.length} modules</h2>
     <div style={{ display: "grid", gap: 8 }}>{MODULES.map((m, i) => {
       const part: Part = m.part || "B";
-      const head = i === 0 || (MODULES[i - 1].part || "B") !== part ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
+      const head = track === "closer" && (i === 0 || (MODULES[i - 1].part || "B") !== part) ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
       const p = byKey[m.key];
       const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : !open(i) ? { t: "🔒 Verrouillé : validez le module précédent", bg: "#f1f1f1", fg: "#777" } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
       return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%", opacity: open(i) ? 1 : .6 }}>
@@ -160,7 +173,7 @@ export default function Academy() {
     })}</div>
 
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>✅ Le récapitulatif</h2>
-    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>{CHECKLISTS.map(c => <section key={c.title} style={card}>
+    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>{CHECKLISTS.filter(c => (c.audience || "closer") === "both" || (c.audience || "closer") === track).map(c => <section key={c.title} style={card}>
       <h3 style={{ fontSize: 17, margin: "0 0 6px" }}>{c.title}</h3>
       <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{c.items.map((t, j) => <li key={j} style={{ margin: "4px 0" }}>{t}</li>)}</ul>
     </section>)}</div>
@@ -217,12 +230,12 @@ function Login({ onOwner, onMember }: { onOwner: (c: string) => Promise<boolean>
   </>;
 }
 
-function LessonView({ mod, n, p, onOpen, go }: { mod: Module; n: number; p?: Progress; onOpen: () => void; go: (v: string) => void }) {
+function LessonView({ mod, n, total, p, onOpen, go }: { mod: Module; n: number; total: number; p?: Progress; onOpen: () => void; go: (v: string) => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { onOpen(); }, [mod.key]);
   return <article style={{ fontSize: 17, lineHeight: 1.6 }}>
     <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
-    <div style={{ color: C.brand, fontWeight: 800, fontSize: 13, marginTop: 14 }}>MODULE {n} / {MODULES.length}</div>
+    <div style={{ color: C.brand, fontWeight: 800, fontSize: 13, marginTop: 14 }}>MODULE {n} / {total}</div>
     <h1 style={{ fontSize: 26, lineHeight: 1.25, margin: "4px 0 6px" }}>{mod.icon} {mod.title}</h1>
     <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 16 }}>{mod.summary}{p?.passed_at ? <b style={{ color: C.green }}> · ✅ Validé ({p.best_score} %)</b> : null}</p>
 
@@ -331,7 +344,7 @@ function Argumentaire({ go }: { go: (v: string) => void }) {
       <div style={{ fontSize: 16, lineHeight: 1.55, background: "#f0fdf4", borderRadius: 10, padding: "8px 10px" }}>→ {a.reponse}</div>
     </div>)}{shown.length ? null : <p style={{ color: C.mute }}>Rien trouvé. Essayez un autre mot.</p>}</div>
     <div style={{ ...card, marginTop: 14, background: "#fef2f2", borderColor: "#fecaca", fontSize: 15, lineHeight: 1.55 }}>
-      <b style={{ color: C.red }}>🚫 Toujours :</b> pas de remise, pas de fausse urgence, pas de « pardon », pas d’« entrepôt », jamais « 50 km ». Aucune promesse de remboursement, de date ou de prise en charge sans l’accord écrit de Mansour. Appels en semaine, 10 h–13 h et 14 h–20 h (heure de France).
+      <b style={{ color: C.red }}>🚫 Toujours :</b> paiement uniquement par virement instantané à la livraison (ni espèces, ni chèque, ni carte, aucun acompte). « Marque toulousaine », sans pays ni importation. Aucun chiffre inventé. Pas de remise, pas de fausse urgence, pas de liste de concurrents ; jamais « pardon », « entrepôt », « comme convenu », « occasion », jamais « 50 km ». Aucune promesse de remboursement, de date ou de prise en charge sans l’accord écrit de Mansour. Appels en semaine, 10 h–13 h et 14 h–20 h (heure de France).
     </div>
   </div>;
 }
@@ -346,10 +359,11 @@ function TeamProgress({ api }: { api: (b: Record<string, unknown>) => Promise<{ 
     {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
     {!list ? <p style={{ color: C.mute }}>Chargement…</p> : !list.length ? <p style={{ color: C.mute }}>Aucun membre n’a encore la section Academy. Cochez-la dans « Équipe et accès ».</p> : <div style={{ display: "grid", gap: 10 }}>{list.map(m => {
       const by = Object.fromEntries(m.progress.map(p => [p.module_key, p]));
+      const MODULES = trackModules(m.track || trackFor(m.role));
       const ok = MODULES.filter(x => by[x.key]?.passed_at).length;
       const last = m.progress.reduce((a, p) => (p.passed_at && (!a || p.passed_at > a) ? p.passed_at : a), "" as string);
       return <div key={m.id} style={{ ...card, opacity: m.active ? 1 : .6 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b style={{ fontSize: 17 }}>{m.name}{m.active ? "" : " (accès coupé)"}</b><span style={{ fontWeight: 700, color: ok === MODULES.length ? C.green : C.ink }}>{ok} / {MODULES.length} validés{last ? ` · dernier le ${fmtDay(last)}` : ""}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b style={{ fontSize: 17 }}>{m.name}{m.active ? "" : " (accès coupé)"} <span style={{ color: C.mute, fontWeight: 600, fontSize: 13 }}>· parcours {TRACKS[m.track || trackFor(m.role)].label.toLowerCase()}</span></b><span style={{ fontWeight: 700, color: ok === MODULES.length ? C.green : C.ink }}>{ok} / {MODULES.length} validés{last ? ` · dernier le ${fmtDay(last)}` : ""}</span></div>
         {m.review?.total ? <p style={{ margin: "6px 0 0", fontSize: 14 }}>🔁 Révisions : {m.review.mastered}/{m.review.total} questions maîtrisées{m.review.rate != null ? ` · ${m.review.rate} % de bonnes réponses` : ""}{m.review.due ? ` · ${m.review.due} à revoir` : ""}</p> : null}
         {m.ai?.length ? <p style={{ margin: "4px 0 0", fontSize: 14 }}>🤖 Exercices IA : {m.ai.map(a => `${a.kind === "script" ? "✍️" : "🎭"} ${a.scenario || ""} ${a.score ?? "?"}/20 (${fmtDay(a.created_at)})`).join(" · ")}</p> : null}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6, marginTop: 8 }}>{MODULES.map((x, i) => {

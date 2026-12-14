@@ -92,7 +92,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
   {
     title: "Comparer avec la Citroën Ami (en restant factuel)",
     text: [
-      "Beaucoup de clients connaissent la Citroën Ami. On compare avec des faits vérifiables, sans dénigrer : ce sont ceux de notre page comparative « Citroën Ami ou NeoDrive ».",
+      "Beaucoup de clients connaissent la Citroën Ami. Seulement quand le client en parle, on compare avec des faits vérifiables, sans dénigrer : ce sont ceux de notre page comparative « Citroën Ami ou NeoDrive ». On ne fait jamais de liste de marques concurrentes.",
     ],
     list: [
       "Prix : l’Ami neuve démarre autour de 7 990 à 8 190 € selon la version ; la NeoDrive Confort, en stock, est à 4 990 €.",
@@ -122,10 +122,11 @@ export const FONDATEUR_SAY: string[] = [
 
 export const FONDATEUR_NEVER: string[] = [
   "Dire « notre usine », « nous fabriquons » ou « nous sommes le fabricant » : on dit « marque toulousaine », « vente directe, en direct de l’usine, sans intermédiaire, sans concession ».",
+  "Dire « fabriquée en France », citer un pays ou un lieu de fabrication, ou parler d’importation : l’origine, c’est « marque toulousaine », et c’est tout.",
   "Nier que NeoDrive est à Toulouse, ou laisser croire qu’on a un magasin dans la région du client.",
-  "Demander un acompte ou un paiement avant la livraison pour la Confort.",
+  "Demander un acompte ou un paiement avant la livraison, quelle que soit la version ; proposer les espèces, le chèque ou la carte bancaire.",
   "Dire quoi que ce soit qui fait peur au client : on rassure toujours, avec des faits.",
-  "Dénigrer la Citroën Ami ou une autre marque avec autre chose que des faits vérifiables.",
+  "Dénigrer la Citroën Ami ou une autre marque, ou citer une liste de marques concurrentes.",
   "Promettre à un client de l’Essentielle la caméra, le radar, l’alarme ou le Bluetooth : ils sont sur la Confort et la Confort Plus.",
 ];
 
@@ -155,6 +156,7 @@ export const FONDATEUR_QUIZ: Question[] = [
 
 export const FONDATEUR_MODULE: Module = {
   key: "fondateur",
+  audience: "both",
   part: "B",
   icon: "⭐",
   title: "Présentation de l’entreprise et du produit · Enlever la peur",
@@ -182,7 +184,8 @@ export const VALEUR_LESSONS: Lesson[] = [
     list: [
       "Pas d’intermédiaire : le client achète en direct de l’usine.",
       "Pas de budget marketing comme les grandes marques : leurs publicités télé coûtent plusieurs millions, et ce coût se retrouve dans le prix de la voiture.",
-      "Pas de réseau de revendeurs : dans le circuit classique, les revendeurs prennent 3 000 à 4 000 € de marge par voiture.",
+      "Pas de réseau de revendeurs ni de concession à rémunérer : dans le circuit classique, chaque intermédiaire prend sa part.",
+      "On ne donne jamais de chiffre de marge, de prix usine, de prix d’achat ni de prix revendeur.",
       "Vocabulaire : on dit « en direct de l’usine », « vente directe, sans intermédiaire, sans concession ». Jamais « notre usine ».",
     ],
   },
@@ -199,16 +202,16 @@ export const VALEUR_LESSONS: Lesson[] = [
     text: ["Le prix d’achat est bas, et le coût d’utilisation aussi. C’est un argument très fort :"],
     list: [
       "Pas de contrôle technique pendant 5 ans.",
-      "Par rapport à une occasion : la garantie, et zéro frais.",
+      "Par rapport à une voiture qui a déjà roulé : la garantie, et zéro frais.",
       "Pas d’entretien comme sur un diesel.",
-      "Environ 2 000 € d’économies sur 3 ans par rapport à une vieille voiture sans permis d’occasion : la voiture est quasiment remboursée par les économies.",
+      "Environ 2 000 € d’économies sur 3 ans par rapport à une vieille voiture sans permis qui a déjà beaucoup roulé : la voiture est quasiment remboursée par les économies. (Avec le client, on ne dit jamais « occasion ».)",
       "À retenir : coût d’achat bas ET coût d’utilisation bas.",
     ],
   },
   {
     title: "Proposer les mensualités",
     text: [
-      "Le commercial propose le paiement en mensualités grâce à un crédit. NeoDrive ne fait pas elle-même de paiement en plusieurs fois : le crédit vient d’un organisme (la banque du client, ou par exemple les solutions de crédit de certains assureurs comme la Macif ou Groupama, à vérifier avec le client et son organisme).",
+      "Le commercial propose le paiement en mensualités grâce à un crédit. NeoDrive ne fait pas elle-même de paiement en plusieurs fois : le crédit vient d’un organisme (la banque du client, ou par exemple la Macif, vers qui le fondateur oriente les clients ; à vérifier avec le client et son organisme). La Macif traite directement avec le client : NeoDrive ne reçoit pas sa réponse, il faut la demander au client.",
       "Le plus simple : faire avec le client la simulation sur la page Financement du site, puis déposer son dossier en ligne. La mensualité exacte s’affiche dans la simulation : on ne donne jamais soi-même de taux ni de mensualité, et on ne promet jamais l’acceptation du dossier.",
       `Mention à toujours rappeler : « ${CREDIT_WARNING} »`,
     ],
@@ -216,7 +219,7 @@ export const VALEUR_LESSONS: Lesson[] = [
   {
     title: "Les délais de la Confort",
     text: [
-      "La Confort est en stock. En général, elle est livrée en 1 à 4 semaines, et ça peut être plus rapide : par exemple, une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau de livraison.",
+      "La Confort est en stock. Elle est livrée en 1 à 4 semaines selon la région et la période, et ça peut être plus rapide : par exemple, une commande passée cette semaine peut être livrée la semaine suivante, sous réserve de la disponibilité du transporteur et d’un créneau de livraison.",
       "On ne promet jamais une date ferme avant la confirmation du transporteur. On appelle le client pour fixer le jour et l’heure.",
     ],
   },
@@ -226,9 +229,9 @@ export const VALEUR_SAY: string[] = [
   "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »",
   "« Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de pubs télé à plusieurs millions, pas de revendeur qui prend sa marge. Vous achetez en direct de l’usine. »",
   "« La livraison, c’est un vrai transport en camion depuis Toulouse jusque chez vous, avec le chauffeur qui vous l’amène. Et même livraison comprise, le total reste bien plus bas qu’ailleurs. »",
-  "« Pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel : environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis d’occasion. »",
+  "« Pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel : environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. »",
   "« Vous préférez payer en mensualités ? On fait la simulation ensemble sur notre page Financement. Un crédit vous engage et doit être remboursé : vérifiez vos capacités de remboursement avant de vous engager. »",
-  "« La Confort est en stock : en général 1 à 4 semaines, parfois plus rapide. On vous appelle pour fixer le jour dès que le transporteur confirme. »",
+  "« La Confort est en stock : la livraison prend 1 à 4 semaines selon votre région et la période, parfois plus rapide. On vous appelle pour fixer le jour dès que le transporteur confirme. »",
 ];
 
 export const VALEUR_NEVER: string[] = [
@@ -236,34 +239,36 @@ export const VALEUR_NEVER: string[] = [
   "Donner un taux, une mensualité ou promettre l’acceptation d’un crédit.",
   "Oublier la mention : « Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »",
   "Promettre une date de livraison ferme avant la confirmation du transporteur.",
+  "Parler de marge, de prix usine ou de prix revendeur, ou dire le mot « occasion » au client.",
   "Pousser l’Essentielle ou la Confort Plus en premier : on oriente vers la Confort (en respectant le choix du client).",
 ];
 
 export const VALEUR_ARGUMENTAIRE: ArgItem[] = [
-  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de revendeur qui prend 3 000 à 4 000 € de marge. Vous achetez en direct de l’usine." },
+  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs. Vous achetez en direct de l’usine." },
   { theme: "Valeur", objection: "« La livraison est chère. »", reponse: "C’est un vrai transport en camion depuis Toulouse jusque chez vous : le carburant, le chauffeur qui vous amène la voiture… Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs." },
-  { theme: "Valeur", objection: "« Une occasion me coûterait moins cher. »", reponse: "À l’achat peut-être, mais pas à l’usage : garantie, zéro frais, pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel. Environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis d’occasion." },
+  { theme: "Valeur", objection: "« Une occasion me coûterait moins cher. »", reponse: "À l’achat peut-être, mais pas à l’usage : une voiture neuve, garantie, zéro frais, pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel. Environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. (On ne reprend pas le mot « occasion ».)" },
   { theme: "Valeur", objection: "« Je ne peux pas payer d’un coup. »", reponse: "On peut passer par des mensualités avec un crédit : on fait la simulation ensemble sur notre page Financement, et vous déposez votre dossier en ligne. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
-  { theme: "Valeur", objection: "« C’est long ? »", reponse: "La Confort est en stock : en général 1 à 4 semaines, et parfois plus rapide, une commande de cette semaine peut être livrée la semaine suivante, selon le transporteur et les créneaux. On vous appelle pour fixer le jour dès que c’est confirmé." },
+  { theme: "Valeur", objection: "« C’est long ? »", reponse: "La Confort est en stock : 1 à 4 semaines selon votre région et la période, et parfois plus rapide, une commande de cette semaine peut être livrée la semaine suivante, selon le transporteur et les créneaux. On vous appelle pour fixer le jour dès que c’est confirmé." },
 ];
 
 export const VALEUR_QUIZ: Question[] = [
   { q: "Quelle version cherche-t-on toujours à vendre pour l’instant ?", options: ["La Confort, le milieu de gamme, en stock", "L’Essentielle, la moins chère", "La Confort Plus, la plus chère", "Peu importe"], answer: 0, why: "La Confort est en stock : « c’est la voiture la plus équilibrée »." },
   { q: "Quelle phrase dire pour orienter vers la Confort ?", options: ["« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »", "« Les autres versions sont mauvaises. »", "« Il n’en reste qu’une. »", "« La Confort est la seule qui roule. »"], answer: 0, why: "Une preuve sociale vraie, sans dénigrer les autres versions." },
   { q: "Combien le client économise-t-il par rapport au circuit classique ?", options: ["4 000 à 5 000 €", "50 €", "20 000 €", "Rien"], answer: 0, why: "Pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de marge de revendeur." },
-  { q: "Laquelle de ces raisons explique le prix bas ?", options: ["Pas de réseau de revendeurs, qui prennent 3 000 à 4 000 € de marge par voiture", "Les voitures sont d’occasion", "Il n’y a pas de garantie", "Les voitures n’ont pas de batterie"], answer: 0, why: "Avec la vente directe, cette marge n’existe pas." },
+  { q: "Laquelle de ces raisons explique le prix bas ?", options: ["Pas de réseau de revendeurs ni de concession à rémunérer : c’est de la vente directe", "Les voitures sont d’occasion", "Il n’y a pas de garantie", "Les voitures n’ont pas de batterie"], answer: 0, why: "Avec la vente directe, il n’y a pas d’intermédiaire à payer. On ne donne jamais de chiffre de marge." },
   { q: "Le client trouve la livraison chère. Que répondez-vous ?", options: ["C’est un vrai transport en camion depuis Toulouse, avec le carburant et le chauffeur ; et le total livré reste bien plus bas qu’ailleurs", "Je lui offre la livraison", "Il peut venir la chercher", "Je lui dis que c’est le prix, point"], answer: 0, why: "On explique ce que paie la livraison, puis on rappelle le coût total." },
   { q: "Combien de temps sans contrôle technique ?", options: ["5 ans", "6 mois", "1 an", "Il faut un contrôle chaque année"], answer: 0, why: "Pas de contrôle technique pendant 5 ans : un vrai coût d’utilisation en moins." },
-  { q: "Quelle économie sur 3 ans par rapport à une vieille sans permis d’occasion ?", options: ["Environ 2 000 €", "Environ 50 €", "Environ 20 000 €", "Aucune"], answer: 0, why: "La voiture est quasiment remboursée par les économies." },
+  { q: "Quelle économie sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé ?", options: ["Environ 2 000 €", "Environ 50 €", "Environ 20 000 €", "Aucune"], answer: 0, why: "La voiture est quasiment remboursée par les économies." },
   { q: "Un client veut payer en mensualités. Que faites-vous ?", options: ["Je propose un crédit : simulation sur la page Financement et dossier en ligne, sans promettre l’acceptation", "Je lui donne de mémoire une mensualité de 59 €", "Je lui promets que son crédit sera accepté", "Je lui dis que c’est impossible"], answer: 0, why: "La mensualité exacte s’affiche dans la simulation ; c’est l’organisme prêteur qui décide." },
   { q: "Quelle mention faut-il toujours rappeler quand on parle de crédit ?", options: ["« Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »", "« Le crédit est gratuit. »", "« Le crédit est garanti accepté. »", "Aucune"], answer: 0, why: "C’est la mention légale obligatoire." },
-  { q: "Quel est le délai de livraison de la Confort ?", options: ["En stock : en général 1 à 4 semaines, parfois plus rapide (commande cette semaine, livraison la semaine suivante possible)", "6 à 8 mois", "Toujours le lendemain", "Un an"], answer: 0, why: "Sous réserve de la disponibilité du transporteur et d’un créneau de livraison." },
+  { q: "Quel est le délai de livraison de la Confort ?", options: ["En stock : 1 à 4 semaines selon la région et la période, parfois plus rapide (commande cette semaine, livraison la semaine suivante possible)", "6 à 8 mois", "Toujours le lendemain", "Un an"], answer: 0, why: "Sous réserve de la disponibilité du transporteur et d’un créneau de livraison." },
   { q: "Un client veut une date ferme dès la commande. Vous…", options: ["Ne promettez pas de date avant la confirmation du transporteur ; on l’appelle pour fixer le jour", "Lui promettez lundi prochain", "Lui dites que ce sera dans 6 mois", "Lui donnez une date au hasard"], answer: 0, why: "Jamais de date ferme avant la confirmation du transporteur." },
   { q: "Quelle formule est correcte ?", options: ["« Vous achetez en direct de l’usine. »", "« Vous achetez dans notre usine. »", "« Nous sommes le fabricant. »", "« Nous fabriquons tout nous-mêmes. »"], answer: 0, why: "On dit « en direct de l’usine », jamais « notre usine »." },
 ];
 
 export const FONDATEUR_VALEUR_MODULE: Module = {
   key: "fondateur-valeur",
+  audience: "both",
   part: "B",
   icon: "💶",
   title: "Le prix, la livraison et les mensualités (parole du fondateur)",

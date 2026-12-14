@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { authorizeSection, logSection } from "../../../lib/access";
 import { crmDatabase } from "../../../lib/crm-agent";
-import { MODULES, PASS_MARK } from "../../../lib/academy";
+import { MODULES, PASS_MARK, trackFor, trackModules, type Track } from "../../../lib/academy";
 import { REVIEW_PRIORITY, REVIEW_SESSION, findQuestion, isUnlocked, nextReview, questionId } from "../../../lib/academy-exercises";
 
 /**
  * NeoDrive Academy — progression et correction des QCM.
  * POST { passcode?, action, ... } — actions : me, read, submit, reviews, review_submit, admin (fondateur).
+ * Deux parcours : « closer » et « support », choisis par team_members.role du membre (le fondateur choisit l'aperçu avec `track`).
  * Parcours verrouillé pour les membres : un module s'ouvre quand le précédent est validé (le fondateur voit tout).
  * Révisions espacées : table academy_review (supabase/sql/2026-12-07-academy-revisions-ia.sql).
  * Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu, rien n'est enregistré pour lui).
@@ -36,6 +37,9 @@ export async function POST(req: Request) {
   if (!who) return fail("Non connecté", 401);
   const db = crmDatabase();
   const memberId = who.who === "member" ? who.member.id : null;
+  /** Parcours : le rôle du membre décide ; le fondateur choisit son aperçu. */
+  const track: Track = who.who === "member" ? trackFor(who.member.role) : b.track === "support" ? "support" : "closer";
+  const mods = trackModules(track);
 
   if (b.action === "me") {
     let progress: Row[] = []; let reviewsDue = 0;
@@ -47,28 +51,30 @@ export async function POST(req: Request) {
       const { count } = await db.from("academy_review").select("question_id", { count: "exact", head: true }).eq("member_id", memberId).lte("due_at", new Date().toISOString());
       reviewsDue = count || 0;
     }
-    return NextResponse.json({ ok: true, me: { who: who.who, name: who.name }, progress, reviewsDue });
+    return NextResponse.json({ ok: true, me: { who: who.who, name: who.name, track }, progress, reviewsDue });
   }
 
-  const mod = MODULES.find(m => m.key === b.module);
-  /** Parcours verrouillé (membres seulement) : le module précédent doit être validé. */
+  /** Seuls les modules du parcours de la personne sont ouverts (lecture et QCM). */
+  const mod = mods.find(m => m.key === b.module);
+  /** Parcours verrouillé (membres seulement) : le module précédent du parcours doit être validé. */
   const locked = async () => {
     if (memberId == null || !mod) return false;
-    const i = MODULES.indexOf(mod); if (i <= 0) return false;
-    const { data } = await db.from(TABLE).select("module_key,passed_at").eq("member_id", memberId).in("module_key", [mod.key, MODULES[i - 1].key]);
+    const i = mods.indexOf(mod); if (i <= 0) return false;
+    const { data } = await db.from(TABLE).select("module_key,passed_at").eq("member_id", memberId).in("module_key", [mod.key, mods[i - 1].key]);
     const passed = new Set((data || []).filter(r => r.passed_at).map(r => r.module_key as string));
-    return !isUnlocked(i, k => passed.has(k));
+    return !isUnlocked(mods, i, k => passed.has(k));
   };
 
   if (b.action === "reviews") {
     if (memberId == null) {
       // Aperçu fondateur : un tirage au hasard dans les modules prioritaires, rien n'est enregistré.
-      const pool = MODULES.filter(m => priority(m.key) < 3).flatMap(m => m.quiz.map((_, i) => questionId(m.key, i)));
+      const pool = mods.filter(m => priority(m.key) < 4).flatMap(m => m.quiz.map((_, i) => questionId(m.key, i)));
       return NextResponse.json({ ok: true, ids: pool.sort(() => Math.random() - .5).slice(0, REVIEW_SESSION) });
     }
     const { data, error } = await db.from("academy_review").select("*").eq("member_id", memberId).lte("due_at", new Date().toISOString()).limit(500);
     if (error) return fail(error.message, 500);
-    const rows = ((data || []) as Review[]).filter(r => findQuestion(r.question_id));
+    const inTrack = new Set(mods.map(m => m.key));
+    const rows = ((data || []) as Review[]).filter(r => inTrack.has(r.module_key) && findQuestion(r.question_id));
     rows.sort((a, c) => a.box - c.box || priority(a.module_key) - priority(c.module_key) || a.due_at.localeCompare(c.due_at));
     return NextResponse.json({ ok: true, ids: rows.slice(0, REVIEW_SESSION).map(r => r.question_id) });
   }
@@ -142,7 +148,7 @@ export async function POST(req: Request) {
     ]);
     if (e1 || e2) return fail((e1 || e2)!.message, 500);
     const list = (members || []).filter(m => Array.isArray(m.sections) && m.sections.includes("academy")).map(m => ({
-      id: m.id, name: m.name, role: m.role, active: m.active && !m.revoked_at,
+      id: m.id, name: m.name, role: m.role, track: trackFor(m.role), active: m.active && !m.revoked_at,
       progress: ((rows || []) as Row[]).filter(r => r.member_id === m.id),
       ai: (ai || []).filter(a => a.member_id === m.id).slice(0, 10),
       review: (() => {
