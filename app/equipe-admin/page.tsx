@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 type Today = { active: number; first: string | null; last: string | null; views: number; calls: number; results: number; byResult: Record<string, number>; messages: number; blocked: number };
-type M = { id: number; name: string; role: string; phone: string | null; email: string | null; active: boolean; expires_at: string | null; revoked_at: string | null; last_seen_at: string | null; can_see_numbers: boolean; ringover_number: string | null; max_views_per_hour: number; sections?: string[] | null; assigned: number; online: boolean; today: Today };
+type M = { id: number; name: string; role: string; phone: string | null; email: string | null; active: boolean; expires_at: string | null; revoked_at: string | null; last_seen_at: string | null; can_see_numbers: boolean; ringover_number: string | null; max_views_per_hour: number; sections?: string[] | null; assigned: number; unread?: number; last_message_at?: string | null; online: boolean; today: Today };
 type Detail = { sessions: { started_at: string; last_seen_at: string; ended_at: string | null; active_seconds: number; ip: string; ua: string }[]; activity: { at: string; label: string; lead_id: number | null; detail: Record<string, unknown> | null }[]; reports: { created_at: string; body: string; ai_summary: string | null; ai_score: number | null }[] };
 const box: React.CSSProperties = { background: "#fff", border: "1px solid #e5e0d8", borderRadius: 14, padding: 14, margin: "10px 0" };
 const btn = (bg = "#141414"): React.CSSProperties => ({ padding: "8px 12px", borderRadius: 10, border: 0, background: bg, color: "#fff", fontWeight: 700, cursor: "pointer", font: "inherit", fontSize: 14 });
@@ -11,6 +11,8 @@ const hm = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 36
 const dt = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
 /** Sections proposées par défaut selon le rôle (modifiables). */
 const ROLE_SECTIONS: Record<string, string[]> = { closer: ["crm", "academy"], pros: ["prospection", "academy"], support: ["crm", "academy"], logistique: ["logistique", "conteneurs", "tournees", "vehicules", "academy"], social: ["contenu"], livreur: ["tournees"], autre: [] };
+type TM = { id: number; direction: "membre" | "fondateur"; kind: "message" | "rapport" | "contrat"; body: string; created_at: string; read_at: string | null };
+const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Rapport de la journée", contrat: "📄 Remarque sur le contrat" };
 const t = (s: string | null) => s ? new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
 
 export default function EquipeAdmin() {
@@ -20,6 +22,7 @@ export default function EquipeAdmin() {
   const [newCode, setNewCode] = useState<{ name: string; code: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [detail, setDetail] = useState<Detail | null>(null); const [evalr, setEvalr] = useState<Record<string, any> | null>(null);
   const [assign, setAssign] = useState({ n: 20, statut: "Nouveau", source: "", order: "recents" });
+  const [chat, setChat] = useState<number | null>(null); const [thread, setThread] = useState<TM[] | null>(null); const [reply, setReply] = useState("");
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
   const load = async (pc = code) => { try { const j = await call({ action: "list" }, pc); setMembers(j.members); setRoles(j.roles); setSections(j.sections || {}); setFree(j.freeLeads); setAuthed(true); try { sessionStorage.setItem("nd_pc", pc); } catch { /* privé */ } } catch (e) { setMsg((e as Error).message); } };
@@ -30,6 +33,9 @@ export default function EquipeAdmin() {
   const create = async (e: React.FormEvent) => { e.preventDefault(); const j = await run({ action: "create", ...form }); if (j?.code) { setNewCode({ name: form.name, code: j.code }); setForm({ ...form, name: "", phone: "", email: "" }); } };
   const showDetail = async (id: number) => { if (open === id) { setOpen(null); return; } setOpen(id); setDetail(null); setEvalr(null); try { setDetail(await call({ action: "detail", id })); } catch (e) { setMsg((e as Error).message); } };
   const evaluate = async (id: number) => { setEvalr({ loading: true }); try { const j = await call({ action: "evaluate", id }); setEvalr(j.evaluation || { resume: "Pas assez d'échanges aujourd'hui pour évaluer." }); } catch (e) { setMsg((e as Error).message); setEvalr(null); } };
+  const showChat = async (id: number, force = false) => { if (chat === id && !force) { setChat(null); return; } setChat(id); if (!force) { setThread(null); setReply(""); } try { const j = await call({ action: "thread", id }); setThread(j.messages); setMembers(ms => ms.map(x => x.id === id ? { ...x, unread: 0 } : x)); } catch (e) { setMsg((e as Error).message); } };
+  const sendReply = async (id: number) => { try { await call({ action: "reply", id, body: reply }); setReply(""); await showChat(id, true); } catch (e) { setMsg((e as Error).message); } };
+  const totalUnread = members.reduce((n, m) => n + (m.unread || 0), 0);
   const access = typeof window !== "undefined" ? `${window.location.origin}/equipe` : "/equipe";
 
   if (!authed) return <main style={{ background: "#f6f4f0", minHeight: "100vh", fontFamily: "system-ui, Arial, sans-serif" }}><form onSubmit={e => { e.preventDefault(); load(); }} style={{ maxWidth: 380, margin: "0 auto", padding: "80px 16px" }}>
@@ -43,6 +49,7 @@ export default function EquipeAdmin() {
     <p style={{ margin: "0 0 6px" }}><a href="/organisation" style={{ color: "#f05a28", fontWeight: 700 }}>← Organisation NeoDrive</a> · <a href="/equipe-paie" style={{ color: "#f05a28", fontWeight: 700 }}>🧾 Paie, dossiers et factures</a></p>
     <p style={{ color: "#666", margin: 0 }}>Lien de connexion à donner : <b>{access}</b> (prospects) ou <b>{access.replace(/\/equipe$/, "/organisation")}</b> (toutes les sections cochées) · {free} prospects non attribués · rapport automatique par e-mail chaque soir à 19 h 40.</p>
     {msg ? <p style={{ fontWeight: 600 }}>{msg}</p> : null}
+    {totalUnread ? <p style={{ ...box, borderColor: "#f05a28", background: "#fff7f3", fontWeight: 700 }}>💬 {totalUnread} message{totalUnread > 1 ? "s" : ""} non lu{totalUnread > 1 ? "s" : ""} de l'équipe : {members.filter(m => m.unread).map(m => `${m.name} (${m.unread})`).join(" · ")}</p> : null}
     {newCode ? <div style={{ ...box, borderColor: "#f05a28", background: "#fff7f3" }}>
       <b>Code de {newCode.name} : <span style={{ fontSize: 22, letterSpacing: 2 }}>{newCode.code}</span></b>
       <p style={{ margin: "6px 0" }}>Il ne sera plus affiché : transmettez-le maintenant, en main propre ou par message privé, avec le lien {access}. Si vous le perdez, générez un nouveau code.</p>
@@ -62,6 +69,7 @@ export default function EquipeAdmin() {
               : <button onClick={() => { const d = Number(prompt("Réactiver pour combien de jours ?", "7")); if (d) run({ action: "reactivate", id: m.id, days: d }, `✅ ${m.name} réactivé.`); }} style={btn("#15803d")}>Réactiver</button>}
             <button onClick={() => { const d = Number(prompt("Prolonger : nombre de jours à partir d'aujourd'hui", "30")); if (d) run({ action: "reactivate", id: m.id, days: d }, "✅ Accès prolongé."); }} style={btn("#555")}>Prolonger</button>
             <button onClick={async () => { if (!confirm("Générer un nouveau code ? L'ancien ne marchera plus et la personne est déconnectée.")) return; const j = await run({ action: "new_code", id: m.id }); if (j?.code) setNewCode({ name: m.name, code: j.code }); }} style={btn("#555")}>Nouveau code</button>
+            <button onClick={() => showChat(m.id)} style={btn(m.unread ? "#f05a28" : "#2563eb")}>{chat === m.id ? "Fermer le fil" : "💬 Messages"}{m.unread ? <span style={{ background: "#fff", color: "#f05a28", borderRadius: 99, padding: "0 7px", marginLeft: 6, fontSize: 12 }}>{m.unread} non lu{m.unread > 1 ? "s" : ""}</span> : null}</button>
             <button onClick={() => showDetail(m.id)} style={btn()}>{open === m.id ? "Fermer" : "Activité"}</button>
           </div>
         </div>
@@ -74,6 +82,17 @@ export default function EquipeAdmin() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginTop: 4 }}>{Object.entries(sections).map(([k, v]) => { const has = (m.sections || []).includes(k); return <label key={k}><input type="checkbox" checked={has} onChange={() => run({ action: "sections", id: m.id, sections: has ? (m.sections || []).filter(x => x !== k) : [...(m.sections || []), k] }, `✅ Sections de ${m.name} mises à jour.`)} /> {v}</label>; })}</div>
         </div>
         {m.today.blocked ? <p style={{ color: "#b91c1c", fontWeight: 600 }}>⚠️ Bloqué {m.today.blocked} fois aujourd'hui pour trop de fiches ouvertes.</p> : null}
+
+        {chat === m.id ? <div style={{ borderTop: "1px solid #eee", marginTop: 10, paddingTop: 10 }}>
+          <b>💬 Fil avec {m.name}</b> <span style={{ color: "#666", fontSize: 12 }}>· messages, rapports du soir et remarques sur le contrat{m.last_message_at ? ` · dernier le ${dt(m.last_message_at)}` : ""}</span>
+          {!thread ? <p>Chargement…</p> : <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 420, overflow: "auto", margin: "8px 0" }}>{thread.length ? thread.map(x => <div key={x.id} style={{ margin: "6px 0", display: "flex", justifyContent: x.direction === "fondateur" ? "flex-end" : "flex-start" }}>
+            <div style={{ maxWidth: "82%", background: x.direction === "fondateur" ? "#dcf8c6" : x.kind === "rapport" ? "#fff4e5" : x.kind === "contrat" ? "#eef2ff" : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#666", marginBottom: 2 }}>{x.direction === "fondateur" ? "Vous" : m.name}{x.kind !== "message" ? ` · ${KIND[x.kind]}` : ""}</div>{x.body}
+              <div style={{ fontSize: 11, color: "#888" }}>{dt(x.created_at)}{x.direction === "fondateur" ? (x.read_at ? " · lu" : " · pas encore lu") : ""}</div>
+            </div></div>) : <p style={{ color: "#888" }}>Aucun message.</p>}</div>}
+          <textarea value={reply} onChange={e => setReply(e.target.value)} rows={3} placeholder={`Votre réponse à ${m.name}…`} style={{ ...input, width: "100%" }} />
+          <button onClick={() => sendReply(m.id)} disabled={!reply.trim()} style={{ ...btn("#f05a28"), marginTop: 6 }}>Répondre</button>
+        </div> : null}
 
         {open === m.id ? <div style={{ borderTop: "1px solid #eee", marginTop: 10, paddingTop: 10 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

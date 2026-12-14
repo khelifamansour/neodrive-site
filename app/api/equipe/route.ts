@@ -4,6 +4,7 @@ import { crmDatabase, generateCommercialReply, normalizePhone, sendWhatsApp } fr
 import { CONFIRM_QUESTIONS } from "../../../lib/team-pay";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversations";
+import { missionDay, parisDayStart, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 
 export const dynamic = "force-dynamic";
@@ -76,6 +77,48 @@ export async function POST(req: Request) {
     const { data: tl } = await db.from("team_tools").select("id,label,url,login,password,sections").eq("active", true).order("position");
     const tools = (tl || []).filter(t => (t.sections || []).some((x: string) => secs.includes(x))).map(t => ({ id: t.id, label: t.label, url: t.url, login: t.login, password: t.password }));
     return NextResponse.json({ ok: true, tools, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+  }
+
+  // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
+  if (b.action === "journee") {
+    const oid = Number(owner);
+    const since = parisDayStart();
+    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,start_date").eq("id", oid).maybeSingle();
+    const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null);
+    const { data: objs } = await db.from("team_objectives").select("member_id,month,calls_per_day,sales_target,note");
+    const obj = pickObjective((objs || []) as Objective[], oid, md?.month || 1);
+    const training = md && !md.before ? trainingForDay(md.day) : null;
+    const monthStart = md && !md.before ? new Date(new Date(`${md.start}T00:00:00+01:00`).getTime() + (md.month - 1) * 30 * 86400e3) : since;
+    const { data: acts } = await db.from("team_activity").select("action,at,detail").eq("member_id", oid).in("action", ["call_result", "report"]).gte("at", (monthStart < since ? monthStart : since).toISOString());
+    const todayActs = (acts || []).filter(a => new Date(a.at) >= since);
+    const calls = todayActs.filter(a => a.action === "call_result");
+    const sales = (acts || []).filter(a => a.action === "call_result" && (a.detail as { result?: string } | null)?.result === "Réservation" && new Date(a.at) >= monthStart).length;
+    const { data: cs } = await db.from("team_contracts").select("id,title,status,version,published_at,accepted_at").eq("member_id", oid).order("id", { ascending: false });
+    const c = (cs || []).find(x => x.status === "publie" || x.status === "accepte") || null;
+    const contract = c ? { title: c.title, status: c.status, version: c.version, published_at: c.published_at, accepted_at: c.accepted_at } : { title: null, status: (cs || []).length ? "preparation" : "aucun" };
+    return NextResponse.json({ ok: true, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+  }
+
+  if (b.action === "messages") {
+    const oid = Number(owner);
+    const { data } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", oid).order("created_at", { ascending: true }).limit(200);
+    // Les réponses du fondateur sont marquées lues quand le membre lui-même ouvre son fil (pas le compte de test).
+    if (oid === member.id && (data || []).some(m => m.direction === "fondateur" && !m.read_at)) await db.from("team_messages").update({ read_at: now.toISOString() }).eq("member_id", oid).eq("direction", "fondateur").is("read_at", null);
+    return NextResponse.json({ ok: true, messages: data || [] });
+  }
+
+  // Message au fondateur, rapport de la journée ou remarque sur le contrat (le contrat lui-même n'est jamais modifié ici).
+  if (b.action === "send_message") {
+    const kind = ["message", "rapport", "contrat"].includes(String(b.kind)) ? String(b.kind) : "message";
+    const body = clean(b.body, 4000);
+    if (body.length < (kind === "rapport" ? 10 : 2)) return NextResponse.json({ ok: false, error: kind === "rapport" ? "Écrivez quelques lignes sur votre journée." : "Message vide." }, { status: 400 });
+    const oid = Number(owner);
+    const { error } = await db.from("team_messages").insert({ member_id: oid, direction: "membre", kind, body });
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (kind === "rapport") { await db.from("team_reports").insert({ member_id: member.id, body }); await logActivity(member.id, "report"); }
+    else await logActivity(member.id, kind === "contrat" ? "contract_comment" : "team_message", null, { text: body.slice(0, 500) });
+    if (kind !== "rapport" && brevoReady()) { await applyStoredSecrets(); const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); await sendEmail(OWNER_EMAIL, "Mansour", `💬 Espace équipe : ${kind === "contrat" ? "remarque sur le contrat" : "message"} de ${member.name}`, `<p>${e(member.name)} a écrit${kind === "contrat" ? " une remarque sur son contrat" : ""} :</p><blockquote style="white-space:pre-wrap">${e(body)}</blockquote><p><a href="https://www.easydrive-auto.fr/equipe-admin">Répondre dans le pilotage de l'équipe</a></p>`, undefined, { label: "message-equipe" }).catch(() => null); }
+    return NextResponse.json({ ok: true });
   }
 
   if (b.action === "list") {
@@ -199,12 +242,13 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: false, error: "Action inconnue" }, { status: 400 });
 }
 
-/** Rapport de fin de journée (texte libre) : PUT { body }. */
+/** Rapport de fin de journée (texte libre) : PUT { body }. Ancienne voie, gardée ; l'écran utilise l'action « send_message ». */
 export async function PUT(req: Request) {
   const ctx = await teamSession(req); if (!ctx) return deny();
   const b = await req.json().catch(() => ({})) as Record<string, any>;
   const body = clean(b.body, 4000); if (body.length < 10) return NextResponse.json({ ok: false, error: "Écrivez quelques lignes sur votre journée." }, { status: 400 });
   await ctx.db.from("team_reports").insert({ member_id: ctx.member.id, body });
+  await ctx.db.from("team_messages").insert({ member_id: Number((ctx.member as { view_as?: number | null }).view_as || ctx.member.id), direction: "membre", kind: "rapport", body });
   await logActivity(ctx.member.id, "report");
   return NextResponse.json({ ok: true });
 }

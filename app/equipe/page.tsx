@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
 import Factures from "./Factures";
+import { MaJournee, Messages } from "./Journee";
 
 type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string };
 type Lead = Card & { historique: string; commentaire: string };
@@ -41,7 +42,7 @@ export default function Equipe() {
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [canWa, setCanWa] = useState(false); const [tel, setTel] = useState<string | null>(null);
-  const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [report, setReport] = useState(""); const [busy, setBusy] = useState("");
+  const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [busy, setBusy] = useState("");
   const clock = useRef<string>("");
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0);
   const [tab, setTab] = useState<"crm" | "dossier" | "factures">("crm");
@@ -83,7 +84,9 @@ export default function Equipe() {
     catch (e) { fail(e); } finally { setBusy(""); }
   };
   const dApi = useCallback(async <T,>(body: object) => { try { return await dossierApi<T>(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
-  const sendReport = async () => { setBusy("rep"); try { await api({ body: report }, "PUT"); setReport(""); setMsg("✅ Rapport envoyé. Bonne soirée !"); } catch (e) { fail(e); } finally { setBusy(""); } };
+  /** « Ma journée » et « Messages et rapports » : même API, la déconnexion renvoie à l'écran de connexion. */
+  const jApi = useCallback(async (body: object) => { try { return await api(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
+  const done = useCallback((m: string) => { setErr(""); setMsg(m); }, []);
 
   const copyNum = async (id: number, t: string) => { try { await navigator.clipboard.writeText(t.replace(/\s/g, "")); setCopied(id); setTimeout(() => setCopied(c => c === id ? null : c), 2500); api({ action: "copy_number", id }).catch(() => null); } catch { setErr("Copie impossible : appuyez longuement sur le numéro pour le sélectionner."); } };
   const addNote = async () => { if (!lead) return; setBusy("note"); setErr(""); try { const j = await api({ action: "note", id: lead.id, note: cnote, next: next || undefined }); setLead({ ...lead, historique: `${lead.historique ? lead.historique + "\n" : ""}${j.line}` }); setCnote(""); setMsg("✅ Commentaire ajouté."); } catch (e) { fail(e); } finally { setBusy(""); } };
@@ -179,6 +182,7 @@ export default function Equipe() {
       </section> : <>
         <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <MaJournee api={jApi} academy={!!me?.academy} goDossier={() => { setTab("dossier"); setErr(""); setMsg(""); window.scrollTo({ top: 0 }); }} onDone={done} />
         {(me?.tools || []).map(t => <div key={t.id} style={{ ...box, borderColor: "#bcd3f5", background: "#f3f8ff" }}>
           <b>📞 {t.label}</b> <span style={{ color: C.mute, fontSize: 12 }}>· pour appeler les clients</span>
           {([["Lien", t.url], ["Identifiant", t.login], ["Mot de passe", t.password]] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
@@ -212,12 +216,7 @@ export default function Equipe() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>{page > 0 ? <button onClick={() => setPage(page - 1)} style={btn("#777")}>← Précédents</button> : null}{more ? <button onClick={() => setPage(page + 1)} style={btn("#777")}>Suivants →</button> : null}</div>
 
-        <div style={{ ...box, marginTop: 24 }}>
-          <b>Rapport de fin de journée</b>
-          <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Ce que vous avez fait, les clients prometteurs, les difficultés, vos questions.</p>
-          <textarea value={report} onChange={e => setReport(e.target.value)} rows={4} style={input} />
-          <button onClick={sendReport} disabled={busy === "rep" || report.trim().length < 10} style={{ ...btn(C.brand), marginTop: 8 }}>Envoyer mon rapport</button>
-        </div>
+        <Messages api={jApi} onDone={done} />
       </>}
       </>}
     </div>

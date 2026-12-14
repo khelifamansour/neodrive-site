@@ -1,0 +1,115 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+
+/* Espace équipe : « Ma journée » (repères du jour, objectifs indicatifs, contrat) et « Messages et rapports » (fil avec le fondateur). */
+type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Journee = {
+  mission: { day: number; before: boolean; weekend: boolean; month: number; start: string } | null;
+  training: { title: string; training: string[]; callsTarget: number | null; source: string } | null;
+  objective: { month: number; calls_per_day: number | null; sales_target: number | null; note: string | null } | null;
+  today: { calls: number; with_note: number; report_sent: boolean };
+  month: { sales: number };
+  contract: { title: string | null; status: string; version?: number; published_at?: string | null; accepted_at?: string | null };
+};
+type TM = { id: number; direction: "membre" | "fondateur"; kind: "message" | "rapport" | "contrat"; body: string; created_at: string; read_at: string | null };
+
+const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c" };
+const box: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
+const btn = (bg = C.ink): React.CSSProperties => ({ padding: "10px 14px", borderRadius: 10, border: 0, background: bg, color: "#fff", fontWeight: 700, cursor: "pointer", font: "inherit" });
+const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${C.line}`, font: "inherit", background: "#fff" };
+const dt = (s: string | null | undefined) => s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+const dlong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const tile: React.CSSProperties = { background: "#f6f4f0", borderRadius: 10, padding: "8px 10px" };
+const CONTRACT_ST: Record<string, [string, string]> = { publie: ["📬 À lire et à accepter dans l’Espace RH", "#b45309"], accepte: ["✅ Accepté", C.ok], preparation: ["⏳ En préparation", C.mute], aucun: ["Pas encore de contrat", C.mute] };
+const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Rapport de la journée", contrat: "📄 Remarque sur le contrat" };
+
+export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; academy: boolean; goDossier: () => void; onDone: (m: string) => void }) {
+  const [j, setJ] = useState<Journee | null>(null); const [err, setErr] = useState("");
+  const [rem, setRem] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(true);
+  const load = useCallback(async () => { try { setJ(await api({ action: "journee" })); setErr(""); } catch (e) { setErr((e as Error).message); } }, [api]);
+  useEffect(() => { load(); const it = setInterval(load, 180000); return () => clearInterval(it); }, [load]);
+  const sendRem = async () => { setBusy(true); try { await api({ action: "send_message", kind: "contrat", body: rem }); setRem(""); onDone("✅ Remarque envoyée à Mansour. Le contrat n’est pas modifié : il vous répondra dans « Messages et rapports »."); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+
+  if (!j) return err ? <div style={box}><b>📅 Ma journée</b><p style={{ color: C.bad, margin: "6px 0 0" }}>{err}</p></div> : null;
+  const m = j.mission; const o = j.objective;
+  const calls = o?.calls_per_day || null;
+  const st = CONTRACT_ST[j.contract.status] || [j.contract.status, C.mute];
+  return <>
+    <div style={{ ...box, borderColor: "#f8c8b0", background: "#fffaf6" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <b style={{ fontSize: 18 }}>📅 Ma journée{m && !m.before ? ` · J${m.day}` : ""}{m && !m.before ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> · mois {m.month} de la mission</span> : null}</b>
+        <button onClick={() => setOpen(!open)} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>{open ? "Replier" : "Afficher"}</button>
+      </div>
+      {!m ? <p style={{ color: C.mute, margin: "6px 0 0" }}>Votre date de début de mission n’est pas encore renseignée : Mansour l’ajoutera.</p>
+        : m.before ? <p style={{ margin: "6px 0 0" }}>Votre mission commence le <b>{dlong(m.start)}</b> (J1). D’ici là, vous pouvez déjà découvrir la NeoDrive Academy.</p>
+        : m.weekend ? <p style={{ margin: "6px 0 0" }}>C’est le week-end : en dehors de la plage convenue. Prochain jour de mission : <b>J{m.day}</b>, lundi. Le programme ci-dessous est celui de ce jour-là.</p> : null}
+      {open ? <>
+        <p style={{ color: C.mute, fontSize: 13, margin: "6px 0 0" }}>🕘 Plage de disponibilité convenue ensemble : <b>du lundi au vendredi, de 9 h à 18 h</b> (indicative). Vous organisez librement votre travail à l’intérieur de cette plage.</p>
+
+        {j.training ? <div style={{ marginTop: 10 }}>
+          <b>🎓 Formation du jour{m && !m.before ? ` (J${m.day})` : ""} : {j.training.title}</b>
+          {j.training.training.length ? <ul style={{ margin: "4px 0", paddingLeft: 20, fontSize: 14 }}>{j.training.training.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
+          <a href="/academy" style={{ ...btn(C.ink), display: "inline-block", textDecoration: "none", padding: "8px 12px", fontSize: 14, marginTop: 4 }}>Ouvrir la NeoDrive Academy →</a>
+          {!academy ? <span style={{ color: C.mute, fontSize: 12, marginLeft: 8 }}>(si l’accès ne s’ouvre pas, prévenez Mansour)</span> : null}
+        </div> : null}
+
+        <div style={{ marginTop: 12 }}><b>🎯 Objectifs indicatifs</b>{o?.note ? <span style={{ color: C.mute, fontSize: 12 }}> · {o.note}</span> : null}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 6 }}>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Appels aujourd’hui</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.calls}{calls ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {calls} (objectif indicatif)</span> : null}</div>{calls ? <div style={{ height: 6, background: "#e9e5df", borderRadius: 99, marginTop: 4 }}><div style={{ height: 6, width: `${Math.min(100, Math.round(j.today.calls / calls * 100))}%`, background: C.brand, borderRadius: 99 }} /></div> : null}</div>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Comptes-rendus détaillés</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.with_note}<span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {j.today.calls} appels</span></div><div style={{ fontSize: 12, color: C.mute }}>un compte-rendu après chaque appel</div></div>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Ventes ce mois de mission</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.month.sales}{o?.sales_target ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {o.sales_target} (objectif indicatif)</span> : null}</div><div style={{ fontSize: 12, color: C.mute }}>comptes-rendus « Réservation »</div></div>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Rapport du soir</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
+        </div>
+
+        <div style={{ marginTop: 12 }}><b>🗓 Le déroulé conseillé</b></div>
+        <ol style={{ margin: "4px 0", paddingLeft: 20, fontSize: 14, lineHeight: 1.5 }}>
+          <li><b>Le matin : la formation du jour</b> sur la NeoDrive Academy (révision, module, un exercice).</li>
+          <li><b>Puis les appels</b> : copiez le numéro du client (📋 Copier) → appelez-le sur QuickTalk → écrivez tout de suite le compte-rendu sur sa fiche (📝 Ouvrir la fiche).</li>
+          <li><b>En fin de journée : le rapport du soir</b>, en bas de cette page (« 💬 Messages et rapports », case « Rapport de la journée »).</li>
+        </ol>
+        <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>🪪 <b>Déposez vos documents dans Mon dossier</b> (pièce d’identité, justificatifs, RIB…). <button onClick={goDossier} style={{ ...btn(C.ink), padding: "4px 10px", fontSize: 13, marginLeft: 6 }}>Ouvrir Mon dossier</button></p>
+      </> : null}
+    </div>
+
+    <div style={box}>
+      <b>📄 Mon contrat</b>
+      <div style={{ marginTop: 6, fontSize: 15 }}>{j.contract.title ? <><b>{j.contract.title}</b>{j.contract.version ? <span style={{ color: C.mute }}> · version {j.contract.version}</span> : null}<br /></> : null}<span style={{ color: st[1], fontWeight: 700 }}>{st[0]}</span>{j.contract.status === "accepte" && j.contract.accepted_at ? <span style={{ color: C.mute }}> le {dt(j.contract.accepted_at)}</span> : null}</div>
+      <p style={{ color: C.mute, fontSize: 13, margin: "6px 0" }}>Prestation indépendante, sans lien de subordination : vous restez libre de l’organisation de votre travail. Le texte complet se lit (et s’accepte) dans l’Espace RH.</p>
+      <a href="/rh" style={{ ...btn(C.ink), display: "inline-block", textDecoration: "none", padding: "8px 12px", fontSize: 14 }}>Lire mon contrat dans l’Espace RH →</a>
+      {j.contract.status !== "aucun" ? <div style={{ marginTop: 12 }}>
+        <b style={{ fontSize: 14 }}>Mes remarques sur le contrat</b> <span style={{ color: C.mute, fontSize: 12 }}>· une question, un point à corriger : Mansour la reçoit, le contrat n’est pas modifié</span>
+        <textarea value={rem} onChange={e => setRem(e.target.value)} rows={3} placeholder="Ex. : à l’article 4, je ne comprends pas…" style={{ ...input, marginTop: 6 }} />
+        <button onClick={sendRem} disabled={busy || rem.trim().length < 2} style={{ ...btn(C.brand), marginTop: 6 }}>Envoyer ma remarque</button>
+      </div> : null}
+      {err ? <p style={{ color: C.bad, margin: "6px 0 0" }}>{err}</p> : null}
+    </div>
+  </>;
+}
+
+export function Messages({ api, onDone }: { api: Api; onDone: (m: string) => void }) {
+  const [list, setList] = useState<TM[]>([]); const [text, setText] = useState(""); const [rapport, setRapport] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const load = useCallback(async () => { try { const r = await api({ action: "messages" }); setList(r.messages || []); } catch (e) { setErr((e as Error).message); } }, [api]);
+  useEffect(() => { load(); const it = setInterval(load, 120000); return () => clearInterval(it); }, [load]);
+  const send = async () => {
+    setBusy(true); setErr("");
+    try { await api({ action: "send_message", kind: rapport ? "rapport" : "message", body: text }); setText(""); onDone(rapport ? "✅ Rapport envoyé. Bonne soirée !" : "✅ Message envoyé à Mansour."); setRapport(false); await load(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div style={{ ...box, marginTop: 24 }}>
+    <b>💬 Messages et rapports</b>
+    <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Votre fil avec Mansour : une question, une info, et le rapport du soir (ce que vous avez fait, les clients prometteurs, les difficultés, vos questions).</p>
+    <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 380, overflow: "auto", padding: "0 2px" }}>
+      {list.length ? list.map(m => <div key={m.id} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "membre" ? "flex-end" : "flex-start" }}>
+        <div style={{ maxWidth: "82%", background: m.direction === "membre" ? (m.kind === "rapport" ? "#fff4e5" : m.kind === "contrat" ? "#eef2ff" : "#dcf8c6") : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: C.mute, marginBottom: 2 }}>{m.direction === "membre" ? "Vous" : "Mansour"}{m.kind !== "message" ? ` · ${KIND[m.kind]}` : ""}</div>
+          {m.body}
+          <div style={{ fontSize: 11, color: C.mute }}>{dt(m.created_at)}{m.direction === "membre" && m.read_at ? " · lu" : ""}</div>
+        </div>
+      </div>) : <p style={{ color: C.mute, fontSize: 14 }}>Aucun message pour l’instant.</p>}
+    </div>
+    <textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder={rapport ? "Mon rapport de la journée : appels, clients prometteurs, difficultés, questions…" : "Votre message à Mansour…"} style={{ ...input, marginTop: 8 }} />
+    <label style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0", fontSize: 14 }}><input type="checkbox" checked={rapport} onChange={e => setRapport(e.target.checked)} style={{ width: 18, height: 18 }} /> C’est mon rapport de la journée</label>
+    <button onClick={send} disabled={busy || text.trim().length < (rapport ? 10 : 2)} style={btn(C.brand)}>{rapport ? "Envoyer mon rapport" : "Envoyer"}</button>
+    {err ? <p style={{ color: C.bad, margin: "6px 0 0" }}>{err}</p> : null}
+  </div>;
+}

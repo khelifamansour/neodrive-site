@@ -53,6 +53,11 @@ export async function PUT(req: Request) {
       return { ...m, assigned: count || 0, online: Boolean(open?.length), today: { ...s, acts: undefined } };
     }));
     const { count: free } = await db.from("leads").select("id", { count: "exact", head: true }).is("assigned_to", null);
+    // Messages non lus (membre → fondateur) par membre, et date du dernier message.
+    const { data: tm } = await db.from("team_messages").select("member_id,direction,read_at,created_at").order("created_at", { ascending: false }).limit(2000);
+    const unread: Record<number, number> = {}; const lastMsg: Record<number, string> = {};
+    for (const x of tm || []) { if (!lastMsg[x.member_id]) lastMsg[x.member_id] = x.created_at; if (x.direction === "membre" && !x.read_at) unread[x.member_id] = (unread[x.member_id] || 0) + 1; }
+    for (const m of out as Record<string, any>[]) { m.unread = unread[m.id] || 0; m.last_message_at = lastMsg[m.id] || null; }
     return NextResponse.json({ ok: true, members: out, roles: ROLES, sections: SECTIONS, freeLeads: free || 0 });
   }
 
@@ -96,6 +101,20 @@ export async function PUT(req: Request) {
     const { data: acts } = await db.from("team_activity").select("at,action,lead_id,detail").eq("member_id", id).order("at", { ascending: false }).limit(300);
     const { data: reports } = await db.from("team_reports").select("created_at,day,body,ai_summary,ai_score").eq("member_id", id).order("created_at", { ascending: false }).limit(30);
     return NextResponse.json({ ok: true, sessions: sess || [], activity: (acts || []).map(a => ({ ...a, label: ACTION_FR[a.action] || a.action })), reports: reports || [] });
+  }
+
+  // Fil de messages avec un membre (messages, rapports, remarques sur le contrat) : ouvert = lu.
+  if (b.action === "thread") {
+    const { data, error } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", id).order("created_at", { ascending: true }).limit(300);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await db.from("team_messages").update({ read_at: new Date().toISOString() }).eq("member_id", id).eq("direction", "membre").is("read_at", null);
+    return NextResponse.json({ ok: true, messages: data || [] });
+  }
+  if (b.action === "reply") {
+    const body = clean(b.body, 4000); if (body.length < 1) return NextResponse.json({ ok: false, error: "Message vide" }, { status: 400 });
+    const { error } = await db.from("team_messages").insert({ member_id: id, direction: "fondateur", kind: "message", body });
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
   }
 
   if (b.action === "evaluate") {
