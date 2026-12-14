@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
+import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
@@ -140,7 +140,7 @@ export default function Academy() {
       </button> : null}
     </div>
 
-    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>🧭 Votre parcours {track === "support" ? "de chargée de support" : "de commercial"}</h2>
+    <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>🧭 Votre parcours {track === "support" ? "de chargée de support" : track === "logistique" ? "de coordinatrice logistique" : track === "pros" ? "de commercial pros" : "de commercial"}</h2>
     <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>{PARCOURS.map((step, si) => {
       const mods = step.modules.map(k => MODULES.find(m => m.key === k)!).filter(Boolean);
       const done = mods.filter(m => byKey[m.key]?.passed_at).length;
@@ -158,7 +158,7 @@ export default function Academy() {
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>Les {MODULES.length} modules</h2>
     <div style={{ display: "grid", gap: 8 }}>{MODULES.map((m, i) => {
       const part: Part = m.part || "B";
-      const head = track === "closer" && (i === 0 || (MODULES[i - 1].part || "B") !== part) ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
+      const head = (track === "closer" || track === "pros") && (i === 0 || (MODULES[i - 1].part || "B") !== part) ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
       const p = byKey[m.key];
       const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : !open(i) ? { t: "🔒 Verrouillé : validez le module précédent", bg: "#f1f1f1", fg: "#777" } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
       return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%", opacity: open(i) ? 1 : .6 }}>
@@ -173,7 +173,7 @@ export default function Academy() {
     })}</div>
 
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>✅ Le récapitulatif</h2>
-    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>{CHECKLISTS.filter(c => (c.audience || "closer") === "both" || (c.audience || "closer") === track).map(c => <section key={c.title} style={card}>
+    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>{CHECKLISTS.filter(c => audienceIncludes(c.audience, track)).map(c => <section key={c.title} style={card}>
       <h3 style={{ fontSize: 17, margin: "0 0 6px" }}>{c.title}</h3>
       <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{c.items.map((t, j) => <li key={j} style={{ margin: "4px 0" }}>{t}</li>)}</ul>
     </section>)}</div>

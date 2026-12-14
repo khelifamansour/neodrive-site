@@ -10,7 +10,7 @@ const input: React.CSSProperties = { padding: 9, borderRadius: 10, border: "1px 
 const hm = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
 const dt = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
 /** Sections proposées par défaut selon le rôle (modifiables). */
-const ROLE_SECTIONS: Record<string, string[]> = { closer: ["crm", "academy"], logistique: ["logistique", "conteneurs", "tournees", "vehicules"], social: ["contenu"], livreur: ["tournees"], autre: [] };
+const ROLE_SECTIONS: Record<string, string[]> = { closer: ["crm", "academy"], pros: ["prospection", "academy"], support: ["crm", "academy"], logistique: ["logistique", "conteneurs", "tournees", "vehicules", "academy"], social: ["contenu"], livreur: ["tournees"], autre: [] };
 const t = (s: string | null) => s ? new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
 
 export default function EquipeAdmin() {

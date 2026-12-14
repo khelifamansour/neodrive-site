@@ -1,7 +1,10 @@
 /**
- * NeoDrive Academy : contenu de la formation (leçons, phrases clés, QCM, argumentaire), en deux parcours :
- * « closer » (commercial, team_members.role = 'closer') et « support » (chargée marketing et support commercial, role = 'support').
- * Chaque module a un public (audience) : closer, support ou both ; PARCOURS_TRACKS donne l'ordre de chaque parcours.
+ * NeoDrive Academy : contenu de la formation (leçons, phrases clés, QCM, argumentaire), en quatre parcours :
+ * « closer » (commercial particuliers, team_members.role = 'closer'), « pros » (commercial professionnels et revendeurs, role = 'pros'),
+ * « support » (coordinatrice commerciale et support, role = 'support') et « logistique » (coordinatrice logistique, role = 'logistique').
+ * Chaque module a un public (audience) : un parcours, une liste de parcours, ou both (module commun, ouvert à tous les parcours) ;
+ * PARCOURS_TRACKS donne l'ordre de chaque parcours. Les modules communs à tous (vente, client mécontent, marché, système, produit,
+ * objections) sont dans lib/academy-commun.ts ; ceux des pros et de la logistique dans lib/academy-pros.ts et lib/academy-logistique.ts.
  * Partagé par la page /academy (affichage) et la route /api/academy (correction des QCM côté serveur).
  * Règles du fondateur (prioritaires sur tout texte plus ancien) : paiement uniquement par virement instantané le jour de la
  * livraison, aucun acompte ; « dès 3 990 € » ; « marque toulousaine » seulement (ni pays ni lieu de fabrication, ni importation) ;
@@ -14,6 +17,9 @@
 
 import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
 import { SUPPORT_CHECKLISTS, SUPPORT_MODULES } from "./academy-support";
+import { COMMUN_MODULES } from "./academy-commun";
+import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
+import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
 import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES } from "./neodrive-pricing";
 
 /** Texte vendeur de la ligne « Carte grise et mise à la route » (source unique : lib/neodrive-pricing). */
@@ -46,10 +52,15 @@ export const PARTS: Record<Part, { title: string; summary: string }> = {
   A: { title: "Partie A · Techniques de vente générales", summary: "Les méthodes de vente reconnues et la psychologie du client, pour apprendre le métier en partant de zéro." },
   B: { title: "Partie B · Formation NeoDrive en interne", summary: "La parole du fondateur, puis l’entreprise, les produits, les objections et nos façons de travailler." },
 };
-/** Les deux parcours de l'Academy. */
-export type Track = "closer" | "support";
-/** Public d'un module : un parcours, ou les deux. */
-export type Audience = Track | "both";
+/** Les quatre parcours de l'Academy. */
+export type Track = "closer" | "pros" | "support" | "logistique";
+/** Public d'un module : un parcours, une liste de parcours, ou « both » (module commun, ouvert à tous les parcours). */
+export type Audience = Track | Track[] | "both";
+/** true si un public (closer par défaut) inclut ce parcours. */
+export const audienceIncludes = (aud: Audience | undefined, track: Track): boolean => {
+  const a = aud || "closer";
+  return a === "both" || a === track || (Array.isArray(a) && a.includes(track));
+};
 export type Module = {
   key: string;
   /** Partie de la formation (B par défaut). */
@@ -70,6 +81,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A1
   {
     key: "bases",
+    audience: ["closer", "pros"],
     part: "A",
     icon: "🧭",
     title: "Les bases de la vente",
@@ -367,6 +379,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A2
   {
     key: "closing",
+    audience: ["closer", "pros"],
     part: "A",
     icon: "🤝",
     title: "Techniques de closing",
@@ -539,6 +552,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A : mental du closer
   {
     key: "mental",
+    audience: ["closer", "pros"],
     part: "A",
     icon: "💪",
     title: "Mental du closer",
@@ -1969,23 +1983,42 @@ export type Step = { title: string; modules: string[] };
 export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours du commercial (closer). */
   closer: [
-    { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "ecoute", "closing", "mental"] },
-    { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "decouvrir", "parcours-client"] },
-    { title: "Les produits, les équipements et la loi", modules: ["gamme", "loi"] },
+    { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent"] },
+    { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche", "decouvrir", "parcours-client"] },
+    { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
     { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
-    { title: "Les objections", modules: ["objections"] },
+    { title: "Les objections", modules: ["commun-objections", "objections"] },
     { title: "Sécuriser la vente", modules: ["appel", "securiser"] },
     { title: "Le suivi des clients", modules: ["suivi", "ecrit"] },
     { title: "D’où viennent nos clients, le CRM, les outils et le SAV", modules: ["sources", "crm-pas-a-pas", "outils", "sav", "conteneurs"] },
   ],
   /** Parcours de la chargée marketing et support commercial (support). */
   support: [
-    { title: "Votre rôle, l’entreprise et la parole du fondateur", modules: ["support-role", "fondateur", "decouvrir", "parcours-client"] },
-    { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "fondateur-valeur", "paiement", "loi"] },
-    { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "objections", "ecrit"] },
+    { title: "Votre rôle, l’entreprise et la parole du fondateur", modules: ["support-role", "fondateur", "commun-systeme", "commun-marche", "decouvrir", "parcours-client"] },
+    { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "paiement", "loi"] },
+    { title: "Techniques de vente et clients mécontents", modules: ["commun-psychologie-vente", "commun-client-mecontent"] },
+    { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "commun-objections", "objections", "ecrit"] },
     { title: "Leboncoin, réseaux sociaux et sources de clients", modules: ["sources", "support-leboncoin"] },
     { title: "Préparer le commercial, satisfaction et SAV", modules: ["support-terrain", "sav"] },
     { title: "Logistique, marketing et administratif", modules: ["conteneurs", "support-pilotage"] },
+  ],
+  /** Parcours du commercial professionnels et revendeurs (pros). */
+  pros: [
+    { title: "Techniques de vente et psychologie", modules: ["bases", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent"] },
+    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche"] },
+    { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
+    { title: "Les objections", modules: ["commun-objections", "objections"] },
+    { title: "Vendre aux professionnels", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
+    { title: "Livraison, paiement et SAV", modules: ["paiement", "parcours-client", "sav"] },
+  ],
+  /** Parcours de la coordinatrice logistique (logistique). */
+  logistique: [
+    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche", "parcours-client"] },
+    { title: "Le réseau logistique et les transporteurs", modules: ["logistique-reseau", "conteneurs", "logistique-missions"] },
+    { title: "Sécuriser chaque livraison et le paiement", modules: ["logistique-securite", "paiement"] },
+    { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
+    { title: "Techniques de vente, clients mécontents et objections", modules: ["commun-psychologie-vente", "ecoute", "commun-client-mecontent", "commun-objections"] },
+    { title: "Le service après-vente", modules: ["sav"] },
   ],
 };
 /** Parcours du commercial (compatibilité). */
@@ -1997,32 +2030,43 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
     welcome: "Voici votre formation de commercial NeoDrive.",
     focus: "Le closing est la compétence la plus importante du poste. Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B).",
   },
+  pros: {
+    label: "Pros",
+    welcome: "Voici votre formation de commercial professionnels et revendeurs NeoDrive.",
+    focus: "Votre objectif : ouvrir des revendeurs et des clients professionnels partout en France, en commençant loin de nos centres de départ. Vous apprenez la vente (partie A), NeoDrive et son produit, puis la méthode pro : cibles, marge, appel à froid, suivi sur plusieurs semaines. Les prix revendeurs ne sont jamais donnés à un particulier.",
+  },
   support: {
     label: "Support",
     welcome: "Voici votre formation de chargée marketing et support commercial NeoDrive.",
     focus: "Votre objectif : aucun client ne passe à travers. Vous connaissez l’entreprise et le produit sur le bout des doigts, vous préparez le terrain du commercial, vous prenez soin des clients livrés et vous faites tourner le système. Pas d’appel à froid, pas de vente : les clients chauds vont au commercial.",
   },
+  logistique: {
+    label: "Logistique",
+    welcome: "Voici votre formation de coordinatrice logistique NeoDrive.",
+    focus: "Votre objectif : chaque voiture arrive chez le bon client, au bon moment, au meilleur coût, sans risque. Vous connaissez l’entreprise, le produit et la vente comme toute l’équipe, et vous maîtrisez le réseau, les transporteurs, les tarifs, le contrôle des factures et la sécurité de chaque livraison.",
+  },
 };
 
-const ALL: Module[] = [...ALL_MODULES, ...SUPPORT_MODULES];
+const ALL: Module[] = [...ALL_MODULES, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
 /** Les modules d’un parcours, dans l’ordre. Un module n’entre dans un parcours que si son public le permet. */
 function buildTrack(track: Track): Module[] {
   return PARCOURS_TRACKS[track].flatMap(step => step.modules.map(key => {
     const m = ALL.find(x => x.key === key);
     if (!m) throw new Error(`Module Academy inconnu dans le parcours : ${key}`);
-    const aud = m.audience || "closer";
-    if (aud !== "both" && aud !== track) throw new Error(`Module Academy ${key} hors du parcours ${track}`);
+    if (!audienceIncludes(m.audience, track)) throw new Error(`Module Academy ${key} hors du parcours ${track}`);
     return m;
   }));
 }
-const TRACK_MODULES: Record<Track, Module[]> = { closer: buildTrack("closer"), support: buildTrack("support") };
+const TRACK_MODULES: Record<Track, Module[]> = { closer: buildTrack("closer"), pros: buildTrack("pros"), support: buildTrack("support"), logistique: buildTrack("logistique") };
 /** Les modules d’un parcours, dans l’ordre du parcours. */
 export const trackModules = (track: Track): Module[] => TRACK_MODULES[track];
-/** Parcours d’un membre selon son rôle (team_members.role) : « support » → support, sinon closer. */
-export const trackFor = (role?: string | null): Track => (role === "support" ? "support" : "closer");
+/** Parcours d’un membre selon son rôle (team_members.role) : « pros », « support » ou « logistique » → ce parcours, sinon closer. */
+export const trackFor = (role?: string | null): Track => (role === "support" || role === "pros" || role === "logistique" ? role : "closer");
+/** Lit un parcours envoyé par la page (aperçu du fondateur) : closer par défaut. */
+export const parseTrack = (v: unknown): Track => (v === "support" || v === "pros" || v === "logistique" ? v : "closer");
 
-/** Tous les modules (parcours commercial, puis modules propres au support) : pour retrouver une question ou un module par sa clé. */
-export const MODULES: Module[] = [...TRACK_MODULES.closer, ...TRACK_MODULES.support.filter(m => !TRACK_MODULES.closer.includes(m))];
+/** Tous les modules (parcours commercial, puis les modules propres aux autres parcours) : pour retrouver une question ou un module par sa clé. */
+export const MODULES: Module[] = (["closer", "pros", "support", "logistique"] as Track[]).flatMap(t => TRACK_MODULES[t]).filter((m, i, all) => all.indexOf(m) === i);
 
 /** Récapitulatif final, à garder sous les yeux (audience : closer par défaut). */
 export const CHECKLISTS: { title: string; items: string[]; audience?: Audience }[] = [
@@ -2063,6 +2107,8 @@ export const CHECKLISTS: { title: string; items: string[]; audience?: Audience }
     ],
   },
   ...SUPPORT_CHECKLISTS,
+  ...PROS_CHECKLISTS,
+  ...LOGISTIQUE_CHECKLISTS,
 ];
 
 export type ArgItem = { theme: string; objection: string; reponse: string };

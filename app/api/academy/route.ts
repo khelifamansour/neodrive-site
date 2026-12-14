@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { authorizeSection, logSection } from "../../../lib/access";
 import { crmDatabase } from "../../../lib/crm-agent";
-import { MODULES, PASS_MARK, trackFor, trackModules, type Track } from "../../../lib/academy";
+import { MODULES, PASS_MARK, parseTrack, trackFor, trackModules, type Track } from "../../../lib/academy";
 import { REVIEW_PRIORITY, REVIEW_SESSION, findQuestion, isUnlocked, nextReview, questionId } from "../../../lib/academy-exercises";
 
 /**
  * NeoDrive Academy — progression et correction des QCM.
  * POST { passcode?, action, ... } — actions : me, read, submit, reviews, review_submit, admin (fondateur).
- * Deux parcours : « closer » et « support », choisis par team_members.role du membre (le fondateur choisit l'aperçu avec `track`).
+ * Quatre parcours : « closer », « pros », « support » et « logistique », choisis par team_members.role du membre (le fondateur choisit l'aperçu avec `track`).
  * Parcours verrouillé pour les membres : un module s'ouvre quand le précédent est validé (le fondateur voit tout).
  * Révisions espacées : table academy_review (supabase/sql/2026-12-07-academy-revisions-ia.sql).
  * Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu, rien n'est enregistré pour lui).
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   const db = crmDatabase();
   const memberId = who.who === "member" ? who.member.id : null;
   /** Parcours : le rôle du membre décide ; le fondateur choisit son aperçu. */
-  const track: Track = who.who === "member" ? trackFor(who.member.role) : b.track === "support" ? "support" : "closer";
+  const track: Track = who.who === "member" ? trackFor(who.member.role) : parseTrack(b.track);
   const mods = trackModules(track);
 
   if (b.action === "me") {

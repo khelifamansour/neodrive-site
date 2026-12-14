@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "crypto";
 import { crmDatabase } from "./crm-agent";
 
 export const TEAM_COOKIE = "nd_team";
-export const ROLES: Record<string, string> = { closer: "Closer / conseiller", logistique: "Coordination logistique", social: "Réseaux sociaux", livreur: "Livreur / chauffeur", autre: "Autre" };
+export const ROLES: Record<string, string> = { closer: "Closer / conseiller", pros: "Commercial pros / revendeurs", support: "Coordination commerciale / support", logistique: "Coordination logistique", social: "Réseaux sociaux", livreur: "Livreur / chauffeur", autre: "Autre" };
 export const CALL_RESULTS = ["Injoignable", "Messagerie", "À rappeler", "Intéressé", "Devis envoyé", "Réservation", "Pas intéressé", "Mauvais numéro"] as const;
 
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
