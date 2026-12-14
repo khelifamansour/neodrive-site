@@ -52,13 +52,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const mine = () => db.from("leads").select("*").eq("assigned_to", String(member.id));
+  // Compte de test du fondateur : voit les fiches d'un membre (view_as).
+  const owner = String((member as { view_as?: number | null }).view_as || member.id);
+  const mine = () => db.from("leads").select("*").eq("assigned_to", owner);
   // Conversations Hana / client (lecture seule) et alertes : réservées aux membres qui ont la section « crm ».
   const hasCrm = ((member as { sections?: string[] }).sections || []).includes("crm");
 
   if (b.action === "alerts" || b.action === "seen_all") {
     if (!hasCrm) return NextResponse.json({ ok: true, alerts: [] });
-    const { data: ls } = await db.from("leads").select("id,nom,ville,statut,telephone").eq("assigned_to", String(member.id)).limit(3000);
+    const { data: ls } = await db.from("leads").select("id,nom,ville,statut,telephone").eq("assigned_to", owner).limit(3000);
     const leads = (ls || []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
     const alerts = await leadAlerts(db, member.id, leads);
     if (b.action === "seen_all") { await markSeen(db, member.id, alerts.map(a => a.id)); return NextResponse.json({ ok: true, alerts: [] }); }
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
 
   if (b.action === "me") {
     const today = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Paris" })); today.setHours(0, 0, 0, 0);
-    const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", String(member.id));
+    const { count } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", owner);
     const { data: acts } = await db.from("team_activity").select("action").eq("member_id", member.id).gte("at", new Date(Date.now() - 16 * 3600e3).toISOString());
     return NextResponse.json({ ok: true, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
