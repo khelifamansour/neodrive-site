@@ -8,6 +8,7 @@
  * paiement : « virement instantané à la livraison », aucun acompte, ni espèces, ni chèque, ni carte.
  */
 import type { Lesson, Module, Question } from "./academy";
+import { EQUIPE_COMMUN_MODULES } from "./academy-commun-equipe";
 
 /* ───────────────────────────── C1 : psychologie de la vente (Ziglar, Tracy) */
 const ZIGLAR_LESSONS: Lesson[] = [
@@ -829,4 +830,4 @@ const OBJECTIONS_MODULE: Module = {
 };
 
 /** Modules communs à tous les parcours (l’ordre de chaque parcours est dans PARCOURS_TRACKS). */
-export const COMMUN_MODULES: Module[] = [ZIGLAR_MODULE, CONFLIT_MODULE, MARCHE_MODULE, SYSTEME_MODULE, PRODUIT_MODULE, OBJECTIONS_MODULE];
+export const COMMUN_MODULES: Module[] = [ZIGLAR_MODULE, CONFLIT_MODULE, MARCHE_MODULE, SYSTEME_MODULE, PRODUIT_MODULE, OBJECTIONS_MODULE, ...EQUIPE_COMMUN_MODULES];

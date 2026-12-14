@@ -20,6 +20,8 @@ import { SUPPORT_CHECKLISTS, SUPPORT_MODULES } from "./academy-support";
 import { COMMUN_MODULES } from "./academy-commun";
 import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
 import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
+import { ATELIER_MODULE } from "./academy-atelier";
+import { QUESTION_VARIANTS } from "./academy-variants";
 import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES } from "./neodrive-pricing";
 
 /** Texte vendeur de la ligne « Carte grise et mise à la route » (source unique : lib/neodrive-pricing). */
@@ -45,7 +47,10 @@ const IMG = {
   confort: { src: "/reservation/confort.svg", alt: "Illustration de la NeoDrive Confort", caption: "Confort · 4 990 € (illustration)", width: 320, height: 190 },
   confortPlus: { src: "/reservation/confort-plus.svg", alt: "Illustration de la NeoDrive Confort Plus", caption: "Confort Plus · 5 990 € (illustration)", width: 320, height: 190 },
 } satisfies Record<string, LessonImage>;
-export type Question = { q: string; options: string[]; answer: number; why: string };
+/** Une formulation d'une question de QCM. */
+export type QuestionVariant = { q: string; options: string[]; answer: number; why: string };
+/** Question de QCM ; `variants` (facultatif) : la même notion posée autrement, tirée à tour de rôle dans les révisions (lib/academy-variants.ts). */
+export type Question = QuestionVariant & { variants?: QuestionVariant[] };
 /** A : techniques de vente générales · B : formation NeoDrive en interne. */
 export type Part = "A" | "B";
 export const PARTS: Record<Part, { title: string; summary: string }> = {
@@ -1983,8 +1988,8 @@ export type Step = { title: string; modules: string[] };
 export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours du commercial (closer). */
   closer: [
-    { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent"] },
-    { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche", "decouvrir", "parcours-client"] },
+    { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
+    { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche", "decouvrir", "parcours-client"] },
     { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
     { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
     { title: "Les objections", modules: ["commun-objections", "objections"] },
@@ -1994,9 +1999,9 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours de la chargée marketing et support commercial (support). */
   support: [
-    { title: "Votre rôle, l’entreprise et la parole du fondateur", modules: ["support-role", "fondateur", "commun-systeme", "commun-marche", "decouvrir", "parcours-client"] },
+    { title: "Votre rôle, l’entreprise et la parole du fondateur", modules: ["support-role", "fondateur", "commun-systeme", "commun-site", "commun-marche", "decouvrir", "parcours-client"] },
     { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "paiement", "loi"] },
-    { title: "Techniques de vente et clients mécontents", modules: ["commun-psychologie-vente", "commun-client-mecontent"] },
+    { title: "Techniques de vente et clients mécontents", modules: ["commun-psychologie-vente", "commun-client-mecontent", "commun-savoir-etre"] },
     { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "commun-objections", "objections", "ecrit"] },
     { title: "Leboncoin, réseaux sociaux et sources de clients", modules: ["sources", "support-leboncoin"] },
     { title: "Préparer le commercial, satisfaction et SAV", modules: ["support-terrain", "sav"] },
@@ -2004,8 +2009,8 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours du commercial professionnels et revendeurs (pros). */
   pros: [
-    { title: "Techniques de vente et psychologie", modules: ["bases", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent"] },
-    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche"] },
+    { title: "Techniques de vente et psychologie", modules: ["bases", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
+    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche"] },
     { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
     { title: "Les objections", modules: ["commun-objections", "objections"] },
     { title: "Vendre aux professionnels", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
@@ -2013,11 +2018,11 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours de la coordinatrice logistique (logistique). */
   logistique: [
-    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-marche", "parcours-client"] },
+    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche", "parcours-client"] },
     { title: "Le réseau logistique et les transporteurs", modules: ["logistique-reseau", "conteneurs", "logistique-missions"] },
     { title: "Sécuriser chaque livraison et le paiement", modules: ["logistique-securite", "paiement"] },
     { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
-    { title: "Techniques de vente, clients mécontents et objections", modules: ["commun-psychologie-vente", "ecoute", "commun-client-mecontent", "commun-objections"] },
+    { title: "Techniques de vente, clients mécontents et objections", modules: ["commun-psychologie-vente", "ecoute", "commun-client-mecontent", "commun-savoir-etre", "commun-objections"] },
     { title: "Le service après-vente", modules: ["sav"] },
   ],
 };
@@ -2047,7 +2052,17 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   },
 };
 
-const ALL: Module[] = [...ALL_MODULES, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
+const ALL: Module[] = [...ALL_MODULES, ATELIER_MODULE, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
+/* Questions variantes des modules prioritaires : rattachées par le texte exact de la question (erreur au chargement si elle a changé). */
+for (const [key, byText] of Object.entries(QUESTION_VARIANTS)) {
+  const m = ALL.find(x => x.key === key);
+  if (!m) throw new Error(`Variantes Academy : module inconnu ${key}`);
+  for (const [text, variants] of Object.entries(byText)) {
+    const q = m.quiz.find(x => x.q === text);
+    if (!q) throw new Error(`Variantes Academy : question introuvable dans ${key} : ${text}`);
+    q.variants = [...(q.variants || []), ...variants];
+  }
+}
 /** Les modules d’un parcours, dans l’ordre. Un module n’entre dans un parcours que si son public le permet. */
 function buildTrack(track: Track): Module[] {
   return PARCOURS_TRACKS[track].flatMap(step => step.modules.map(key => {

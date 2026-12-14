@@ -20,13 +20,37 @@ export const REVIEW_INTERVALS = [1, 3, 7, 14, 30];
 /** Nombre de questions par séance de révision. */
 export const REVIEW_SESSION = 10;
 /** Modules prioritaires dans les révisions (le closing d'abord ; pour le support, son rôle et les règles de la maison). */
-export const REVIEW_PRIORITY = ["closing", "objections", "commun-objections", "fondateur", "support-role", "pros-offre", "logistique-securite", "commun-systeme", "securiser", "decouvrir", "fondateur-valeur", "paiement", "support-terrain", "psychologie", "ecoute"];
+export const REVIEW_PRIORITY = ["closing", "atelier-closing", "objections", "commun-objections", "fondateur", "support-role", "pros-offre", "logistique-securite", "gamme", "paiement", "commun-systeme", "securiser", "decouvrir", "fondateur-valeur", "support-terrain", "psychologie", "ecoute"];
 
 export const questionId = (moduleKey: string, index: number) => `${moduleKey}#${index}`;
-export function findQuestion(id: string): { mod: Module; q: Question; index: number } | null {
-  const [key, n] = id.split("#"); const mod = MODULES.find(m => m.key === key); const index = Number(n);
-  const q = mod?.quiz[index];
-  return mod && q ? { mod, q, index } : null;
+/**
+ * Questions variantes : en révision, l'identifiant envoyé à la page peut porter un suffixe « ~v » (v ≥ 1 : la v-ième variante
+ * de la question, 0 ou absent : la question d'origine). Le suivi (table academy_review) reste sur l'identifiant de base
+ * `${moduleKey}#${index}` : la progression déjà enregistrée ne change pas.
+ */
+export const baseQuestionId = (id: string) => id.split("~")[0];
+export function findQuestion(id: string): { mod: Module; q: Question; index: number; variant: number } | null {
+  const [base, vs] = id.split("~");
+  const [key, n] = base.split("#"); const mod = MODULES.find(m => m.key === key); const index = Number(n);
+  const orig = mod?.quiz[index];
+  if (!mod || !orig) return null;
+  const variant = vs == null ? 0 : Number(vs);
+  if (!Number.isInteger(variant) || variant < 0) return null;
+  if (variant === 0) return { mod, q: orig, index, variant };
+  const alt = orig.variants?.[variant - 1];
+  return alt ? { mod, q: alt, index, variant } : null;
+}
+/**
+ * Formulation à poser en révision : à tour de rôle, d'abord les variantes (la question d'origine a déjà été vue dans le QCM
+ * du module), puis la question d'origine, et ainsi de suite. `seen` = nombre de réponses déjà données à cette notion.
+ * Renvoie l'identifiant à envoyer à la page (avec « ~v » si c'est une variante).
+ */
+export function pickVariant(id: string, seen: number): string {
+  const f = findQuestion(baseQuestionId(id));
+  const n = f?.q.variants?.length || 0;
+  if (!f || !n) return baseQuestionId(id);
+  const v = (Math.max(0, seen) + 1) % (n + 1);
+  return v ? `${baseQuestionId(id)}~${v}` : baseQuestionId(id);
 }
 /** Prochaine échéance après une réponse : bonne → boîte suivante ; mauvaise → boîte 0 (demain). */
 export function nextReview(box: number, ok: boolean, now = Date.now()) {

@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { authorizeSection, logSection } from "../../../lib/access";
 import { crmDatabase } from "../../../lib/crm-agent";
 import { MODULES, PASS_MARK, parseTrack, trackFor, trackModules, type Track } from "../../../lib/academy";
-import { REVIEW_PRIORITY, REVIEW_SESSION, findQuestion, isUnlocked, nextReview, questionId } from "../../../lib/academy-exercises";
+import { REVIEW_PRIORITY, REVIEW_SESSION, baseQuestionId, findQuestion, isUnlocked, nextReview, pickVariant, questionId } from "../../../lib/academy-exercises";
 
 /**
  * NeoDrive Academy — progression et correction des QCM.
  * POST { passcode?, action, ... } — actions : me, read, submit, reviews, review_submit, admin (fondateur).
  * Quatre parcours : « closer », « pros », « support » et « logistique », choisis par team_members.role du membre (le fondateur choisit l'aperçu avec `track`).
  * Parcours verrouillé pour les membres : un module s'ouvre quand le précédent est validé (le fondateur voit tout).
- * Révisions espacées : table academy_review (supabase/sql/2026-12-07-academy-revisions-ia.sql).
+ * Révisions espacées : table academy_review (supabase/sql/2026-12-07-academy-revisions-ia.sql). Une question qui a des variantes
+ * est posée sous une formulation différente à chaque révision (identifiant « module#n~v ») ; le suivi reste sur « module#n ».
  * Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu, rien n'est enregistré pour lui).
  */
 export const dynamic = "force-dynamic";
@@ -69,21 +70,24 @@ export async function POST(req: Request) {
     if (memberId == null) {
       // Aperçu fondateur : un tirage au hasard dans les modules prioritaires, rien n'est enregistré.
       const pool = mods.filter(m => priority(m.key) < 4).flatMap(m => m.quiz.map((_, i) => questionId(m.key, i)));
-      return NextResponse.json({ ok: true, ids: pool.sort(() => Math.random() - .5).slice(0, REVIEW_SESSION) });
+      return NextResponse.json({ ok: true, ids: pool.sort(() => Math.random() - .5).slice(0, REVIEW_SESSION).map(id => pickVariant(id, Math.floor(Math.random() * 3))) });
     }
     const { data, error } = await db.from("academy_review").select("*").eq("member_id", memberId).lte("due_at", new Date().toISOString()).limit(500);
     if (error) return fail(error.message, 500);
     const inTrack = new Set(mods.map(m => m.key));
     const rows = ((data || []) as Review[]).filter(r => inTrack.has(r.module_key) && findQuestion(r.question_id));
     rows.sort((a, c) => a.box - c.box || priority(a.module_key) - priority(c.module_key) || a.due_at.localeCompare(c.due_at));
-    return NextResponse.json({ ok: true, ids: rows.slice(0, REVIEW_SESSION).map(r => r.question_id) });
+    return NextResponse.json({ ok: true, ids: rows.slice(0, REVIEW_SESSION).map(r => pickVariant(r.question_id, r.right_count + r.wrong_count)) });
   }
 
   if (b.action === "review_submit") {
-    const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, REVIEW_SESSION) : [];
+    const asked = Array.isArray(b.ids) ? b.ids.map(String).slice(0, REVIEW_SESSION) : [];
+    /** Suivi sur l'identifiant de base (sans « ~v ») ; la correction se fait sur la formulation posée. */
+    const ids = asked.map(baseQuestionId);
     const answers = Array.isArray(b.answers) ? b.answers : [];
     if (!ids.length || answers.length !== ids.length) return fail("Répondez à toutes les questions.");
-    const found = ids.map(id => findQuestion(id));
+    if (new Set(ids).size !== ids.length) return fail("Question en double : rechargez la page.");
+    const found = asked.map(id => findQuestion(id));
     if (found.some(f => !f)) return fail("Question inconnue : rechargez la page.");
     const results = found.map((f, i) => ({ chosen: Number(answers[i]), correct: f!.q.answer, ok: Number(answers[i]) === f!.q.answer }));
     const good = results.filter(r => r.ok).length;

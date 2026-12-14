@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
+import { LATER_WEEKS, MORNING_ROUTINE, PROGRAMME_WEEK } from "../../lib/academy-programme";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
 
@@ -112,6 +113,8 @@ export default function Academy() {
     </div> : null}
 
     <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 {T.focus}</p>
+
+    {track === "closer" ? <WeekProgram who={me.name} modules={MODULES} byKey={byKey} open={i => open(i)} go={go} /> : null}
 
     {me.who === "owner" || due > 0 || passed > 0 ? <div style={{ ...card, marginBottom: 12, background: due ? "#fffbeb" : "#fff", borderColor: due ? "#fcd34d" : C.line }}>
       <b style={{ fontSize: 17 }}>🔁 Révisions du jour</b>
@@ -238,6 +241,7 @@ function LessonView({ mod, n, total, p, onOpen, go }: { mod: Module; n: number; 
     <div style={{ color: C.brand, fontWeight: 800, fontSize: 13, marginTop: 14 }}>MODULE {n} / {total}</div>
     <h1 style={{ fontSize: 26, lineHeight: 1.25, margin: "4px 0 6px" }}>{mod.icon} {mod.title}</h1>
     <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 16 }}>{mod.summary}{p?.passed_at ? <b style={{ color: C.green }}> · ✅ Validé ({p.best_score} %)</b> : null}</p>
+    <ListenModule key={mod.key} mod={mod} />
 
     {mod.lessons.map((l, i) => <section key={i} style={{ ...card, marginTop: 10 }}>
       <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>{i + 1}. {l.title}</h2>
@@ -260,6 +264,137 @@ function LessonView({ mod, n, total, p, onOpen, go }: { mod: Module; n: number; 
       <button onClick={() => go(`qcm:${mod.key}`)} style={{ ...btn(C.brand), width: "100%", maxWidth: 360 }}>📝 Passer le QCM</button>
     </div>
   </article>;
+}
+
+/* ───────────── Mode écoute : lecture à voix haute du module (API du navigateur, voix française, sans service externe) ───────────── */
+
+/** Texte à lire, paragraphe par paragraphe (une phrase longue par énoncé : certains navigateurs coupent les énoncés trop longs). */
+function moduleSpeech(mod: Module): { lesson: number; text: string }[] {
+  const clean = (t: string) => t.replace(/\p{Extended_Pictographic}/gu, "").replace(/[«»]/g, "").replace(/→/g, " : ").replace(/\s+/g, " ").trim();
+  const out: { lesson: number; text: string }[] = [{ lesson: -1, text: clean(`${mod.title}. ${mod.summary}`) }];
+  mod.lessons.forEach((l, i) => {
+    out.push({ lesson: i, text: clean(`Leçon ${i + 1}. ${l.title}.`) });
+    for (const t of [...(l.text || []), ...(l.list || [])]) if (clean(t)) out.push({ lesson: i, text: clean(t) });
+  });
+  if (mod.say.length) { out.push({ lesson: mod.lessons.length, text: "Les phrases clés." }); mod.say.forEach(t => out.push({ lesson: mod.lessons.length, text: clean(t) })); }
+  if (mod.never.length) { out.push({ lesson: mod.lessons.length + 1, text: "Ce qu’on ne dit, ou ne promet, jamais." }); mod.never.forEach(t => out.push({ lesson: mod.lessons.length + 1, text: clean(t) })); }
+  return out.filter(x => x.text);
+}
+
+/** Bouton « Écouter le module » : window.speechSynthesis, voix fr-FR si le navigateur en a une ; Pause / Reprendre / Arrêter. */
+function ListenModule({ mod }: { mod: Module }) {
+  const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
+  const [pos, setPos] = useState(0); const [rate, setRate] = useState(1); const [msg, setMsg] = useState("");
+  const parts = useMemo(() => moduleSpeech(mod), [mod]);
+  const run = useRef(0); const rateRef = useRef(1);
+  const supported = typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+  // Arrêt de la lecture en quittant la page du module.
+  useEffect(() => () => { run.current++; try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } }, []);
+  const voice = () => {
+    try {
+      const vs = window.speechSynthesis.getVoices();
+      return vs.find(v => v.lang === "fr-FR" && v.localService) || vs.find(v => v.lang === "fr-FR") || vs.find(v => v.lang?.toLowerCase().startsWith("fr")) || null;
+    } catch { return null; }
+  };
+  const speakFrom = (i: number, id: number) => {
+    if (id !== run.current) return;
+    if (i >= parts.length) { setState("idle"); setPos(0); return; }
+    setPos(i);
+    const u = new SpeechSynthesisUtterance(parts[i].text);
+    u.lang = "fr-FR"; u.rate = rateRef.current; const v = voice(); if (v) u.voice = v;
+    u.onend = () => speakFrom(i + 1, id);
+    u.onerror = e => { if (id === run.current && e.error !== "interrupted" && e.error !== "canceled") { setState("idle"); setMsg("La lecture s’est arrêtée. Réessayez, ou vérifiez le volume et la voix française de votre appareil."); } };
+    window.speechSynthesis.speak(u);
+  };
+  const start = (from = 0) => {
+    if (!supported) { setMsg("La lecture à voix haute n’est pas disponible dans ce navigateur. Essayez Chrome, Safari ou Edge."); return; }
+    const id = ++run.current; setMsg("");
+    try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    if (!voice()) setMsg("Aucune voix française trouvée sur cet appareil : la lecture utilise la voix par défaut.");
+    setState("playing"); speakFrom(from, id);
+  };
+  const pause = () => { try { window.speechSynthesis.pause(); setState("paused"); } catch { /* ignore */ } };
+  const resume = () => { try { window.speechSynthesis.resume(); setState("playing"); } catch { start(pos); } };
+  const stop = () => { run.current++; try { window.speechSynthesis.cancel(); } catch { /* ignore */ } setState("idle"); setPos(0); };
+  const changeRate = (r: number) => { rateRef.current = r; setRate(r); if (state !== "idle") start(pos); };
+  const cur = parts[pos]; const where = state === "idle" || !cur ? "" : cur.lesson < 0 ? "Introduction" : cur.lesson < mod.lessons.length ? `Leçon ${cur.lesson + 1} / ${mod.lessons.length} : ${mod.lessons[cur.lesson].title}` : cur.lesson === mod.lessons.length ? "Les phrases clés" : "Ce qu’on ne dit jamais";
+  return <div style={{ ...card, margin: "0 0 10px", background: "#f8fafc" }}>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      {state === "idle" ? <button type="button" onClick={() => start(0)} style={btn(C.ink, true)}>🔊 Écouter le module</button> : null}
+      {state === "playing" ? <button type="button" onClick={pause} style={btn(C.ink, true)}>⏸ Pause</button> : null}
+      {state === "paused" ? <button type="button" onClick={resume} style={btn(C.brand, true)}>▶️ Reprendre</button> : null}
+      {state !== "idle" ? <button type="button" onClick={stop} style={ghost}>⏹ Arrêter</button> : null}
+      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 14, color: C.mute }}>Vitesse
+        <select value={rate} onChange={e => changeRate(Number(e.target.value))} style={{ font: "inherit", fontSize: 14, padding: "6px 8px", borderRadius: 10, border: "1px solid #d8d2c8", background: "#fff" }}>
+          <option value={0.85}>lente</option><option value={1}>normale</option><option value={1.15}>rapide</option>
+        </select>
+      </label>
+    </div>
+    {where ? <p style={{ margin: "8px 0 0", fontSize: 14, color: C.mute }}>{state === "paused" ? "En pause · " : "Lecture · "}{where}</p> : <p style={{ margin: "6px 0 0", fontSize: 14, color: C.mute }}>Écoutez le module (par exemple en marchant ou dans les transports), puis relisez-le avant le QCM.</p>}
+    {msg ? <p style={{ margin: "6px 0 0", fontSize: 14, color: C.red }}>{msg}</p> : null}
+  </div>;
+}
+
+/* ───────────── Programme de la semaine (nouveaux commerciaux particuliers) ───────────── */
+
+/** Jours 1 à 5 avant les appels, la routine du matin, puis les semaines 2 à 4. Case « fait » par jour, gardée dans ce navigateur. */
+function WeekProgram({ who, modules, byKey, open, go }: { who: string; modules: Module[]; byKey: Record<string, Progress>; open: (i: number) => boolean; go: (v: string) => void }) {
+  const storeKey = `nd_academy_semaine:${who}`;
+  // Lecture directe : ce bloc n'est affiché qu'après la connexion, jamais au rendu serveur.
+  const [done, setDone] = useState<number[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem(storeKey) || "[]"); return Array.isArray(v) ? v.filter(n => typeof n === "number") : []; } catch { return []; /* stockage indisponible */ }
+  });
+  const [show, setShow] = useState<boolean>(() => { try { return localStorage.getItem(`${storeKey}:replie`) !== "1"; } catch { return true; } });
+  const toggle = (d: number) => setDone(l => {
+    const n = l.includes(d) ? l.filter(x => x !== d) : [...l, d].sort();
+    try { localStorage.setItem(storeKey, JSON.stringify(n)); } catch { /* stockage indisponible */ }
+    return n;
+  });
+  const fold = (v: boolean) => { setShow(v); try { localStorage.setItem(`${storeKey}:replie`, v ? "0" : "1"); } catch { /* ignore */ } };
+  const title = (k: string) => modules.find(m => m.key === k);
+  const sc = (id: string) => SCRIPT_SCENARIOS.find(s => s.id === id)?.title || id;
+  const rp = (id: string) => ROLEPLAY_PROFILES.find(p => p.id === id)?.label || id;
+  const nextDay = PROGRAMME_WEEK.find(d => !done.includes(d.day))?.day;
+  return <section style={{ ...card, marginBottom: 12, borderColor: "#fcd34d", background: "#fffdf5" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+      <b style={{ fontSize: 18 }}>📅 Programme de la semaine</b>
+      <button type="button" onClick={() => fold(!show)} style={ghost}>{show ? "Replier" : "Afficher"}</button>
+    </div>
+    <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 15 }}>{done.length} / {PROGRAMME_WEEK.length} jours faits. Chaque matin, 1 à 2 h AVANT les appels. Les mêmes techniques reviennent plusieurs jours de suite : c’est voulu, c’est la répétition qui les ancre.</p>
+    {!show ? null : <>
+      <div style={{ ...card, marginTop: 10, background: "#fff" }}>
+        <b>☀️ La routine du matin (tous les jours)</b>
+        <ol style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{MORNING_ROUTINE.map((t, i) => <li key={i} style={{ margin: "3px 0" }}>{t}</li>)}</ol>
+      </div>
+      <ol style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 8 }}>{PROGRAMME_WEEK.map(d => {
+        const isDone = done.includes(d.day);
+        return <li key={d.day} style={{ ...card, background: isDone ? C.greenBg : "#fff", borderColor: isDone ? "#86efac" : d.day === nextDay ? C.brand : C.line }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <label style={{ display: "inline-flex", gap: 6, alignItems: "center", flex: "none", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+              <input type="checkbox" checked={isDone} onChange={() => toggle(d.day)} style={{ width: 20, height: 20, accentColor: C.green }} /> Fait
+            </label>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ fontSize: 16 }}>Jour {d.day} · {d.title}</b>
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "4px 0 6px" }}>{d.focus.map(f => <span key={f} style={{ background: C.soft, color: C.brand, borderRadius: 99, padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{f}</span>)}</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 15, lineHeight: 1.5 }}>
+                <li>📖 Lire ou écouter 🔊, puis valider le QCM : {d.modules.map((k, j) => { const m = title(k); const i = m ? modules.indexOf(m) : -1; const ok = !!byKey[k]?.passed_at; return <span key={k}>{j ? " · " : ""}{m ? <button type="button" onClick={() => go(`module:${k}`)} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: ok ? C.green : i >= 0 && open(i) ? C.brand : C.mute, textDecoration: "underline", cursor: "pointer" }}>{ok ? "✅ " : i >= 0 && !open(i) ? "🔒 " : ""}{m.title}</button> : k}</span>; })}</li>
+                {d.reecouter?.length ? <li>🔊 Réécouter : {d.reecouter.map(k => title(k)?.title || k).join(" · ")}</li> : null}
+                <li>🔁 Révision du jour, puis le QCM du module en cours</li>
+                <li>✍️ Script corrigé par l’IA : <button type="button" onClick={() => go("script")} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: C.brand, textDecoration: "underline", cursor: "pointer" }}>{sc(d.script)}</button></li>
+                <li>🎭 Jeu de rôle IA : <button type="button" onClick={() => go("roleplay")} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: C.brand, textDecoration: "underline", cursor: "pointer" }}>{rp(d.roleplay)}</button></li>
+              </ul>
+              <p style={{ margin: "6px 0 0", fontSize: 14, color: "#444" }}>💡 {d.tip}</p>
+            </div>
+          </div>
+        </li>;
+      })}</ol>
+      <p style={{ margin: "8px 0 0", fontSize: 14, color: C.mute }}>Pas fini un jour ? Continuez le lendemain : l’ordre compte plus que la vitesse (un module s’ouvre quand le précédent est validé).</p>
+      <div style={{ ...card, marginTop: 10, background: "#fff" }}>
+        <b>📆 Semaines 2 à 4</b>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{LATER_WEEKS.map((t, i) => <li key={i} style={{ margin: "3px 0" }}>{t}</li>)}</ul>
+      </div>
+    </>}
+  </section>;
 }
 
 /** Photos d'une leçon : pleine largeur sur mobile, en grille dès que l'écran le permet. */
