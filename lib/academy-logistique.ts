@@ -18,8 +18,8 @@ const RESEAU_LESSONS: Lesson[] = [
   {
     title: "Le réseau : trois points de départ",
     list: [
-      "Gennevilliers (près de Paris) : le plus grand centre logistique. Les voitures y sont stockées et préparées par nos partenaires (dépotage, stockage, préparation). Point de départ pour le Nord, l’Ouest, l’Est et l’Île-de-France.",
-      "Fos-sur-Mer (près de Marseille) : centre logistique du Sud, avec un partenaire de stockage et de préparation. Point de départ pour le Sud-Est et, en lots, vers Toulouse.",
+      "Gennevilliers (près de Paris) : le plus grand centre logistique. Les voitures arrivées au Havre y sont stockées et préparées par nos partenaires DLS et Transports Ansquer (dépotage, stockage, préparation). Point de départ pour le Nord, l’Ouest, l’Est et l’Île-de-France.",
+      "Fos-sur-Mer (près de Marseille) : centre logistique du Sud, avec notre partenaire CMS Logistique (stockage et préparation). Point de départ pour le Sud-Est et, en lots, vers Toulouse.",
       "Toulouse : le siège de l’entreprise (les lots y arrivent à Muret, au sud de Toulouse). Point de départ pour le Sud-Ouest, et livraisons avec la remorque de l’entreprise.",
       "Vocabulaire : en interne, on parle de « centre logistique ». Avec un client, jamais « entrepôt », jamais de port, jamais de conteneur : « votre voiture est en préparation ».",
     ],
@@ -326,8 +326,305 @@ const SECURITE_MODULE: Module = {
   quiz: SECURITE_QUIZ,
 };
 
+/* ───────────────────────────── L4 : le flux complet, l’arrivée des lots et l’inventaire (ajouté le 15/12/2026) */
+const FLUX_LESSONS: Lesson[] = [
+  {
+    title: "⚠️ Règle absolue : ce qui est interne reste interne",
+    text: [
+      "Ce module parle de ports, de conteneurs, de dédouanement et de fournisseurs : c’est votre travail, et c’est INTERNE. Avec un client, au téléphone, par message ou le jour de la livraison, on ne dit jamais « importation », « import », « Chine », « usine », « entrepôt », « port » ni « conteneur ».",
+    ],
+    list: [
+      "On dit : « centre logistique », « votre voiture est en préparation », « la voiture part de chez nous ».",
+      "Origine : « NeoDrive est une marque toulousaine ». Jamais de pays ni de lieu de fabrication, jamais NeoDrive présentée comme fabricant.",
+      "Modèle : « vente directe de la marque au particulier, sans intermédiaire, première main ».",
+      "Délai : « 1 à 4 semaines » pour la Confort en stock ; pas de date ferme avant la confirmation du transporteur.",
+      "Paiement : « virement instantané à la livraison », aucun acompte pour un particulier.",
+    ],
+  },
+  {
+    title: "Le flux complet d’une voiture",
+    list: [
+      "1. Commande au fournisseur par le fondateur, par lots (un conteneur de 40 pieds contient environ 9 voitures ; parfois aussi des pièces détachées).",
+      "2. Transport maritime. La plupart des conteneurs arrivent au Havre ; certains arrivent à Fos-sur-Mer. Une grosse commande de 60 voitures est prévue sur un navire direct vers Le Havre (dossiers dans l’outil Conteneurs).",
+      "3. Arrivée : avis d’arrivée de la compagnie, dédouanement par le transitaire, puis transport du conteneur jusqu’au centre logistique.",
+      "4. Gennevilliers (arrivées du Havre) : dépotage, relevé des VIN, préparation et stockage chez nos partenaires DLS (J.-C. Barjot) et Transports Ansquer (Martin).",
+      "5. Fos-sur-Mer : CMS Logistique récupère le conteneur au port, le dépote et stocke les voitures sous douane (90 jours pour dédouaner).",
+      "6. Toulouse / Muret : petit dépôt au siège, approvisionné en lots par camion (depuis Gennevilliers ou Fos) ; départ des tournées en remorque du fondateur.",
+      "7. Livraison au client : remorque de l’entreprise (2 voitures maximum) ou transporteur partenaire (Rabouin aujourd’hui ; d’autres à trouver).",
+    ],
+  },
+  {
+    title: "Ce que coûte une arrivée (tarifs enregistrés, HT, internes)",
+    list: [
+      "Transport d’un conteneur Le Havre → Gennevilliers : 1 700 € HT pour 2 conteneurs, plus une surcharge carburant de 12 % (facture Ansquer Fac-000383, 11/12/2026).",
+      "Frais de dossier à l’arrivée (même facture) : dédouanement 230 €, frais de la compagnie 210 €, TID/TC 110 €, frais administratifs 150 € ; frais de manutention du terminal refacturés.",
+      "Gennevilliers, Transports Ansquer : dépotage 400 € HT par conteneur (environ 44 € par voiture), relevé châssis/VIN 25 € HT, préparation 20 € HT par voiture, stockage 15 € HT par voiture et par mois.",
+      "Fos-sur-Mer, CMS Logistique : traction port → site + dépotage 546 € HT par conteneur, préparation 20 € HT par voiture, stockage 1,50 € HT par voiture et par jour (négocié le 02/12, soit environ 45 € par mois).",
+      "Estimation du fondateur (11/12) : environ 4 500 € HT de frais d’arrivée par conteneur, tout compris (port, douane, transport, prestataires).",
+      "Lecture : le stockage à Fos coûte environ 3 fois plus cher par mois qu’à Gennevilliers. Une voiture qui dort longtemps à Fos coûte cher : on la livre ou on la regroupe vite.",
+    ],
+  },
+  {
+    title: "Planifier où vont les conteneurs à l’arrivée",
+    text: ["Le fondateur décide ; vous préparez la proposition, chiffrée, une à deux semaines avant l’arrivée."],
+    list: [
+      "Regardez les réservations confirmées et les prospects chauds par région : où sont les clients qui attendent ?",
+      "Comparez pour chaque lieu possible : coût d’arrivée (dépotage, transport depuis le port), coût de stockage par mois, place disponible, et coût du transport final vers les clients (par voiture).",
+      "Exemple : des clients surtout dans le Sud-Ouest ? Un camion complet Gennevilliers → Muret coûte environ 180 € HT par voiture ; un lot de 5 Fos → Muret environ 260 € HT par voiture. Si le conteneur arrive à Fos, on prévoit le lot vers Muret dès le dépotage.",
+      "Prévoyez le transport du port au centre avant l’arrivée : un conteneur qui attend au port génère des frais de stationnement.",
+      "Envoyez la proposition au fondateur en une page : « Conteneur X (9 voitures, 3 rouges, 4 grises, 2 blanches), arrivée prévue le …, propose Gennevilliers chez Ansquer ; 5 clients réservés au nord de la Loire ; coût estimé … ».",
+    ],
+  },
+  {
+    title: "L’inventaire : savoir exactement ce qu’on a",
+    list: [
+      "Le fondateur donnait le 12/12 un stock de 30 voitures réparties sur plusieurs lieux, sans détail par lieu : votre premier travail est de tenir ce détail à jour.",
+      "Pour chaque voiture : VIN, modèle, couleur, lieu (DLS, Ansquer, CMS, Muret), état (neuve, abîmée, chez le carrossier), statut (libre, attribuée à tel client, chargée, livrée). Tout est dans l’outil (suivi des voitures par conteneur).",
+      "Une fois par semaine, demandez à chaque partenaire son état de stock par écrit et comparez-le à l’outil. Exemple réel : DLS annonçait le 04/12 9 voitures (3 rouges, 2 blanches, 4 grises, dont 3 grises libres) ; Ansquer annonçait le 08/12 5 voitures dont 1 grise abîmée chez le carrossier.",
+      "Un écart (voiture introuvable, couleur différente, voiture abîmée non signalée) est signalé au fondateur le jour même.",
+      "Process décidé avec DLS (08/12) : arrivée → déchargement → stockage → contrôle. Une voiture abîmée passe chez le carrossier partenaire avant d’être attribuée à un client.",
+      "Standard de préparation chez Ansquer (décidé le 13/12) : emballage extérieur et étiquettes retirés, plastique des sièges gardé, recharge si besoin, coupe-circuit coupé, portes bien fermées ; le partenaire remet les clés au transporteur qui enlève.",
+    ],
+  },
+  {
+    title: "Trouver de nouveaux partenaires et de nouveaux centres",
+    list: [
+      "Demande du fondateur (13/12) : trouver 3 à 4 transporteurs en plus de Rabouin, et répartir les voitures dans plusieurs centres logistiques partenaires, pour livrer plus vite et moins cher.",
+      "Méthode : à partir des départements de nos clients (CRM), repérez les régions où l’on vend le plus ; cherchez-y un transporteur (porte-voitures, dépanneur plateau) et, si le volume le justifie, un lieu de stockage sûr (cour fermée, hangar, accès poids lourd pour charger).",
+      "Une liste de lieux de stockage déjà repérés existe dans la table des partenaires (statuts « à contacter », « contacté », « a répondu ») : commencez par la reprendre avant de chercher ailleurs.",
+      "Pour chaque piste : prix (stockage par voiture et par mois, chargement), accès camion, sécurité, horaires, conditions (assurance, préavis). Rangez tout dans la fiche partenaire et les tarifs.",
+      "Un nouveau centre n’est intéressant que s’il fait baisser le coût total par voiture livrée (stockage + transport) ou le délai : faites le calcul avant de le proposer au fondateur.",
+    ],
+  },
+];
+
+const FLUX_QUIZ: Question[] = [
+  { q: "Un client demande d’où vient sa voiture. Quelle réponse est correcte ?", options: ["« NeoDrive est une marque toulousaine ; votre voiture part de notre centre logistique »", "« Elle arrive par conteneur au Havre »", "« Elle sort de l’usine »", "« Elle est à l’entrepôt »"], answer: 0, why: "Jamais importation, Chine, usine, entrepôt, port ni conteneur avec un client." },
+  { q: "Où arrivent la plupart des conteneurs ?", options: ["Au Havre, puis les voitures vont à Gennevilliers", "À Toulouse directement", "À Lyon", "À Brest"], answer: 0, why: "Certains arrivent à Fos-sur-Mer (CMS Logistique)." },
+  { q: "Combien de voitures environ dans un conteneur de 40 pieds ?", options: ["Environ 9", "Environ 60", "1", "30"], answer: 0, why: "Le dépotage Ansquer à 400 € par conteneur revient donc à environ 44 € par voiture." },
+  { q: "Quels sont nos partenaires de stockage et de préparation à Gennevilliers ?", options: ["DLS et Transports Ansquer", "CMS Logistique", "Rabouin", "Le client"], answer: 0, why: "CMS Logistique est à Fos-sur-Mer ; Rabouin est transporteur." },
+  { q: "Où le stockage coûte-t-il le plus cher par mois ?", options: ["À Fos (1,50 € par jour, environ 45 € par mois) contre 15 € par mois chez Ansquer", "Chez Ansquer", "C’est pareil partout", "C’est gratuit partout"], answer: 0, why: "Une voiture qui dort à Fos coûte environ 3 fois plus cher par mois." },
+  { q: "Qui décide où va un conteneur à l’arrivée ?", options: ["Le fondateur, sur votre proposition chiffrée", "Le transporteur", "Le client", "Personne, c’est au hasard"], answer: 0, why: "Vous préparez : clients par région, coûts d’arrivée, stockage, transport final." },
+  { q: "Un partenaire annonce une couleur différente de l’outil. Que faites-vous ?", options: ["Je signale l’écart au fondateur le jour même et je corrige après vérification", "Je ne dis rien", "Je change l’outil sans vérifier", "J’attends la fin du mois"], answer: 0, why: "Le stock dans l’outil doit être exact : le commercial promet des couleurs à partir de lui." },
+  { q: "Une voiture arrive abîmée. Que se passe-t-il ?", options: ["Elle passe chez le carrossier partenaire avant d’être attribuée à un client", "On la livre quand même", "On la cache", "On la vend comme « occasion »"], answer: 0, why: "Process décidé avec DLS le 08/12." },
+  { q: "Quand un nouveau centre logistique est-il intéressant ?", options: ["S’il fait baisser le coût total par voiture livrée (stockage + transport) ou le délai", "Toujours", "Jamais", "S’il est joli"], answer: 0, why: "On calcule avant de proposer." },
+];
+
+const FLUX_MODULE: Module = {
+  key: "logistique-flux",
+  audience: "logistique",
+  icon: "🌊",
+  title: "Le flux complet : arrivées, centres logistiques, planification et inventaire",
+  summary: "La règle de vocabulaire avec les clients, le trajet d’une voiture du port au client (Le Havre → Gennevilliers chez DLS et Ansquer, Fos-sur-Mer chez CMS, Toulouse/Muret), les coûts d’arrivée enregistrés, comment proposer où va chaque conteneur, l’inventaire hebdomadaire et la recherche de nouveaux partenaires et centres.",
+  lessons: FLUX_LESSONS,
+  say: [
+    "Au client : « Votre voiture est en préparation dans notre centre logistique ; nous vous appelons pour fixer le jour. »",
+    "Au partenaire : « Pouvez-vous m’envoyer votre état de stock par écrit : VIN, couleur, état, et les voitures déjà attribuées ? »",
+    "Au fondateur : « Conteneur de 9 voitures prévu le … : je propose Gennevilliers, 5 clients réservés au nord de la Loire, coût estimé … par voiture livrée. »",
+  ],
+  never: [
+    "Dire « importation », « Chine », « usine », « entrepôt », « port » ou « conteneur » à un client.",
+    "Laisser une voiture sans lieu, sans état ou sans statut dans l’outil.",
+    "Laisser une voiture abîmée partir chez un client.",
+    "Proposer un nouveau centre sans avoir calculé le coût par voiture livrée.",
+  ],
+  quiz: FLUX_QUIZ,
+};
+
+/* ───────────────────────────── L5 : la méthode (devis, grilles, comparer, optimiser, e-mails, exercices) — ajouté le 15/12/2026 */
+const METHODE_LESSONS: Lesson[] = [
+  {
+    title: "Demander un devis : les informations à donner",
+    list: [
+      "Le point de départ exact : le centre (DLS ou Ansquer à Gennevilliers, CMS à Fos-sur-Mer, Toulouse/Muret), avec ses horaires de chargement (exemple : chargement possible à partir de 8 h, fermé le samedi).",
+      "La destination : ville et code postal (l’adresse exacte du client seulement au transporteur retenu, au moment de la livraison).",
+      "La fenêtre de dates : « chargement semaine 51, livraison au plus tard semaine 52 ».",
+      "Le nombre de voitures et le type de transport : plateau (dépanneuse) ou porte-voitures ; voiture qui roule et se charge par ses propres moyens.",
+      "Les dimensions de la voiture : 2,50 m de long, 1,30 m de large, 1,65 m de haut (fiche produit). Le poids : seulement s’il est écrit sur le certificat de conformité (COC) de la voiture ; sinon, on ne donne pas de chiffre au hasard.",
+      "Les contraintes d’accès chez le client (rue étroite, pas d’accès poids lourd).",
+      "Ce que vous demandez en retour : prix HT par voiture, carburant (TGO) compris ou non, frais annexes (attente, deuxième passage), délai de chargement et de livraison, assurance en cas de dommage pendant le transport.",
+    ],
+  },
+  {
+    title: "Les e-mails aux partenaires : la règle du fondateur",
+    list: [
+      "Chaque e-mail à un partenaire est envoyé avec le fondateur en copie : khelifamansour@hotmail.fr.",
+      "Chaque e-mail commence par la ligne « MERCI DE RÉPONDRE À TOUS », pour que le fondateur reçoive aussi la réponse.",
+      "Un objet clair : « Devis transport – 3 voitures Gennevilliers → Bretagne – S51 ».",
+      "Court, poli, précis : les informations de la leçon précédente, en liste. Une demande par e-mail.",
+      "Le bon interlocuteur : regardez la fiche partenaire (contacts, périmètre, absences). Exemple Rabouin : le Service Premium pour la région parisienne (dépanneuse, 3 à 5 jours), l’exploitation pour le reste de la France (10 à 15 jours, parfois plusieurs semaines) ; pendant les absences, les remplaçants indiqués dans la fiche.",
+      "Après l’envoi : l’échange est noté dans le journal logistique avec le partenaire, et la réponse (prix, délai) est rangée dans les tarifs.",
+    ],
+  },
+  {
+    title: "Modèle d’e-mail de demande de devis",
+    list: [
+      "Objet : Devis transport – 2 voitures Gennevilliers → Finistère et Côtes-d’Armor – S02",
+      "MERCI DE RÉPONDRE À TOUS",
+      "Bonjour Monsieur …,",
+      "Pourriez-vous me faire une proposition pour le transport de 2 voitures sans permis électriques (2,50 m × 1,30 m × 1,65 m, en état de rouler) :",
+      "– enlèvement chez [centre], Gennevilliers (chargement à partir de 8 h, du lundi au vendredi) ;",
+      "– livraison 1 : Brest (29) ; livraison 2 : Guingamp (22) ;",
+      "– chargement semaine 2, livraison au plus tard semaine 3.",
+      "Merci d’indiquer le prix HT par voiture, carburant compris ou non, les frais éventuels et vos délais. Les deux voitures peuvent-elles partir sur le même camion ?",
+      "Bien cordialement, Djina – NeoDrive (copie : khelifamansour@hotmail.fr)",
+    ],
+  },
+  {
+    title: "Construire une grille de tarifs par partenaire",
+    list: [
+      "Une ligne par prix reçu : partenaire, trajet (départ → département), unité (voiture, lot, camion), prix HT, carburant inclus ou non, délai, date, source (e-mail de qui).",
+      "Ajoutez la distance approximative du trajet, pour calculer le prix au kilomètre.",
+      "Exemple réel Rabouin (HT, TGO comprise) : Guingamp (22) 466,66 € pour environ 490 km, soit environ 0,95 €/km ; Le Conquet (29) 466,66 € pour environ 610 km, environ 0,77 €/km ; La Monnerie-le-Montel (63) 420,28 € pour environ 430 km, environ 0,98 €/km ; La Coquille (24) 545,39 € pour environ 440 km, environ 1,24 €/km ; Carentan (50), demande urgente, 667,03 € pour environ 310 km, environ 2,15 €/km.",
+      "Lots : camion complet Gennevilliers → Muret 2 416,54 € pour 13 à 14 voitures et environ 690 km, soit environ 180 € par voiture (environ 0,26 € par km et par voiture) ; lot de 5 Fos → Muret 1 294,10 €, environ 260 € par voiture.",
+      "Une grille par partenaire, puis un tableau de comparaison par région : c’est ce tableau qui vous fait gagner du temps à chaque nouvelle livraison.",
+    ],
+  },
+  {
+    title: "Comparer : les 6 critères",
+    list: [
+      "1. Le coût par voiture livrée (HT, carburant compris), pas le prix total du devis.",
+      "2. Le coût au kilomètre, pour repérer un prix anormal (l’urgence de Carentan coûtait plus du double au kilomètre).",
+      "3. Le délai : date de chargement et date de livraison. Une livraison rapide aide à encaisser plus tôt et rassure le client.",
+      "4. La fiabilité : dates tenues, réponses rapides, voitures livrées sans dégât. Notez chaque incident dans le journal.",
+      "5. Les dommages et l’assurance : qui paie si la voiture est abîmée pendant le transport ? Demandez-le par écrit.",
+      "6. Le groupage : plusieurs clients sur le même trajet font baisser le coût par voiture.",
+    ],
+  },
+  {
+    title: "Optimiser : le raisonnement simple",
+    list: [
+      "Partir du centre le plus proche qui a la bonne voiture (modèle, couleur).",
+      "Grouper les livraisons par région et par semaine : deux clients en Bretagne la même semaine = un seul trajet.",
+      "Utiliser les retours : une remorque qui revient à vide peut ramener une voiture vers un autre centre, ou livrer un client sur le chemin.",
+      "Comparer remorque du fondateur et transporteur. Exemple réel (13/12) : la tournée du fondateur du 14 au 19/12 (5 clients) est estimée à environ 1 700 €, contre 5 × 450 € HT = 2 250 € chez Rabouin (2 000 € avec l’avoir disponible). Mais le temps du fondateur compte aussi : en régime normal, les livraisons passeront par les transporteurs.",
+      "Comparer le coût du transport au forfait payé par le client pour sa zone (450 à 890 €) : si le transport coûte plus, on cherche à grouper ou à trouver mieux.",
+      "Anticiper : l’urgence coûte cher. Demandez les devis dès la réservation confirmée, pas la veille.",
+    ],
+  },
+  {
+    title: "Exercice 1 : choisir la meilleure option",
+    text: ["Situation : 3 clients confirmés à Brest (29), Morlaix (29) et Lannion (22), voitures disponibles à Gennevilliers, livraison souhaitée sous 3 semaines. Le fondateur est déjà en tournée dans le Sud."],
+    list: [
+      "Question : que faites-vous, dans l’ordre ?",
+      "Corrigé : 1) vérifier les 3 voitures (VIN, couleur) dans le stock ; 2) demander par e-mail (copie au fondateur, « MERCI DE RÉPONDRE À TOUS ») au moins deux devis pour un lot de 3 sur le même camion ; 3) comparer au tarif unitaire connu (environ 466 € HT par voiture pour la Bretagne) et au forfait payé par les clients ; 4) proposer au fondateur la meilleure option coût / délai ; 5) ranger les devis, noter l’échange dans le journal, donner la date confirmée au commercial.",
+    ],
+  },
+  {
+    title: "Exercice 2 : la facture qui ne colle pas",
+    text: ["Situation : un transporteur facture 545,39 € HT une livraison en Dordogne, alors que le devis accepté était de 466,66 € HT."],
+    list: [
+      "Question : que faites-vous ?",
+      "Corrigé : vous rangez la facture (partenaire, dossier, type de coût), vous calculez l’écart (78,73 € HT), vous vérifiez si un autre devis existait pour ce trajet (dans notre grille, La Coquille (24) était bien à 545,39 €), puis vous écrivez au fondateur en une ligne : « Facture 545,39 € HT ; devis enregistré pour ce trajet : … ; écart : … ; je bloque le paiement en attendant ton accord ? ».",
+    ],
+  },
+  {
+    title: "Exercice 3 : où envoyer le lot",
+    text: ["Situation : un conteneur de 9 voitures arrive à Fos-sur-Mer. 4 clients réservés sont dans le Sud-Ouest, 2 en PACA, 3 voitures ne sont pas encore attribuées."],
+    list: [
+      "Question : que proposez-vous ?",
+      "Corrigé (raisonnement) : les 2 clients de PACA partent de Fos directement ; pour les 4 du Sud-Ouest, un lot Fos → Muret (environ 260 € HT par voiture) puis livraison depuis Muret, en tournée groupée ; les 3 voitures libres : comparer le stockage à Fos (environ 45 € par mois chacune) avec un transfert vers Muret ou Gennevilliers selon les prospects chauds. Vous chiffrez et le fondateur décide.",
+    ],
+  },
+];
+
+const METHODE_QUIZ: Question[] = [
+  { q: "Qui met-on en copie de chaque e-mail à un partenaire ?", options: ["Le fondateur : khelifamansour@hotmail.fr", "Le client", "Personne", "Tous les transporteurs"], answer: 0, why: "Règle du fondateur." },
+  { q: "Par quelle ligne commence chaque e-mail à un partenaire ?", options: ["« MERCI DE RÉPONDRE À TOUS »", "« Urgent !!! »", "« Comme convenu »", "Rien de particulier"], answer: 0, why: "Pour que le fondateur reçoive aussi la réponse." },
+  { q: "Que donnez-vous dans une demande de devis ?", options: ["Départ exact et horaires, ville de destination, fenêtre de dates, nombre de voitures, plateau ou porte-voitures, dimensions, accès", "Le prix de vente de la voiture", "Le nom et le téléphone de tous les clients", "Rien, le transporteur devine"], answer: 0, why: "L’adresse exacte du client va seulement au transporteur retenu, au moment de la livraison." },
+  { q: "Le transporteur demande le poids de la voiture, qui n’est pas dans la fiche. Vous…", options: ["Le reprenez sur le certificat de conformité (COC) ; s’il n’y est pas, vous le faites vérifier, sans inventer", "Dites « environ 300 kg » au hasard", "Refusez de répondre", "Inventez un chiffre"], answer: 0, why: "Jamais de caractéristique technique inventée." },
+  { q: "Gennevilliers → Guingamp : 466,66 € HT pour environ 490 km. Quel prix au kilomètre ?", options: ["Environ 0,95 €/km", "Environ 9,50 €/km", "Environ 0,10 €/km", "Environ 4,66 €/km"], answer: 0, why: "466,66 ÷ 490 ≈ 0,95." },
+  { q: "Quel est le coût par voiture d’un camion complet Gennevilliers → Muret (2 416,54 € HT, 13 à 14 voitures) ?", options: ["Environ 180 €", "Environ 2 400 €", "Environ 50 €", "Environ 600 €"], answer: 0, why: "Le groupage divise le coût par voiture." },
+  { q: "Quels sont les critères pour comparer deux transporteurs ?", options: ["Coût par voiture, coût au km, délai, fiabilité, dommages et assurance, possibilité de grouper", "Seulement le prix total", "Seulement la sympathie", "Le premier qui répond"], answer: 0, why: "Les 6 critères." },
+  { q: "Trois clients en Bretagne la même semaine. Le bon réflexe ?", options: ["Demander un devis pour un lot sur le même camion et comparer au tarif unitaire", "Trois devis séparés, sans comparer", "Livrer un client par mois", "Attendre que le fondateur y pense"], answer: 0, why: "Grouper par région fait baisser le coût par voiture." },
+  { q: "Pour une livraison en région parisienne chez Rabouin, qui contacter ?", options: ["Le Service Premium (dépanneuse, 3 à 5 jours)", "L’exploitation, pour toute la France", "Le client", "Personne"], answer: 0, why: "Hors région parisienne : l’exploitation (10 à 15 jours, parfois plus). Voir la fiche partenaire." },
+  { q: "La tournée du fondateur coûte environ 1 700 € contre 2 250 € HT chez le transporteur. Faut-il toujours choisir la remorque ?", options: ["Non : le temps du fondateur compte aussi ; on compare coût, délai et disponibilité, et en régime normal on passe par les transporteurs", "Oui, toujours", "Non, jamais", "On tire au sort"], answer: 0, why: "Décision du fondateur : remorque pendant la période de trésorerie tendue, transporteurs ensuite." },
+  { q: "Après l’envoi d’un e-mail à un partenaire, que faites-vous ?", options: ["Je note l’échange dans le journal logistique avec le partenaire, et je range la réponse dans les tarifs", "Rien", "Je supprime l’e-mail", "Je le transfère au client"], answer: 0, why: "Tout échange est tracé." },
+];
+
+const METHODE_MODULE: Module = {
+  key: "logistique-methode",
+  audience: "logistique",
+  icon: "🧮",
+  title: "La méthode : devis, grilles de tarifs, comparer, optimiser, e-mails, exercices",
+  summary: "Les informations à donner pour un devis, la règle des e-mails aux partenaires (fondateur en copie, « MERCI DE RÉPONDRE À TOUS ») avec un modèle, les grilles de tarifs par partenaire et le prix au kilomètre (chiffres réels Rabouin), les 6 critères de comparaison, le raisonnement d’optimisation (centre le plus proche, groupage, retours, remorque ou transporteur) et trois exercices corrigés.",
+  lessons: METHODE_LESSONS,
+  say: [
+    "« MERCI DE RÉPONDRE À TOUS. Bonjour, pourriez-vous me faire une proposition pour 2 voitures, Gennevilliers → Brest et Guingamp, chargement semaine 2 : prix HT par voiture, carburant compris ou non, et vos délais ? »",
+    "Au fondateur : « Lot de 3 pour la Bretagne : … € HT par voiture contre 466,66 € à l’unité, livraison semaine 3. Je valide ? »",
+  ],
+  never: [
+    "Envoyer un e-mail à un partenaire sans le fondateur en copie ou sans « MERCI DE RÉPONDRE À TOUS ».",
+    "Donner l’adresse ou le téléphone d’un client à un transporteur qui n’est pas retenu.",
+    "Inventer une caractéristique technique (poids, autonomie) dans une demande de devis.",
+    "Comparer deux devis sur le prix total sans calculer le coût par voiture et le délai.",
+  ],
+  quiz: METHODE_QUIZ,
+};
+
+/* ───────────────────────────── L6 : les pièces détachées (ajouté le 15/12/2026) */
+const PIECES_LESSONS: Lesson[] = [
+  {
+    title: "Votre rôle sur les pièces",
+    list: [
+      "Les pièces détachées arrivent avec certains lots de voitures (par exemple « 18 voitures + 15 pièces » sur un conteneur) ou dans des commandes de pièces passées au fournisseur par le fondateur.",
+      "Vous tenez l’inventaire des pièces : référence, nom, quantité, lieu (quel centre), et ce qui est réservé à un client.",
+      "Vous suivez trois listes dans les outils : les commandes de pièces des clients (page /pieces), les besoins du SAV (pièce à envoyer sous garantie) et les commandes au fournisseur en cours.",
+      "Vous prévenez le client quand sa pièce est disponible et organisez l’envoi (colis) ou la remise avec une livraison de voiture dans sa région.",
+    ],
+  },
+  {
+    title: "L’inventaire des pièces",
+    list: [
+      "À chaque arrivée : on compte les pièces reçues, on compare au document d’expédition, et on met à jour les quantités dans le catalogue des pièces.",
+      "Le catalogue compte aujourd’hui environ 130 références, avec des quantités en stock à renseigner : c’est un chantier prioritaire, pièce par pièce, centre par centre.",
+      "Les pièces d’usure (plaquettes, ampoules, balais d’essuie-glace…) et les petites pièces les plus demandées par le SAV doivent toujours être en stock : signalez au fondateur quand une quantité passe sous le seuil de réapprovisionnement.",
+      "Une pièce abîmée ou manquante à l’arrivée est notée et signalée au fondateur le jour même.",
+    ],
+  },
+  {
+    title: "Contacter un client au sujet d’une pièce",
+    list: [
+      "Avant d’appeler : vérifiez la commande ou le ticket SAV, la pièce, sa disponibilité réelle et le mode d’envoi.",
+      "Script : « Bonjour Monsieur Dupont, c’est Djina de NeoDrive, je m’occupe de votre pièce. Votre rétroviseur est disponible : je vous l’envoie aujourd’hui en colis, vous recevrez le numéro de suivi par message. Votre garage pourra le monter facilement. »",
+      "Si la pièce n’est pas encore disponible : « Je n’ai pas encore de date ferme ; je vous rappelle dès que je l’ai. » On ne promet jamais un délai que l’on ne maîtrise pas.",
+      "Sous garantie : l’envoi de la pièce fait partie de la prise en charge par NeoDrive. La décision de prise en charge reste au fondateur.",
+      "Avec le client : jamais « usine », « importation », « Chine » ni « entrepôt » : « la pièce part de notre centre logistique ».",
+      "Après l’appel : note dans le CRM ou le ticket SAV (ce qui a été dit, date d’envoi, numéro de suivi).",
+    ],
+  },
+];
+
+const PIECES_QUIZ: Question[] = [
+  { q: "Un client demande quand arrive sa pièce, et vous n’avez pas de date ferme. Vous dites…", options: ["« Je n’ai pas encore de date ferme ; je vous rappelle dès que je l’ai »", "« Demain, promis »", "« Elle est encore à l’usine »", "« Je ne sais pas »"], answer: 0, why: "Pas de promesse de délai, pas d’« usine »." },
+  { q: "Quelles listes suivez-vous pour les pièces ?", options: ["Les commandes des clients (/pieces), les besoins du SAV et les commandes au fournisseur en cours", "Aucune", "Seulement les pièces du fondateur", "Les tarifs des concurrents"], answer: 0, why: "Pour ne laisser aucun client sans réponse." },
+  { q: "Des pièces arrivent avec un lot. Que faites-vous ?", options: ["Je les compte, je compare au document d’expédition, je mets à jour le catalogue et je signale tout manque", "Je les laisse dans le carton", "Je les envoie toutes au SAV", "Rien"], answer: 0, why: "L’inventaire est la base de tout." },
+  { q: "Qui décide d’une prise en charge sous garantie ?", options: ["Le fondateur", "Vous seule", "Le client", "Le transporteur"], answer: 0, why: "Vous organisez l’envoi une fois la prise en charge décidée." },
+  { q: "D’où part la pièce, pour le client ?", options: ["« De notre centre logistique »", "« De l’usine »", "« De l’entrepôt »", "« De Chine »"], answer: 0, why: "Même vocabulaire que pour les voitures." },
+];
+
+const PIECES_MODULE: Module = {
+  key: "logistique-pieces",
+  audience: "logistique",
+  icon: "🔩",
+  title: "Les pièces détachées : inventaire, suivi et contact des clients",
+  summary: "Votre rôle sur les pièces (arrivées avec les lots, commandes des clients sur /pieces, besoins du SAV, commandes au fournisseur), l’inventaire des pièces et le seuil de réapprovisionnement, et comment appeler un client au sujet de sa pièce sans promettre de délai.",
+  lessons: PIECES_LESSONS,
+  say: [
+    "« Votre pièce est disponible : je vous l’envoie aujourd’hui en colis, vous recevrez le numéro de suivi par message. »",
+    "« Je n’ai pas encore de date ferme ; je vous rappelle dès que je l’ai. »",
+  ],
+  never: [
+    "Promettre un délai de pièce non confirmé.",
+    "Dire « usine », « importation », « Chine » ou « entrepôt » à un client.",
+    "Décider seule d’une prise en charge sous garantie.",
+    "Laisser une arrivée de pièces sans inventaire.",
+  ],
+  quiz: PIECES_QUIZ,
+};
+
 /** Modules propres au parcours logistique, dans l’ordre où ils sont définis (l’ordre du parcours est dans PARCOURS_TRACKS). */
-export const LOGISTIQUE_MODULES: Module[] = [RESEAU_MODULE, MISSIONS_MODULE, SECURITE_MODULE];
+export const LOGISTIQUE_MODULES: Module[] = [RESEAU_MODULE, MISSIONS_MODULE, SECURITE_MODULE, FLUX_MODULE, METHODE_MODULE, PIECES_MODULE];
 
 /** Récapitulatif du parcours logistique. */
 export const LOGISTIQUE_CHECKLISTS: { title: string; items: string[]; audience?: Audience }[] = [
@@ -342,6 +639,8 @@ export const LOGISTIQUE_CHECKLISTS: { title: string; items: string[]; audience?:
       "Le jour J : virement instantané reçu et vérifié avant les clés ; photos ; bon de livraison signé.",
       "Dossier carte grise complet, ou pièces manquantes signalées le jour même.",
       "Facture du transporteur rangée et comparée au tarif enregistré ; écart signalé au fondateur.",
+      "Chaque e-mail à un partenaire : fondateur en copie (khelifamansour@hotmail.fr) et première ligne « MERCI DE RÉPONDRE À TOUS » ; échange noté dans le journal logistique.",
+      "Avec le client : jamais importation, Chine, usine, entrepôt, port ni conteneur ; on dit « centre logistique ».",
     ],
   },
 ];

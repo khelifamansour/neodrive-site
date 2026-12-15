@@ -9,6 +9,7 @@
  */
 import type { Lesson, Module, Question } from "./academy";
 import { EQUIPE_COMMUN_MODULES } from "./academy-commun-equipe";
+import { SOCLE_MODULES } from "./academy-socle";
 
 /* ───────────────────────────── C1 : psychologie de la vente (Ziglar, Tracy) */
 const ZIGLAR_LESSONS: Lesson[] = [
@@ -40,7 +41,7 @@ const ZIGLAR_LESSONS: Lesson[] = [
       "Parlez-vous bien : « je suis quelqu’un qui aide les gens à retrouver leur liberté de déplacement ». Ce n’est pas de la magie : c’est ce qui change le ton de votre voix.",
       "Tenez-vous droit, souriez avant de décrocher : le sourire s’entend.",
       "Connaissez votre produit par cœur : la confiance vient de la compétence. Plus vous connaissez NeoDrive, moins vous avez peur des questions.",
-      "Croyez au prix : une voiture neuve, garantie 2 ans, livrée chez le client, payée à la livraison, pour 2 à 3 fois moins cher que les grandes marques. Si vous trouvez le prix trop cher, le client le trouvera aussi.",
+      "Croyez au prix : une voiture neuve, garantie 2 ans, livrée chez le client, payée à la livraison, nettement moins cher que les grandes marques. Si vous trouvez le prix trop cher, le client le trouvera aussi.",
     ],
   },
   {
@@ -338,7 +339,7 @@ const MARCHE_LESSONS: Lesson[] = [
       "C’est peu comparé aux voitures classiques, mais c’est un marché stable, avec des clients qui ont un vrai besoin : se déplacer sans permis B.",
       "La France est l’un des plus grands marchés d’Europe pour ces voitures.",
       "Le marché devient électrique : de plus en plus de modèles électriques, qui coûtent très peu à l’usage.",
-      "Les prix des grandes marques ont beaucoup monté ces dernières années : c’est l’espace dans lequel NeoDrive arrive, avec une voiture neuve 2 à 3 fois moins chère.",
+      "Les prix des grandes marques ont beaucoup monté ces dernières années : c’est l’espace dans lequel NeoDrive arrive, avec une voiture neuve nettement moins chère (comparaison sourcée dans le module « Le marché de la voiture sans permis : histoire, chiffres… »).",
     ],
   },
   {
@@ -377,7 +378,7 @@ const MARCHE_LESSONS: Lesson[] = [
   {
     title: "Comment se positionner face à eux",
     list: [
-      "Le prix : une NeoDrive Confort livrée chez le client, carte grise comprise, revient autour de 6 000 € (de 5 789 € à 6 229 € selon la zone). C’est 2 à 3 fois moins cher qu’une voiture neuve d’une grande marque.",
+      "Le prix : une NeoDrive Confort livrée chez le client, carte grise comprise, revient autour de 6 000 € (de 5 789 € à 6 229 € selon la zone). C’est nettement moins cher qu’une voiture neuve d’une grande marque.",
       "La matière : carrosserie et châssis en acier, là où plusieurs concurrents utilisent beaucoup de plastique ou d’aluminium.",
       "L’équipement : caméra de recul, Bluetooth, chauffage, toit ouvrant sur la Confort. Pas de gadgets inutiles.",
       "Le risque : chez nous, aucun acompte, paiement par virement instantané à la livraison, après avoir vu et essayé la voiture.",
@@ -518,7 +519,7 @@ const SYSTEME_LESSONS: Lesson[] = [
     list: [
       "Le bon réflexe : amener la conversation vers le coût total, tôt et calmement. « Avec la livraison chez vous et la carte grise, la Confort revient à 6 229 € tout compris. »",
       "Le client ne doit jamais avoir l’impression d’une surprise : un total annoncé clairement inspire confiance.",
-      "Puis on compare : même tout compris, c’est 2 à 3 fois moins cher qu’une voiture neuve d’une grande marque.",
+      "Puis on compare : même tout compris, c’est nettement moins cher qu’une voiture neuve d’une grande marque.",
       "On ne cache jamais l’Essentielle : si le client la veut, elle existe, fabriquée sur commande (délai de 6 à 8 mois environ). Mais on explique pourquoi la plupart des clients choisissent la Confort (équipement, disponibilité).",
     ],
   },
@@ -563,7 +564,7 @@ const SYSTEME_MODULE: Module = {
     "« NeoDrive est une marque toulousaine. Nous vendons en direct, sans intermédiaire : vous êtes le premier propriétaire de votre voiture neuve. »",
     "« Votre voiture est en préparation. Dès que le transporteur confirme, nous vous appelons pour fixer le jour. »",
     "« Le paiement se fait par virement instantané à la livraison, après avoir vu et essayé la voiture. Aucun acompte. »",
-    "« Avec la livraison chez vous et la carte grise, la Confort revient à … € tout compris. C’est 2 à 3 fois moins cher qu’une grande marque. »",
+    "« Avec la livraison chez vous et la carte grise, la Confort revient à … € tout compris. C’est nettement moins cher qu’une grande marque. »",
     "« La carte grise, on s’en occupe : vous n’avez aucune démarche à faire. »",
   ],
   never: [
@@ -764,7 +765,7 @@ const OBJECTIONS_LESSONS: Lesson[] = [
       "« Je comprends. Ce n’est pas un colis Amazon : c’est une voiture qu’on charge sur un plateau et qu’on remorque jusque chez vous, parfois sur des centaines de kilomètres. »",
       "« En France, le carburant coûte cher, et il faut louer et payer le matériel de transport, le chauffeur, son temps, les péages. C’est du travail et une responsabilité : on vous amène une voiture neuve, sans une rayure. »",
       "« La bonne nouvelle : la voiture, elle, ne consomme presque rien. Quelques centimes par recharge. Le transport, vous le payez une fois ; les économies, vous les faites tous les jours. »",
-      "« Et même avec la livraison et la carte grise, le total reste 2 à 3 fois moins cher qu’une voiture neuve d’une grande marque. »",
+      "« Et même avec la livraison et la carte grise, le total reste nettement moins cher qu’une voiture neuve d’une grande marque. »",
       "On ne promet jamais une livraison gratuite ni une remise sur le transport.",
     ],
   },
@@ -830,4 +831,4 @@ const OBJECTIONS_MODULE: Module = {
 };
 
 /** Modules communs à tous les parcours (l’ordre de chaque parcours est dans PARCOURS_TRACKS). */
-export const COMMUN_MODULES: Module[] = [ZIGLAR_MODULE, CONFLIT_MODULE, MARCHE_MODULE, SYSTEME_MODULE, PRODUIT_MODULE, OBJECTIONS_MODULE, ...EQUIPE_COMMUN_MODULES];
+export const COMMUN_MODULES: Module[] = [ZIGLAR_MODULE, CONFLIT_MODULE, MARCHE_MODULE, SYSTEME_MODULE, PRODUIT_MODULE, OBJECTIONS_MODULE, ...EQUIPE_COMMUN_MODULES, ...SOCLE_MODULES];

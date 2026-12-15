@@ -4,7 +4,7 @@ import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 import { LATER_WEEKS, MORNING_ROUTINE, PARCOURS_10_JOURS } from "../../lib/academy-programme";
-import { MON_SCRIPT_EXERCISES, MON_SCRIPT_MAX_CHARS, MON_SCRIPT_MIN_CHARS, forbiddenWords, type MonScriptExercise } from "../../lib/academy-mon-script";
+import { MON_SCRIPT_EXERCISES, MON_SCRIPT_MAX_CHARS, MON_SCRIPT_MIN_CHARS, forbiddenWords, monScriptForTrack, type MonScriptExercise } from "../../lib/academy-mon-script";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
 
@@ -84,7 +84,7 @@ export default function Academy() {
   if ((kind === "module" || kind === "qcm") && mod && !open(idx)) return <Shell me={me}><Locked mod={mod} prev={MODULES[idx - 1]} go={go} /></Shell>;
   if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
   if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
-  if (kind === "monscript" && track === "closer") return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} /></Shell>;
+  if (kind === "monscript" && (track === "closer" || track === "pros")) return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} track={track} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
@@ -139,6 +139,9 @@ export default function Academy() {
       </button> : null}
       {track === "closer" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Mon script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez VOS phrases (accroche, Leboncoin, « pourquoi moins cher », closing), gardez-les et améliorez-les. Correction par l’IA.</span>
+      </button> : null}
+      {track === "pros" ? <button onClick={() => go("monscript:strategie-pros")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
+        <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>À faire dès les premiers jours : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
       </button> : null}
       <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>
@@ -705,10 +708,10 @@ async function scriptsApi(body: Record<string, unknown>, pc: string) {
   return j;
 }
 
-function MonScriptView({ go, pc, exKey }: { go: (v: string) => void; pc: string; exKey?: string }) {
+function MonScriptView({ go, pc, exKey, track }: { go: (v: string) => void; pc: string; exKey?: string; track: Track }) {
   const [list, setList] = useState<MsScript[] | null>(null); const [err, setErr] = useState("");
   useEffect(() => { if (exKey) return; scriptsApi({ action: "list" }, pc).then(j => setList(j.scripts || [])).catch(e => { setErr((e as Error).message); setList([]); }); }, [pc, exKey]);
-  const ex = MON_SCRIPT_EXERCISES.find(e => e.key === exKey);
+  const ex = MON_SCRIPT_EXERCISES.find(e => e.key === exKey && monScriptForTrack(e, track));
   if (ex) return <MonScriptEditor key={ex.key} ex={ex} go={go} pc={pc} />;
   const mine = (k: string) => list?.find(s => s.exercise_key === k);
   return <div style={{ fontSize: 17, lineHeight: 1.55 }}>
@@ -716,7 +719,7 @@ function MonScriptView({ go, pc, exKey }: { go: (v: string) => void; pc: string;
     <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>✍️ Mon script</h1>
     <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Ici, c’est vous qui écrivez. Pour chaque moment clé de l’appel, écrivez vos propres phrases, avec vos mots. Elles sont enregistrées : vous pouvez les rouvrir, les améliorer après vos appels, et les faire corriger par l’IA. Relisez-les à voix haute avant d’appeler.</p>
     {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
-    <div style={{ display: "grid", gap: 8 }}>{MON_SCRIPT_EXERCISES.map(e => {
+    <div style={{ display: "grid", gap: 8 }}>{MON_SCRIPT_EXERCISES.filter(e => monScriptForTrack(e, track)).map(e => {
       const s = mine(e.key); const sc = s?.ai_feedback?.score;
       return <button key={e.key} onClick={() => go(`monscript:${e.key}`)} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%" }}>
         <span style={{ color: C.brand, fontWeight: 800, fontSize: 12, letterSpacing: .5 }}>JOUR {e.day}</span><br />

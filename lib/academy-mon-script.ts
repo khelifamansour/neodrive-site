@@ -14,9 +14,14 @@ export type MonScriptExercise = {
   /** Ce que le texte doit contenir (repères, pas un texte à recopier). */
   reperes: string[];
   placeholder: string;
-  /** Jour du Parcours 10 jours où l’exercice est proposé. */
+  /** Jour du Parcours 10 jours (ou des premiers jours du parcours) où l’exercice est proposé. */
   day: number;
+  /** Parcours qui voient l’exercice (commercial particuliers « closer » par défaut). */
+  tracks?: ("closer" | "pros" | "support" | "logistique")[];
 };
+
+/** true si l’exercice est proposé à ce parcours (closer par défaut). */
+export const monScriptForTrack = (e: MonScriptExercise, track: string) => (e.tracks || ["closer"]).includes(track as "closer");
 
 export const MON_SCRIPT_MIN_CHARS = 40;
 export const MON_SCRIPT_MAX_CHARS = 4000;
@@ -63,6 +68,15 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Question test : « À ce stade, qu’est-ce que vous en pensez ? »", "Récapitulatif : la Confort, ses trajets, le total livré carte grise comprise, livrée en 1 à 4 semaines", "Virement instantané à la livraison, aucun acompte", "La demande : « On vous réserve la Confort ? », puis silence", "Après le oui : réservation gratuite, lien envoyé, il signe lui-même"],
     placeholder: "« À ce stade, qu’est-ce que vous en pensez ? … »",
     day: 3,
+  },
+  {
+    key: "strategie-pros",
+    title: "✍️ Ma stratégie pros : catégories, critères, régions, méthode",
+    consigne: "Texte INTERNE (pas un discours au client) pour le commercial pros et revendeurs. Écrivez votre propre stratégie d’ouverture de comptes revendeurs : quelles catégories de prospects vous appelez en premier et pourquoi, vos critères de choix, vos régions prioritaires, et votre méthode de la semaine (appels, e-mails, relances, suivi dans /prospection). Chez les professionnels, l’acompte de 30 % à la commande est normal ; il ne s’applique jamais aux particuliers.",
+    reperes: ["Les catégories : magasins de mobilité électrique en priorité, garages multimarques au cas par cas, revendeurs spécialisés en voitures sans permis (surtout thermiques) avec prudence", "Les critères : bons avis Google, entreprise solide et ancienne, gérant motivé pour développer la voiture sans permis", "Les régions : Bretagne (Brest), Alsace (Strasbourg), Occitanie et Nouvelle-Aquitaine, PACA (Toulon, Marseille), Normandie", "La méthode : environ 50 appels par jour, e-mails et relances depuis /prospection, suivi sur plusieurs semaines, devis validé par le fondateur", "Le repère : environ 3 comptes ouverts par mois (repère, pas quota)", "Jamais de prix revendeur à un particulier ; vocabulaire : « marque toulousaine », jamais importation ni usine"],
+    placeholder: "« Cette semaine, je commence par les magasins de mobilité électrique en Bretagne… »",
+    day: 1,
+    tracks: ["pros"],
   },
 ];
 

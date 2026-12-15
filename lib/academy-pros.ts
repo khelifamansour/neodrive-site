@@ -52,7 +52,7 @@ const OFFRE_LESSONS: Lesson[] = [
       "Dans une région éloignée, un particulier qui achète en direct paie la Confort 4 990 € + 890 € de livraison + 349 € de carte grise et mise à la route, soit environ 6 200 €. Le revendeur peut donc la proposer autour de 6 100 € et rester compétitif, avec l’avantage d’avoir la voiture sur place.",
       "Il l’achète 3 990 € HT : même s’il garde seulement 800 € de marge par voiture après ses frais (transport, préparation, TVA), c’est une belle marge pour un produit qui se vend bien.",
       "Sur 10 voitures, 800 € de marge chacune, c’est 8 000 €. Sur un lot de 3, c’est 2 400 € pour démarrer.",
-      "Et face aux grandes marques, son client paie 2 à 3 fois moins cher : c’est un produit facile à vendre.",
+      "Et face aux grandes marques, son client paie nettement moins cher : c’est un produit facile à vendre.",
       "Calculez toujours avec lui, à voix haute, avec SES chiffres (ses frais, son prix de revente). Ne promettez jamais un volume de ventes.",
     ],
   },
@@ -94,7 +94,7 @@ const OFFRE_MODULE: Module = {
     "« Dans votre région, un particulier qui achète en direct paie la voiture environ 6 200 € livrée. Vous, vous l’avez sur place et vous la vendez autour de 6 100 €. »",
     "« Même avec 800 € de marge par voiture après vos frais, sur 10 voitures, c’est 8 000 €. »",
     "« On démarre avec un petit lot de 3 pour que vous testiez votre marché. »",
-    "« Votre client paie 2 à 3 fois moins cher qu’une grande marque : c’est un produit facile à vendre. »",
+    "« Votre client paie nettement moins cher qu’une grande marque : c’est un produit facile à vendre. »",
   ],
   never: [
     "Donner un prix revendeur à un particulier, ou l’écrire dans un message public.",
@@ -158,6 +158,22 @@ const PROSPECTION_LESSONS: Lesson[] = [
       "Après un appel difficile, 2 à 3 minutes de pause, puis vous reprenez.",
       "Comptez vos appels de la journée : c’est la régularité qui fait les résultats.",
     ],
+  },  {
+    title: "La stratégie revendeurs NeoDrive (expérience du fondateur)",
+    text: [
+      "Tous les professionnels ne se valent pas. Le fondateur a appelé beaucoup de revendeurs : voici où vous avez le plus de chances, et comment choisir. Dans l’outil /prospection, chaque prospect a une catégorie (moto-scooter, réseau franchise, VO, multimarque, VSP multimarque, camping, location, marchand).",
+    ],
+    list: [
+      "1. Les revendeurs spécialisés en voitures sans permis (catégorie « VSP multimarque ») : priorité basse, approche prudente. Ils sont souvent fermés, surtout ceux qui vendent des modèles thermiques ; ils sont habitués à une ou deux marques, et l’électrique comme les marques récentes ont parfois mauvaise réputation chez eux. On reste poli et factuel, on n’insiste pas.",
+      "2. Les petits magasins de mobilité (vélos, trottinettes et scooters électriques, mobilité douce ; catégorie « moto-scooter ») : cible intéressante. Leurs clients cherchent déjà une solution électrique, et le gérant comprend l’électrique.",
+      "3. Les garages traditionnels, surtout multimarques (catégories « multimarque », « VO », « marchand ») : ça dépend, au cas par cas. Un garage dynamique qui cherche un nouveau produit peut devenir un excellent revendeur.",
+      "Les critères de choix : de bons avis Google ; une entreprise solide, qui existe depuis longtemps ; et surtout un gérant motivé, qui a envie de développer la voiture sans permis. Un gérant enthousiaste vaut mieux qu’un grand garage indifférent.",
+      "Les régions à viser en premier (indiquées par le fondateur d’après nos ventes) : la Bretagne (secteur de Brest), l’Alsace (Strasbourg), l’Occitanie et la Nouvelle-Aquitaine (proches de Toulouse), la région PACA (Toulon, Marseille) et la Normandie.",
+      "La méthode : des appels réguliers (repère : environ 50 par jour), des e-mails de présentation et de relance depuis /prospection, un suivi sur plusieurs semaines ; pour une proposition sérieuse à un prospect très intéressé, un courrier recommandé peut montrer que l’offre est formelle (avec l’accord du fondateur).",
+      "Le repère de résultat : environ 3 comptes revendeurs ouverts par mois. C’est un repère pour vous situer, pas un quota imposé.",
+      "Les conditions pros : un professionnel verse un acompte de 30 % à la commande (ce n’est jamais le cas pour un particulier). Les prix revendeurs ne sont jamais donnés à un particulier ni écrits dans un message public.",
+      "Exercice : écrivez votre propre stratégie dans « ✍️ Ma stratégie pros » (catégories, critères, régions, méthode de la semaine) et faites-la corriger par l’IA.",
+    ],
   },
 ];
 
@@ -172,6 +188,10 @@ const PROSPECTION_QUIZ: Question[] = [
   { q: "Un gérant vous raccroche au nez. Vous…", options: ["Notez le résultat, faites une courte pause si besoin, et passez au suivant", "Le rappelez pour lui dire ce que vous pensez", "Arrêtez la journée", "Écrivez un avis négatif sur son garage"], answer: 0, why: "Le refus n’est pas personnel." },
   { q: "Comment présenter l’origine de NeoDrive à un pro ?", options: ["« Une marque toulousaine »", "« Importée de l’étranger »", "« Fabriquée en France »", "« Nous sommes le fabricant »"], answer: 0, why: "Mêmes règles de vocabulaire que pour les particuliers." },
   { q: "Quel argument SAV parle le plus à un garage ?", options: ["Les modules tenus par environ 4 vis : son atelier répare en quelques minutes", "La couleur des sièges", "La radio Bluetooth", "Le toit ouvrant"], answer: 0, why: "Un pro pense à son temps d’atelier." },
+  { q: "Quelle catégorie de prospects est la plus intéressante selon l’expérience du fondateur ?", options: ["Les petits magasins de mobilité électrique (vélos, trottinettes, scooters)", "Les revendeurs spécialisés en voitures sans permis thermiques", "Les particuliers", "Les concessions d’une grande marque"], answer: 0, why: "Les revendeurs VSP purs sont souvent fermés : priorité basse ; les garages multimarques, au cas par cas." },
+  { q: "Quel est le critère le plus important pour choisir un revendeur ?", options: ["Un gérant motivé qui veut développer la voiture sans permis (avec de bons avis et une entreprise solide)", "La taille du parking", "Le prix de ses voitures", "Qu’il vende déjà des modèles thermiques"], answer: 0, why: "Un gérant enthousiaste vaut mieux qu’un grand garage indifférent." },
+  { q: "Combien de comptes revendeurs ouverts par mois sert de repère ?", options: ["Environ 3, comme repère et non comme quota imposé", "50", "Aucun", "1 par an"], answer: 0, why: "Le repère d’activité : environ 50 appels par jour." },
+  { q: "Un professionnel commande un lot. Quel paiement ?", options: ["Un acompte de 30 % à la commande", "Aucun acompte, comme un particulier", "100 % en espèces", "Rien avant un an"], answer: 0, why: "L’acompte de 30 % concerne les pros ; un particulier ne verse jamais d’acompte." },
 ];
 
 const PROSPECTION_MODULE: Module = {

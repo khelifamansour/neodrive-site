@@ -20,7 +20,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
     image: { src: "/neodrive-switch/photos/confort-transport-dechargement.jpg", alt: "NeoDrive SWITCH transportées sur plateau avant leur livraison", caption: "Nous livrons jusqu’à la porte du client", width: 1152, height: 1536 },
     text: [
       "En France, beaucoup de clients ont peur de l’arnaque. C’est normal : NeoDrive existe uniquement en ligne, sans concession ni magasin. Notre premier travail, avant même de parler de la voiture, c’est d’enlever cette peur, calmement, avec des faits.",
-      "On explique pourquoi nous fonctionnons ainsi : c’est de la vente directe, en direct de l’usine, sans intermédiaire, sans concession. Il n’y a ni magasin ni vendeur à payer : c’est exactement ce qui permet un prix dès 3 990 €.",
+      "On explique pourquoi nous fonctionnons ainsi : c’est de la vente directe, en direct de la marque, sans intermédiaire, sans concession. Il n’y a ni magasin ni vendeur à payer : c’est exactement ce qui permet un prix dès 3 990 €.",
     ],
   },
   {
@@ -64,7 +64,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
     list: [
       "La qualité de construction et la simplicité : plus c’est compliqué, plus il y a de risque de panne. Ici, quasiment aucune panne.",
       "Un service après-vente rapide, des pièces disponibles sur notre site, et des avis clients à lire sur notre site.",
-      "La vente directe, de l’usine au particulier, avec la livraison jusqu’à la porte.",
+      "La vente directe, de la marque au particulier, avec la livraison jusqu’à la porte.",
       "L’assistance au démarrage : la prise en main est expliquée au client le jour de la livraison.",
       "Une carrosserie en acier : plus de sécurité, elle ne se fissure pas, et elle est plus facile et moins chère à réparer.",
       "Un excellent équipement (voir la leçon suivante) : c’est un argument très fort pour les jeunes et pour leurs parents.",
@@ -108,7 +108,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
 ];
 
 export const FONDATEUR_SAY: string[] = [
-  "« Je comprends tout à fait, beaucoup de nos clients se posaient la même question. Nous vendons uniquement en ligne, en direct de l’usine, sans intermédiaire et sans concession : c’est ce qui nous permet de proposer une voiture neuve dès 3 990 €. »",
+  "« Je comprends tout à fait, beaucoup de nos clients se posaient la même question. Nous vendons uniquement en ligne, en direct de la marque, sans intermédiaire et sans concession : c’est ce qui nous permet de proposer une voiture neuve dès 3 990 €. »",
   "« Oui, nous sommes une marque toulousaine et les voitures partent de Toulouse. Notre annonce est chez vous parce que nous livrons jusqu’à votre porte. Vous êtes à Brest ? On livre à Brest. »",
   "« Vous voulez la voir ? Il y a des vidéos détaillées sur notre site : vous pouvez tout voir en détail. »",
   "« Vous voulez l’essayer ? On vous la livre, et vous ne payez qu’à la livraison : le jour J, vous l’essayez avant de payer. Aucun acompte. »",
@@ -121,7 +121,7 @@ export const FONDATEUR_SAY: string[] = [
 ];
 
 export const FONDATEUR_NEVER: string[] = [
-  "Dire « notre usine », « nous fabriquons » ou « nous sommes le fabricant » : on dit « marque toulousaine », « vente directe, en direct de l’usine, sans intermédiaire, sans concession ».",
+  "Dire « notre usine », « nous fabriquons » ou « nous sommes le fabricant » : on dit « marque toulousaine », « vente directe, en direct de la marque, sans intermédiaire, sans concession ».",
   "Dire « fabriquée en France », citer un pays ou un lieu de fabrication, ou parler d’importation : l’origine, c’est « marque toulousaine », et c’est tout.",
   "Nier que NeoDrive est à Toulouse, ou laisser croire qu’on a un magasin dans la région du client.",
   "Demander un acompte ou un paiement avant la livraison, quelle que soit la version ; proposer les espèces, le chèque ou la carte bancaire.",
@@ -131,7 +131,7 @@ export const FONDATEUR_NEVER: string[] = [
 ];
 
 const PEUR_ARGUMENTAIRE: ArgItem[] = [
-  { theme: "Enlever la peur", objection: "« C’est une arnaque ? Vous n’avez pas de magasin. »", reponse: "Je comprends, c’est une question que beaucoup se posent. Nous faisons de la vente directe, en direct de l’usine, sans intermédiaire et sans concession : c’est ce qui permet un prix dès 3 990 €. Et vous ne payez qu’à la livraison, aucun acompte." },
+  { theme: "Enlever la peur", objection: "« C’est une arnaque ? Vous n’avez pas de magasin. »", reponse: "Je comprends, c’est une question que beaucoup se posent. Nous faisons de la vente directe, en direct de la marque, sans intermédiaire et sans concession : c’est ce qui permet un prix dès 3 990 €. Et vous ne payez qu’à la livraison, aucun acompte." },
   { theme: "Enlever la peur", objection: "« L’annonce était près de chez moi, mais vous êtes à Toulouse ? »", reponse: "Oui, nous sommes une marque toulousaine et les voitures partent de Toulouse. L’annonce est dans votre région parce que nous livrons jusqu’à votre porte. Vous êtes à Brest ? On livre à Brest." },
   { theme: "Enlever la peur", objection: "« Je veux voir la voiture. »", reponse: "Il y a des vidéos détaillées sur notre site : vous pouvez tout voir en détail. Je vous envoie le lien ?" },
   { theme: "Enlever la peur", objection: "« Je veux l’essayer avant. »", reponse: "On vous la livre et vous ne payez qu’à la livraison : le jour de la livraison, vous pouvez l’essayer avant de payer." },
@@ -141,7 +141,7 @@ const PEUR_ARGUMENTAIRE: ArgItem[] = [
 
 export const FONDATEUR_QUIZ: Question[] = [
   { q: "Quelle est la priorité n° 1 dans un appel, selon le fondateur ?", options: ["Enlever la peur de l’arnaque, avec des faits", "Donner tout de suite le RIB", "Parler de la vitesse maximale", "Proposer une remise"], answer: 0, why: "Beaucoup de clients ont peur parce que NeoDrive n’existe qu’en ligne : on rassure d’abord." },
-  { q: "Pourquoi le prix commence-t-il dès 3 990 € ?", options: ["Vente directe, en direct de l’usine, sans intermédiaire et sans concession", "Parce que les voitures sont d’occasion", "Parce qu’il n’y a pas de garantie", "Parce que c’est une promotion de fin d’année"], answer: 0, why: "Pas de magasin, pas de concession, pas d’intermédiaire : c’est ce qui fait le prix." },
+  { q: "Pourquoi le prix commence-t-il dès 3 990 € ?", options: ["Vente directe, en direct de la marque, sans intermédiaire et sans concession", "Parce que les voitures sont d’occasion", "Parce qu’il n’y a pas de garantie", "Parce que c’est une promotion de fin d’année"], answer: 0, why: "Pas de magasin, pas de concession, pas d’intermédiaire : c’est ce qui fait le prix." },
   { q: "Un client a vu l’annonce près de chez lui, à Brest, et découvre que NeoDrive est à Toulouse. Que répondez-vous ?", options: ["« Oui, nous sommes une marque toulousaine ; l’annonce est chez vous parce que nous livrons jusqu’à votre porte. Vous êtes à Brest ? On livre à Brest. »", "« Nous avons un magasin à Brest. »", "« C’est une erreur de l’annonce. »", "« Il faudra venir la chercher à Toulouse. »"], answer: 0, why: "On assume la marque toulousaine et on explique la livraison à domicile." },
   { q: "Le client dit : « Je veux l’essayer. » Votre réponse ?", options: ["On la lui livre, il ne paie qu’à la livraison : le jour de la livraison, il peut l’essayer", "Il peut l’essayer au garage le plus proche", "L’essai coûte 100 €", "Il n’y a jamais d’essai possible"], answer: 0, why: "L’essai se fait chez lui, le jour de la livraison, avant de payer." },
   { q: "Combien de pannes sur les 12 derniers mois ?", options: ["Zéro, sauf un seul client dont la panne venait du non-respect des consignes d’utilisation", "Une dizaine", "On ne sait pas", "Une par voiture"], answer: 0, why: "C’est le chiffre donné par le fondateur : il rassure sur la fiabilité." },
@@ -151,7 +151,7 @@ export const FONDATEUR_QUIZ: Question[] = [
   { q: "En cas de problème sur la voiture d’un client, que fait NeoDrive ?", options: ["On envoie un technicien chez le client ; pour une petite pièce (une ampoule), on envoie la pièce", "Le client doit ramener la voiture à Toulouse", "On ne fait rien après la livraison", "On rembourse toujours la voiture"], answer: 0, why: "Technicien chez le client, ou envoi de la pièce pour une petite réparation." },
   { q: "Un parent demande si l’Essentielle a la caméra de recul. Que répondez-vous ?", options: ["Non : caméra, radar de recul, alarme et Bluetooth sont sur la Confort et la Confort Plus", "Oui, toutes les versions l’ont", "Oui, en option gratuite", "Je ne sais pas, peu importe"], answer: 0, why: "On est précis sur les versions : l’Essentielle est la plus simple." },
   { q: "Quelle est la phrase clé du fondateur sur le paiement ?", options: ["« Vous ne payez qu’à la livraison, quand vous avez le sourire. »", "« Payez maintenant, vous serez livré plus vite. »", "« Un petit acompte et c’est réservé. »", "« Le paiement se fait avant l’expédition. »"], answer: 0, why: "Aucun acompte : le client paie seulement quand il est content." },
-  { q: "Laquelle de ces phrases est interdite ?", options: ["« Notre usine fabrique la voiture. »", "« Nous sommes une marque toulousaine. »", "« Vente directe, en direct de l’usine, sans intermédiaire. »", "« Vous ne payez qu’à la livraison. »"], answer: 0, why: "Jamais « notre usine », « nous fabriquons » ou « nous sommes le fabricant »." },
+  { q: "Laquelle de ces phrases est interdite ?", options: ["« Notre usine fabrique la voiture. »", "« Nous sommes une marque toulousaine. »", "« Vente directe, en direct de la marque, sans intermédiaire. »", "« Vous ne payez qu’à la livraison. »"], answer: 0, why: "Jamais « notre usine », « nous fabriquons » ou « nous sommes le fabricant »." },
 ];
 
 export const FONDATEUR_MODULE: Module = {
@@ -182,11 +182,11 @@ export const VALEUR_LESSONS: Lesson[] = [
     title: "Pourquoi c’est moins cher : 4 000 à 5 000 € d’économie",
     text: ["Le client économise 4 000 à 5 000 € par rapport au circuit classique. Il faut savoir expliquer pourquoi, simplement :"],
     list: [
-      "Pas d’intermédiaire : le client achète en direct de l’usine.",
+      "Pas d’intermédiaire : le client achète en direct de la marque.",
       "Pas de budget marketing comme les grandes marques : leurs publicités télé coûtent plusieurs millions, et ce coût se retrouve dans le prix de la voiture.",
       "Pas de réseau de revendeurs ni de concession à rémunérer : dans le circuit classique, chaque intermédiaire prend sa part.",
       "On ne donne jamais de chiffre de marge, de prix usine, de prix d’achat ni de prix revendeur.",
-      "Vocabulaire : on dit « en direct de l’usine », « vente directe, sans intermédiaire, sans concession ». Jamais « notre usine ».",
+      "Vocabulaire : on dit « en direct de la marque », « vente directe, sans intermédiaire, sans concession ». Jamais « notre usine ».",
     ],
   },
   {
@@ -227,7 +227,7 @@ export const VALEUR_LESSONS: Lesson[] = [
 
 export const VALEUR_SAY: string[] = [
   "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »",
-  "« Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de pubs télé à plusieurs millions, pas de revendeur qui prend sa marge. Vous achetez en direct de l’usine. »",
+  "« Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de pubs télé à plusieurs millions, pas de revendeur qui prend sa marge. Vous achetez en direct de la marque. »",
   "« La livraison, c’est un vrai transport en camion depuis Toulouse jusque chez vous, avec le chauffeur qui vous l’amène. Et même livraison comprise, le total reste bien plus bas qu’ailleurs. »",
   "« Pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel : environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. »",
   "« Vous préférez payer en mensualités ? On fait la simulation ensemble sur notre page Financement. Un crédit vous engage et doit être remboursé : vérifiez vos capacités de remboursement avant de vous engager. »",
@@ -235,7 +235,7 @@ export const VALEUR_SAY: string[] = [
 ];
 
 export const VALEUR_NEVER: string[] = [
-  "Dire « notre usine » : on dit « en direct de l’usine ».",
+  "Dire « notre usine » : on dit « en direct de la marque ».",
   "Donner un taux, une mensualité ou promettre l’acceptation d’un crédit.",
   "Oublier la mention : « Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »",
   "Promettre une date de livraison ferme avant la confirmation du transporteur.",
@@ -244,7 +244,7 @@ export const VALEUR_NEVER: string[] = [
 ];
 
 export const VALEUR_ARGUMENTAIRE: ArgItem[] = [
-  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs. Vous achetez en direct de l’usine." },
+  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs. Vous achetez en direct de la marque." },
   { theme: "Valeur", objection: "« La livraison est chère. »", reponse: "C’est un vrai transport en camion depuis Toulouse jusque chez vous : le carburant, le chauffeur qui vous amène la voiture… Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs." },
   { theme: "Valeur", objection: "« Une occasion me coûterait moins cher. »", reponse: "À l’achat peut-être, mais pas à l’usage : une voiture neuve, garantie, zéro frais, pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel. Environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. (On ne reprend pas le mot « occasion ».)" },
   { theme: "Valeur", objection: "« Je ne peux pas payer d’un coup. »", reponse: "On peut passer par des mensualités avec un crédit : on fait la simulation ensemble sur notre page Financement, et vous déposez votre dossier en ligne. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
@@ -263,7 +263,7 @@ export const VALEUR_QUIZ: Question[] = [
   { q: "Quelle mention faut-il toujours rappeler quand on parle de crédit ?", options: ["« Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager. »", "« Le crédit est gratuit. »", "« Le crédit est garanti accepté. »", "Aucune"], answer: 0, why: "C’est la mention légale obligatoire." },
   { q: "Quel est le délai de livraison de la Confort ?", options: ["En stock : 1 à 4 semaines selon la région et la période, parfois plus rapide (commande cette semaine, livraison la semaine suivante possible)", "6 à 8 mois", "Toujours le lendemain", "Un an"], answer: 0, why: "Sous réserve de la disponibilité du transporteur et d’un créneau de livraison." },
   { q: "Un client veut une date ferme dès la commande. Vous…", options: ["Ne promettez pas de date avant la confirmation du transporteur ; on l’appelle pour fixer le jour", "Lui promettez lundi prochain", "Lui dites que ce sera dans 6 mois", "Lui donnez une date au hasard"], answer: 0, why: "Jamais de date ferme avant la confirmation du transporteur." },
-  { q: "Quelle formule est correcte ?", options: ["« Vous achetez en direct de l’usine. »", "« Vous achetez dans notre usine. »", "« Nous sommes le fabricant. »", "« Nous fabriquons tout nous-mêmes. »"], answer: 0, why: "On dit « en direct de l’usine », jamais « notre usine »." },
+  { q: "Quelle formule est correcte ?", options: ["« Vous achetez en direct de la marque. »", "« Vous achetez dans notre usine. »", "« Nous sommes le fabricant. »", "« Nous fabriquons tout nous-mêmes. »"], answer: 0, why: "On dit « en direct de la marque », jamais « notre usine »." },
 ];
 
 export const FONDATEUR_VALEUR_MODULE: Module = {

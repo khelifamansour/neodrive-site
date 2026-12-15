@@ -385,7 +385,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A2
   {
     key: "closing",
-    audience: ["closer", "pros"],
+    audience: "both",
     part: "A",
     icon: "🤝",
     title: "Techniques de closing",
@@ -669,7 +669,7 @@ const ALL_MODULES: Module[] = [
         title: "Notre modèle : la vente directe",
         image: IMG.livraison,
         text: [
-          "NeoDrive fonctionne en vente directe, de l’usine au particulier. Il n’y a ni concession, ni magasin, ni intermédiaire, ni vendeur à payer en plus.",
+          "NeoDrive fonctionne en vente directe de la marque au particulier. Il n’y a ni concession, ni magasin, ni intermédiaire, ni vendeur à payer en plus.",
           "C’est exactement ce qui nous permet d’avoir un des prix les plus bas du marché pour une voiture sans permis électrique neuve.",
           "En échange, c’est nous qui livrons la voiture chez le client, avec notre propre organisation, jusqu’à sa porte. Nous n’avons pas de point d’accueil du public : on ne propose pas au client de venir chercher la voiture.",
         ],
@@ -714,13 +714,13 @@ const ALL_MODULES: Module[] = [
         title: "Le bon ton",
         text: [
           "Nous parlons comme une conseillère de confiance : chaleureuse, simple, honnête. Une seule question utile à la fois (pour qui est la voiture, la ville ou le code postal, l’usage, pour quand).",
-          "On préfère « acquérir votre voiture », « directement à l’usine », « sans intermédiaire », « nous vous la livrons » plutôt que « vendre », « vente » ou « achetez maintenant ».",
+          "On préfère « acquérir votre voiture », « en direct de la marque », « sans intermédiaire », « nous vous la livrons » plutôt que « vendre », « vente » ou « achetez maintenant ».",
         ],
       },
     ],
     say: [
       "« NeoDrive est une marque toulousaine qui livre dans toute la France des voitures sans permis électriques neuves. »",
-      "« Nous travaillons directement avec l’usine, sans intermédiaire : c’est pour ça que nos prix sont parmi les plus bas du marché. »",
+      "« C’est de la vente directe de la marque au particulier, sans intermédiaire : c’est pour ça que nos prix sont parmi les plus bas du marché. »",
       "« Nous vous livrons jusqu’à votre porte. Pour la Confort, vous la voyez, vous l’essayez, et vous payez seulement à la livraison. »",
     ],
     never: [
@@ -734,7 +734,7 @@ const ALL_MODULES: Module[] = [
       { q: "Qu’est-ce que NeoDrive ?", options: ["Une marque toulousaine de voitures sans permis électriques neuves", "Un garage qui vend des voitures sans permis d’occasion", "Un loueur de voitures", "Une concession multimarque"], answer: 0, why: "NeoDrive vend uniquement des voitures sans permis électriques neuves." },
       { q: "D’où part NeoDrive ?", options: ["De la région de Toulouse", "De Paris", "De Lyon", "De Marseille"], answer: 0, why: "NeoDrive est une marque toulousaine : tout part de la région de Toulouse." },
       { q: "Quelle est la société qui porte la marque NeoDrive ?", options: ["MK HOLDING", "Concentrix", "Aixam", "Citroën"], answer: 0, why: "La marque NeoDrive appartient à MK HOLDING (SAS)." },
-      { q: "Pourquoi nos prix sont-ils si bas ?", options: ["Vente directe de l’usine au client, sans concession ni intermédiaire", "Les voitures sont d’occasion", "Nous faisons des promotions permanentes", "Les voitures n’ont pas de garantie"], answer: 0, why: "Pas de concession, pas de magasin, pas d’intermédiaire : c’est ce qui fait le prix." },
+      { q: "Pourquoi nos prix sont-ils si bas ?", options: ["Vente directe de la marque au particulier, sans concession ni intermédiaire", "Les voitures sont d’occasion", "Nous faisons des promotions permanentes", "Les voitures n’ont pas de garantie"], answer: 0, why: "Pas de concession, pas de magasin, pas d’intermédiaire : c’est ce qui fait le prix." },
       { q: "Un client veut venir chercher la voiture lui-même. Que répondez-vous ?", options: ["Ce n’est pas possible : nous n’avons pas d’accueil du public, nous la livrons jusqu’à sa porte", "Oui, il peut passer au magasin", "Oui, s’il paie un supplément", "Il doit aller chez un concessionnaire"], answer: 0, why: "Nous n’avons pas de point d’accueil : la livraison à domicile fait partie de notre modèle." },
       { q: "Pour la Confort, quand le client paie-t-il ?", options: ["À la livraison, après avoir vu la voiture", "À la réservation", "50 % à la commande, 50 % à la livraison", "Un mois après la livraison"], answer: 0, why: "La Confort est en stock : paiement uniquement à la livraison, aucun acompte." },
       { q: "Qui livre la voiture ?", options: ["NeoDrive, avec sa propre organisation, jusqu’à la porte du client", "La Poste", "Le client doit trouver un transporteur", "Un concessionnaire partenaire"], answer: 0, why: "La livraison est organisée par NeoDrive, partout en France métropolitaine." },
@@ -1107,7 +1107,7 @@ const ALL_MODULES: Module[] = [
         title: "En premier : « J’ai peur » (arnaque, achat en ligne)",
         list: [
           "Pourquoi il le dit : NeoDrive n’existe qu’en ligne, sans concession ; il a souvent vu l’annonce près de chez lui puis découvert que nous sommes à Toulouse.",
-          "Réponse : on reprend les arguments du module 1 « Enlever la peur ». Vente directe, en direct de l’usine, sans intermédiaire ni concession : c’est ce qui permet un prix dès 3 990 €. Marque toulousaine, les voitures partent de Toulouse et nous livrons jusqu’à sa porte (« Vous êtes à Brest ? On livre à Brest. »). Des vidéos détaillées sur le site pour tout voir. Et surtout : paiement uniquement à la livraison, aucun acompte, il l’essaie le jour de la livraison.",
+          "Réponse : on reprend les arguments du module 1 « Enlever la peur ». Vente directe, en direct de la marque, sans intermédiaire ni concession : c’est ce qui permet un prix dès 3 990 €. Marque toulousaine, les voitures partent de Toulouse et nous livrons jusqu’à sa porte (« Vous êtes à Brest ? On livre à Brest. »). Des vidéos détaillées sur le site pour tout voir. Et surtout : paiement uniquement à la livraison, aucun acompte, il l’essaie le jour de la livraison.",
           "Phrase clé : « Vous ne payez qu’à la livraison, quand vous avez le sourire. »",
           "Question de closing : « Si vous voyez la voiture chez vous et que vous ne payez qu’à ce moment-là, qu’est-ce qui vous retiendrait encore ? »",
         ],
@@ -1207,7 +1207,7 @@ const ALL_MODULES: Module[] = [
         title: "6. « C’est trop cher » / « La livraison est chère »",
         list: [
           "Pourquoi il le dit : il compare avec une sans permis qui a déjà roulé, ou il découvre le prix de la livraison depuis Toulouse.",
-          "Réponse : le client économise 4 000 à 5 000 € par rapport au circuit classique : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs ; c’est de la vente directe, en direct de l’usine. Neuve dès 3 990 €, la Confort à 4 990 € avec un excellent équipement de série. Pas de remise : le prix est déjà au plus juste. On ne cite pas les prix d’autres marques.",
+          "Réponse : le client économise 4 000 à 5 000 € par rapport au circuit classique : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs ; c’est de la vente directe, en direct de la marque. Neuve dès 3 990 €, la Confort à 4 990 € avec un excellent équipement de série. Pas de remise : le prix est déjà au plus juste. On ne cite pas les prix d’autres marques.",
           "La livraison : c’est un vrai transport en camion depuis Toulouse jusque chez lui (le carburant, le chauffeur qui lui amène la voiture), avec la prise en main expliquée. Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs.",
           "Le coût d’utilisation aussi est bas : pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel.",
           "Question de closing : « Je vous calcule le prix exact tout compris, livré chez vous ? Vous êtes dans quel département ? »",
@@ -1990,13 +1990,26 @@ const ALL_MODULES: Module[] = [
 
 export type Step = { title: string; modules: string[] };
 
-/** Les deux parcours : chacun est une suite d’étapes, chaque étape regroupe un ou plusieurs modules. */
+/**
+ * TRONC COMMUN (règle du fondateur, 15/12/2026 : « on est une entreprise commerciale ») : tout le monde, quel que soit son poste,
+ * suit d’abord le même socle, surtout tourné vers la vente : (1) vendre (discours, objections dont Leboncoin, prix et location, closing),
+ * (2) NeoDrive, le marché, le minimum de logistique et qui fait quoi, (3) le client : paiement, peur de l’arnaque, droit, savoir-être.
+ * Les parcours support, pros et logistique commencent par ces étapes ; le parcours commercial (closer) garde l’ordre du Parcours 10 jours
+ * (Démarrage express le jour 1) et contient les mêmes modules. Vérifié au chargement : chaque parcours contient tout le tronc commun.
+ */
+export const TRONC_COMMUN: Step[] = [
+  { title: "Tronc commun 1 · Vendre : le discours, les objections, le closing", modules: ["demarrage", "commun-psychologie-vente", "closing", "commun-objections"] },
+  { title: "Tronc commun 2 · NeoDrive, le marché, la livraison et qui fait quoi", modules: ["commun-systeme", "commun-site", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel"] },
+  { title: "Tronc commun 3 · Le client : paiement, confiance, droit et savoir-être", modules: ["commun-confiance-droit", "commun-client-mecontent", "commun-savoir-etre"] },
+];
+
+/** Les quatre parcours : chacun est une suite d’étapes, chaque étape regroupe un ou plusieurs modules. */
 export const PARCOURS_TRACKS: Record<Track, Step[]> = {
-  /** Parcours du commercial (closer). */
+  /** Parcours du commercial (closer) : ordre du Parcours 10 jours ; le tronc commun y est réparti (Démarrage express le jour 1). */
   closer: [
     { title: "Jour 1 · Démarrage express : opérationnel dès aujourd’hui", modules: ["demarrage"] },
     { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
-    { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche", "decouvrir", "parcours-client"] },
+    { title: "Présentation de NeoDrive, le client et le marché", modules: ["fondateur", "commun-systeme", "commun-site", "commun-confiance-droit", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "decouvrir", "parcours-client"] },
     { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
     { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
     { title: "Les objections", modules: ["commun-objections", "objections"] },
@@ -2006,33 +2019,40 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours de la chargée marketing et support commercial (support). */
   support: [
-    { title: "Votre rôle, l’entreprise et la parole du fondateur", modules: ["support-role", "fondateur", "commun-systeme", "commun-site", "commun-marche", "decouvrir", "parcours-client"] },
+    ...TRONC_COMMUN,
+    { title: "Votre rôle et la parole du fondateur", modules: ["support-role", "fondateur", "decouvrir", "parcours-client"] },
     { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "paiement", "loi"] },
-    { title: "Techniques de vente et clients mécontents", modules: ["commun-psychologie-vente", "commun-client-mecontent", "commun-savoir-etre"] },
-    { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "commun-objections", "objections", "ecrit"] },
+    { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "objections", "ecrit"] },
     { title: "Leboncoin, réseaux sociaux et sources de clients", modules: ["sources", "support-leboncoin"] },
     { title: "Préparer le commercial, satisfaction et SAV", modules: ["support-terrain", "sav"] },
     { title: "Logistique, marketing et administratif", modules: ["conteneurs", "support-pilotage"] },
   ],
-  /** Parcours du commercial professionnels et revendeurs (pros). */
+  /** Parcours du commercial professionnels et revendeurs (pros) : la méthode pro arrive juste après le tronc commun (premiers jours). */
   pros: [
-    { title: "Techniques de vente et psychologie", modules: ["bases", "commun-psychologie-vente", "ecoute", "closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
-    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche"] },
-    { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
-    { title: "Les objections", modules: ["commun-objections", "objections"] },
-    { title: "Vendre aux professionnels", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
+    ...TRONC_COMMUN,
+    { title: "Vendre aux professionnels : l’offre, la stratégie revendeurs, la prospection, le suivi", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
+    { title: "Techniques de vente avancées", modules: ["bases", "ecoute", "mental"] },
+    { title: "La parole du fondateur, le produit, les prix et la loi", modules: ["fondateur", "gamme", "commun-produit", "fondateur-valeur", "loi"] },
+    { title: "Les objections", modules: ["objections"] },
     { title: "Livraison, paiement et SAV", modules: ["paiement", "parcours-client", "sav"] },
   ],
   /** Parcours de la coordinatrice logistique (logistique). */
   logistique: [
-    { title: "L’entreprise, le marché et la parole du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche", "parcours-client"] },
-    { title: "Le réseau logistique et les transporteurs", modules: ["logistique-reseau", "conteneurs", "logistique-missions"] },
+    ...TRONC_COMMUN,
+    { title: "La parole du fondateur et le parcours du client", modules: ["fondateur", "parcours-client"] },
+    { title: "Le réseau logistique, les arrivées et les transporteurs", modules: ["logistique-flux", "logistique-reseau", "conteneurs", "logistique-missions", "logistique-methode"] },
     { title: "Sécuriser chaque livraison et le paiement", modules: ["logistique-securite", "paiement"] },
+    { title: "Les pièces détachées et le service après-vente", modules: ["logistique-pieces", "sav"] },
     { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
-    { title: "Techniques de vente, clients mécontents et objections", modules: ["commun-psychologie-vente", "ecoute", "commun-client-mecontent", "commun-savoir-etre", "commun-objections"] },
-    { title: "Le service après-vente", modules: ["sav"] },
+    { title: "Écouter le client", modules: ["ecoute"] },
   ],
 };
+/* Chaque parcours contient tout le tronc commun (erreur visible dès le chargement sinon). */
+for (const [t, steps] of Object.entries(PARCOURS_TRACKS)) {
+  const keys = steps.flatMap(st => st.modules);
+  for (const k of TRONC_COMMUN.flatMap(st => st.modules)) if (!keys.includes(k)) throw new Error(`Tronc commun : module ${k} absent du parcours ${t}`);
+  if (new Set(keys).size !== keys.length) throw new Error(`Parcours ${t} : module en double`);
+}
 /** Parcours du commercial (compatibilité). */
 export const PARCOURS: Step[] = PARCOURS_TRACKS.closer;
 
@@ -2040,22 +2060,22 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   closer: {
     label: "Commercial",
     welcome: "Voici votre formation de commercial NeoDrive.",
-    focus: "Le closing est la compétence la plus importante du poste. Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B).",
+    focus: "Le closing est la compétence la plus importante du poste. Toute la formation vous y prépare : les techniques d’abord (partie A), puis tout ce qu’il faut savoir sur NeoDrive (partie B). Le tronc commun de toute l’équipe (vente, marché, livraison, confiance et droit du client) est inclus dans votre parcours.",
   },
   pros: {
     label: "Pros",
     welcome: "Voici votre formation de commercial professionnels et revendeurs NeoDrive.",
-    focus: "Votre objectif : ouvrir des revendeurs et des clients professionnels partout en France, en commençant loin de nos centres de départ. Vous apprenez la vente (partie A), NeoDrive et son produit, puis la méthode pro : cibles, marge, appel à froid, suivi sur plusieurs semaines. Les prix revendeurs ne sont jamais donnés à un particulier.",
+    focus: "Votre objectif : ouvrir des revendeurs et des clients professionnels partout en France. Vous commencez par le tronc commun de toute l’équipe (vente, NeoDrive et livraison, le client et le droit), puis, dès les premiers jours, la méthode pro et la stratégie revendeurs : écrivez « ✍️ Ma stratégie pros ». Vous apprenez la vente (partie A), NeoDrive et son produit, puis la méthode pro : cibles, marge, appel à froid, suivi sur plusieurs semaines. Les prix revendeurs ne sont jamais donnés à un particulier.",
   },
   support: {
     label: "Support",
     welcome: "Voici votre formation de chargée marketing et support commercial NeoDrive.",
-    focus: "Votre objectif : aucun client ne passe à travers. Vous connaissez l’entreprise et le produit sur le bout des doigts, vous préparez le terrain du commercial, vous prenez soin des clients livrés et vous faites tourner le système. Pas d’appel à froid, pas de vente : les clients chauds vont au commercial.",
+    focus: "Votre objectif : aucun client ne passe à travers. Comme toute l’équipe, vous commencez par le tronc commun (vente, NeoDrive et livraison, le client et le droit) : nous sommes une entreprise commerciale. Vous connaissez l’entreprise et le produit sur le bout des doigts, vous préparez le terrain du commercial, vous prenez soin des clients livrés et vous faites tourner le système. Pas d’appel à froid, pas de vente : les clients chauds vont au commercial.",
   },
   logistique: {
     label: "Logistique",
     welcome: "Voici votre formation de coordinatrice logistique NeoDrive.",
-    focus: "Votre objectif : chaque voiture arrive chez le bon client, au bon moment, au meilleur coût, sans risque. Vous connaissez l’entreprise, le produit et la vente comme toute l’équipe, et vous maîtrisez le réseau, les transporteurs, les tarifs, le contrôle des factures et la sécurité de chaque livraison.",
+    focus: "Votre objectif : chaque voiture arrive chez le bon client, au bon moment, au meilleur coût, sans risque. Comme toute l’équipe, vous commencez par le tronc commun (vente, NeoDrive et livraison, le client et le droit). Vous connaissez l’entreprise, le produit et la vente comme toute l’équipe, et vous maîtrisez le réseau, les transporteurs, les tarifs, le contrôle des factures et la sécurité de chaque livraison.",
   },
 };
 

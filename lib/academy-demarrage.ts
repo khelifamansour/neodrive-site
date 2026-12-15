@@ -80,11 +80,11 @@ const LESSONS: Lesson[] = [
   {
     title: "Le discours qui fait 70 % de vos appels (3/4) : les 3 objections les plus fréquentes",
     list: [
-      "« C’est cher. » → « Je comprends, c’est une vraie somme. Vous la comparez à quoi ? » (écoutez) « Pour [total] €, vous avez une voiture neuve, livrée jusqu’à votre porte, avec la carte grise faite pour vous, garantie 2 ans, sans frais cachés. Et c’est 2 à 3 fois moins cher qu’une voiture neuve d’une grande marque, parce qu’il n’y a pas d’intermédiaire. Si on met le prix de côté une seconde : est-ce que la Confort est la voiture qu’il vous faut ? »",
+      "« C’est cher. » → « Je comprends, c’est une vraie somme. Vous la comparez à quoi ? » (écoutez) « Pour [total] €, vous avez une voiture neuve, livrée jusqu’à votre porte, avec la carte grise faite pour vous, garantie 2 ans, sans frais cachés. Et c’est nettement moins cher qu’une voiture neuve en concession, parce qu’il n’y a pas d’intermédiaire. Si on met le prix de côté une seconde : est-ce que la Confort est la voiture qu’il vous faut ? »",
       "Si c’est la somme d’un coup qui bloque : « NeoDrive ne fait pas le crédit elle-même : vous faites votre demande à la Macif depuis notre page Financement, et je vous fournis le bon de commande signé. C’est la Macif qui décide, je ne peux pas vous promettre l’accord. Un crédit vous engage et doit être remboursé : vérifiez vos capacités de remboursement avant de vous engager. »",
       "« Je vais réfléchir. » → « Bien sûr, c’est une décision importante. Pour que je vous aide au mieux : qu’est-ce qui vous fait hésiter aujourd’hui ? Le prix, le paiement, le délai, ou la confiance ? » Traitez ce point. Si le client veut vraiment du temps : « Je vous rappelle jeudi à 18 h, ou vous préférez vendredi matin ? » Jamais « rappelez-moi quand vous voulez ».",
       "« J’ai peur d’acheter à distance. » / « C’est une arnaque ? » → « Je comprends tout à fait, beaucoup de nos clients se posaient la même question. Vous ne prenez aucun risque : aucun acompte, vous ne payez qu’à la livraison, après l’avoir vue et essayée chez vous. Elle est garantie 2 ans, et vous avez 14 jours de rétractation, comme pour tout achat à distance. Je vous envoie le lien des vidéos du site, pour la voir en détail ? »",
-      "« Vous êtes à Toulouse ? » → « Oui, nous sommes une marque toulousaine. Notre annonce est chez vous parce que nous livrons jusqu’à votre porte, partout en France. »",
+      "« Vous êtes à Toulouse ? » → « Oui, nous sommes une marque toulousaine. Notre annonce est chez vous parce que nous livrons jusqu’à votre porte, partout en France : la voiture part de chez nous, de notre centre logistique, et c’est ce trajet que couvre la livraison. » (Et si la livraison semble chère : module « La livraison pour tous ».)",
     ],
   },
   {
@@ -109,6 +109,7 @@ const LESSONS: Lesson[] = [
     list: [
       "« C’est une très bonne question. Chez nous, il n’y a pas d’intermédiaire : pas de concession, pas de garage entre la marque et vous. C’est de la vente directe de la marque au particulier : vous êtes le premier propriétaire. »",
       "« Tout est optimisé, et nous travaillons sur le volume plutôt que sur la marge : nous préférons vendre beaucoup de voitures, au juste prix. »",
+      "« Et nous n’avons ni concession ni showroom : pas de loyer de magasin, pas de secrétaires, pas de vendeurs en salle d’exposition. Chez un concessionnaire, tout cela se retrouve dans le prix de la voiture. » (Détails et comparaisons sourcées : module « Le marché de la voiture sans permis ».)",
       "« C’est pour ça qu’elle est neuve dès 3 990 €, et la Confort à 4 990 €, garantie 2 ans. Vous payez la voiture, pas la concession. »",
       "Puis une question : « Si le prix est juste et que vous ne payez qu’à la livraison, après l’avoir essayée, qu’est-ce qui vous ferait encore hésiter ? »",
       "Le ton : posé, sûr de vous, souriant. Vous n’avez rien à justifier : vous expliquez une façon de vendre intelligente.",
@@ -219,7 +220,7 @@ const QUIZ: Question[] = [
 
 export const DEMARRAGE_MODULE: Module = {
   key: "demarrage",
-  audience: "closer",
+  audience: "both",
   part: "B",
   icon: "🚀",
   title: "Démarrage express : opérationnel dès aujourd’hui",
