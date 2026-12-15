@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import c from "../giga/giga.module.css";
 import Contact from "./Contact";
 import Registre from "./Registre";
+import Securisee from "./Securisee";
 import { RabouinList, TempBadges, TempPanel } from "./Temperature";
 import { hotSilent, type TempSignals, type Temperature } from "../../lib/reservation-temperature";
 
@@ -16,6 +17,7 @@ type R = {
   paiement_en_attente?: boolean | null; montant_du?: number | null; remote_confirm?: { name?: string; at?: string } | null; reserve_token?: string | null; reserve_due?: string | null;
   temperature?: Temperature | null; temperature_signals?: TempSignals | null; temperature_at?: string | null; last_client_reply_at?: string | null;
   signature_at?: string | null; pack_confirmed_at?: string | null; livraison_mode?: string | null;
+  secure_delivery?: { token?: string; engagement?: unknown; reception?: unknown; paiement_verifie?: unknown } | null;
 };
 const STATUTS = ["Nouvelle", "Confirmée", "Planifiée", "Livrée", "Annulée"];
 const PRIOS = ["Urgente", "Haute", "Normale", "Basse"];
@@ -47,6 +49,7 @@ export default function ReservationsAdmin() {
   const [edit, setEdit] = useState<Partial<R>>({}); const [add, setAdd] = useState<typeof blank | null>(null);
   const [view, setView] = useState<"liste" | "registre" | "rabouin">("liste"); const [tempOpen, setTempOpen] = useState<number | null>(null);
   const regApi = useCallback(<T,>(body: object) => api<T>(body), []);
+  const [secure, setSecure] = useState<number | null>(null);
   const [contact, setContact] = useState<number | null>(null); const [video, setVideo] = useState(""); const [videoDraft, setVideoDraft] = useState(""); const [showSet, setShowSet] = useState(false);
 
   const load = useCallback(async (p = code()) => {
@@ -54,6 +57,8 @@ export default function ReservationsAdmin() {
     catch (e) { if (e instanceof Unauthorized) { setState("login"); throw e; } setMsg((e as Error).message); setState("ready"); }
   }, []);
   useEffect(() => { load().catch(() => null); }, [load]);
+  // Lien de l'alerte « livraison sécurisée » (?securise=<id>) : ouvre directement le dossier.
+  useEffect(() => { try { const id = Number(new URLSearchParams(window.location.search).get("securise")); if (id > 0) { setSecure(id); setFilter("toutes"); } } catch { /* */ } }, []);
 
   const counts = useMemo(() => Object.fromEntries(STATUTS.map(s => [s, rows.filter(r => r.statut === s).length])), [rows]);
   const shown = rows.filter(r => filter === "toutes" ? true : filter === "actives" ? !["Livrée", "Annulée"].includes(r.statut) || waitPay(r) : filter === "horsstock" ? ACTIVE.includes(r.statut) && horsStock(r.modele) : r.statut === filter);
@@ -172,11 +177,13 @@ export default function ReservationsAdmin() {
               {r.reserve_token ? <a className={`${c.btn} ${c.btnGhost}`} href={`/api/accuse/${r.reserve_token}`} target="_blank" rel="noreferrer">🔒 Remise avec réserve (PDF)</a> : null}
               {!["Livrée", "Annulée"].includes(r.statut) || waitPay(r) ? <button className={`${c.btn} ${r.paiement_confirme_at ? c.btnGhost : c.btnBrand}`} title={r.livre_at && r.paiement_en_attente ? "Paiement reçu après livraison : lève la réserve de propriété et prévient le client" : undefined} style={r.paiement_confirme_at ? { background: "#e7f6ec" } : undefined} onClick={() => setPaid(r)}>{r.paiement_confirme_at ? "💶 Paiement confirmé ✅" : "💶 Confirmer le paiement"}</button> : null}
               {!["Livrée", "Annulée"].includes(r.statut) ? <button className={`${c.btn} ${c.btnGhost}`} onClick={() => setTempOpen(tempOpen === r.id ? null : r.id)}>{tempOpen === r.id ? "Fermer 🌡️" : "🌡️ Température"}</button> : null}
+              {r.statut !== "Annulée" || r.secure_delivery?.token ? <button className={`${c.btn} ${r.secure_delivery?.token ? c.btnBrand : c.btnGhost}`} onClick={() => setSecure(secure === r.id ? null : r.id)}>{secure === r.id ? "Fermer 🛡️" : r.secure_delivery?.paiement_verifie ? "🛡️ Sécurisée ✅" : r.secure_delivery?.reception ? "🛡️ Sécurisée : virement à vérifier" : r.secure_delivery?.engagement ? "🛡️ Sécurisée : signée" : r.secure_delivery?.token ? "🛡️ Sécurisée" : "🛡️ Livraison sécurisée"}</button> : null}
               <button className={`${c.btn} ${c.btnGhost}`} onClick={() => { setOpen(isOpen ? null : r.id); setEdit({ statut: r.statut, priorite: r.priorite, date_promise: r.date_promise, acompte: r.acompte, notes: r.notes }); }}>{isOpen ? "Fermer" : "✏️ Modifier"}</button>
             </div>
           </div>
         </div>
         {contact === r.id ? <Contact r={r} hs={hs} video={video} onSent={(ch, t) => logContact(r.id, ch, t)} onClose={() => setContact(null)} /> : null}
+        {secure === r.id ? <Securisee r={r} onDone={() => load().catch(() => null)} /> : null}
         {tempOpen === r.id ? <TempPanel r={r} busy={busy} onSave={(t, sg) => saveTemp(r.id, t, sg)} onReply={() => clientReplied(r.id)} /> : null}
         {isOpen ? <div style={{ display: "grid", gap: 10, borderTop: "1px solid #eee", paddingTop: 10 }}>
           <div className={c.muted}>{r.adresse} {r.code_postal} {r.ville}{r.email ? ` · ${r.email}` : ""} · Source : {SRC[r.source] || r.source}{r.delivery_price != null ? ` · Livraison ${eur(r.delivery_price)}` : ""}{r.options ? ` · ${r.options}` : ""}</div>
