@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
 import Factures from "./Factures";
+import Logistique from "./Logistique";
 import { MaJournee, Messages } from "./Journee";
 
 type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
@@ -37,7 +38,7 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
 }
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents" | "melange">(() => new Date() >= new Date("2026-12-16T00:00:00+01:00") ? "melange" : "anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
@@ -45,12 +46,12 @@ export default function Equipe() {
   const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [busy, setBusy] = useState("");
   const clock = useRef<string>("");
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0);
-  const [tab, setTab] = useState<"crm" | "dossier" | "factures">("crm");
+  const [tab, setTab] = useState<"crm" | "dossier" | "factures" | "logistique">("crm");
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
-  const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
+  const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); if (j.logistique && !j.crm) setTab(t => t === "crm" ? "logistique" : t); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
   const loadList = useCallback(async (f = filter, p = page) => { try { const j = await api({ action: "list", filter: f, page: p, order }); setList(j.leads); setMore(j.more); } catch (e) { fail(e); } }, [filter, page, order, fail]);
 
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
@@ -180,8 +181,8 @@ export default function Equipe() {
 
         {lead.historique ? <div style={box}><b>🕘 Historique de la fiche</b><pre style={{ whiteSpace: "pre-wrap", font: "inherit", fontSize: 13, color: "#333", margin: "8px 0 0" }}>{lead.historique}</pre></div> : null}
       </section> : <>
-        <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
         <MaJournee api={jApi} academy={!!me?.academy} goDossier={() => { setTab("dossier"); setErr(""); setMsg(""); window.scrollTo({ top: 0 }); }} onDone={done} />
         {(me?.tools || []).map(t => <div key={t.id} style={{ ...box, borderColor: "#bcd3f5", background: "#f3f8ff" }}>
           <b>📞 {t.label}</b> <span style={{ color: C.mute, fontSize: 12 }}>· pour appeler les clients</span>

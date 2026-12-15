@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     const secs = ((member as { sections?: string[] }).sections || []);
     const { data: tl } = await db.from("team_tools").select("id,label,url,login,password,sections").eq("active", true).order("position");
     const tools = (tl || []).filter(t => (t.sections || []).some((x: string) => secs.includes(x))).map(t => ({ id: t.id, label: t.label, url: t.url, login: t.login, password: t.password }));
-    return NextResponse.json({ ok: true, tools, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+    return NextResponse.json({ ok: true, tools, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
