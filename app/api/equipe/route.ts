@@ -10,7 +10,7 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
-import { CRM_FILTERS, buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
+import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -32,6 +32,11 @@ async function transferTargets(db: Db, ownerId: number, today = parisDate()) {
   return { targets: ok.filter(m => !m.start_date || String(m.start_date).slice(0, 10) <= today).map(short), later: ok.filter(m => m.start_date && String(m.start_date).slice(0, 10) > today).map(m => ({ ...short(m), from: String(m.start_date).slice(0, 10) })) };
 }
 const TRANSFER_DAYS = 14;
+/** Liste « Mes clients » : valeurs acceptées pour les filtres et le tri (tout le reste est ignoré). */
+const LIST_STATUTS = ["Nouveau", "Contacté", "Chaud", "Réfléchit", "Perdu", "Client"];
+const LIST_PHASES = ["À contacter", "Attente réponse", "Rappel demandé", "Réfléchit", ...CALL_RESULTS];
+const LIST_SOURCES: Record<string, string> = { leboncoin: "source.ilike.%leboncoin%", whatsapp: "source.eq.whatsapp", pub: "source.eq.pub_meta,source.ilike.%tiktok%,source.ilike.%facebook%,source.ilike.%instagram%", appel: "source.ilike.%appel%,source.eq.telephone,source.eq.sms", revendeur: "source.eq.revendeur" };
+const LIST_SORTS = new Set(["recents", "anciens", "rappel", "contact", "contact_old", "nom", "chaleur", "melange"]);
 
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({})) as Record<string, any>;
@@ -245,63 +250,140 @@ export async function POST(req: Request) {
     const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => ({ ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: String(l!.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" }));
     return NextResponse.json({ ok: true, leads, page: 0, more: false, total: leads.length });
   }
-  // Filtres « file », « chauds » (température 🔥 ou statut Chaud), « tiedes », « froids ».
-  if (b.action === "list" && CRM_FILTERS.has(String(b.filter))) {
+  // « 🎯 À appeler » : file du plus urgent au moins urgent (lib/equipe-crm.ts), sans tri ni filtre en plus.
+  if (b.action === "list" && b.filter === "file") {
     const page = Math.max(0, Number(b.page) || 0);
-    const r = await crmFilterList(db, owner, member.id, String(b.filter), page);
+    const r = await crmFilterList(db, owner, member.id, "file", page);
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
     return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
   }
 
+  // Onglets « Mes clients » (un seul affiché à la fois) : chaque vue = une requête simple sur les fiches du membre.
+  // Les perdus (statut « Perdu » ou désinscrits) ne sont que dans « ❌ Perdus » et « Tous ».
+  const recusOf = async () => {
+    const recus = new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
+    const { data: tr } = await db.from("lead_transfers").select("lead_id,from_member,reason,note,created_at,seen_at").eq("to_member", Number(owner)).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(500);
+    if (!tr?.length) return recus;
+    const { data: tm } = await db.from("team_members").select("id,name");
+    const nm = new Map((tm || []).map(m => [Number(m.id), String(m.name || "").split(/\s+/)[0]]));
+    for (const t of tr) if (!recus.has(Number(t.lead_id))) recus.set(Number(t.lead_id), { from: nm.get(Number(t.from_member)) || "Mansour", reason: TRANSFER_REASONS[t.reason as keyof typeof TRANSFER_REASONS]?.label || t.reason, note: t.note, at: t.created_at, seen: Boolean(t.seen_at) });
+    return recus;
+  };
+  // Clients qui ont écrit à Hana ces 3 derniers jours (numéro → premier et dernier message).
+  const hanaWriters = async () => {
+    const { data: w } = await db.from("whatsapp_ai_processed").select("phone,created_at").not("user_text", "is", null).gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: true }).limit(2000);
+    const first = new Map<string, string>(), last = new Map<string, string>();
+    for (const r of w || []) { const k = String(r.phone || ""); if (!first.has(k)) first.set(k, r.created_at); last.set(k, r.created_at); }
+    return { first, last };
+  };
+  /** Fiches du membre qui ont écrit à Hana (id → premier message des 3 derniers jours), premier arrivé d'abord. */
+  const hanaIds = async () => {
+    const { first, last } = await hanaWriters();
+    const phones = [...first.keys()];
+    const hl = phones.length ? (await db.from("leads").select("id,telephone").eq("assigned_to", owner).in("telephone", phones).limit(500)).data || [] : [];
+    const m = new Map<number, string>(); const lastAt = new Map<number, string>();
+    for (const l of [...hl].sort((a, x) => (first.get(String(a.telephone)) || "").localeCompare(first.get(String(x.telephone)) || ""))) { m.set(Number(l.id), first.get(String(l.telephone)) || ""); lastAt.set(Number(l.id), last.get(String(l.telephone)) || ""); }
+    return { first: m, last: lastAt };
+  };
+  type Q = ReturnType<typeof mine>;
+  const dayEnd = new Date(parisDayStart().getTime() + 86400e3).toISOString();
+  /** Conditions de chaque onglet (et des anciennes vues, gardées pour « 🎯 À appeler » du tableau de bord). */
+  const viewWhere = <T extends Q>(x: T, view: string, ids: { recus: number[]; hana: number[] }): T => {
+    const active = (y: T) => y.is("opted_out_at", null).or("statut.is.null,statut.neq.Perdu") as T;
+    switch (view) {
+      case "transmis": return active(x.or(`source.eq.appel_fondateur${ids.recus.length ? `,id.in.(${ids.recus.join(",")})` : ""}`) as T);
+      case "rappel": return active(x.or(`next_followup_at.lt.${dayEnd},phase.in.("À rappeler","Rappel demandé")`) as T);
+      case "hana": return active(x.in("id", ids.hana.length ? ids.hana : [0]) as T);
+      case "jamais": return active(x.or("statut.is.null,statut.eq.Nouveau") as T);
+      case "contactes": return active(x.in("statut", ["Contacté", "Réfléchit", "Chaud", "Client"]) as T);
+      case "perdus": return x.or("statut.eq.Perdu,opted_out_at.not.is.null") as T;
+      case "recues": return x.in("id", ids.recus.length ? ids.recus : [0]) as T;
+      case "nouveaux": return x.eq("statut", "Nouveau") as T;
+      case "chauds": return x.or("temperature.eq.chaud,statut.eq.Chaud") as T;
+      case "tiedes": return x.eq("temperature", "tiede") as T;
+      case "froids": return x.eq("temperature", "froid") as T;
+      case "arrives": return x.gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()) as T;
+      case "a_rappeler": return x.lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString()) as T;
+      default: return x;
+    }
+  };
+
+  // Nombre de clients de chaque onglet (requêtes « count » seules, en parallèle).
+  if (b.action === "counts") {
+    const [recus, hana] = await Promise.all([recusOf(), hanaIds()]);
+    const ids = { recus: [...recus.keys()], hana: [...hana.first.keys()] };
+    const views = ["transmis", "rappel", "hana", "jamais", "contactes", "perdus", "tous"];
+    const res = await Promise.all(views.map(v => viewWhere(db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", owner) as unknown as Q, v, ids)));
+    return NextResponse.json({ ok: true, counts: Object.fromEntries(views.map((v, i) => [v, (res[i] as { count: number | null }).count || 0])) });
+  }
+
   if (b.action === "list") {
     const page = Math.max(0, Number(b.page) || 0); const per = 15;
-    // Tri : « anciens » (ordre d'arrivée, du plus ancien au plus récent, pour s'entraîner) ou « recents » ; « À rappeler » reste trié par heure de rappel.
-    const order = b.order === "recents" ? "recents" : b.order === "melange" ? "melange" : "anciens";
-    let data: Record<string, any>[] | null = null;
-    const recus = new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
-    if (b.filter === "recues") {
-      // Fiches passées à ce membre ces 14 derniers jours (et toujours à lui), la plus récente passation d'abord.
-      const { data: tr } = await db.from("lead_transfers").select("lead_id,from_member,reason,note,created_at,seen_at").eq("to_member", Number(owner)).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(500);
-      const { data: tm } = await db.from("team_members").select("id,name");
-      const nm = new Map((tm || []).map(m => [Number(m.id), String(m.name || "").split(/\s+/)[0]]));
-      for (const t of tr || []) if (!recus.has(Number(t.lead_id))) recus.set(Number(t.lead_id), { from: nm.get(Number(t.from_member)) || "Mansour", reason: TRANSFER_REASONS[t.reason as keyof typeof TRANSFER_REASONS]?.label || t.reason, note: t.note, at: t.created_at, seen: Boolean(t.seen_at) });
-      const ids = [...recus.keys()].slice(page * per, page * per + per);
-      const rows = ids.length ? (await mine().in("id", ids)).data || [] : [];
-      const byId = new Map(rows.map(l => [Number(l.id), l]));
-      data = ids.map(i => byId.get(i)).filter(Boolean) as Record<string, any>[];
-    } else if (b.filter === "a_rappeler") {
-      ({ data } = await mine().order("next_followup_at", { ascending: true, nullsFirst: false }).lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString()).range(page * per, page * per + per - 1));
-    } else if (b.filter === "arrives") {
-      // Arrivés ces 3 derniers jours : les plus récents d'abord, à rappeler vite.
-      ({ data } = await mine().gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: false }).range(page * per, page * per + per - 1));
+    const filter = String(b.filter || "tous");
+    // Filtres en plus (liste blanche) : statut, dernier résultat d'appel, source, température. Tri : « sort » (vide = ordre conseillé de l'onglet).
+    const statut = LIST_STATUTS.includes(String(b.statut)) ? String(b.statut) : "";
+    const phase = LIST_PHASES.includes(String(b.phase)) ? String(b.phase) : "";
+    const source = Object.prototype.hasOwnProperty.call(LIST_SOURCES, String(b.source)) ? String(b.source) : "";
+    const temp = ["chaud", "tiede", "froid"].includes(String(b.temp)) ? String(b.temp) : "";
+    const legacy = b.order === "anciens" || b.order === "melange" ? String(b.order) : "";
+    const sort = LIST_SORTS.has(String(b.sort)) ? String(b.sort) : legacy;
+    const extra = Boolean(statut || phase || source || temp);
+    const recus = ["transmis", "recues"].includes(filter) ? await recusOf() : new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
+    const hv = filter === "hana" ? await hanaIds() : { first: new Map<number, string>(), last: new Map<number, string>() };
+    const ids = { recus: [...recus.keys()], hana: [...hv.first.keys()] };
+    const hana = new Map<number, string>(filter === "hana" ? hv.first : []);
+    /** Requête de l'onglet + filtres en plus ; `count` = nombre total de fiches de la liste. */
+    const base = () => {
+      let x = viewWhere(db.from("leads").select("*", { count: "exact" }).eq("assigned_to", owner) as unknown as Q, filter, ids);
+      if (statut) x = x.eq("statut", statut);
+      if (phase) x = x.eq("phase", phase);
+      if (temp) x = x.eq("temperature", temp);
+      if (source) x = x.or(LIST_SOURCES[source]);
+      return x;
+    };
+    // Ordre conseillé de chaque onglet quand le membre n'a pas choisi de tri.
+    const eff = sort || ({ rappel: "rappel", a_rappeler: "rappel", contactes: "chaleur", chauds: "chaleur", tiedes: "chaleur", froids: "chaleur", recues: "ids", hana: "ids", perdus: "contact" } as Record<string, string>)[filter] || "recents";
+    let data: Record<string, any>[] = []; let total = 0;
+    if (eff === "ids") {
+      // Reçues : ordre des passations ; Hana : premier message d'abord. Pagination sur la liste d'ids filtrée.
+      const order = filter === "hana" ? ids.hana : ids.recus;
+      const { data: all, count } = await base().limit(1000);
+      const byId = new Map((all || []).map(l => [Number(l.id), l]));
+      const kept = order.filter(i => byId.has(i)); total = count ?? kept.length;
+      data = kept.slice(page * per, page * per + per).map(i => byId.get(i)!);
+    } else if (eff === "melange") {
+      // Mélange : un récent, un ancien, un récent… (8 récents + 7 anciens par page).
+      const [r, o] = await Promise.all([base().order("created_at", { ascending: false }).range(page * 8, page * 8 + 7), base().order("created_at", { ascending: true }).range(page * 7, page * 7 + 6)]);
+      const seen = new Set<number>();
+      for (let i = 0; i < 8; i++) for (const l of [r.data?.[i], o.data?.[i]]) if (l && !seen.has(l.id)) { seen.add(l.id); data.push(l); }
+      total = r.count || 0;
     } else {
-      const base = () => { let x = mine(); if (b.filter === "nouveaux") x = x.eq("statut", "Nouveau"); else if (b.filter === "chauds") x = x.eq("statut", "Chaud"); return x; };
-      if (order === "melange") {
-        // Mélange : un récent, un ancien, un récent… (8 récents + 7 anciens par page).
-        const [r, o] = await Promise.all([base().order("created_at", { ascending: false }).range(page * 8, page * 8 + 7), base().order("created_at", { ascending: true }).range(page * 7, page * 7 + 6)]);
-        const seen = new Set<number>(); const out: Record<string, any>[] = [];
-        for (let i = 0; i < 8; i++) for (const l of [r.data?.[i], o.data?.[i]]) if (l && !seen.has(l.id)) { seen.add(l.id); out.push(l); }
-        data = out;
-      } else ({ data } = await base().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" }).range(page * per, page * per + per - 1));
+      let x = base();
+      if (eff === "anciens") x = x.order("created_at", { ascending: true }).order("id", { ascending: true });
+      else if (eff === "rappel") x = x.order("next_followup_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false });
+      else if (eff === "contact") x = x.order("last_contact_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
+      else if (eff === "contact_old") x = x.order("last_contact_at", { ascending: true, nullsFirst: true }).order("created_at", { ascending: true });
+      else if (eff === "nom") x = x.order("nom", { ascending: true, nullsFirst: false }).order("id", { ascending: true });
+      else if (eff === "chaleur") x = x.order("temperature_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).order("id", { ascending: false });
+      else x = x.order("created_at", { ascending: false }).order("id", { ascending: false });
+      const r = await x.range(page * per, page * per + per - 1);
+      data = (r.data || []) as Record<string, any>[]; total = r.count || 0;
     }
     // Règle du fondateur (15/12) : les clients qui ont écrit à Hana (3 derniers jours) passent en tête, le premier arrivé d'abord,
-    // tant que ce membre n'a pas noté d'appel sur la fiche depuis leur dernier message. Page 1 seulement, hors « Reçues » et « À rappeler ».
-    const hana = new Map<number, string>();
-    if (page === 0 && b.filter !== "recues" && b.filter !== "a_rappeler") {
-      const { data: w } = await db.from("whatsapp_ai_processed").select("phone,created_at").not("user_text", "is", null).gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: true }).limit(2000);
-      const first = new Map<string, string>(), last = new Map<string, string>();
-      for (const r of w || []) { const k = String(r.phone || ""); if (!first.has(k)) first.set(k, r.created_at); last.set(k, r.created_at); }
-      const phones = [...first.keys()];
-      const hl = phones.length ? (await mine().in("telephone", phones).is("opted_out_at", null).limit(200)).data || [] : [];
-      const ids = hl.map(l => Number(l.id));
-      const calls = ids.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).eq("action", "call_result").in("lead_id", ids)).data || [] : [];
+    // tant que ce membre n'a pas noté d'appel sur la fiche depuis leur dernier message. Page 1, ordre conseillé, sans filtre en plus ;
+    // seulement ceux qui appartiennent à l'onglet affiché (« Ont écrit à Hana » les montre déjà tous ; jamais dans « Perdus »).
+    if (page === 0 && !sort && !extra && !["hana", "perdus", "recues"].includes(filter)) {
+      const hw = await hanaIds();
+      const hids = [...hw.first.keys()];
+      const inView = hids.length ? (((await viewWhere(mine().is("opted_out_at", null).in("id", hids) as Q, filter, ids).limit(200)).data || []) as Record<string, any>[]) : [];
+      const calls = inView.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).eq("action", "call_result").in("lead_id", inView.map(l => Number(l.id)))).data || [] : [];
       const lastCall = new Map<number, string>(); for (const c of calls) if ((lastCall.get(Number(c.lead_id)) || "") < c.at) lastCall.set(Number(c.lead_id), c.at);
-      const todo = hl.filter(l => (lastCall.get(Number(l.id)) || "") < (last.get(String(l.telephone)) || "")).sort((a, x) => (first.get(String(a.telephone)) || "").localeCompare(first.get(String(x.telephone)) || ""));
-      for (const l of todo) hana.set(Number(l.id), first.get(String(l.telephone)) || "");
-      if (todo.length) data = [...todo, ...(data || []).filter(l => !hana.has(Number(l.id)))];
+      const todo = inView.filter(l => (lastCall.get(Number(l.id)) || "") < (hw.last.get(Number(l.id)) || "")).sort((a, x) => (hw.first.get(Number(a.id)) || "").localeCompare(hw.first.get(Number(x.id)) || ""));
+      for (const l of todo) hana.set(Number(l.id), hw.first.get(Number(l.id)) || "");
+      if (todo.length) data = [...todo, ...data.filter(l => !hana.has(Number(l.id)))];
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}) })), page, more: b.filter === "recues" ? recus.size > page * per + per : (data || []).length === per });
+    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
   }
 
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
