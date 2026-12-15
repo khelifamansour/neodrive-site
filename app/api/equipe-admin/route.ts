@@ -154,7 +154,7 @@ export async function PUT(req: Request) {
 
   // Fil de messages avec un membre (messages, rapports, remarques sur le contrat) : ouvert = lu.
   if (b.action === "thread") {
-    const { data, error } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", id).order("created_at", { ascending: true }).limit(300);
+    const { data, error } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", id).or("source.is.null,source.eq.fondateur").order("created_at", { ascending: true }).limit(300);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     await db.from("team_messages").update({ read_at: new Date().toISOString() }).eq("member_id", id).eq("direction", "membre").is("read_at", null);
     return NextResponse.json({ ok: true, messages: data || [] });

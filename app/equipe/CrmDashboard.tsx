@@ -35,20 +35,20 @@ function Ring({ value, min, max }: { value: number; min: number; max: number }) 
 }
 
 export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: { dash: Dash | null; filter: string; busy: boolean; onNext: () => void; onFilter: (f: string) => void }) {
-  const [rules, setRules] = useState(false); const [allBadges, setAllBadges] = useState(false);
+  const [rules, setRules] = useState(false); const [allBadges, setAllBadges] = useState(false); const [game, setGame] = useState(false);
   if (!dash) return <div style={{ ...tile, margin: "10px 0", color: W.mute }}>🎯 Préparation de votre file d'appels…</div>;
   const g = dash.game; const q = dash.queue;
   const kinds = (Object.keys(QUEUE_KINDS) as QueueKind[]).filter(k => q.byKind[k]);
   const got = g.badges.filter(b => b.got); const next = g.badges.find(b => !b.got);
-  return <section style={{ margin: "10px 0 14px" }}>
-    {/* 🎯 File d'appels */}
-    <div style={{ background: `linear-gradient(135deg,#fff7f1 0%,${W.soft} 55%,#ffe4d3 100%)`, border: "1px solid #f8c8b0", borderRadius: 22, padding: 16, boxShadow: W.shadow }}>
+  return <section style={{ margin: "8px 0 10px" }}>
+    {/* 🎯 File d'appels (compacte : la liste des clients reste visible sans défiler) */}
+    <div style={{ background: `linear-gradient(135deg,#fff7f1 0%,${W.soft} 55%,#ffe4d3 100%)`, border: "1px solid #f8c8b0", borderRadius: 18, padding: "12px 14px", boxShadow: W.shadow }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 900, fontSize: 20, color: W.ink }}>🎯 À appeler maintenant</div>
           <div style={{ color: "#7c4a2d", fontSize: 14, marginTop: 2 }}>{q.total ? <><b>{q.total}</b> client{q.total > 1 ? "s" : ""} dans votre file, du plus urgent au moins urgent.</> : "Tout est à jour, bravo ! Parcourez les 🌤 tièdes ou vos rappels."}</div>
         </div>
-        <button onClick={onNext} disabled={busy || !q.total} style={{ ...warmBtn, padding: "14px 22px", fontSize: 17, flex: "1 1 220px", maxWidth: 360, opacity: busy || !q.total ? 0.6 : 1 }}>📞 Appeler le suivant →</button>
+        <button onClick={onNext} disabled={busy || !q.total} style={{ ...warmBtn, padding: "12px 20px", fontSize: 17, flex: "1 1 220px", maxWidth: 340, opacity: busy || !q.total ? 0.6 : 1 }}>📞 Appeler le suivant →</button>
       </div>
       {kinds.length ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
         {kinds.map(k => <span key={k} style={{ background: "rgba(255,255,255,.85)", border: "1px solid #f3d2bf", borderRadius: 999, padding: "4px 10px", fontSize: 13, color: W.ink }}>{QUEUE_KINDS[k].emoji} {QUEUE_KINDS[k].label} · <b>{q.byKind[k]}</b></span>)}
@@ -57,17 +57,22 @@ export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: {
     </div>
 
     {/* 🔥 / 🌤 / ❄️ */}
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 10 }}>
-      {TEMP_KEYS.map(k => { const x = TEMPS[k]; const on = filter === (k === "chaud" ? "chauds" : k === "tiede" ? "tiedes" : "froids"); return <button key={k} onClick={() => onFilter(k === "chaud" ? "chauds" : k === "tiede" ? "tiedes" : "froids")} style={{ background: x.grad, border: `${on ? 2 : 1}px solid ${on ? x.color : x.border}`, borderRadius: 16, padding: "10px 8px", cursor: "pointer", font: "inherit", textAlign: "center", boxShadow: on ? `0 6px 16px ${x.border}` : "0 3px 10px rgba(120,80,40,.05)", color: x.color }}>
-        <div style={{ fontSize: 22 }}>{x.emoji}</div>
-        <div style={{ fontWeight: 900, fontSize: 22, lineHeight: 1.1 }}>{dash.temps[k] ?? 0}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
+      {TEMP_KEYS.map(k => { const x = TEMPS[k]; const on = filter === (k === "chaud" ? "chauds" : k === "tiede" ? "tiedes" : "froids"); return <button key={k} onClick={() => onFilter(k === "chaud" ? "chauds" : k === "tiede" ? "tiedes" : "froids")} style={{ background: x.grad, border: `${on ? 2 : 1}px solid ${on ? x.color : x.border}`, borderRadius: 14, padding: "6px 8px", cursor: "pointer", font: "inherit", textAlign: "center", boxShadow: on ? `0 6px 16px ${x.border}` : "0 3px 10px rgba(120,80,40,.05)", color: x.color }}>
+        <div style={{ fontWeight: 900, fontSize: 19, lineHeight: 1.2 }}>{x.emoji} {dash.temps[k] ?? 0}</div>
         <div style={{ fontSize: 12, fontWeight: 700 }}>{x.plural}</div>
       </button>; })}
     </div>
     <button onClick={() => setRules(!rules)} style={{ background: "none", border: 0, color: W.mute, fontSize: 12, cursor: "pointer", padding: "6px 2px", font: "inherit" }}>{rules ? "▾" : "▸"} Comment la température est calculée ?</button>
     {rules ? <ul style={{ ...tile, margin: "0 0 6px", paddingLeft: 28, fontSize: 13, color: W.ink, lineHeight: 1.5 }}>{TEMP_RULES.map((r, i) => <li key={i}>{r}</li>)}<li style={{ listStyle: "none", marginLeft: -14, color: W.mute }}>Calcul automatique à partir des échanges avec Hana : un repère pour prioriser, votre appel fait foi.</li></ul> : null}
 
-    {/* Ma journée en jeu */}
+    {/* Ma journée en jeu : résumé sur une ligne, détail au clic */}
+    <button onClick={() => setGame(!game)} style={{ ...tile, width: "100%", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 12px", marginTop: 2, cursor: "pointer", font: "inherit", textAlign: "left", color: W.ink }}>
+      <b>📈 {g.today.calls} compte{g.today.calls > 1 ? "s" : ""} rendu{g.today.calls > 1 ? "s" : ""} aujourd'hui</b>
+      <span style={{ fontSize: 13, color: W.mute }}>repère {g.repere.min}–{g.repere.max} · {g.streak >= 3 ? "🔥" : "📅"} série {g.streak} j · 🎖 {got.length}/{g.badges.length} badges</span>
+      <span style={{ marginLeft: "auto", fontSize: 13, color: W.orange, fontWeight: 700 }}>{game ? "▾ Masquer" : "▸ Ma progression"}</span>
+    </button>
+    {game ? <>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 4 }}>
       <div style={{ ...tile, display: "flex", alignItems: "center", gap: 10, gridColumn: "1 / -1", minWidth: 0 }}>
         <Ring value={g.today.calls} min={g.repere.min} max={g.repere.max} />
@@ -92,5 +97,6 @@ export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: {
       </div>
       {next ? <div style={{ fontSize: 12, color: W.mute, marginTop: 6 }}>Prochain : {next.emoji} {next.label} – {next.hint}</div> : null}
     </div>
+    </> : null}
   </section>;
 }

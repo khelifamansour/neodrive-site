@@ -10,7 +10,7 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
-import { CRM_FILTERS, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
+import { CRM_FILTERS, buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -20,7 +20,7 @@ const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
 const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Déjà acheté ailleurs": "Perdu", "Mauvais numéro": "Perdu" };
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
-const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "" });
+const card = (l: Record<string, any>) => ({ id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "" });
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -158,10 +158,37 @@ export async function POST(req: Request) {
 
   if (b.action === "messages") {
     const oid = Number(owner);
-    const { data } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", oid).order("created_at", { ascending: true }).limit(200);
-    // Les réponses du fondateur sont marquées lues quand le membre lui-même ouvre son fil (pas le compte de test).
-    if (oid === member.id && (data || []).some(m => m.direction === "fondateur" && !m.read_at)) await db.from("team_messages").update({ read_at: now.toISOString() }).eq("member_id", oid).eq("direction", "fondateur").is("read_at", null);
+    // Fil avec le fondateur uniquement (les notifications Hana / système sont dans « 📬 Messagerie »). Lu = ouvert dans la messagerie.
+    const { data } = await db.from("team_messages").select("id,direction,kind,body,created_at,read_at").eq("member_id", oid).or("source.is.null,source.eq.fondateur").order("created_at", { ascending: true }).limit(200);
     return NextResponse.json({ ok: true, messages: data || [] });
+  }
+
+  // « 📬 Messagerie » : messages du fondateur, notifications Hana et système (team_messages, direction « fondateur »), non lus en gras.
+  if (b.action === "inbox" || b.action === "inbox_read") {
+    const oid = Number(owner); const real = oid === member.id;
+    // Compte de test : voit la messagerie du membre suivi (lecture seule) et la sienne (lecture marquée).
+    const ids = [...new Set([oid, member.id])];
+    if (b.action === "inbox_read") {
+      let u = db.from("team_messages").update({ read_at: now.toISOString() }).eq("member_id", member.id).eq("direction", "fondateur").is("read_at", null);
+      if (b.id !== "all") u = u.eq("id", Number(b.id) || 0);
+      const { error } = await u; if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json({ ok: true });
+    }
+    // Récapitulatif du matin (une fois par jour, à la première ouverture après 7 h) : clients à rappeler aujourd'hui.
+    const hour = Number(now.toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
+    if (real && hasCrm && hour >= 7) {
+      const start = parisDayStart().toISOString();
+      const { count: had } = await db.from("team_messages").select("id", { count: "exact", head: true }).eq("member_id", oid).eq("source", "systeme").like("title", "⏰%").gte("created_at", start);
+      if (!had) {
+        const end = new Date(parisDayStart().getTime() + 86400e3).toISOString();
+        const { count: due } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", owner).is("opted_out_at", null).not("statut", "in", "(Perdu,Client)").or(`next_followup_at.lt.${end},phase.in.("À rappeler","Rappel demandé")`);
+        if (due) await db.from("team_messages").insert({ member_id: oid, direction: "fondateur", kind: "message", source: "systeme", title: `⏰ ${due} client${due > 1 ? "s" : ""} à rappeler aujourd'hui`, body: "Ils sont dans « 🎯 À appeler » et « ⏰ À rappeler ». Commencez par les rappels demandés : le client attend votre appel." });
+      }
+    }
+    const { data, error } = await db.from("team_messages").select("id,member_id,kind,title,body,source,lead_id,created_at,read_at").in("member_id", ids).eq("direction", "fondateur").order("created_at", { ascending: false }).limit(60);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : "✉️ Message de Mansour"), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
+    return NextResponse.json({ ok: true, items, unread: items.filter(m => !m.read_at).length });
   }
 
   // Message au fondateur, rapport de la journée ou remarque sur le contrat (le contrat lui-même n'est jamais modifié ici).
@@ -180,6 +207,43 @@ export async function POST(req: Request) {
 
   // Tableau de bord du closer (file « 🎯 À appeler maintenant », températures, progression du jour) : lib/equipe-crm.ts.
   if (b.action === "dashboard") { const d = await crmDashboard(db, owner, member.id, isWorkday); return NextResponse.json({ ok: true, ...d }); }
+  // En tête de liste : « 📞 Transmis par Mansour » (clients qui ont appelé le fondateur, sans compte rendu d'appel) et rappels demandés / appels manqués.
+  if (b.action === "priority") {
+    if (!hasCrm) return NextResponse.json({ ok: true, transmis: [], rappels: [] });
+    const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+    const row = (l: Record<string, any>) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const { data: tr } = await mine().eq("source", "appel_fondateur").is("opted_out_at", null).order("created_at", { ascending: false }).limit(100);
+    const tids = (tr || []).map(l => Number(l.id));
+    const { data: done } = tids.length ? await db.from("team_activity").select("lead_id").eq("action", "call_result").in("lead_id", tids) : { data: [] };
+    const called = new Set((done || []).map(a => Number(a.lead_id)));
+    const transmis = (tr || []).filter(l => !called.has(Number(l.id))).map(l => ({ ...row(l), notes: String(l.notes || "").slice(0, 400) }));
+    const q = (await buildQueue(db, owner, member.id)).filter(x => x.kind === "rappel" && !tids.includes(x.id)).slice(0, 30);
+    const { data: rr } = q.length ? await mine().in("id", q.map(x => x.id)) : { data: [] };
+    const byId = new Map((rr || []).map(l => [Number(l.id), l]));
+    const rappels = q.map(x => byId.get(x.id)).filter(Boolean).map(l => row(l!));
+    return NextResponse.json({ ok: true, transmis, rappels });
+  }
+
+  // 🔎 Recherche : nom, ou n'importe quelle partie du numéro (« 39 », « 0650 ») si le membre voit les numéros.
+  if (b.action === "list" && String(b.q || "").trim().length >= 2) {
+    const raw = String(b.q).trim().slice(0, 60);
+    const norm = (s: unknown) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const words = norm(raw).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+    const digits = raw.replace(/\D/g, "");
+    const { data: all } = await db.from("leads").select("id,nom,telephone,created_at").eq("assigned_to", owner).order("created_at", { ascending: false }).limit(5000);
+    const hits = (all || []).filter(l => {
+      const n = norm(l.nom);
+      if (words.length && words.every(w => n.includes(w))) return true;
+      if (!member.can_see_numbers || digits.length < 2 || digits.length !== raw.replace(/[\s.+-]/g, "").length) return false;
+      const d = String(l.telephone || "").replace(/\D/g, ""); const nat = d.replace(/^0033/, "0").replace(/^33(?=\d{9}$)/, "0");
+      return d.includes(digits) || nat.includes(digits) || nat.includes(digits.replace(/^0033|^33/, "0"));
+    }).slice(0, 40);
+    const rows = hits.length ? ((await mine().in("id", hits.map(h => h.id))).data || []) : [];
+    const byId = new Map(rows.map(l => [Number(l.id), l]));
+    const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+    const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => ({ ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: String(l!.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" }));
+    return NextResponse.json({ ok: true, leads, page: 0, more: false, total: leads.length });
+  }
   // Filtres « file », « chauds » (température 🔥 ou statut Chaud), « tiedes », « froids ».
   if (b.action === "list" && CRM_FILTERS.has(String(b.filter))) {
     const page = Math.max(0, Number(b.page) || 0);
@@ -309,14 +373,21 @@ export async function POST(req: Request) {
     const result = String(b.result || ""); if (!(CALL_RESULTS as readonly string[]).includes(result)) return NextResponse.json({ ok: false, error: "Choisissez un résultat." }, { status: 400 });
     const note = clean(b.note, 1500);
     // Un commentaire à chaque appel : court si le client n'a pas répondu, détaillé sinon.
-    if (["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 5) return NextResponse.json({ ok: false, error: "Ajoutez un commentaire, même court (ex. : « sonne dans le vide », « messagerie, message laissé »)." }, { status: 400 });
-    if (!["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 30) return NextResponse.json({ ok: false, error: "Écrivez un compte rendu de l'appel (au moins 30 caractères) : ce que le client a dit, son besoin, la suite prévue." }, { status: 400 });
+    // Seuils abaissés le 15/12 (les comptes rendus d'Adam ne passaient pas) : 3 caractères sans réponse, 10 si le client a été joint.
+    // La règle de paie (échange = 30 caractères, lib/team-pay-server.ts) ne change pas : l'écran l'indique au membre.
+    if (["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 3) return NextResponse.json({ ok: false, error: "Ajoutez un commentaire, même court (ex. : « sonne dans le vide », « messagerie, message laissé »)." }, { status: 400 });
+    if (result === "Réservation" && note.trim().length < 15) return NextResponse.json({ ok: false, error: "Réservation / confirmation : décrivez ce qui s'est dit (15 caractères au moins) : modèle, couleur, date, paiement… C'est ce qui vous attribue la vente." }, { status: 400 });
+    if (!["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 10) return NextResponse.json({ ok: false, error: "Écrivez au moins une courte phrase (10 caractères) : ce que le client a dit, la suite prévue." }, { status: 400 });
     const next = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
     const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
     const line = `[${stamp}] ${member.name} – ${result}${note ? ` : ${note}` : ""}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
-    await db.from("leads").update({ historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, statut: STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut), phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
-    await logActivity(member.id, "call_result", id, { result, note, next, temp: lead.temperature || null });
-    return NextResponse.json({ ok: true });
+    const statut = STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut);
+    const historique = `${lead.historique ? lead.historique + "\n" : ""}${line}`;
+    const { error: ue } = await db.from("leads").update({ historique, statut, phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
+    if (ue) return NextResponse.json({ ok: false, error: `Enregistrement impossible : ${ue.message}. Réessayez.` }, { status: 500 });
+    const { error: ae } = await db.from("team_activity").insert({ member_id: member.id, action: "call_result", lead_id: id, detail: { result, note, next, temp: lead.temperature || null } });
+    if (ae) return NextResponse.json({ ok: false, error: `Compte rendu noté sur la fiche, mais pas dans le suivi : ${ae.message}.` }, { status: 500 });
+    return NextResponse.json({ ok: true, line, statut, phase: result, rappel: next });
   }
 
   // Confirmation ferme d'une réservation existante (art. 7.3) : 3 questions, toutes à « oui » pour confirmer.
