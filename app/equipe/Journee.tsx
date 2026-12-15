@@ -53,11 +53,11 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
           {!academy ? <span style={{ color: C.mute, fontSize: 12, marginLeft: 8 }}>(si l’accès ne s’ouvre pas, prévenez Mansour)</span> : null}
         </div> : null}
 
-        <div style={{ marginTop: 12 }}><b>🎯 Objectifs indicatifs</b>{o?.note ? <span style={{ color: C.mute, fontSize: 12 }}> · {o.note}</span> : null}</div>
+        <div style={{ marginTop: 12 }}><b>📊 Mon activité</b>{o?.note ? <span style={{ color: C.mute, fontSize: 12 }}> · {o.note}</span> : null}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 6 }}>
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Appels aujourd’hui</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.calls}{calls ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {calls} (objectif indicatif)</span> : null}</div>{calls ? <div style={{ height: 6, background: "#e9e5df", borderRadius: 99, marginTop: 4 }}><div style={{ height: 6, width: `${Math.min(100, Math.round(j.today.calls / calls * 100))}%`, background: C.brand, borderRadius: 99 }} /></div> : null}</div>
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Comptes-rendus détaillés</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.with_note}<span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {j.today.calls} appels</span></div><div style={{ fontSize: 12, color: C.mute }}>un compte-rendu après chaque appel</div></div>
-          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Ventes ce mois de mission</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.month.sales}{o?.sales_target ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {o.sales_target} (objectif indicatif)</span> : null}</div><div style={{ fontSize: 12, color: C.mute }}>comptes-rendus « Réservation »</div></div>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Réservations ce mois-ci</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.month.sales}{o?.sales_target ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {o.sales_target} (objectif indicatif)</span> : null}</div><div style={{ fontSize: 12, color: C.mute }}>comptes-rendus « Réservation »</div></div>
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Rapport du soir</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
         </div>
 
