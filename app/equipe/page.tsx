@@ -31,6 +31,8 @@ const btn = (bg = C.ink): React.CSSProperties => ({ padding: "10px 14px", border
 const ghost: React.CSSProperties = { padding: "9px 14px", borderRadius: 12, border: `1px solid ${C.line}`, background: "#fff", color: C.ink, fontWeight: 700, cursor: "pointer", font: "inherit" };
 const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 11, borderRadius: 12, border: `1px solid ${C.line}`, font: "inherit", fontSize: 16, background: "#fff", color: C.ink };
 const dt = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+/** « +33612345678 » → « 06 12 34 56 78 » (affichage ; la copie garde le numéro tel quel). */
+const fmtTel = (t: string) => { const d = String(t || "").replace(/\D/g, "").replace(/^0033/, "0").replace(/^33(?=\d{9}$)/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : t; };
 const dday = (s: string | null | undefined) => { if (!s) return { d: "—", t: "", today: false }; const x = new Date(s); const today = x.toDateString() === new Date().toDateString(); return { d: today ? "Aujourd'hui" : x.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }), t: x.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), today }; };
 
 /**
@@ -418,7 +420,7 @@ export default function Equipe() {
               <button onClick={close} style={{ ...ghost, padding: "8px 12px", whiteSpace: "nowrap" }} aria-label="Fermer la fiche">✕ Fermer</button>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              {tel ? <button onClick={() => copyNum(lead.id, tel)} style={{ border: `2px solid ${copied === lead.id ? C.ok : C.brand}`, background: copied === lead.id ? "#effaf2" : "#fff", color: copied === lead.id ? C.ok : C.ink, borderRadius: 12, padding: "8px 14px", fontWeight: 900, fontSize: 21, letterSpacing: 1, cursor: "copy", font: "inherit" }}>{copied === lead.id ? "✅ Numéro copié" : `📋 ${tel}`}</button> : <span style={{ fontWeight: 700, color: C.mute }}>📞 {lead.tel === "—" ? "Numéro non disponible" : lead.tel}</span>}
+              {tel ? <button onClick={() => copyNum(lead.id, tel)} style={{ border: `2px solid ${copied === lead.id ? C.ok : C.brand}`, background: copied === lead.id ? "#effaf2" : "#fff", color: copied === lead.id ? C.ok : C.ink, borderRadius: 12, padding: "8px 14px", fontWeight: 900, fontSize: 21, letterSpacing: 1, cursor: "copy", font: "inherit" }}>{copied === lead.id ? "✅ Numéro copié" : `📋 ${fmtTel(tel)}`}</button> : <span style={{ fontWeight: 700, color: C.mute }}>📞 {lead.tel === "—" ? "Numéro non disponible" : lead.tel}</span>}
               {tel ? <span style={{ fontSize: 13, color: C.mute }}>Cliquez pour copier, puis collez dans Hangouts</span> : null}
             </div>
             {err ? <div style={{ color: C.bad, fontWeight: 700, marginTop: 6 }}>{err}</div> : null}

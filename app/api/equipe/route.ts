@@ -181,13 +181,13 @@ export async function POST(req: Request) {
       const { count: had } = await db.from("team_messages").select("id", { count: "exact", head: true }).eq("member_id", oid).eq("source", "systeme").like("title", "⏰%").gte("created_at", start);
       if (!had) {
         const end = new Date(parisDayStart().getTime() + 86400e3).toISOString();
-        const { count: due } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", owner).is("opted_out_at", null).not("statut", "in", "(Perdu,Client)").or(`next_followup_at.lt.${end},phase.in.("À rappeler","Rappel demandé")`);
+        const { count: due } = await db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", owner).is("opted_out_at", null).not("statut", "in", "(Perdu,Client)").or(`and(next_followup_at.gte.${start},next_followup_at.lt.${end}),phase.in.("À rappeler","Rappel demandé")`);
         if (due) await db.from("team_messages").insert({ member_id: oid, direction: "fondateur", kind: "message", source: "systeme", title: `⏰ ${due} client${due > 1 ? "s" : ""} à rappeler aujourd'hui`, body: "Ils sont dans « 🎯 À appeler » et « ⏰ À rappeler ». Commencez par les rappels demandés : le client attend votre appel." });
       }
     }
     const { data, error } = await db.from("team_messages").select("id,member_id,kind,title,body,source,lead_id,created_at,read_at").in("member_id", ids).eq("direction", "fondateur").order("created_at", { ascending: false }).limit(60);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : "✉️ Message de Mansour"), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
+    const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : `✉️ ${String(m.body || "").replace(/\s+/g, " ").slice(0, 80)}`), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
     return NextResponse.json({ ok: true, items, unread: items.filter(m => !m.read_at).length });
   }
 
@@ -383,7 +383,9 @@ export async function POST(req: Request) {
     const line = `[${stamp}] ${member.name} – ${result}${note ? ` : ${note}` : ""}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
     const statut = STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut);
     const historique = `${lead.historique ? lead.historique + "\n" : ""}${line}`;
-    const { error: ue } = await db.from("leads").update({ historique, statut, phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
+    // Le compte rendu est aussi ajouté aux notes de la fiche (visibles dans la gestion du fondateur).
+    const notes = `${lead.notes ? String(lead.notes) + "\n" : ""}${line}`.slice(-8000);
+    const { error: ue } = await db.from("leads").update({ historique, notes, statut, phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
     if (ue) return NextResponse.json({ ok: false, error: `Enregistrement impossible : ${ue.message}. Réessayez.` }, { status: 500 });
     const { error: ae } = await db.from("team_activity").insert({ member_id: member.id, action: "call_result", lead_id: id, detail: { result, note, next, temp: lead.temperature || null } });
     if (ae) return NextResponse.json({ ok: false, error: `Compte rendu noté sur la fiche, mais pas dans le suivi : ${ae.message}.` }, { status: 500 });

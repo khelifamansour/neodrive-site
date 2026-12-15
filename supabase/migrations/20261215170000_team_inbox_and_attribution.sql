@@ -104,7 +104,7 @@ create trigger trg_hana_alerts_team_notify after insert on public.hana_alerts
 -- 🆕 Nouveau client attribué / 📥 fiche reçue d'un collègue : notification au membre (au plus 30 par heure, pour les attributions en masse).
 create or replace function public.lead_assigned_team_notify_trg() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare v_member bigint; v_from text; v_name text; v_n int;
+declare v_member bigint; v_from text; v_name text; v_n int; v_prev record; v_cnt int;
 begin
   begin
     if new.assigned_to is null or (tg_op = 'UPDATE' and new.assigned_to is not distinct from old.assigned_to) then return new; end if;
@@ -119,6 +119,15 @@ begin
     if found then
       insert into team_messages (member_id, direction, kind, source, title, lead_id, body)
         values (v_member, 'fondateur', 'message', 'systeme', '📥 Fiche reçue de ' || coalesce(v_from, 'un collègue') || ' : ' || v_name, new.id, 'Elle est dans « 📥 Reçues ». Ouvrez la fiche pour voir la raison et la note.');
+    elsif new.source <> 'appel_fondateur' and exists (select 1 from team_messages where member_id = v_member and source = 'systeme' and title like '🆕%' and read_at is null and created_at > now() - interval '15 minutes') then
+      -- Plusieurs nouveaux clients d'un coup (import) : un seul message groupé, pas une notification par fiche.
+      select id, title, body into v_prev from team_messages where member_id = v_member and source = 'systeme' and title like '🆕%' and read_at is null and created_at > now() - interval '15 minutes' order by id desc limit 1;
+      v_cnt := coalesce(nullif(substring(v_prev.title from '^🆕 (\d+) nouveaux'), '')::int, 1) + 1;
+      update team_messages set lead_id = null, created_at = now(),
+        title = '🆕 ' || v_cnt || ' nouveaux clients',
+        body = case when v_cnt = 2 then 'Nouveaux clients dans votre liste (« 🆕 Nouveaux ») : ' || substring(v_prev.title from '^🆕 Nouveau client : (.*)$') || ', ' || v_name
+                    else v_prev.body || ', ' || v_name end
+       where id = v_prev.id;
     else
       insert into team_messages (member_id, direction, kind, source, title, lead_id, body)
         values (v_member, 'fondateur', 'message', 'systeme',
