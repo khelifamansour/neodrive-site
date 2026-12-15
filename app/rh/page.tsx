@@ -207,6 +207,27 @@ function Documents({ api, docs, missing, onChange }: { api: Api; docs: DocRow[];
   </section>;
 }
 
+/** Remarques sur le contrat : envoyées à Mansour (fil « Messages et rapports » de l'espace équipe), le contrat n'est pas modifié. */
+function Remarks() {
+  const [rem, setRem] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const send = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch("/api/equipe", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "send_message", kind: "contrat", body: rem }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "Envoi impossible.");
+      setRem(""); setMsg("✅ Remarque envoyée à Mansour. Vous relirez le contrat ensemble ; sa réponse arrivera dans « Messages et rapports » de votre espace équipe.");
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div style={{ marginTop: 12, padding: 12, border: `1px solid ${C.line}`, borderRadius: 12, background: "#fff" }}>
+    <b style={{ fontSize: 15 }}>💬 Mes remarques sur le contrat</b>
+    <p style={{ ...hint, margin: "4px 0 8px" }}>Une question, un point à discuter ou à corriger : écrivez-le ici (citez l’article si possible). Mansour le reçoit ; le contrat n’est pas modifié tant que vous n’en avez pas parlé ensemble.</p>
+    <textarea value={rem} onChange={e => setRem(e.target.value)} rows={4} placeholder="Ex. : article 4, je voudrais préciser…" style={{ ...input, minHeight: 90 }} />
+    {msg ? <p style={{ fontWeight: 600, color: msg.startsWith("✅") ? C.green : C.red }}>{msg}</p> : null}
+    <button onClick={send} disabled={busy || rem.trim().length < 2} style={{ ...btn(rem.trim().length >= 2 ? C.ink : "#9c9890"), marginTop: 8 }}>{busy ? "Envoi…" : "Envoyer ma remarque à Mansour"}</button>
+  </div>;
+}
+
 function ContractBlock({ api, c, infoOk, onDone }: { api: Api; c: MemberContract; infoOk: boolean; onDone: () => void }) {
   const [name, setName] = useState(""); const [read, setRead] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const accept = async () => {
@@ -221,6 +242,7 @@ function ContractBlock({ api, c, infoOk, onDone }: { api: Api; c: MemberContract
     <h2 style={{ fontSize: 20, margin: 0 }}>📝 Mon contrat</h2>
     <p style={hint}>{c.title}{c.status === "publie" && c.published_at ? ` · publié le ${fmt(c.published_at)}` : ""}</p>
     <div style={{ ...contractBox, marginTop: 10 }}>{c.text}</div>
+    {c.status === "publie" ? <Remarks /> : null}
     {c.status === "accepte" ? <p style={{ background: C.greenBg, color: C.green, borderRadius: 12, padding: 12, fontWeight: 600, marginBottom: 0 }}>✅ Vous avez accepté ce contrat le {fmt(c.accepted_at, true)} (nom saisi : {c.accepted_name}).</p> : <div style={{ marginTop: 12 }}>
       {c.incomplete || !infoOk ? <p style={{ background: C.amberBg, borderRadius: 12, padding: 12, margin: 0 }}>Avant d’accepter, complétez « Mes informations » : certaines mentions du contrat sont encore marquées « [à compléter] ».</p> : <>
         <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 15, lineHeight: 1.45 }}><input type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />J’ai lu le contrat en entier et j’en accepte toutes les conditions.</label>

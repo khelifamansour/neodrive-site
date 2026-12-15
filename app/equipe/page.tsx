@@ -40,7 +40,7 @@ export default function Equipe() {
   const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
-  const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents">("anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
+  const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents" | "melange">(() => new Date() >= new Date("2026-12-16T00:00:00+01:00") ? "melange" : "anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [canWa, setCanWa] = useState(false); const [tel, setTel] = useState<string | null>(null);
   const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [busy, setBusy] = useState("");
   const clock = useRef<string>("");
@@ -56,7 +56,7 @@ export default function Equipe() {
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
   const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
 
-  useEffect(() => { loadMe(); try { if (localStorage.getItem("equipe_order") === "recents") setOrder("recents"); } catch {} }, [loadMe]);
+  useEffect(() => { loadMe(); try { const o = localStorage.getItem("equipe_order"); if (o === "recents" || o === "anciens" || o === "melange") setOrder(o); } catch {} }, [loadMe]);
   // Alertes : nouveaux messages client / échanges Hana depuis la dernière consultation (toutes les 2 minutes).
   useEffect(() => { if (state !== "in" || !me?.crm) return; loadAlerts(); const it = setInterval(loadAlerts, 120000); return () => clearInterval(it); }, [state, me?.crm, loadAlerts]);
   useEffect(() => { if (state === "in") loadList(); }, [state, filter, page, order]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -201,8 +201,8 @@ export default function Equipe() {
           </button>)}
           {alertTotal > alerts.length ? <p style={{ color: C.mute, fontSize: 12, margin: 0 }}>… et {alertTotal - alerts.length} autre(s).</p> : null}
         </div> : null}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "🆕 Nouveaux"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
-        {filter !== "a_rappeler" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["arrives", "🆕 Arrivés (3 derniers jours)"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "📭 Jamais contactés"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
+        {filter !== "a_rappeler" && filter !== "arrives" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["melange", "🔀 Mélange récents + anciens"], ["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
         <div {...noCopy}>
           {list.length ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 4px" }}>Copiez le numéro pour appeler sur QuickTalk, puis ouvrez la fiche pour noter le résultat, un commentaire ou un rappel.</p> : null}
           {list.length ? list.map(l => <div key={l.id} style={{ ...box }}>

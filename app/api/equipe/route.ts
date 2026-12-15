@@ -12,7 +12,7 @@ export const maxDuration = 30;
 const clean = (v: unknown, n = 2000) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
 const deny = (error = "Session expirée : reconnectez-vous.") => { const r = NextResponse.json({ ok: false, error, logout: true }, { status: 401 }); r.cookies.set(TEAM_COOKIE, "", { path: "/", maxAge: 0 }); return r; };
 const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
-const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Mauvais numéro": "Perdu" };
+const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Déjà acheté ailleurs": "Perdu", "Mauvais numéro": "Perdu" };
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
 const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null });
@@ -124,13 +124,23 @@ export async function POST(req: Request) {
   if (b.action === "list") {
     const page = Math.max(0, Number(b.page) || 0); const per = 15;
     // Tri : « anciens » (ordre d'arrivée, du plus ancien au plus récent, pour s'entraîner) ou « recents » ; « À rappeler » reste trié par heure de rappel.
-    const order = b.order === "recents" ? "recents" : "anciens";
-    let q = b.filter === "a_rappeler" ? mine().order("next_followup_at", { ascending: true, nullsFirst: false }) : mine().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" });
-    q = q.range(page * per, page * per + per - 1);
-    if (b.filter === "a_rappeler") q = q.lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString());
-    else if (b.filter === "nouveaux") q = q.eq("statut", "Nouveau");
-    else if (b.filter === "chauds") q = q.eq("statut", "Chaud");
-    const { data } = await q;
+    const order = b.order === "recents" ? "recents" : b.order === "melange" ? "melange" : "anciens";
+    let data: Record<string, any>[] | null = null;
+    if (b.filter === "a_rappeler") {
+      ({ data } = await mine().order("next_followup_at", { ascending: true, nullsFirst: false }).lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString()).range(page * per, page * per + per - 1));
+    } else if (b.filter === "arrives") {
+      // Arrivés ces 3 derniers jours : les plus récents d'abord, à rappeler vite.
+      ({ data } = await mine().gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: false }).range(page * per, page * per + per - 1));
+    } else {
+      const base = () => { let x = mine(); if (b.filter === "nouveaux") x = x.eq("statut", "Nouveau"); else if (b.filter === "chauds") x = x.eq("statut", "Chaud"); return x; };
+      if (order === "melange") {
+        // Mélange : un récent, un ancien, un récent… (8 récents + 7 anciens par page).
+        const [r, o] = await Promise.all([base().order("created_at", { ascending: false }).range(page * 8, page * 8 + 7), base().order("created_at", { ascending: true }).range(page * 7, page * 7 + 6)]);
+        const seen = new Set<number>(); const out: Record<string, any>[] = [];
+        for (let i = 0; i < 8; i++) for (const l of [r.data?.[i], o.data?.[i]]) if (l && !seen.has(l.id)) { seen.add(l.id); out.push(l); }
+        data = out;
+      } else ({ data } = await base().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" }).range(page * per, page * per + per - 1));
+    }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
     return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" })), page, more: (data || []).length === per });
   }

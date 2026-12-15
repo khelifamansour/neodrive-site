@@ -61,12 +61,17 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Rapport du soir</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
         </div>
 
-        <div style={{ marginTop: 12 }}><b>🗓 Le déroulé conseillé</b></div>
-        <ol style={{ margin: "4px 0", paddingLeft: 20, fontSize: 14, lineHeight: 1.5 }}>
-          <li><b>Le matin : la formation du jour</b> sur la NeoDrive Academy (révision, module, un exercice).</li>
-          <li><b>Puis les appels</b> : copiez le numéro du client (📋 Copier) → appelez-le sur QuickTalk → écrivez tout de suite le compte-rendu sur sa fiche (📝 Ouvrir la fiche).</li>
-          <li><b>En fin de journée : le rapport du soir</b>, en bas de cette page (« 💬 Messages et rapports », case « Rapport de la journée »).</li>
-        </ol>
+        <div style={{ marginTop: 12 }}><b>🗓 Mon agenda du jour</b> <span style={{ color: C.mute, fontSize: 12 }}>· proposition d’organisation, à adapter librement</span></div>
+        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          {([
+            ["9 h – 10 h", "🎓 Formation (1 heure)", "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script » corrigé par l’IA."],
+            ["10 h – 10 h 30", "🆕 Les nouveaux d’abord", "Filtre « Arrivés (3 derniers jours) » : rappelez vite les personnes qui viennent de demander, c’est là que la vente se joue."],
+            ["10 h 30 – 12 h 30", "📞 Appels", "Ordre « 🔀 Mélange récents + anciens » : un client récent, un ancien, et ainsi de suite."],
+            ["14 h – 17 h 30", "📞 Appels et rappels", "D’abord « ⏰ À rappeler », puis reprise du mélange. Repère : 50 à 60 appels dans la journée."],
+            ["17 h 30 – 18 h", "📝 Rapport du soir", "Quelques lignes dans « 💬 Messages et rapports » : appels, clients intéressés, questions difficiles."],
+          ] as const).map(([h, t, d]) => <div key={h} style={{ display: "flex", gap: 10, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "8px 10px" }}><div style={{ fontWeight: 800, fontSize: 13, minWidth: 92 }}>{h}</div><div style={{ fontSize: 14 }}><b>{t}</b><br /><span style={{ color: C.mute }}>{d}</span></div></div>)}
+        </div>
+        <p style={{ fontSize: 13, margin: "8px 0 0" }}>Après chaque appel : <b>un commentaire sur la fiche</b> (joint ou non, ce qui s’est passé, comptant ou crédit, déjà acheté ailleurs…). Pas intéressé → « Pas intéressé » ; déjà équipé → « Déjà acheté ailleurs ». Ça trie le fichier pour toute l’équipe.</p>
         <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>🪪 <b>Déposez vos documents dans Mon dossier</b> (pièce d’identité, justificatifs, RIB…). <button onClick={goDossier} style={{ ...btn(C.ink), padding: "4px 10px", fontSize: 13, marginLeft: 6 }}>Ouvrir Mon dossier</button></p>
       </> : null}
     </div>
