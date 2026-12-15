@@ -386,6 +386,91 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
   }
 
+  // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
+  // avec « Mes clients » : rappels de ses fiches (leads.next_followup_at) et rendez-vous rattachés à un client.
+  if (String(b.action || "").startsWith("agenda_")) {
+    const iso = (v: unknown) => { const s = String(v || ""); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return null; const d = new Date(s); return isNaN(d.getTime()) ? null : d; };
+    const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+    const lastNote = (l: Record<string, any>) => String(l.historique || "").trim().split("\n").pop()?.slice(0, 200) || "";
+    /** Infos client montrées dans l'agenda : mêmes règles que la liste (numéro en clair seulement si can_see_numbers). */
+    const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", tel: member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "" });
+    const cb = (l: Record<string, any>) => ({ id: Number(l.id), at: l.next_followup_at, ...who(l) });
+    const CB_COLS = "id,nom,ville,telephone,next_followup_at,historique,statut,phase,temperature,source";
+    // Mêmes conditions que l'onglet « À rappeler aujourd'hui » : ni désinscrit, ni perdu.
+    const activeCb = <T extends { is: (c: string, v: null) => T; or: (f: string) => T }>(x: T) => x.is("opted_out_at", null).or("statut.is.null,statut.neq.Perdu");
+    const none = Promise.resolve({ data: [] as Record<string, any>[] });
+    if (b.action === "agenda_list") {
+      const from = iso(b.from), to = iso(b.to);
+      if (!from || !to || to <= from || to.getTime() - from.getTime() > 45 * 86400e3) return NextResponse.json({ ok: false, error: "Période invalide." }, { status: 400 });
+      const withLate = hasCrm && from.getTime() <= Date.now() && Date.now() < to.getTime();
+      const [en, cbs, late] = await Promise.all([
+        db.from("team_agenda").select("id,title,starts_at,ends_at,note,lead_id,reminder,done_at").eq("member_id", member.id).gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at", { ascending: true }).limit(500),
+        hasCrm ? activeCb(db.from("leads").select(CB_COLS).eq("assigned_to", owner)).gte("next_followup_at", from.toISOString()).lt("next_followup_at", to.toISOString()).order("next_followup_at", { ascending: true }).limit(500) : none,
+        withLate ? activeCb(db.from("leads").select(CB_COLS).eq("assigned_to", owner)).lt("next_followup_at", new Date(parisDayStart().getTime()).toISOString()).order("next_followup_at", { ascending: false }).limit(50) : none,
+      ]);
+      const entries = (en.data || []) as Record<string, any>[];
+      const lids = hasCrm ? [...new Set(entries.map(e => Number(e.lead_id)).filter(Boolean))] : [];
+      const leads = lids.length ? new Map((((await mine().in("id", lids)).data || []) as Record<string, any>[]).map(l => [Number(l.id), who(l)])) : new Map<number, ReturnType<typeof who>>();
+      return NextResponse.json({ ok: true, crm: hasCrm, entries: entries.map(e => ({ ...e, lead_id: e.lead_id && leads.has(Number(e.lead_id)) ? Number(e.lead_id) : null, client: e.lead_id ? leads.get(Number(e.lead_id)) || null : null })), callbacks: ((cbs.data || []) as Record<string, any>[]).map(cb), late: ((late.data || []) as Record<string, any>[]).map(cb) });
+    }
+    // Bandeau de rappel : ce qui arrive dans les 15 prochaines minutes (rendez-vous avec rappel, non faits, et rappels clients).
+    if (b.action === "agenda_due") {
+      const a = new Date(Date.now() - 5 * 60e3).toISOString(), z = new Date(Date.now() + 15 * 60e3).toISOString();
+      const [en, cbs] = await Promise.all([
+        db.from("team_agenda").select("id,title,starts_at,lead_id").eq("member_id", member.id).eq("reminder", true).is("done_at", null).gte("starts_at", a).lte("starts_at", z).limit(20),
+        hasCrm ? activeCb(db.from("leads").select("id,nom,ville,next_followup_at,source").eq("assigned_to", owner)).gte("next_followup_at", a).lte("next_followup_at", z).limit(20) : none,
+      ]);
+      return NextResponse.json({ ok: true, due: [...((en.data || []) as Record<string, any>[]).map(e => ({ key: `e${e.id}:${e.starts_at}`, kind: "entry", id: Number(e.id), lead_id: hasCrm && e.lead_id ? Number(e.lead_id) : null, label: e.title, at: e.starts_at })), ...((cbs.data || []) as Record<string, any>[]).map(l => ({ key: `c${l.id}:${l.next_followup_at}`, kind: "callback", id: Number(l.id), lead_id: Number(l.id), label: `📞 Rappeler ${card(l).nom}${l.ville ? ` (${l.ville})` : ""}`, at: l.next_followup_at }))].sort((x, y) => String(x.at).localeCompare(String(y.at))) });
+    }
+    if (b.action === "agenda_save") {
+      const title = clean(b.title, 200); const start = iso(b.starts_at); const end = b.ends_at ? iso(b.ends_at) : null;
+      if (title.length < 2) return NextResponse.json({ ok: false, error: "Donnez un titre (2 caractères au moins)." }, { status: 400 });
+      if (!start || start.getTime() < Date.now() - 400 * 86400e3 || start.getTime() > Date.now() + 400 * 86400e3) return NextResponse.json({ ok: false, error: "Date ou heure invalide." }, { status: 400 });
+      if (b.ends_at && (!end || end <= start || end.getTime() - start.getTime() > 24 * 3600e3)) return NextResponse.json({ ok: false, error: "L'heure de fin doit être après l'heure de début (le même jour)." }, { status: 400 });
+      const eid = Number(b.id) || 0;
+      if (b.id !== undefined && b.id !== null && (!Number.isInteger(eid) || eid <= 0)) return NextResponse.json({ ok: false, error: "Rendez-vous introuvable." }, { status: 404 });
+      const lid = Number(b.lead_id) || 0;
+      let lead: Record<string, any> | null = null;
+      if (lid) {
+        if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
+        lead = (await mine().eq("id", lid).maybeSingle()).data as Record<string, any> | null;
+        if (!lead) return NextResponse.json({ ok: false, error: "Ce client ne vous est pas attribué." }, { status: 403 });
+      }
+      const row = { title, starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null, note: clean(b.note, 1000) || null, lead_id: lead ? lid : null, reminder: b.reminder !== false };
+      let prev: string | null = null; let newId = eid;
+      if (eid) {
+        const { data: ex } = await db.from("team_agenda").select("id,starts_at").eq("id", eid).eq("member_id", member.id).maybeSingle();
+        if (!ex) return NextResponse.json({ ok: false, error: "Rendez-vous introuvable." }, { status: 404 });
+        prev = ex.starts_at;
+        const { error } = await db.from("team_agenda").update(row).eq("id", eid).eq("member_id", member.id);
+        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      } else {
+        const { data: ins, error } = await db.from("team_agenda").insert({ ...row, member_id: member.id }).select("id").maybeSingle();
+        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+        newId = Number(ins?.id) || 0;
+      }
+      // Rendez-vous client : une ligne dans l'historique de la fiche (création, ou changement d'heure), au format habituel.
+      let line = "";
+      if (lead && (!eid || !prev || new Date(prev).getTime() !== start.getTime())) {
+        const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+        line = `[${stamp}] ${member.name} – 📅 ${eid ? "Rendez-vous déplacé" : "Rendez-vous prévu"}${row.note ? ` : ${row.note}` : ""} (rdv ${start.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})`;
+        await db.from("leads").update({ historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, operateur: member.name, updated_at: now.toISOString() }).eq("id", lid);
+      }
+      await logActivity(member.id, "agenda_save", lead ? lid : null, { title, at: row.starts_at, id: newId || undefined });
+      return NextResponse.json({ ok: true, id: newId, line });
+    }
+    if (b.action === "agenda_delete" || b.action === "agenda_done") {
+      const eid = Number(b.id); if (!Number.isInteger(eid) || eid <= 0) return NextResponse.json({ ok: false, error: "Rendez-vous introuvable." }, { status: 404 });
+      const { data: ex } = await db.from("team_agenda").select("id").eq("id", eid).eq("member_id", member.id).maybeSingle();
+      if (!ex) return NextResponse.json({ ok: false, error: "Rendez-vous introuvable." }, { status: 404 });
+      const { error } = b.action === "agenda_delete" ? await db.from("team_agenda").delete().eq("id", eid).eq("member_id", member.id) : await db.from("team_agenda").update({ done_at: b.done === false ? null : now.toISOString() }).eq("id", eid).eq("member_id", member.id);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      await logActivity(member.id, b.action, null, { id: eid });
+      return NextResponse.json({ ok: true });
+    }
+    return NextResponse.json({ ok: false, error: "Action inconnue" }, { status: 400 });
+  }
+
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
   const { data: lead } = await mine().eq("id", id).maybeSingle();
   if (!lead) return NextResponse.json({ ok: false, error: "Cette fiche ne vous est pas attribuée." }, { status: 403 });
@@ -444,6 +529,23 @@ export async function POST(req: Request) {
   // « 📩 Messages types » : textes fixes envoyés par le serveur (garde-fous dans lib/equipe-crm.ts), jamais de texte libre.
   if (b.action === "message_type_state") return NextResponse.json({ ok: true, ...(await messageTypeState(db, lead, member.id)) });
   if (b.action === "message_type") { const r = await sendMessageType(db, member, lead, b); return NextResponse.json(r.body, { status: r.status }); }
+
+  // « 📅 À rappeler » (carte, fiche, agenda) : date du prochain rappel (ou effacée) + ligne dans l'historique. Le client apparaît dans l'agenda et « À rappeler aujourd'hui ».
+  if (b.action === "rappel") {
+    if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
+    const s = String(b.at || "");
+    const at = s ? (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) ? new Date(s) : null) : null;
+    if (s && (!at || isNaN(at.getTime()) || at.getTime() < Date.now() - 86400e3 || at.getTime() > Date.now() + 366 * 86400e3)) return NextResponse.json({ ok: false, error: "Date de rappel invalide." }, { status: 400 });
+    const note = clean(b.note, 500);
+    const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+    // Même format que « Ajouter une info » / compte rendu : « … – 📅 À rappeler : note (rappel jj/mm/aaaa hh:mm) ».
+    const when = at ? at.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "";
+    const line = `[${stamp}] ${member.name} – 📅 ${at ? "À rappeler" : "Rappel retiré"}${note ? ` : ${note}` : ""}${at ? ` (rappel ${when})` : ""}`;
+    const { error } = await db.from("leads").update({ next_followup_at: at ? at.toISOString() : null, historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, operateur: member.name, updated_at: now.toISOString() }).eq("id", id);
+    if (error) return NextResponse.json({ ok: false, error: `Rappel non enregistré : ${error.message}` }, { status: 500 });
+    await logActivity(member.id, "rappel_set", id, { at: at ? at.toISOString() : null, note: note || undefined });
+    return NextResponse.json({ ok: true, line, rappel: at ? at.toISOString() : null });
+  }
 
   // Commentaire libre sur la fiche, sans résultat d'appel.
   if (b.action === "note") {

@@ -11,6 +11,7 @@ import CrmDashboard, { TempBadge, W as WARM, warmBtn, type Dash } from "./CrmDas
 import { MESSAGE_TYPES, MSG_TYPE_LIMITS, type MessageTypeKey } from "../../lib/team-message-types";
 import type { QueueKind } from "../../lib/lead-temperature";
 import Inbox from "./Inbox";
+import Agenda, { AddToAgenda } from "./Agenda";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
@@ -139,6 +140,8 @@ const CSS = `
 @media (min-width:1101px){.crm-backdrop{display:none}.crm-wrap.crm-shift{margin:0 min(640px,56vw) 0 0}}
 @media (max-width:1100px){.crm-panel{top:auto;left:0;width:auto;height:94vh;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(60,30,10,.25)}}
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
+.crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
+.crm-ag:hover{background:${C.brand};color:#fff}
 @media (max-width:760px){
  .eq-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
  .eq-tabs>*{flex:0 0 auto}
@@ -170,7 +173,10 @@ export default function Equipe() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null); const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clock = useRef<string>(""); const panel = useRef<HTMLDivElement | null>(null); const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0); const [alertsAll, setAlertsAll] = useState(false);
-  const [tab, setTab] = useState<"crm" | "dossier" | "factures" | "logistique">("crm");
+  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique">("crm");
+  // 📅 Agenda : clé de rafraîchissement (après un compte rendu ou un rappel), fenêtre « Ajouter à l'agenda » (carte / fiche), bandeau des rappels à venir.
+  const [agKey, setAgKey] = useState(0); const [ag, setAg] = useState<{ id: number; nom: string; ville: string; rappel: string | null } | null>(null); const resSel = useRef<HTMLSelectElement | null>(null);
+  const [due, setDue] = useState<{ key: string; kind: string; id: number; lead_id: number | null; label: string; at: string }[]>([]); const [dueOff, setDueOff] = useState<string[]>([]);
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
   const [crOk, setCrOk] = useState(false);
@@ -210,6 +216,9 @@ export default function Equipe() {
   useEffect(() => { if (state !== "in") return; const t = setTimeout(loadList, q ? 300 : 0); return () => clearTimeout(t); }, [state, loadList, q]);
   // Tableau de bord (file, températures, progression) : au chargement puis toutes les 3 minutes.
   useEffect(() => { if (state !== "in") return; loadDash(); const it = setInterval(loadDash, 180000); return () => clearInterval(it); }, [state, loadDash]);
+  // Bandeau « ⏰ Bientôt » : rendez-vous et rappels clients des 15 prochaines minutes (vérifié chaque minute, comme le signal d'activité).
+  const loadDue = useCallback(() => { api({ action: "agenda_due" }).then(j => setDue(j.due || [])).catch(() => null); }, []);
+  useEffect(() => { if (state !== "in") return; loadDue(); const it = setInterval(loadDue, 60000); return () => clearInterval(it); }, [state, loadDue]);
   useEffect(() => { if (state !== "in") return; loadCounts(); const it = setInterval(loadCounts, 180000); return () => clearInterval(it); }, [state, loadCounts]);
   // Temps de travail : un signal par minute quand l'onglet est visible.
   useEffect(() => {
@@ -255,7 +264,7 @@ export default function Equipe() {
       setMt(m => m ? { ...m, called: true, last_result: res } : m);
       setSaved({ id: lead.id, text: `✅ Enregistré à ${at} : ${RESULT_OPTIONS.find(o => o.key === opt)?.label || res}` });
       say("✅ Compte rendu enregistré");
-      loadMe(); loadDash(); loadCounts();
+      loadMe(); loadDash(); loadCounts(); setAgKey(k => k + 1);
       return true;
     } catch (e) {
       const x = e as Error & { logout?: boolean };
@@ -321,6 +330,26 @@ export default function Equipe() {
       setQc(null); say("✅ Commentaire ajouté à l'historique du client.");
     } catch (e) { fail(e); } finally { setQcBusy(false); }
   };
+  /**
+   * « 📅 Ajouter à l'agenda » (carte ou fiche) : Rappel = prochain rappel de la fiche (visible aussi dans « À rappeler aujourd'hui ») ;
+   * Rendez-vous = entrée d'agenda rattachée au client. Les deux ajoutent une ligne à l'historique.
+   */
+  const addToAgenda = async (id: number, nom: string, kind: "rappel" | "rdv", iso: string | null, n: string): Promise<boolean> => {
+    try {
+      const j = kind === "rappel" ? await api({ action: "rappel", id, at: iso || "", note: n }) : await api({ action: "agenda_save", lead_id: id, title: `Rendez-vous avec ${nom}`, starts_at: iso, ends_at: iso ? new Date(new Date(iso).getTime() + 30 * 60e3).toISOString() : null, note: n, reminder: true });
+      setList(ls => ls.map(x => x.id === id ? { ...x, ...(kind === "rappel" ? { rappel: j.rappel } : {}), last_note: j.line || x.last_note } : x));
+      setLead(l => l && l.id === id ? { ...l, ...(kind === "rappel" ? { rappel: j.rappel } : {}), historique: j.line ? `${l.historique ? l.historique + "\n" : ""}${j.line}` : l.historique } : l);
+      setAgKey(k => k + 1); loadCounts(); loadDue();
+      const when = iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
+      say(!iso ? "Rappel retiré." : kind === "rappel" ? `✅ Rappel ajouté à votre agenda : ${when}.` : `✅ Rendez-vous ajouté à votre agenda : ${when}.`);
+      return true;
+    } catch (e) { fail(e); return false; }
+  };
+  /** « ✅ Fait » sur un rappel de l'agenda : ouvre la fiche directement sur le formulaire « Résultat de l'appel ». */
+  const fait = async (id: number) => {
+    const r = await open(id); if (!r) return;
+    setTimeout(() => { document.getElementById("resultat-appel")?.scrollIntoView({ behavior: "smooth", block: "start" }); resSel.current?.focus({ preventScroll: true }); }, 120);
+  };
   const addNote = async () => { if (!lead) return; setBusy("note"); setErr(""); try { const j = await api({ action: "note", id: lead.id, note: cnote, next: next ? new Date(next).toISOString() : undefined }); setLead({ ...lead, historique: `${lead.historique ? lead.historique + "\n" : ""}${j.line}` }); setCnote(""); say("✅ Commentaire ajouté à l'historique."); } catch (e) { fail(e); } finally { setBusy(""); } };
   /** « ➡️ Passer à… » : destinataire proposé selon la raison (crédit / réservé → rôle support ; veut acheter → closer). */
   const pickReason = (r: TransferReason) => { const role = TRANSFER_REASONS[r].role; const t = (me?.transfer?.targets || []).find(x => x.role === role); setTf(f => ({ note: f?.note || "", reason: r, to: t ? t.id : (f?.to || "") })); };
@@ -352,7 +381,7 @@ export default function Equipe() {
   </main>;
 
   const name = me?.member.name || "";
-  const crmView = tab === "crm" && !(me?.cr?.required && !crOk);
+  const crmView = (tab === "crm" || tab === "agenda") && !(me?.cr?.required && !crOk);
   const k = mtFor(res || mt?.last_result || "");
   const msgNo = !lead ? "" : resas.length ? "Ce client a une réservation en cours : pas de message type." : mt?.blocked || (mt?.sent_at ? `Message déjà envoyé le ${dt(mt.sent_at)} : un seul tous les ${MSG_TYPE_LIMITS.perLeadDays} jours.` : "") || (!sendWindowOk() ? `Envoi possible du lundi au samedi, de ${MSG_TYPE_LIMITS.fromHour} h à ${MSG_TYPE_LIMITS.toHour} h (heure de Paris).` : "");
   const answered = !!res && !NO_ANSWER.includes(res);
@@ -372,11 +401,18 @@ export default function Equipe() {
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
+      {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
+        {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>
+          <b style={{ color: C.brand, fontSize: 16 }}>⏰ {new Date(d.at).getTime() <= Date.now() ? "Maintenant" : `À ${new Date(d.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}</b><span style={{ fontWeight: 700, fontSize: 16, flex: "1 1 160px" }}>{d.label}</span>
+          {d.lead_id ? <button onClick={() => { const lid = d.lead_id!; if (tab !== "agenda") setTab("crm"); open(lid); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Ouvrir la fiche</button> : <button onClick={() => { setTab("agenda"); setLead(null); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Voir l&apos;agenda</button>}
+          <button onClick={() => setDueOff(o => [...o, d.key])} aria-label="Masquer ce rappel" style={{ ...ghost, padding: "5px 10px", fontSize: 13 }}>✕</button>
+        </div>)}
+      </div> : null}
       <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
         {me?.crm ? <Remarques api={jApi} /> : null}
 
         {/* Barre d'outils : recherche, vue (boutons), puis statut / dernier appel / source / tri (menus). Tout est filtré et trié par le serveur. */}
@@ -450,9 +486,10 @@ export default function Equipe() {
               {open1 ? <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()} style={{ marginTop: 8 }}>
                 <textarea autoFocus value={qc.text} onChange={e => setQc({ id: l.id, text: e.target.value })} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); quickNote(); } if (e.key === "Escape") setQc(null); }} rows={2} maxLength={1500} placeholder="Ex. : rappeler après 18 h ; attend la réponse de sa banque…" style={{ ...input, fontSize: 15, padding: 9, userSelect: "text", WebkitUserSelect: "text" }} />
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button onClick={quickNote} disabled={qcBusy || qc.text.trim().length < 3} style={{ ...btn(C.brand), padding: "8px 14px", fontSize: 14, opacity: qcBusy || qc.text.trim().length < 3 ? 0.55 : 1 }}>{qcBusy ? "Enregistrement…" : "💾 Enregistrer"}</button><button onClick={() => setQc(null)} style={{ ...ghost, padding: "7px 12px", fontSize: 14 }}>Annuler</button></div>
-              </div> : <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center" }}>
-                <button onClick={e => { e.stopPropagation(); setQc({ id: l.id, text: "" }); }} style={{ ...ghost, padding: "7px 12px", fontSize: 14 }}>💬 Ajouter un commentaire</button>
-                <span style={{ marginLeft: "auto", color: C.brand, fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>Ouvrir la fiche ›</span>
+              </div> : <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button onClick={e => { e.stopPropagation(); setQc(null); setAg({ id: l.id, nom: l.nom, ville: l.ville, rappel: l.rappel }); }} className="crm-ag">📅 Ajouter à l&apos;agenda</button>
+                <button onClick={e => { e.stopPropagation(); setQc({ id: l.id, text: "" }); }} style={{ ...ghost, padding: "7px 11px", fontSize: 14 }}>💬 Commenter</button>
+                <span style={{ marginLeft: "auto", color: C.brand, fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>Fiche ›</span>
               </div>}
             </div>; })}</div> : <p style={{ color: C.mute, background: "#fff", border: `1px dashed ${C.line}`, borderRadius: 14, padding: 14 }}>{listBusy ? "Chargement…" : q ? "Aucun client trouvé. Essayez une autre partie du nom ou du numéro." : extraOn ? "Aucun client avec ces filtres. Essayez « ✕ Tout effacer »." : "Aucun client dans cette liste."}</p>}
         </div>
@@ -497,7 +534,8 @@ export default function Equipe() {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               {tel ? <button onClick={() => copyNum(lead.id, tel)} style={{ border: `2px solid ${copied === lead.id ? C.ok : C.brand}`, background: copied === lead.id ? "#effaf2" : "#fff", color: copied === lead.id ? C.ok : C.ink, borderRadius: 12, padding: "8px 14px", fontWeight: 900, fontSize: 21, letterSpacing: 1, cursor: "copy", font: "inherit" }}>{copied === lead.id ? "✅ Numéro copié" : `📋 ${fmtTel(tel)}`}</button> : <span style={{ fontWeight: 700, color: C.mute }}>📞 {lead.tel === "—" ? "Numéro non disponible" : lead.tel}</span>}
-              {tel ? <span style={{ fontSize: 13, color: C.mute }}>Cliquez pour copier, puis collez dans Hangouts</span> : null}
+              <button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-ag" style={{ fontSize: 16, padding: "9px 14px" }}>📅 Ajouter à l&apos;agenda</button>
+              {tel ? <span className="eq-hide-sm" style={{ fontSize: 13, color: C.mute }}>Clic sur le numéro = copié, à coller dans Hangouts</span> : null}
             </div>
             {err ? <div style={{ color: C.bad, fontWeight: 700, marginTop: 6 }}>{err}</div> : null}
           </div>
@@ -514,10 +552,10 @@ export default function Equipe() {
           </div> : null}
 
           {/* 📝 Résultat de l'appel : menu déroulant + commentaire pré-rempli + enregistrer / envoyer */}
-          <div style={{ ...box, background: C.resa, borderColor: C.resaLine, boxShadow: "0 8px 22px rgba(232,89,42,.10)" }}>
+          <div id="resultat-appel" style={{ ...box, background: C.resa, borderColor: C.resaLine, boxShadow: "0 8px 22px rgba(232,89,42,.10)", scrollMarginTop: 150 }}>
             <div style={{ fontWeight: 900, fontSize: 18 }}>📝 Résultat de l'appel</div>
             <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>1. Comment s'est passé l'appel ?</label>
-            <select value={opt} onChange={e => pick(e.target.value)} style={{ ...input, fontSize: 17, fontWeight: 700, padding: "12px", borderColor: opt ? C.brand : C.resaLine, cursor: "pointer" }}>
+            <select ref={resSel} value={opt} onChange={e => pick(e.target.value)} style={{ ...input, fontSize: 17, fontWeight: 700, padding: "12px", borderColor: opt ? C.brand : C.resaLine, cursor: "pointer" }}>
               <option value="">— Choisir le résultat —</option>
               {RESULT_OPTIONS.slice(0, 8).map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
               <optgroup label="Autres">{RESULT_OPTIONS.slice(8).map(o => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
@@ -582,6 +620,11 @@ export default function Equipe() {
           </div>
 
           <div style={box}>
+            <b>📅 Prochain rappel</b> <span style={{ color: C.mute, fontSize: 13 }}>· {lead.rappel ? new Date(lead.rappel).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "aucun"}</span>
+            <div><button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-ag" style={{ marginTop: 8 }}>📅 Ajouter à l&apos;agenda (rappel ou rendez-vous)</button></div>
+          </div>
+
+          <div style={box}>
             <b>🗒 Ajouter une info sans appel</b> <span style={{ color: C.mute, fontSize: 12 }}>· à savoir pour la prochaine fois</span>
             <textarea value={cnote} onChange={e => setCnote(e.target.value)} rows={2} placeholder="Ex. : préfère être appelé après 18 h ; attend la réponse de sa banque…" style={{ ...input, marginTop: 8 }} />
             <button onClick={addNote} disabled={busy === "note" || cnote.trim().length < 3} style={{ ...btn(C.ink), marginTop: 8, opacity: cnote.trim().length < 3 ? 0.5 : 1 }}>Ajouter à l'historique</button>
@@ -607,5 +650,6 @@ export default function Equipe() {
         </section>
       </aside>
     </> : null}
+    {ag ? <AddToAgenda client={ag} current={ag.rappel} onClose={() => setAg(null)} onSave={(kind, iso, n) => addToAgenda(ag.id, ag.nom, kind, iso, n)} /> : null}
   </main>;
 }
