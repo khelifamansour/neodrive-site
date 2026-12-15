@@ -134,6 +134,7 @@ export async function messageTypeState(db: SupabaseClient, lead: Row, memberId: 
 
 function msgBlocked(lead: Row): string | null {
   if (lead.opted_out_at) return "Ce client a demandé à ne plus recevoir de messages.";
+  if (lead.statut === "Client" || lead.converted_at) return "Client déjà réservé ou livré : pas de message type.";
   if (lead.statut === "Perdu" || MSG_TYPE_BLOCKED_PHASES.includes(String(lead.phase || ""))) return `Fiche « ${lead.phase || lead.statut} » : pas de message.`;
   if (normalizePhone(lead.telephone).endsWith("676192234")) return "Numéro NeoDrive : pas de message.";
   if (!normalizePhone(lead.telephone)) return "Numéro manquant.";
@@ -145,6 +146,10 @@ export async function sendMessageType(db: SupabaseClient, member: { id: number; 
   const key = b.type; if (!isMessageType(key)) return { status: 400, body: { ok: false, error: "Choisissez un message." } };
   const channel = b.channel === "whatsapp" ? "whatsapp" : "sms";
   const no = msgBlocked(lead); if (no) return { status: 409, body: { ok: false, error: no } };
+  // Règle fondateur 15/12 : jamais de message aux clients qui ont réservé (réservation non annulée).
+  const p9 = normalizePhone(lead.telephone).slice(-9);
+  const { data: resa } = await db.from("reservations").select("telephone").or("statut.is.null,statut.neq.Annulée").limit(5000);
+  if ((resa || []).some(r => normalizePhone(r.telephone).endsWith(p9))) return { status: 409, body: { ok: false, error: "Ce client a réservé : pas de message type." } };
   const now = new Date();
   const h = Number(now.toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
   const wd = now.toLocaleDateString("en-GB", { timeZone: "Europe/Paris", weekday: "short" });
