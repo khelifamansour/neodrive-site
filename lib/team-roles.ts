@@ -37,25 +37,24 @@ const LEARN_AGENDA: AgendaItem[] = [
   { h: "14 h 30 – 17 h 30", t: "📞 Appels pour s'entraîner", d: "Vos anciens contacts (ordre « Les plus anciens d'abord ») : appliquez ce que vous avez appris le matin. Un commentaire après chaque appel. Les particuliers : jamais entre 13 h et 14 h." },
   CR,
 ];
-/** Conseiller particuliers (mardi au samedi, 10 h – 13 h et 14 h – 18 h 30, décision 15/12) : la pause tombe pendant l'heure sans appel (13 h – 14 h), le soir sert aux rappels. */
-const CR_CLOSER: AgendaItem = { h: "18 h – 18 h 30", t: CR.t, d: CR.d };
-const PAUSE_CLOSER: AgendaItem = { h: "13 h – 14 h", t: "🍽 Pause", d: "Une heure (pas d'appel aux particuliers entre 13 h et 14 h)." };
+/** Conseiller particuliers (mardi au samedi, 10 h – 13 h et 14 h – 19 h, décision 15/12 : une vraie heure de pause, rattrapée le soir) : la pause tombe pendant l'heure sans appel (13 h – 14 h), le soir sert aux rappels. */
+const CR_CLOSER: AgendaItem = { h: "18 h 30 – 19 h", t: CR.t, d: CR.d };
+const PAUSE_CLOSER: AgendaItem = { h: "13 h – 14 h", t: "🍽 Pause", d: "Une heure : cuisiner, manger, se changer les idées (et pas d'appel aux particuliers entre 13 h et 14 h)." };
 const LEARN_AGENDA_CLOSER: AgendaItem[] = [
   { h: "10 h – 13 h", t: "🎓 Formation du matin", d: LEARN_AGENDA[0].d },
   PAUSE_CLOSER,
   { h: "14 h – 14 h 30", t: LEARN_AGENDA[1].t, d: LEARN_AGENDA[1].d },
-  { h: "14 h 30 – 18 h", t: LEARN_AGENDA[2].t, d: LEARN_AGENDA[2].d },
+  { h: "14 h 30 – 18 h 30", t: LEARN_AGENDA[2].t, d: LEARN_AGENDA[2].d },
   CR_CLOSER,
 ];
 const SATURDAY_NOTE = "Le samedi : uniquement les clients qui ont demandé à être appelés (nouveaux, reçus, rappels demandés) ; pas d'anciens contacts.";
 const LEARN_NOTE = "Cette semaine, l'objectif est d'apprendre : formation le matin, appels pour s'entraîner l'après-midi. Même organisation chaque jour de la semaine.";
 
-/** Autres rôles (lundi au vendredi, 9 h – 12 h 30 et 13 h – 17 h, décision 15/12) : l'après-midi des agendas est avancé d'une heure, pause de 12 h 30 à 13 h. */
-const shiftH = (h: string) => h.replace(/(\d+) h( \d+)?/g, (m, a: string, b?: string) => Number(a) >= 13 ? `${Number(a) - 1} h${b || ""}` : m);
+/** Autres rôles (lundi au vendredi, 9 h – 12 h 30 et 13 h 30 – 18 h, décision 15/12) : une heure de pause, puis une demi-heure calme avant l'après-midi. */
 function dayHours(agenda: AgendaItem[]): AgendaItem[] {
-  const out = agenda.map(a => ({ ...a, h: shiftH(a.h) }));
+  const out = [...agenda];
   const i = out.findIndex(a => Number(a.h.match(/^(\d+)/)?.[1]) >= 13);
-  out.splice(i < 0 ? out.length : i, 0, { h: "12 h 30 – 13 h", t: "🍽 Pause", d: "30 minutes." });
+  out.splice(i < 0 ? out.length : i, 0, { h: "12 h 30 – 13 h 30", t: "🍽 Pause", d: "Une heure : cuisiner, manger, se changer les idées." }, { h: "13 h 30 – 14 h", t: "🎓 Academy ou préparation", d: "Un module de la NeoDrive Academy, ou relire les dossiers de l'après-midi." });
   return out;
 }
 
@@ -90,7 +89,7 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
       { h: "10 h 30 – 13 h", t: "📞 Appels", d: "Ordre « 🔀 Mélange récents + anciens »." },
       PAUSE_CLOSER,
       { h: "14 h – 14 h 30", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script »." },
-      { h: "14 h 30 – 18 h", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
+      { h: "14 h 30 – 18 h 30", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
       CR_CLOSER,
     ],
     oldContacts: "Nouveaux, reçus et rappels du jour faits ? Vos anciens contacts : filtre « Tous », ordre « Les plus anciens d'abord ».",

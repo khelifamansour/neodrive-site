@@ -44,6 +44,29 @@ async function transcribe(id: string): Promise<string> {
     const j = await r.json(); return String(j.text || "").trim().slice(0, 2000);
   } catch (err) { console.error("Transcription error", err); return ""; }
 }
+/** Photo du client : téléchargée depuis WhatsApp puis décrite en texte (chiffres affichés compris : voltage, compteur, voyants), pour que Hana puisse y répondre. */
+async function describeImage(id: string, caption: string): Promise<string> {
+  try {
+    const t = Deno.env.get("META_ACCESS_TOKEN"), k = Deno.env.get("OPENAI_API_KEY"); if (!t || !k) return "";
+    const meta = await fetch("https://graph.facebook.com/v23.0/" + id, { headers: { authorization: "Bearer " + t } }); if (!meta.ok) { console.error("Image meta", meta.status); return ""; }
+    const mj = await meta.json();
+    const bin = await fetch(mj.url, { headers: { authorization: "Bearer " + t } }); if (!bin.ok) { console.error("Image download", bin.status); return ""; }
+    const buf = new Uint8Array(await bin.arrayBuffer()); if (!buf.length || buf.length > 8e6) return "";
+    let b64 = ""; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    const url = "data:" + (mj.mime_type || "image/jpeg") + ";base64," + btoa(b64);
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST", signal: AbortSignal.timeout(40000), headers: { authorization: "Bearer " + k, "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_output_tokens: 400, store: false, input: [{ role: "user", content: [
+        { type: "input_text", text: "Décris en français, objectivement et en 2 à 5 phrases, cette photo envoyée par un client d'une voiture sans permis électrique. Recopie exactement les chiffres et unités lisibles (voltage en V, pourcentage ou barres de batterie, kilométrage, vitesse, voyants allumés, messages d'erreur). N'invente rien : si un chiffre est illisible, dis-le. Pas de diagnostic." + (caption ? " Légende du client : " + caption : "") },
+        { type: "input_image", image_url: url },
+      ] }] }),
+    });
+    if (!r.ok) { console.error("Image description", r.status, (await r.text()).slice(0, 200)); return ""; }
+    const j = await r.json();
+    return (j.output || []).flatMap((x: Row) => x.content || []).filter((x: Row) => x.type === "output_text").map((x: Row) => x.text).join(" ").trim().slice(0, 1500);
+  } catch (err) { console.error("Image error", err); return ""; }
+}
+const PHOTO_KO = "Merci pour votre photo 🙏 Nous n'arrivons pas à l'afficher. Pouvez-vous nous décrire en quelques mots ce que vous voyez (par exemple le voltage affiché) ? Nous vous répondons tout de suite.";
 const VOCAL_KO = "Merci pour votre message vocal 🙏 Malheureusement, nous n'arrivons pas à l'écouter. Pouvez-vous nous écrire votre question en quelques mots ? Nous vous répondons tout de suite.";
 
 const MEDIA: Record<string, Row> = {
@@ -144,6 +167,12 @@ async function handle(m: Row, v: Row) {
     const tx = await transcribe(m.audio.id);
     if (tx) m.text = { body: "(Message vocal du client, transcrit automatiquement) " + tx };
     else { if (token) await sendText(m.from, VOCAL_KO).catch(() => null); return; }
+  }
+  else if (m.type === "image" && m.image?.id && m.from) {
+    const caption = String(m.image.caption || "").slice(0, 500);
+    const desc = await describeImage(m.image.id, caption);
+    if (desc) m.text = { body: "(Photo envoyée par le client, décrite automatiquement) " + desc + (caption ? " — Légende : " + caption : "") };
+    else { if (token) await sendText(m.from, PHOTO_KO).catch(() => null); return; }
   }
   if (!m.text?.body || !m.id || !m.from) return;
   if (!token || !key || !db || !service) { console.error("Missing credentials"); return; }
