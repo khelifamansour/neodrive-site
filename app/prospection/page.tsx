@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { KINDS, RESULTS, RELANCE_AFTER_DAYS, WEEKLY_SIZE, type ResultKey } from "../../lib/prospection";
+import { KINDS, QUALIF_FIELDS, RESULTS, RELANCE_AFTER_DAYS, WEEKLY_SIZE, type ResultKey } from "../../lib/prospection";
 
 /* Prospection revendeurs : liste de la semaine d'un membre (cookie d'équipe + section « prospection »). Fondateur : code principal (vue d'ensemble, ajout, import). */
 
@@ -20,9 +20,11 @@ type P = {
   id: number; name: string; kind: string | null; brand_network: string | null; city: string | null; postal_code: string | null; department: string | null; address: string | null;
   phone: string | null; email: string | null; website: string | null; rating: number | string | null; reviews_count: number | null; notes: string | null; status: string | null;
   contacted_at: string | null; next_action_at: string | null; last_result: string | null; competitor: boolean; competitor_reason: string | null; origin?: string; assigned_at?: string;
+  qualified?: { by: string; note: string | null; at: string } | null;
   emails: Emails; assigned?: { member: string; member_id: number; week: string; current: boolean } | null;
 };
-type MeData = { me: Me; week: string; list: P[]; emailsToday: number; emailsMax: number };
+type Target = { id: number; name: string; role: string };
+type MeData = { me: Me; week: string; list: P[]; emailsToday: number; emailsMax: number; targets?: Target[]; handed?: number };
 type TeamRow = { id: number; name: string; active: boolean; week: number; treated: number; byResult: Record<string, number>; emailsToday: number; emailsTotal: number; emailsByTemplate: { presentation: number; relance: number } };
 type Overview = { week: string; pool: { total: number; competitors: number; open: number; unassigned: number; withEmail: number; alert: number }; team: TeamRow[]; prospects: P[]; emails: { id: number; prospect: string; actor: string; template: string; to_email: string; sent_at: string }[] };
 
@@ -33,7 +35,7 @@ const due = (p: P) => Boolean(p.next_action_at && new Date(p.next_action_at).toL
 const done = (p: P) => Boolean(p.contacted_at && p.assigned_at && new Date(p.contacted_at) >= new Date(p.assigned_at));
 const statusChip = (s: string | null) => {
   const v = String(s || "à qualifier");
-  if (v === "client" || v === "intéressé") return chip(C.greenBg, C.green);
+  if (v === "client" || v === "intéressé" || v === "qualifié") return chip(C.greenBg, C.green);
   if (v === "pas intéressé" || v === "concurrent") return chip(C.redBg, C.red);
   if (v === "devis envoyé" || v.startsWith("contacté")) return chip(C.blueBg, C.blue);
   if (v === "à rappeler" || v === "pas de réponse") return chip(C.amberBg, "#92400e");
@@ -141,7 +143,8 @@ function MemberView({ api }: { api: Api }) {
     </div>
     {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
     {!d.list.length ? <p style={{ ...card, color: C.mute }}>Aucun prospect disponible pour le moment. Mansour va en ajouter.</p> : null}
-    {shown.map(p => <ProspectCard key={p.id} p={p} api={api} onChange={load} />)}
+    {d.handed ? <p style={{ ...hint, marginTop: 10 }}>➡️ {d.handed} prospect{d.handed > 1 ? "s" : ""} qualifié{d.handed > 1 ? "s" : ""} et passé{d.handed > 1 ? "s" : ""} cette semaine.</p> : null}
+    {shown.map(p => <ProspectCard key={p.id} p={p} api={api} onChange={load} targets={d.targets || []} />)}
   </>;
 }
 
@@ -151,7 +154,7 @@ function Stat({ n, t }: { n: number | string; t: string }) {
 
 /* ───────────── Fiche prospect ───────────── */
 
-function ProspectCard({ p, api, onChange, owner = false }: { p: P; api: Api; onChange: () => void; owner?: boolean }) {
+function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P; api: Api; onChange: () => void; owner?: boolean; targets?: Target[] }) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<ResultKey | "">(""); const [note, setNote] = useState(""); const [next, setNext] = useState("");
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
@@ -182,6 +185,7 @@ function ProspectCard({ p, api, onChange, owner = false }: { p: P; api: Api; onC
       <div style={{ color: C.mute, fontSize: 14, marginTop: 4, display: "flex", gap: 8, flexWrap: "wrap" }}>
         <span>{p.kind || "—"}</span><span>📍 {p.city || "?"}{p.department ? ` (${p.department})` : ""}</span>{rating ? <span>{rating}</span> : null}
         {p.origin === "suivi" ? <span style={chip(C.amberBg, "#92400e")}>suivi</span> : null}
+        {p.qualified && !owner ? <span style={chip(C.greenBg, C.green)}>✅ qualifié par {p.qualified.by}</span> : null}
         {p.next_action_at ? <span style={{ color: due(p) ? C.brand : C.mute, fontWeight: due(p) ? 700 : 400 }}>⏰ {fmt(p.next_action_at)}</span> : null}
         {p.emails.presentation ? <span>✉️ {p.emails.relance ? "relancé" : "présentation envoyée"}</span> : null}
         {owner && p.assigned ? <span>👤 {p.assigned.member} ({p.assigned.week}{p.assigned.current ? ", cette semaine" : ""})</span> : null}
@@ -197,6 +201,7 @@ function ProspectCard({ p, api, onChange, owner = false }: { p: P; api: Api; onC
       <p style={{ ...hint, color: C.ink }}>{p.email ? <>✉️ {p.email}</> : "Pas d’e-mail : demandez-le pendant l’appel et notez-le pour Mansour."}{p.address ? <><br />🏠 {p.address}</> : null}{p.brand_network ? <><br />Réseau : {p.brand_network}</> : null}</p>
       <ContactFix p={p} run={run} onChange={onChange} />
       {owner && p.competitor_reason ? <p style={{ ...hint, color: C.red }}>{p.competitor_reason}</p> : null}
+      {p.qualified ? <p style={{ background: C.greenBg, borderRadius: 10, padding: "8px 10px", fontSize: 14, margin: "8px 0 0", lineHeight: 1.45 }}>✅ <b>Qualifié par {p.qualified.by}</b> le {fmt(p.qualified.at)}{p.qualified.note ? <><br />{p.qualified.note}</> : null}</p> : null}
       {p.notes ? <details style={{ marginTop: 8 }}><summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Notes</summary><p style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.5, margin: "6px 0 0", maxHeight: 220, overflowY: "auto" }}>{p.notes}</p></details> : null}
 
       <label style={lab}>Résultat de l’appel</label>
@@ -223,6 +228,8 @@ function ProspectCard({ p, api, onChange, owner = false }: { p: P; api: Api; onC
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button onClick={send} disabled={busy === "email"} style={btn(C.blue, true)}>{busy === "email" ? "Envoi…" : "Confirmer l’envoi"}</button><button onClick={() => setPreview(null)} style={ghost()}>Annuler</button></div>
       </div> : null}
 
+      {!owner && targets.length ? <PassTo p={p} targets={targets} run={run} onChange={onChange} /> : null}
+
       {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
       {msg ? <p style={{ color: C.green, fontWeight: 600 }}>{msg}</p> : null}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -234,6 +241,27 @@ function ProspectCard({ p, api, onChange, owner = false }: { p: P; api: Api; onC
       </ul> : null}
     </div> : null}
   </section>;
+}
+
+/** « ➡️ Passer à Chakib » (ou à un autre membre de la prospection) : fiche de qualification obligatoire. */
+function PassTo({ p, targets, run, onChange }: { p: P; targets: Target[]; run: (key: string, body: Record<string, unknown>, ok?: string) => Promise<unknown>; onChange: () => void }) {
+  const def = targets.find(t => t.role === "pros") || targets[0];
+  const [to, setTo] = useState<number>(def?.id || 0);
+  const rating = p.rating ? `${Number(p.rating).toFixed(1).replace(".", ",")} ★${p.reviews_count ? ` sur ${p.reviews_count} avis` : ""}` : "";
+  const [q, setQ] = useState<Record<string, string>>({ avis: rating, anciennete: "", decideur: "", interet: "" });
+  const [note, setNote] = useState("");
+  const name = targets.find(t => t.id === to)?.name || "…";
+  const ready = QUALIF_FIELDS.every(f => (q[f.key] || "").trim().length >= 3) && to;
+  return <details style={{ marginTop: 14, border: `1px solid ${C.line}`, borderRadius: 12, padding: "10px 12px", background: "#fcfbf9" }}>
+    <summary style={{ cursor: "pointer", fontWeight: 700 }}>➡️ Passer à {name} (prospect qualifié)</summary>
+    <p style={hint}>Remplissez la fiche de qualification : elle part avec le prospect, qui passe en tête de sa liste de la semaine avec le statut « qualifié ».</p>
+    <label style={lab}>À qui ?</label>
+    <select value={to} onChange={e => setTo(Number(e.target.value))} style={input}>{targets.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+    {QUALIF_FIELDS.map(f => <div key={f.key}><label style={lab}>{f.label}</label><input value={q[f.key] || ""} onChange={e => setQ({ ...q, [f.key]: e.target.value })} placeholder={f.ph} style={input} /></div>)}
+    <label style={lab}>Note (facultatif)</label>
+    <textarea rows={2} value={note} onChange={e => setNote(e.target.value)} style={input} placeholder="Ce qu’il faut savoir avant d’appeler…" />
+    <button onClick={async () => { if (await run("transfer", { action: "transfer", to, qualif: q, note })) onChange(); }} disabled={!ready} style={{ ...btn(ready ? C.brand : "#9c9890"), width: "100%", marginTop: 10 }}>Passer le prospect à {name}</button>
+  </details>;
 }
 
 function ContactFix({ p, run, onChange }: { p: P; run: (key: string, body: Record<string, unknown>, ok?: string) => Promise<unknown>; onChange: () => void }) {

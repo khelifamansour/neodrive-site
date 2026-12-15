@@ -5,7 +5,7 @@ import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
 import { brevoReady, marketingEmailGate, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { departmentFromPostalCode } from "../../../lib/neodrive-pricing";
 import {
-  CLOSED_STATUSES, FOLLOW_STATUSES, MEMBER_DAILY_EMAILS, POOL_ALERT, RECENT_DAYS, RELANCE_AFTER_DAYS, RESULTS, WEEKLY_SIZE,
+  CLOSED_STATUSES, FOLLOW_STATUSES, MEMBER_DAILY_EMAILS, QUALIF_FIELDS, QUALIF_STATUS, POOL_ALERT, RECENT_DAYS, RELANCE_AFTER_DAYS, RESULTS, WEEKLY_SIZE,
   buildEmail, competitorReason, fold, isResult, isoWeek, prospectScore, type EmailTemplate, type Prospect,
 } from "../../../lib/prospection";
 
@@ -38,7 +38,8 @@ async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string
 
 /** Prépare la liste de la semaine d'un membre si elle n'existe pas : ses suivis en cours d'abord, puis les meilleurs prospects libres. */
 async function ensureWeek(db: Db, memberId: number, week = isoWeek()) {
-  const { count } = await db.from("pro_prospect_assignments").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("week", week);
+  // Les prospects reçus en « transfert » (qualifiés par un collègue) ne comptent pas : la liste de la semaine est quand même préparée.
+  const { count } = await db.from("pro_prospect_assignments").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("week", week).neq("origin", "transfert");
   if (count) return 0;
   const [all, assigns] = await Promise.all([
     must<Prospect[]>(db.from("pro_prospects").select("*")),
@@ -64,7 +65,7 @@ async function ensureWeek(db: Db, memberId: number, week = isoWeek()) {
     && (!p.contacted_at || now - new Date(p.contacted_at).getTime() > RECENT_DAYS * 86400e3 || (p.next_action_at && new Date(p.next_action_at).getTime() <= weekEnd)))
     .sort((a, b) => prospectScore(b, now) - prospectScore(a, now)).slice(0, Math.max(0, WEEKLY_SIZE - follow.length));
   const rows = [...follow.map(p => ({ p, origin: "suivi" })), ...fresh.map(p => ({ p, origin: "nouveau" }))]
-    .map(({ p, origin }, i) => ({ member_id: memberId, prospect_id: p.id, week, origin, rank: i + 1 }));
+    .map(({ p, origin }, i) => ({ member_id: memberId, prospect_id: p.id, week, origin, rank: p.status === QUALIF_STATUS ? 0 : i + 1 }));
   if (rows.length) await must(db.from("pro_prospect_assignments").upsert(rows, { onConflict: "week,prospect_id", ignoreDuplicates: true }).select("id"));
   return rows.length;
 }
@@ -87,7 +88,20 @@ async function weekList(db: Db, memberId: number, week = isoWeek()) {
   const ids = as.map(a => a.prospect_id);
   const [ps, emails] = await Promise.all([ids.length ? must<Prospect[]>(db.from("pro_prospects").select("*").in("id", ids)) : Promise.resolve([] as Prospect[]), emailsOf(db, ids)]);
   const byId = new Map(ps.map(p => [p.id, p]));
-  return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id) }));
+  // « Qualifié par … » : dernière passation (action « transfert ») de chaque prospect.
+  const qual = new Map<number, { by: string; note: string | null; at: string }>();
+  if (ids.length) for (const t of await must<{ prospect_id: number; actor: string; note: string | null; created_at: string }[]>(db.from("pro_prospect_actions").select("prospect_id,actor,note,created_at").in("prospect_id", ids).eq("action", "transfert").order("created_at", { ascending: false })))
+    if (!qual.has(t.prospect_id)) qual.set(t.prospect_id, { by: String(t.actor || "").split(/\s+/)[0], note: t.note, at: t.created_at });
+  return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id), qualified: qual.get(a.prospect_id) || null }))
+    .sort((x, y) => Number(y.origin === "transfert") - Number(x.origin === "transfert"));
+}
+
+/** Membres à qui passer un prospect qualifié : actifs, section « prospection », ni livreur ni compte de test, mission commencée. */
+async function proTargets(db: Db, selfId: number) {
+  const today = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const ms = await must<{ id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null }[]>(db.from("team_members").select("id,name,role,sections,active,revoked_at,start_date,is_test,view_as"));
+  return ms.filter(m => m.active && !m.revoked_at && (m.sections || []).includes("prospection") && m.role !== "livreur" && !m.is_test && !m.view_as && !/test/i.test(m.name) && Number(m.id) !== selfId && (!m.start_date || String(m.start_date).slice(0, 10) <= today))
+    .map(m => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: m.role }));
 }
 
 /* ───────────── Entrée ───────────── */
@@ -101,8 +115,10 @@ export async function POST(req: Request) {
     if (b.action === "me") {
       if (who.who === "owner") return NextResponse.json({ ok: true, me: { who: "owner", name: "Mansour" } });
       await ensureWeek(db, who.member.id);
-      const [list, sentToday] = await Promise.all([weekList(db, who.member.id), memberEmailsToday(db, who.member.id)]);
-      return NextResponse.json({ ok: true, me: { who: "member", name: who.member.name }, week: isoWeek(), list, emailsToday: sentToday, emailsMax: MEMBER_DAILY_EMAILS });
+      const [list, sentToday, targets] = await Promise.all([weekList(db, who.member.id), memberEmailsToday(db, who.member.id), proTargets(db, who.member.id)]);
+      const weekStart = new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 86400e3); weekStart.setHours(0, 0, 0, 0);
+      const handed = await must<{ prospect_id: number; note: string | null; created_at: string }[]>(db.from("pro_prospect_actions").select("prospect_id,note,created_at").eq("member_id", who.member.id).eq("action", "transfert").gte("created_at", weekStart.toISOString()).order("created_at", { ascending: false }).limit(50));
+      return NextResponse.json({ ok: true, me: { who: "member", name: who.member.name }, week: isoWeek(), list, emailsToday: sentToday, emailsMax: MEMBER_DAILY_EMAILS, targets, handed: handed.length });
     }
     if (who.who === "owner") { const r = await ownerAction(db, b); if (r) return r; }
     return await prospectAction(db, b, who, req);
@@ -131,6 +147,29 @@ async function prospectAction(db: Db, b: Body, who: Access, req: Request) {
   if (b.action === "history") {
     const [acts, emails] = await Promise.all([must(db.from("pro_prospect_actions").select("actor,action,result,note,next_action_at,created_at").eq("prospect_id", id).order("created_at", { ascending: false }).limit(50)), emailsOf(db, [id])]);
     return NextResponse.json({ ok: true, actions: acts, emails: emails.map(e => ({ template: e.template, actor: e.actor, to_email: e.to_email, sent_at: e.sent_at })) });
+  }
+
+  // « ➡️ Passer à Chakib » : fiche de qualification obligatoire (avis, ancienneté, décideur, intérêt), statut « qualifié »,
+  // et le prospect passe en tête de la liste de la semaine du destinataire (origine « transfert »).
+  if (b.action === "transfer") {
+    if (who.who !== "member") return fail("Réservé aux membres de l'équipe.");
+    const q = (b.qualif || {}) as Record<string, unknown>;
+    const parts = QUALIF_FIELDS.map(f => ({ ...f, v: clean(q[f.key], 300) }));
+    const miss = parts.find(f => f.v.length < 3);
+    if (miss) return fail(`Fiche de qualification : complétez « ${miss.label} ».`);
+    const to = Number(b.to) || 0;
+    const t = (await proTargets(db, who.member.id)).find(x => x.id === to);
+    if (!t) return fail("Ce membre ne peut pas recevoir de prospect pour l'instant.");
+    const extra = clean(b.note, 600);
+    const note = `${parts.map(f => `${f.label} : ${f.v}`).join(" · ")}${extra ? ` · Note : ${extra}` : ""}`;
+    const week = isoWeek();
+    const { data: cur } = await db.from("pro_prospect_assignments").select("id").eq("week", week).eq("prospect_id", id).maybeSingle();
+    if (cur) await must(db.from("pro_prospect_assignments").update({ member_id: to, origin: "transfert", rank: 0, assigned_at: at }).eq("id", cur.id).select("id"));
+    else await must(db.from("pro_prospect_assignments").insert({ member_id: to, prospect_id: id, week, origin: "transfert", rank: 0 }).select("id"));
+    await must(db.from("pro_prospects").update({ status: QUALIF_STATUS, next_action_at: at, updated_at: at, notes: appendNote(`✅ Qualifié, passé à ${t.name} : ${note}`) }).eq("id", id).select("id"));
+    await history("transfert", { result: `→ ${t.name}`, note, next_action_at: at });
+    await logSection(who, "pro_transfer", { prospect_id: id, to, to_name: t.name });
+    return NextResponse.json({ ok: true, message: `✅ Prospect qualifié et passé à ${t.name} : il est en tête de sa liste de la semaine.` });
   }
 
   if (b.action === "call") {

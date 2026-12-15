@@ -6,8 +6,11 @@ import Factures from "./Factures";
 import Logistique from "./Logistique";
 import { MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
+import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
 
-type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
+type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
+type Target = { id: number; name: string; role: string };
+type Card = { recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -39,7 +42,7 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
 }
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; cr?: CrStatus | null; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; cr?: CrStatus | null; transfer?: { targets: Target[]; later: (Target & { from: string })[]; received: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents" | "melange">(() => new Date() >= new Date("2026-12-16T00:00:00+01:00") ? "melange" : "anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
@@ -51,6 +54,7 @@ export default function Equipe() {
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
   const [crOk, setCrOk] = useState(false);
+  const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); if (j.logistique && !j.crm) setTab(t => t === "crm" ? "logistique" : t); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
@@ -74,7 +78,7 @@ export default function Equipe() {
 
   const login = async (e: React.FormEvent) => { e.preventDefault(); setErr(""); setBusy("login"); try { await api({ action: "login", code }); setCode(""); await loadMe(); } catch (x) { setErr((x as Error).message); } finally { setBusy(""); } };
   const logout = async () => { try { await api({ action: "logout" }); } catch { /* déconnecté */ } setState("login"); setMe(null); setLead(null); };
-  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
+  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setRecu(j.recu || null); setTf(null); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
   const call = async () => { if (!lead) return; setBusy("call"); try { const j = await api({ action: "call", id: lead.id }); if (j.mode === "lien") window.location.href = j.href; else setMsg(j.message); } catch (e) { fail(e); } finally { setBusy(""); } };
   const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); setMsg("✅ Compte-rendu enregistré."); const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; loadMe(); if (n) await open(n.id); else { setLead(null); loadList(); } } catch (e) { fail(e); } finally { setBusy(""); } };
   const draft = async () => { if (!lead) return; setBusy("draft"); try { const j = await api({ action: "draft", id: lead.id }); setWa(j.text || ""); } catch (e) { fail(e); } finally { setBusy(""); } };
@@ -93,6 +97,14 @@ export default function Equipe() {
 
   const copyNum = async (id: number, t: string) => { try { await navigator.clipboard.writeText(t.replace(/\s/g, "")); setCopied(id); setTimeout(() => setCopied(c => c === id ? null : c), 2500); api({ action: "copy_number", id }).catch(() => null); } catch { setErr("Copie impossible : appuyez longuement sur le numéro pour le sélectionner."); } };
   const addNote = async () => { if (!lead) return; setBusy("note"); setErr(""); try { const j = await api({ action: "note", id: lead.id, note: cnote, next: next || undefined }); setLead({ ...lead, historique: `${lead.historique ? lead.historique + "\n" : ""}${j.line}` }); setCnote(""); setMsg("✅ Commentaire ajouté."); } catch (e) { fail(e); } finally { setBusy(""); } };
+  /** « ➡️ Passer à… » : destinataire proposé selon la raison (crédit / réservé → rôle support ; veut acheter → closer). */
+  const pickReason = (r: TransferReason) => { const role = TRANSFER_REASONS[r].role; const t = (me?.transfer?.targets || []).find(x => x.role === role); setTf(f => ({ note: f?.note || "", reason: r, to: t ? t.id : (f?.to || "") })); };
+  const transfer = async () => {
+    if (!lead || !tf?.reason || !tf.to) { setErr("Choisissez la raison et la personne."); return; }
+    setBusy("tf"); setErr("");
+    try { const j = await api({ action: "transfer", id: lead.id, to: tf.to, reason: tf.reason, note: tf.note }); setMsg(`✅ Fiche passée à ${j.to}. Elle la retrouve dans « 📥 Reçues ».`); setTf(null); setLead(null); loadList(); loadMe(); }
+    catch (e) { fail(e); } finally { setBusy(""); }
+  };
   const openNext = () => { if (!lead) return; const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; if (n) open(n.id); else { setLead(null); if (more) setPage(page + 1); } };
 
   const noCopy = { onCopy: (e: React.ClipboardEvent) => e.preventDefault(), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), style: { userSelect: "none" as const, WebkitUserSelect: "none" as const } };
@@ -134,6 +146,7 @@ export default function Equipe() {
           <p style={{ margin: "8px 0" }}>{tel ? "" : `📞 ${lead.tel} · `}✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13 }}>Origine : {lead.source} – {lead.annonce}</p> : null}
           <button onClick={call} disabled={busy === "call"} style={{ ...btn(C.ok), fontSize: 17, padding: "12px 20px" }}>📞 Appeler</button>
+          {recu ? <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>📥 <b>Reçue de {recu.from}</b> le {dt(recu.at)} : {recu.reason}{recu.note ? <> – <i>{recu.note}</i></> : null}</p> : null}
         </div>
 
         {resas.map(r => <div key={r.id} style={{ ...box, borderColor: "#f8c8b0", background: "#fff7f3" }}>
@@ -165,6 +178,21 @@ export default function Equipe() {
           <textarea value={cnote} onChange={e => setCnote(e.target.value)} rows={2} placeholder="Ex. : préfère être appelé après 18 h ; attend la réponse de sa banque…" style={{ ...input, marginTop: 8 }} />
           <button onClick={addNote} disabled={busy === "note" || cnote.trim().length < 3} style={{ ...btn(C.ink), marginTop: 8 }}>Ajouter à l'historique</button>
         </div>
+
+        {me?.crm ? <div style={box}>
+          <b>➡️ Passer à…</b> <span style={{ color: C.mute, fontSize: 12 }}>· confier ce client à un collègue, avec la raison</span>
+          {!tf ? <div><button onClick={() => setTf({ reason: "", to: "", note: "" })} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, marginTop: 8 }}>➡️ Passer à…</button></div> : <>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "8px 0" }}>{(Object.keys(TRANSFER_REASONS) as TransferReason[]).map(r => <button key={r} onClick={() => pickReason(r)} style={{ ...btn(tf.reason === r ? C.brand : "#eee"), color: tf.reason === r ? "#fff" : C.ink, fontWeight: 600 }}>{TRANSFER_REASONS[r].label}</button>)}</div>
+            {tf.reason && TRANSFER_REASONS[tf.reason].role === "support" && !(me.transfer?.targets || []).some(t => t.role === "support") ? <p style={{ background: "#fffbeb", borderRadius: 10, padding: "8px 10px", fontSize: 14, margin: "0 0 8px" }}>{(me.transfer?.later || []).filter(t => t.role === "support").map(t => `${t.name} arrive le ${new Date(t.from + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`).join(", ") || "Personne n’assure encore le suivi"} : d’ici là, gardez la fiche et faites vous-même la confirmation ferme et le suivi.</p> : null}
+            <label style={{ display: "block", margin: "4px 0", color: C.mute, fontSize: 13 }}>À qui ?</label>
+            <select value={tf.to} onChange={e => setTf({ ...tf, to: e.target.value ? Number(e.target.value) : "" })} style={{ ...input, maxWidth: 320 }}>
+              <option value="">Choisir…</option>
+              {(me.transfer?.targets || []).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <textarea value={tf.note} onChange={e => setTf({ ...tf, note: e.target.value })} rows={2} placeholder={tf.reason === "autre" ? "Obligatoire : pourquoi vous passez la fiche…" : "Note pour la suite (conseillé) : où en est le client, sa banque, la date souhaitée…"} style={{ ...input, marginTop: 8 }} />
+            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}><button onClick={transfer} disabled={busy === "tf" || !tf.reason || !tf.to || (tf.reason === "autre" && tf.note.trim().length < 10)} style={btn(C.brand)}>Passer la fiche</button><button onClick={() => setTf(null)} style={btn("#777")}>Annuler</button></div>
+          </>}
+        </div> : null}
 
         <div style={box}>
           {thread ? <>
@@ -205,13 +233,14 @@ export default function Equipe() {
           </button>)}
           {alertTotal > alerts.length ? <p style={{ color: C.mute, fontSize: 12, margin: 0 }}>… et {alertTotal - alerts.length} autre(s).</p> : null}
         </div> : null}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["arrives", "🆕 Arrivés (3 derniers jours)"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "📭 Jamais contactés"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
-        {filter !== "a_rappeler" && filter !== "arrives" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["melange", "🔀 Mélange récents + anciens"], ["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["arrives", "🆕 Arrivés (3 derniers jours)"], ...(me?.crm ? [["recues", `📥 Reçues${me.transfer?.received ? ` · ${me.transfer.received} nouvelle${me.transfer.received > 1 ? "s" : ""}` : ""}`]] : []), ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "📭 Jamais contactés"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
+        {filter !== "a_rappeler" && filter !== "arrives" && filter !== "recues" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["melange", "🔀 Mélange récents + anciens"], ["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
         <div {...noCopy}>
           {list.length ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 4px" }}>Copiez le numéro pour appeler sur QuickTalk, puis ouvrez la fiche pour noter le résultat, un commentaire ou un rappel.</p> : null}
           {list.length ? list.map(l => <div key={l.id} style={{ ...box }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{l.nom}</b><span style={{ fontSize: 12, color: C.mute }}>{l.statut}{l.phase ? ` · ${l.phase}` : ""}</span></div>
             <div style={{ color: C.mute, fontSize: 13 }}>{[l.ville, l.modele].filter(Boolean).join(" · ") || "—"}{l.arrive ? ` · arrivé le ${new Date(l.arrive).toLocaleDateString("fr-FR")}` : ""}{l.rappel ? ` · ⏰ ${dt(l.rappel)}` : ""}{l.dernier ? ` · dernier contact ${dt(l.dernier)}` : ""}</div>
+            {l.recu ? <div style={{ fontSize: 13, background: l.recu.seen ? "#f3f8ff" : "#dbeafe", borderRadius: 8, padding: "4px 8px", marginTop: 6 }}>📥 {l.recu.seen ? "" : <b>Nouveau · </b>}de {l.recu.from} le {dt(l.recu.at)} : {l.recu.reason}{l.recu.note ? ` – ${l.recu.note}` : ""}</div> : null}
             {l.last_note ? <div style={{ fontSize: 12, color: "#444", background: "#f7f7f5", borderRadius: 8, padding: "4px 8px", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🕘 {l.last_note}</div> : null}
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               {/^[\d ]{10,}$/.test(l.tel) ? <><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.5, userSelect: "text", WebkitUserSelect: "text" }}>{l.tel}</span><button onClick={() => copyNum(l.id, l.tel)} style={{ ...btn(copied === l.id ? C.ok : C.brand), padding: "8px 12px" }}>{copied === l.id ? "✅ Copié" : "📋 Copier"}</button></> : null}

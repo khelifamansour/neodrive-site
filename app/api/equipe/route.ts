@@ -7,6 +7,7 @@ import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversation
 import { missionDay, parisDayStart, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
 import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkday, prevWorkday } from "../../../lib/team-report";
 import { parisDate } from "../../../lib/team-day";
+import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,17 @@ const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé"
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
 const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null });
+
+type Db = ReturnType<typeof crmDatabase>;
+type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
+/** Membres à qui l'on peut passer une fiche client : actifs, section « crm », ni livreur ni compte de test, mission commencée. Ceux qui arrivent plus tard sont dans « later ». */
+async function transferTargets(db: Db, ownerId: number, today = parisDate()) {
+  const { data } = await db.from("team_members").select("id,name,role,sections,active,revoked_at,expires_at,start_date,is_test,view_as");
+  const ok = ((data || []) as TM[]).filter(m => m.active && !m.revoked_at && (!m.expires_at || new Date(m.expires_at).getTime() > Date.now()) && (m.sections || []).includes("crm") && m.role !== "livreur" && !isTestMember(m) && Number(m.id) !== ownerId);
+  const short = (m: TM) => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: m.role });
+  return { targets: ok.filter(m => !m.start_date || String(m.start_date).slice(0, 10) <= today).map(short), later: ok.filter(m => m.start_date && String(m.start_date).slice(0, 10) > today).map(m => ({ ...short(m), from: String(m.start_date).slice(0, 10) })) };
+}
+const TRANSFER_DAYS = 14;
 
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({})) as Record<string, any>;
@@ -80,14 +92,16 @@ export async function POST(req: Request) {
     const tools = (tl || []).filter(t => (t.sections || []).some((x: string) => secs.includes(x))).map(t => ({ id: t.id, label: t.label, url: t.url, login: t.login, password: t.password }));
     // Compte rendu de prestation : bloquant si celui du jour ouvré précédent manque (jamais pour le compte de test ni les livreurs).
     const cr = await crStatus(db, member as Parameters<typeof crStatus>[1], now).catch(() => null);
-    return NextResponse.json({ ok: true, tools, cr, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+    const tt = hasCrm ? await transferTargets(db, Number(owner)) : { targets: [], later: [] };
+    const { count: received } = hasCrm ? await db.from("lead_transfers").select("id", { count: "exact", head: true }).eq("to_member", Number(owner)).is("seen_at", null).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()) : { count: 0 };
+    return NextResponse.json({ ok: true, tools, cr, transfer: { ...tt, received: received || 0 }, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
   if (b.action === "journee") {
     const oid = Number(owner);
     const since = parisDayStart();
-    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,start_date").eq("id", oid).maybeSingle();
+    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date").eq("id", oid).maybeSingle();
     const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null);
     const { data: objs } = await db.from("team_objectives").select("member_id,month,calls_per_day,sales_target,note");
     const obj = pickObjective((objs || []) as Objective[], oid, md?.month || 1);
@@ -100,7 +114,20 @@ export async function POST(req: Request) {
     const { data: cs } = await db.from("team_contracts").select("id,title,status,version,published_at,accepted_at").eq("member_id", oid).order("id", { ascending: false });
     const c = (cs || []).find(x => x.status === "publie" || x.status === "accepte") || null;
     const contract = c ? { title: c.title, status: c.status, version: c.version, published_at: c.published_at, accepted_at: c.accepted_at } : { title: null, status: (cs || []).length ? "preparation" : "aucun" };
-    return NextResponse.json({ ok: true, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+    // Mission par rôle (organisation conseillée) : arrivée de Sandra (rôle support) et première semaine de Chakib (rôle pros).
+    const role = String((om as { role?: string } | null)?.role || "");
+    const { data: sup } = await db.from("team_members").select("start_date").eq("role", "support").eq("active", true).not("start_date", "is", null).order("start_date", { ascending: true }).limit(1);
+    const sf = String(sup?.[0]?.start_date || "").slice(0, 10);
+    let prosWeek1 = false;
+    if (role === "pros") {
+      // Semaine 1 = les 5 premiers jours ouvrés depuis la date de début (à défaut, la première connexion) ; pas encore commencé → semaine 1.
+      let start = String((om as { start_date?: string | null } | null)?.start_date || "").slice(0, 10);
+      if (!start) { const { data: fl } = await db.from("team_activity").select("at").eq("member_id", oid).eq("action", "login").order("at", { ascending: true }).limit(1); start = fl?.[0]?.at ? parisDate(new Date(fl[0].at)) : ""; }
+      const d = start ? missionDay(start) : null;
+      prosWeek1 = !d || d.before || d.day <= 5;
+    }
+    const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1 });
+    return NextResponse.json({ ok: true, role, role_day, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
   }
 
   // Compte rendu de prestation (5 minutes) : « matin » = sur le jour ouvré précédent, « soir » = sur aujourd'hui. Un par jour ouvré.
@@ -153,7 +180,18 @@ export async function POST(req: Request) {
     // Tri : « anciens » (ordre d'arrivée, du plus ancien au plus récent, pour s'entraîner) ou « recents » ; « À rappeler » reste trié par heure de rappel.
     const order = b.order === "recents" ? "recents" : b.order === "melange" ? "melange" : "anciens";
     let data: Record<string, any>[] | null = null;
-    if (b.filter === "a_rappeler") {
+    const recus = new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
+    if (b.filter === "recues") {
+      // Fiches passées à ce membre ces 14 derniers jours (et toujours à lui), la plus récente passation d'abord.
+      const { data: tr } = await db.from("lead_transfers").select("lead_id,from_member,reason,note,created_at,seen_at").eq("to_member", Number(owner)).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(500);
+      const { data: tm } = await db.from("team_members").select("id,name");
+      const nm = new Map((tm || []).map(m => [Number(m.id), String(m.name || "").split(/\s+/)[0]]));
+      for (const t of tr || []) if (!recus.has(Number(t.lead_id))) recus.set(Number(t.lead_id), { from: nm.get(Number(t.from_member)) || "Mansour", reason: TRANSFER_REASONS[t.reason as keyof typeof TRANSFER_REASONS]?.label || t.reason, note: t.note, at: t.created_at, seen: Boolean(t.seen_at) });
+      const ids = [...recus.keys()].slice(page * per, page * per + per);
+      const rows = ids.length ? (await mine().in("id", ids)).data || [] : [];
+      const byId = new Map(rows.map(l => [Number(l.id), l]));
+      data = ids.map(i => byId.get(i)).filter(Boolean) as Record<string, any>[];
+    } else if (b.filter === "a_rappeler") {
       ({ data } = await mine().order("next_followup_at", { ascending: true, nullsFirst: false }).lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString()).range(page * per, page * per + per - 1));
     } else if (b.filter === "arrives") {
       // Arrivés ces 3 derniers jours : les plus récents d'abord, à rappeler vite.
@@ -169,7 +207,7 @@ export async function POST(req: Request) {
       } else ({ data } = await base().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" }).range(page * per, page * per + per - 1));
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" })), page, more: (data || []).length === per });
+    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}) })), page, more: b.filter === "recues" ? recus.size > page * per + per : (data || []).length === per });
   }
 
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
@@ -191,7 +229,37 @@ export async function POST(req: Request) {
     const thread = hasCrm ? await leadThread(db, lead) : null;
     if (hasCrm) await markSeen(db, member.id, [id]);
     const { data: resas } = await db.from("reservations").select("id,modele,couleur,total,statut,created_at,date_promise").eq("lead_id", id).in("statut", OPEN_RES).order("created_at", { ascending: false }).limit(5);
-    return NextResponse.json({ ok: true, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    // Dernière passation de cette fiche vers ce membre : bandeau « 📥 Reçue de… » ; vue = marquée lue (pas par le compte de test).
+    const { data: lt } = await db.from("lead_transfers").select("id,from_member,reason,note,created_at").eq("lead_id", id).eq("to_member", Number(owner)).order("created_at", { ascending: false }).limit(1);
+    let recu: { from: string; reason: string; note: string | null; at: string } | null = null;
+    if (lt?.[0]) {
+      const { data: fm } = lt[0].from_member ? await db.from("team_members").select("name").eq("id", lt[0].from_member).maybeSingle() : { data: null };
+      recu = { from: String(fm?.name || "Mansour").split(/\s+/)[0], reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
+      if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
+    }
+    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+  }
+
+  // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.
+  if (b.action === "transfer") {
+    if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
+    const reason = String(b.reason || ""); if (!isTransferReason(reason)) return NextResponse.json({ ok: false, error: "Choisissez la raison." }, { status: 400 });
+    const note = clean(b.note, 800);
+    if (reason === "autre" && note.length < 10) return NextResponse.json({ ok: false, error: "« Autre » : expliquez en une phrase pourquoi vous passez la fiche (10 caractères min.)." }, { status: 400 });
+    const to = Number(b.to);
+    const { targets } = await transferTargets(db, Number(owner));
+    const t = targets.find(x => x.id === to);
+    if (!t) return NextResponse.json({ ok: false, error: "Ce membre ne peut pas recevoir de fiche pour l'instant." }, { status: 400 });
+    const oid = Number(owner);
+    const fromName = String(oid === member.id ? member.name : ((await db.from("team_members").select("name").eq("id", oid).maybeSingle()).data?.name || member.name)).split(/\s+/)[0];
+    const { error: te } = await db.from("lead_transfers").insert({ lead_id: id, from_member: oid, to_member: to, reason, note: note || null });
+    if (te) return NextResponse.json({ ok: false, error: te.message }, { status: 500 });
+    const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+    const line = `[${stamp}] ➡️ ${fromName} → ${t.name} : ${TRANSFER_REASONS[reason].label}${note ? ` – ${note}` : ""}`;
+    const { error } = await db.from("leads").update({ assigned_to: String(to), historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, operateur: member.name, updated_at: now.toISOString() }).eq("id", id);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await logActivity(member.id, "lead_transfer", id, { to, to_name: t.name, reason, note: note || undefined });
+    return NextResponse.json({ ok: true, to: t.name });
   }
 
   // Numéro copié (pour appeler depuis QuickTalk) : tracé.

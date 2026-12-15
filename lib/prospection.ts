@@ -37,7 +37,15 @@ export const isResult = (r: unknown): r is ResultKey => typeof r === "string" &&
 /** Statuts qui sortent un prospect des listes. */
 export const CLOSED_STATUSES = ["client", "pas intéressé", "concurrent", "en négociation"];
 /** Statuts « en cours » : le prospect reste dans la liste de la personne qui le suit. */
-export const FOLLOW_STATUSES = ["à rappeler", "intéressé", "devis envoyé", "pas de réponse", "contacté (e-mail)"];
+export const FOLLOW_STATUSES = ["à rappeler", "intéressé", "devis envoyé", "pas de réponse", "contacté (e-mail)", "qualifié"];
+/** Fiche de qualification avant de passer un prospect au commercial pros (Djina → Chakib). */
+export const QUALIF_FIELDS = [
+  { key: "avis", label: "Avis Google", ph: "Ex. : 4,6 ★ sur 120 avis, clients satisfaits du SAV" },
+  { key: "anciennete", label: "Ancienneté", ph: "Ex. : ouvert depuis 2012, 3 salariés" },
+  { key: "decideur", label: "Décideur", ph: "Ex. : M. Martin, gérant, joignable le matin" },
+  { key: "interet", label: "Intérêt", ph: "Ex. : vend déjà des scooters électriques, veut le catalogue, rappel jeudi" },
+] as const;
+export const QUALIF_STATUS = "qualifié";
 
 export const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 

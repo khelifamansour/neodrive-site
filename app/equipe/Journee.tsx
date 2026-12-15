@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
+import type { AgendaItem, RoleDay } from "../../lib/team-roles";
 
 /* Espace équipe : « Ma journée » (repères du jour, objectifs indicatifs, contrat) et « Messages et rapports » (fil avec le fondateur). */
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Journee = {
+  role?: string; role_day?: RoleDay | null;
   mission: { day: number; before: boolean; weekend: boolean; month: number; start: string } | null;
   training: { title: string; training: string[]; callsTarget: number | null; source: string } | null;
   objective: { month: number; calls_per_day: number | null; sales_target: number | null; note: string | null } | null;
@@ -23,6 +25,14 @@ const dlong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR
 const tile: React.CSSProperties = { background: "#f6f4f0", borderRadius: 10, padding: "8px 10px" };
 const CONTRACT_ST: Record<string, [string, string]> = { publie: ["📬 À lire et à accepter dans l’Espace RH", "#b45309"], accepte: ["✅ Accepté", C.ok], preparation: ["⏳ En préparation", C.mute], aucun: ["Pas encore de contrat", C.mute] };
 const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Compte rendu de prestation", contrat: "📄 Remarque sur le contrat" };
+
+/** Agenda par défaut (rôle sans mission définie). */
+const DEFAULT_AGENDA: AgendaItem[] = [
+  { h: "9 h – 10 h", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy." },
+  { h: "10 h – 12 h 30", t: "📞 Appels", d: "Les nouveaux d’abord, puis les rappels et le mélange récents + anciens." },
+  { h: "14 h – 17 h 30", t: "📞 Appels et rappels", d: "« ⏰ À rappeler », puis reprise du mélange." },
+  { h: "17 h 30 – 18 h", t: "📝 Compte rendu de prestation", d: "5 minutes dans « 💬 Messages et rapports »." },
+];
 
 export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; academy: boolean; goDossier: () => void; onDone: (m: string) => void }) {
   const [j, setJ] = useState<Journee | null>(null); const [err, setErr] = useState("");
@@ -45,7 +55,16 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
         : m.before ? <p style={{ margin: "6px 0 0" }}>Votre mission commence le <b>{dlong(m.start)}</b> (J1). D’ici là, vous pouvez déjà découvrir la NeoDrive Academy.</p>
         : m.weekend ? <p style={{ margin: "6px 0 0" }}>C’est le week-end : en dehors de la plage convenue. Prochain jour de mission : <b>J{m.day}</b>, lundi. Le programme ci-dessous est celui de ce jour-là.</p> : null}
       {open ? <>
-        <p style={{ color: C.mute, fontSize: 13, margin: "6px 0 0" }}>🕘 Plage de disponibilité convenue ensemble : <b>du lundi au vendredi, de 9 h à 18 h</b> (indicative). Vous organisez librement votre travail à l’intérieur de cette plage.</p>
+        <p style={{ color: C.mute, fontSize: 13, margin: "6px 0 0" }}>🕘 Plage indicative convenue ensemble : <b>du lundi au vendredi, de 9 h à 18 h</b>. Les horaires ci-dessous sont une organisation conseillée : vous organisez librement votre travail.</p>
+
+        {j.role_day ? <div style={{ marginTop: 10 }}>
+          <b>🎯 Ma mission</b> <span style={{ color: C.mute, fontSize: 13 }}>· {j.role_day.title}</span>
+          <ul style={{ margin: "4px 0", paddingLeft: 20, fontSize: 14 }}>{j.role_day.mission.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 8, marginTop: 8 }}>
+            <div style={tile}><b style={{ fontSize: 14 }}>📥 Qui me passe quoi</b><ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13 }}>{j.role_day.receive.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+            <div style={tile}><b style={{ fontSize: 14 }}>➡️ À qui je passe</b><ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13 }}>{j.role_day.give.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+          </div>
+        </div> : null}
 
         {j.training ? <div style={{ marginTop: 10 }}>
           <b>🎓 Formation du jour{m && !m.before ? ` (J${m.day})` : ""} : {j.training.title}</b>
@@ -62,16 +81,11 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Compte rendu de prestation</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
         </div>
 
-        <div style={{ marginTop: 12 }}><b>🗓 Mon agenda du jour</b> <span style={{ color: C.mute, fontSize: 12 }}>· proposition d’organisation, à adapter librement</span></div>
+        <div style={{ marginTop: 12 }}><b>🗓 Mon agenda conseillé</b> <span style={{ color: C.mute, fontSize: 12 }}>· proposition d’organisation, à adapter librement</span></div>
         <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-          {([
-            ["9 h – 10 h", "🎓 Formation (1 heure)", "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script » corrigé par l’IA."],
-            ["10 h – 10 h 30", "🆕 Les nouveaux d’abord", "Filtre « Arrivés (3 derniers jours) » : rappelez vite les personnes qui viennent de demander, c’est là que la vente se joue."],
-            ["10 h 30 – 12 h 30", "📞 Appels", "Ordre « 🔀 Mélange récents + anciens » : un client récent, un ancien, et ainsi de suite."],
-            ["14 h – 17 h 30", "📞 Appels et rappels", "D’abord « ⏰ À rappeler », puis reprise du mélange. Repère : 50 à 60 appels dans la journée."],
-            ["17 h 30 – 18 h", "📝 Compte rendu de prestation", "5 minutes dans « 💬 Messages et rapports » : ce que vous avez fait, vos objectifs pour demain, ce que vous voulez améliorer. Sinon, il vous sera demandé demain à l’ouverture de l’espace."],
-          ] as const).map(([h, t, d]) => <div key={h} style={{ display: "flex", gap: 10, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "8px 10px" }}><div style={{ fontWeight: 800, fontSize: 13, minWidth: 92 }}>{h}</div><div style={{ fontSize: 14 }}><b>{t}</b><br /><span style={{ color: C.mute }}>{d}</span></div></div>)}
+          {(j.role_day?.agenda || DEFAULT_AGENDA).map(a => <div key={a.h + a.t} style={{ display: "flex", gap: 10, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "8px 10px" }}><div style={{ fontWeight: 800, fontSize: 13, minWidth: 92 }}>{a.h}</div><div style={{ fontSize: 14 }}><b>{a.t}</b><br /><span style={{ color: C.mute }}>{a.d}</span></div></div>)}
         </div>
+        {j.role_day ? <p style={{ background: "#f1faf3", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>📇 <b>Si j’ai fini : mes anciens contacts.</b> {j.role_day.oldContacts}</p> : null}
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>Après chaque appel : <b>un commentaire sur la fiche</b> (joint ou non, ce qui s’est passé, comptant ou crédit, déjà acheté ailleurs…). Pas intéressé → « Pas intéressé » ; déjà équipé → « Déjà acheté ailleurs ». Ça trie le fichier pour toute l’équipe.</p>
         <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>🪪 <b>Déposez vos documents dans Mon dossier</b> (pièce d’identité, justificatifs, RIB…). <button onClick={goDossier} style={{ ...btn(C.ink), padding: "4px 10px", fontSize: 13, marginLeft: 6 }}>Ouvrir Mon dossier</button></p>
       </> : null}
