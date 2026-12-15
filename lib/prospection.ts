@@ -41,7 +41,7 @@ export const FOLLOW_STATUSES = ["à rappeler", "intéressé", "devis envoyé", "
 
 export const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-const COMPETITOR_BRANDS = /(aixam|ligier|microcar|chatenet|bellier|casalini|\bjdm\b|topolino|citroen ami|minauto|grecav)/;
+const COMPETITOR_BRANDS = /(aixam|ligier|microcar|chatenet|bellier|casalini|\bjdm\b|topolino|citroen ami|minauto|grecav|voltango)/;
 const COMPETITOR_SHOP = /(sans.?permis|\bvsp\b|\bami\b)/;
 /** Raison si le prospect semble être un revendeur d'une marque concurrente de voitures sans permis, sinon null. */
 export function competitorReason(p: { name?: string | null; brand_network?: string | null; website?: string | null; notes?: string | null }) {
