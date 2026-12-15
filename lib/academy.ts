@@ -21,6 +21,7 @@ import { COMMUN_MODULES } from "./academy-commun";
 import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
 import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
 import { ATELIER_MODULE } from "./academy-atelier";
+import { DEMARRAGE_MODULE } from "./academy-demarrage";
 import { QUESTION_VARIANTS } from "./academy-variants";
 import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES } from "./neodrive-pricing";
 
@@ -1613,7 +1614,7 @@ const ALL_MODULES: Module[] = [
     key: "outils",
     icon: "🧰",
     title: "Les outils NeoDrive",
-    summary: "L’espace équipe (prospects), Ringover, les comptes-rendus, le rapport du jour, les priorités.",
+    summary: "L’espace équipe (prospects), QuickTalk pour appeler, les comptes-rendus, le rapport du jour, les priorités.",
     lessons: [
       {
         title: "L’espace équipe (prospects)",
@@ -1624,10 +1625,15 @@ const ALL_MODULES: Module[] = [
         ],
       },
       {
-        title: "Appeler avec Ringover",
+        title: "Appeler avec QuickTalk",
         text: [
-          "Les appels passent par l’application web Ringover, avec la ligne de l’entreprise. Sur la fiche du client, le bouton « Appeler » lance l’appel : vous décrochez sur Ringover. Le numéro du client reste masqué.",
+          "Les appels passent par QuickTalk, l’outil d’appel de l’entreprise. Dans l’espace équipe, vous copiez le numéro du client en un clic, vous l’appelez depuis QuickTalk, puis vous revenez sur sa fiche pour faire le compte-rendu.",
           "Vous n’appelez jamais un client avec votre numéro personnel.",
+        ],
+        list: [
+          "1. Dans l’espace équipe, copiez le numéro du client.",
+          "2. Appelez-le depuis QuickTalk.",
+          "3. Juste après l’appel, faites le compte-rendu sur sa fiche (résultat, note, date de rappel si besoin).",
         ],
       },
       {
@@ -1670,7 +1676,7 @@ const ALL_MODULES: Module[] = [
       "Oublier le compte-rendu après un appel.",
     ],
     quiz: [
-      { q: "Avec quoi appelez-vous les clients ?", options: ["L’application web Ringover, avec la ligne de l’entreprise", "Mon téléphone personnel", "Skype", "Un téléphone public"], answer: 0, why: "Toujours la ligne de l’entreprise via Ringover." },
+      { q: "Avec quoi appelez-vous les clients ?", options: ["QuickTalk, l’outil d’appel de l’entreprise, avec le numéro copié depuis l’espace équipe", "Mon téléphone personnel", "Skype", "Un téléphone public"], answer: 0, why: "Toujours QuickTalk, jamais le téléphone personnel ; puis le compte-rendu sur la fiche." },
       { q: "Quelle est la 1re priorité de la journée ?", options: ["Les appels manqués", "Le reste du fichier", "Les prospects anciens", "Le rapport du jour"], answer: 0, why: "Ordre : appels manqués, réservations à confirmer, chauds, récents, reste du fichier." },
       { q: "Quelle est la 2e priorité ?", options: ["Les réservations à confirmer", "Les prospects pas intéressés", "Les mauvais numéros", "Les réseaux sociaux"], answer: 0, why: "Juste après les appels manqués." },
       { q: "Le client n’a pas décroché et vous n’avez pas laissé de message. Quel résultat choisir ?", options: ["Injoignable", "Réservation", "Intéressé", "Pas intéressé"], answer: 0, why: "Injoignable = ça ne répond pas." },
@@ -1925,7 +1931,7 @@ const ALL_MODULES: Module[] = [
         title: "La fiche et l’appel",
         list: [
           "La fiche montre le prénom, la ville, le département, le modèle qui l’intéresse, la source (Leboncoin, site…), l’historique et les messages.",
-          "Le bouton « Appeler » lance l’appel avec Ringover, sur la ligne de l’entreprise. Le numéro reste masqué, sauf si Mansour a autorisé l’affichage.",
+          "Pour appeler : copiez le numéro du client depuis sa fiche, appelez-le depuis QuickTalk, puis revenez sur la fiche pour le compte-rendu.",
           "Lisez l’historique avant d’appeler : derniers échanges, conversation avec Hana, notes des collègues.",
         ],
       },
@@ -1973,7 +1979,7 @@ const ALL_MODULES: Module[] = [
       { q: "Vous choisissez le résultat « Intéressé ». Le statut devient…", options: ["Chaud", "Perdu", "Nouveau", "Livraison"], answer: 0, why: "Intéressé et Devis envoyé passent la fiche en Chaud." },
       { q: "Vous choisissez « Réservation ». Le statut devient…", options: ["Client", "Perdu", "Réfléchit", "Nouveau"], answer: 0, why: "Réservation → Client." },
       { q: "Vous choisissez « Mauvais numéro ». Le statut devient…", options: ["Perdu", "Chaud", "Client", "Livraison"], answer: 0, why: "Pas intéressé et Mauvais numéro → Perdu." },
-      { q: "Avec quoi passe l’appel quand vous cliquez sur « Appeler » ?", options: ["Ringover, sur la ligne de l’entreprise, numéro masqué", "Votre téléphone personnel", "Skype", "Un fax"], answer: 0, why: "Jamais de téléphone personnel." },
+      { q: "Avec quoi appelez-vous un prospect de votre liste ?", options: ["QuickTalk, avec le numéro copié depuis l’espace équipe", "Votre téléphone personnel", "Skype", "Un fax"], answer: 0, why: "Jamais de téléphone personnel." },
       { q: "Le client ne vous a pas écrit depuis 3 jours. Pouvez-vous lui envoyer un WhatsApp libre depuis la fiche ?", options: ["Non : hors 24 h, WhatsApp ne le permet pas, il faut l’appeler", "Oui, sans limite", "Oui, si le message est court", "Oui, la nuit"], answer: 0, why: "La fenêtre WhatsApp est de 24 h." },
       { q: "Le CRM vous propose un brouillon de message. Vous…", options: ["Le relisez et le corrigez avant d’envoyer", "L’envoyez sans le lire", "L’envoyez à tous vos prospects", "Le copiez sur votre téléphone"], answer: 0, why: "Vous restez responsable de chaque message." },
       { q: "Dans la confirmation ferme de la fiche, que se passe-t-il avec 3 oui ?", options: ["La réservation passe « Confirmée »", "La voiture est livrée le lendemain", "Le client est facturé", "Rien"], answer: 0, why: "Un seul non : pas de confirmation, et c’est noté." },
@@ -1988,6 +1994,7 @@ export type Step = { title: string; modules: string[] };
 export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours du commercial (closer). */
   closer: [
+    { title: "Jour 1 · Démarrage express : opérationnel dès aujourd’hui", modules: ["demarrage"] },
     { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
     { title: "Présentation de NeoDrive et argumentaire du fondateur", modules: ["fondateur", "commun-systeme", "commun-site", "commun-marche", "decouvrir", "parcours-client"] },
     { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
@@ -2052,7 +2059,7 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   },
 };
 
-const ALL: Module[] = [...ALL_MODULES, ATELIER_MODULE, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
+const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
 /* Questions variantes des modules prioritaires : rattachées par le texte exact de la question (erreur au chargement si elle a changé). */
 for (const [key, byText] of Object.entries(QUESTION_VARIANTS)) {
   const m = ALL.find(x => x.key === key);
@@ -2093,7 +2100,7 @@ export const CHECKLISTS: { title: string; items: string[]; audience?: Audience }
       "Je connais le total tout compris pour sa zone (voiture + livraison + 349 €).",
       "Je suis dans les horaires : lundi au vendredi, 10 h – 13 h ou 14 h – 20 h (heure de France).",
       "J’ai en tête mes arguments « Enlever la peur » et ma question de closing.",
-      "J’appelle avec Ringover, jamais avec mon téléphone personnel.",
+      "J’appelle avec QuickTalk (numéro copié depuis l’espace équipe), jamais avec mon téléphone personnel, et je fais le compte-rendu sur la fiche juste après.",
     ],
   },
   {

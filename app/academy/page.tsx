@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
-import { LATER_WEEKS, MORNING_ROUTINE, PROGRAMME_WEEK } from "../../lib/academy-programme";
+import { LATER_WEEKS, MORNING_ROUTINE, PARCOURS_10_JOURS } from "../../lib/academy-programme";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
 
@@ -114,7 +114,7 @@ export default function Academy() {
 
     <p style={{ ...card, margin: "0 0 12px", background: C.soft, borderColor: "#f8c8b0", fontSize: 17, lineHeight: 1.5 }}>🎯 {T.focus}</p>
 
-    {track === "closer" ? <WeekProgram who={me.name} modules={MODULES} byKey={byKey} open={i => open(i)} go={go} /> : null}
+    {track === "closer" ? <TenDayProgram who={me.name} modules={MODULES} byKey={byKey} open={i => open(i)} go={go} /> : null}
 
     {me.who === "owner" || due > 0 || passed > 0 ? <div style={{ ...card, marginBottom: 12, background: due ? "#fffbeb" : "#fff", borderColor: due ? "#fcd34d" : C.line }}>
       <b style={{ fontSize: 17 }}>🔁 Révisions du jour</b>
@@ -160,8 +160,11 @@ export default function Academy() {
 
     <h2 style={{ fontSize: 19, margin: "18px 0 8px" }}>Les {MODULES.length} modules</h2>
     <div style={{ display: "grid", gap: 8 }}>{MODULES.map((m, i) => {
-      const part: Part = m.part || "B";
-      const head = (track === "closer" || track === "pros") && (i === 0 || (MODULES[i - 1].part || "B") !== part) ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{PARTS[part].title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{PARTS[part].summary}</span></div> : null;
+      /* Le Démarrage express (jour 1) a son propre en-tête, avant la partie A. */
+      const partOf = (x: Module): Part | "start" => x.key === "demarrage" ? "start" : x.part || "B";
+      const part = partOf(m);
+      const info = part === "start" ? { title: "Jour 1 · Démarrage express", summary: "Le module à lire en premier : opérationnel dès cet après-midi." } : PARTS[part];
+      const head = (track === "closer" || track === "pros") && (i === 0 || partOf(MODULES[i - 1]) !== part) ? <div key={`part-${part}`} style={{ margin: i ? "14px 0 0" : 0 }}><b style={{ fontSize: 17, color: C.brand }}>{info.title}</b><br /><span style={{ color: C.mute, fontSize: 14 }}>{info.summary}</span></div> : null;
       const p = byKey[m.key];
       const st = p?.passed_at ? { t: `✅ Validé · ${p.best_score} %`, bg: C.greenBg, fg: C.green } : !open(i) ? { t: "🔒 Verrouillé : validez le module précédent", bg: "#f1f1f1", fg: "#777" } : p?.attempts ? { t: `À revoir · meilleur ${p.best_score} %`, bg: C.redBg, fg: C.red } : p?.read_at ? { t: "📖 Lu · QCM à passer", bg: "#e0f2fe", fg: "#075985" } : { t: "À lire", bg: "#f1f1f1", fg: "#555" };
       return [head, <button key={m.key} onClick={() => { setErr(""); go(`module:${m.key}`); }} style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%", opacity: open(i) ? 1 : .6 }}>
@@ -335,18 +338,26 @@ function ListenModule({ mod }: { mod: Module }) {
   </div>;
 }
 
-/* ───────────── Programme de la semaine (nouveaux commerciaux particuliers) ───────────── */
+/* ───────────── Parcours 10 jours (nouveaux commerciaux particuliers) ───────────── */
 
-/** Jours 1 à 5 avant les appels, la routine du matin, puis les semaines 2 à 4. Case « fait » par jour, gardée dans ce navigateur. */
-function WeekProgram({ who, modules, byKey, open, go }: { who: string; modules: Module[]; byKey: Record<string, Progress>; open: (i: number) => boolean; go: (v: string) => void }) {
-  const storeKey = `nd_academy_semaine:${who}`;
+/* Les clés du parcours 10 jours doivent exister (scénarios, profils, modules du parcours commercial) : erreur visible dès le chargement. */
+for (const d of PARCOURS_10_JOURS) {
+  const keys = trackModules("closer").map(m => m.key);
+  for (const k of [...d.modules, ...(d.reecouter || [])]) if (!keys.includes(k)) throw new Error(`Parcours 10 jours : module inconnu ${k}`);
+  if (!SCRIPT_SCENARIOS.some(s => s.id === d.script)) throw new Error(`Parcours 10 jours : scénario inconnu ${d.script}`);
+  if (!ROLEPLAY_PROFILES.some(p => p.id === d.roleplay)) throw new Error(`Parcours 10 jours : profil inconnu ${d.roleplay}`);
+}
+
+/** Jour 1 (Démarrage express + premiers appels), jours 2 à 10 le matin avant les appels, puis les semaines 3 et 4. Case « fait » par jour, gardée dans ce navigateur. */
+function TenDayProgram({ who, modules, byKey, open, go }: { who: string; modules: Module[]; byKey: Record<string, Progress>; open: (i: number) => boolean; go: (v: string) => void }) {
+  const storeKey = `nd_academy_10jours:${who}`;
   // Lecture directe : ce bloc n'est affiché qu'après la connexion, jamais au rendu serveur.
   const [done, setDone] = useState<number[]>(() => {
     try { const v = JSON.parse(localStorage.getItem(storeKey) || "[]"); return Array.isArray(v) ? v.filter(n => typeof n === "number") : []; } catch { return []; /* stockage indisponible */ }
   });
   const [show, setShow] = useState<boolean>(() => { try { return localStorage.getItem(`${storeKey}:replie`) !== "1"; } catch { return true; } });
   const toggle = (d: number) => setDone(l => {
-    const n = l.includes(d) ? l.filter(x => x !== d) : [...l, d].sort();
+    const n = l.includes(d) ? l.filter(x => x !== d) : [...l, d].sort((x, y) => x - y);
     try { localStorage.setItem(storeKey, JSON.stringify(n)); } catch { /* stockage indisponible */ }
     return n;
   });
@@ -354,19 +365,20 @@ function WeekProgram({ who, modules, byKey, open, go }: { who: string; modules: 
   const title = (k: string) => modules.find(m => m.key === k);
   const sc = (id: string) => SCRIPT_SCENARIOS.find(s => s.id === id)?.title || id;
   const rp = (id: string) => ROLEPLAY_PROFILES.find(p => p.id === id)?.label || id;
-  const nextDay = PROGRAMME_WEEK.find(d => !done.includes(d.day))?.day;
+  const nextDay = PARCOURS_10_JOURS.find(d => !done.includes(d.day))?.day;
+  const link: React.CSSProperties = { background: "none", border: 0, padding: 0, font: "inherit", color: C.brand, textDecoration: "underline", cursor: "pointer" };
   return <section style={{ ...card, marginBottom: 12, borderColor: "#fcd34d", background: "#fffdf5" }}>
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-      <b style={{ fontSize: 18 }}>📅 Programme de la semaine</b>
+      <b style={{ fontSize: 18 }}>📅 Parcours 10 jours</b>
       <button type="button" onClick={() => fold(!show)} style={ghost}>{show ? "Replier" : "Afficher"}</button>
     </div>
-    <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 15 }}>{done.length} / {PROGRAMME_WEEK.length} jours faits. Chaque matin, 1 à 2 h AVANT les appels. Les mêmes techniques reviennent plusieurs jours de suite : c’est voulu, c’est la répétition qui les ancre.</p>
+    <p style={{ margin: "4px 0 0", color: C.mute, fontSize: 15 }}>{done.length} / {PARCOURS_10_JOURS.length} jours faits. Jour 1 : le Démarrage express le matin, vos premiers appels l’après-midi. Jours 2 à 10 : 1 à 2 h chaque matin AVANT les appels, un thème par jour. Les techniques des jours précédents reviennent volontairement : c’est la répétition qui les ancre.</p>
     {!show ? null : <>
       <div style={{ ...card, marginTop: 10, background: "#fff" }}>
-        <b>☀️ La routine du matin (tous les jours)</b>
+        <b>☀️ La routine du matin (jours 2 à 10)</b>
         <ol style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{MORNING_ROUTINE.map((t, i) => <li key={i} style={{ margin: "3px 0" }}>{t}</li>)}</ol>
       </div>
-      <ol style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 8 }}>{PROGRAMME_WEEK.map(d => {
+      <ol style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 8 }}>{PARCOURS_10_JOURS.map(d => {
         const isDone = done.includes(d.day);
         return <li key={d.day} style={{ ...card, background: isDone ? C.greenBg : "#fff", borderColor: isDone ? "#86efac" : d.day === nextDay ? C.brand : C.line }}>
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
@@ -377,20 +389,21 @@ function WeekProgram({ who, modules, byKey, open, go }: { who: string; modules: 
               <b style={{ fontSize: 16 }}>Jour {d.day} · {d.title}</b>
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "4px 0 6px" }}>{d.focus.map(f => <span key={f} style={{ background: C.soft, color: C.brand, borderRadius: 99, padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{f}</span>)}</div>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 15, lineHeight: 1.5 }}>
-                <li>📖 Lire ou écouter 🔊, puis valider le QCM : {d.modules.map((k, j) => { const m = title(k); const i = m ? modules.indexOf(m) : -1; const ok = !!byKey[k]?.passed_at; return <span key={k}>{j ? " · " : ""}{m ? <button type="button" onClick={() => go(`module:${k}`)} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: ok ? C.green : i >= 0 && open(i) ? C.brand : C.mute, textDecoration: "underline", cursor: "pointer" }}>{ok ? "✅ " : i >= 0 && !open(i) ? "🔒 " : ""}{m.title}</button> : k}</span>; })}</li>
-                {d.reecouter?.length ? <li>🔊 Réécouter : {d.reecouter.map(k => title(k)?.title || k).join(" · ")}</li> : null}
-                <li>🔁 Révision du jour, puis le QCM du module en cours</li>
-                <li>✍️ Script corrigé par l’IA : <button type="button" onClick={() => go("script")} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: C.brand, textDecoration: "underline", cursor: "pointer" }}>{sc(d.script)}</button></li>
-                <li>🎭 Jeu de rôle IA : <button type="button" onClick={() => go("roleplay")} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: C.brand, textDecoration: "underline", cursor: "pointer" }}>{rp(d.roleplay)}</button></li>
+                <li>📖 Lire ou écouter 🔊, puis valider le QCM : {d.modules.map((k, j) => { const m = title(k); const i = m ? modules.indexOf(m) : -1; const ok = !!byKey[k]?.passed_at; return <span key={k}>{j ? " · " : ""}{m ? <button type="button" onClick={() => go(`module:${k}`)} style={{ ...link, color: ok ? C.green : i >= 0 && open(i) ? C.brand : C.mute }}>{ok ? "✅ " : i >= 0 && !open(i) ? "🔒 " : ""}{m.title}</button> : k}</span>; })}</li>
+                {d.reecouter?.length ? <li>🔊 Réécouter : {d.reecouter.map((k, j) => <span key={k}>{j ? " · " : ""}<button type="button" onClick={() => go(`module:${k}`)} style={link}>{title(k)?.title || k}</button></span>)}</li> : null}
+                {d.revision.map((r, j) => <li key={j}>🔁 {r}</li>)}
+                <li>✍️ Script corrigé par l’IA : <button type="button" onClick={() => go("script")} style={link}>{sc(d.script)}</button></li>
+                <li>🎭 Jeu de rôle IA : <button type="button" onClick={() => go("roleplay")} style={link}>{rp(d.roleplay)}</button></li>
+                <li>📞 Objectif d’appels du jour (indicatif) : <b>{d.callsTarget}</b>{d.day === 1 ? ", l’après-midi, avec le script ouvert" : ""}</li>
               </ul>
               <p style={{ margin: "6px 0 0", fontSize: 14, color: "#444" }}>💡 {d.tip}</p>
             </div>
           </div>
         </li>;
       })}</ol>
-      <p style={{ margin: "8px 0 0", fontSize: 14, color: C.mute }}>Pas fini un jour ? Continuez le lendemain : l’ordre compte plus que la vitesse (un module s’ouvre quand le précédent est validé).</p>
+      <p style={{ margin: "8px 0 0", fontSize: 14, color: C.mute }}>Pas fini un jour ? Continuez le lendemain matin, sans sauter les appels : l’ordre compte plus que la vitesse (un module s’ouvre quand le précédent est validé).</p>
       <div style={{ ...card, marginTop: 10, background: "#fff" }}>
-        <b>📆 Semaines 2 à 4</b>
+        <b>📆 Semaines 3 et 4</b>
         <ul style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15, lineHeight: 1.5 }}>{LATER_WEEKS.map((t, i) => <li key={i} style={{ margin: "3px 0" }}>{t}</li>)}</ul>
       </div>
     </>}

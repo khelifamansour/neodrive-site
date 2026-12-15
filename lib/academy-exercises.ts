@@ -20,7 +20,7 @@ export const REVIEW_INTERVALS = [1, 3, 7, 14, 30];
 /** Nombre de questions par séance de révision. */
 export const REVIEW_SESSION = 10;
 /** Modules prioritaires dans les révisions (le closing d'abord ; pour le support, son rôle et les règles de la maison). */
-export const REVIEW_PRIORITY = ["closing", "atelier-closing", "objections", "commun-objections", "fondateur", "support-role", "pros-offre", "logistique-securite", "gamme", "paiement", "commun-systeme", "securiser", "decouvrir", "fondateur-valeur", "support-terrain", "psychologie", "ecoute"];
+export const REVIEW_PRIORITY = ["closing", "atelier-closing", "objections", "commun-objections", "demarrage", "fondateur", "support-role", "pros-offre", "logistique-securite", "gamme", "paiement", "commun-systeme", "securiser", "decouvrir", "fondateur-valeur", "support-terrain", "psychologie", "ecoute"];
 
 export const questionId = (moduleKey: string, index: number) => `${moduleKey}#${index}`;
 /**
