@@ -369,7 +369,7 @@ const MARCHE_LESSONS: Lesson[] = [
     list: [
       "Aixam : le leader historique, très présent en concessions. Prix neufs élevés (souvent bien au-delà de 10 000 €). Notre argument : le client paie aussi la concession, le réseau et la publicité.",
       "Ligier / Microcar : autre grand nom, même logique de réseau de concessionnaires et de prix élevés.",
-      "Citroën Ami : très connue grâce à la grande marque, électrique, prix d’appel autour de 8 000 € et plus. Nos arguments : c’est très basique, la carrosserie est en plastique, les sièges sont peu confortables, il n’y a pas de vrai coffre ni beaucoup d’équipement, et elle coûte quand même plus de 8 000 €.",
+      "Citroën Ami — à connaître, sans la critiquer. Ses avantages : grande marque connue, réseau de concessions, électrique, design reconnaissable. Ses inconvénients pour le client : prix neuf autour de 8 000 € et plus (ou une location avec loyers, frais de mise à la route et de restitution), panneaux de carrosserie en plastique, équipement volontairement minimaliste, petit rangement. Chez NeoDrive : carrosserie et châssis en acier, équipement de série, autour de 6 000 € livrée avec la carte grise, et la voiture appartient au client. On présente les deux colonnes, le client conclut lui-même.",
       "Fiat Topolino : proche de l’Ami dans l’esprit (petite électrique très simple), prix du même ordre ou plus. Même logique d’arguments : prix élevé pour un équipement limité.",
       "Chatenet : marque positionnée haut de gamme, avec des prix parmi les plus élevés du marché.",
       "Règle : on ne dénigre jamais une marque ni ses clients. On compare calmement, avec des faits : prix total, matériaux, équipement, paiement à la livraison.",
@@ -382,7 +382,7 @@ const MARCHE_LESSONS: Lesson[] = [
       "La matière : carrosserie et châssis en acier, là où plusieurs concurrents utilisent beaucoup de plastique ou d’aluminium.",
       "L’équipement : caméra de recul, Bluetooth, chauffage, toit ouvrant sur la Confort. Pas de gadgets inutiles.",
       "Le risque : chez nous, aucun acompte, paiement par virement instantané à la livraison, après avoir vu et essayé la voiture.",
-      "Phrase type : « Vous avez raison de comparer. Une Ami, c’est plus de 8 000 € pour une voiture en plastique sans vrai coffre. Chez nous, la Confort en acier, bien équipée, livrée chez vous avec la carte grise, c’est autour de 6 000 €, et vous ne payez qu’à la livraison. »",
+      "Phrase type : « Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée chez vous avec la carte grise, c’est autour de 6 000 €, et vous ne payez qu’à la livraison. »",
     ],
   },
   {
@@ -411,7 +411,7 @@ const MARCHE_QUIZ: Question[] = [
   { q: "À partir de quel âge un adolescent peut-il conduire une voiture sans permis ?", options: ["14 ans, avec le permis AM (l’ancien BSR est valable)", "10 ans", "18 ans seulement", "16 ans sans aucun permis"], answer: 0, why: "Dès 14 ans avec le permis AM." },
   { q: "Quelles sont les périodes fortes de l’année ?", options: ["La rentrée et le printemps", "Décembre et janvier", "Seulement l’été", "Il n’y a pas de saison"], answer: 0, why: "Décembre et janvier sont plus calmes." },
   { q: "Quelle fourchette de prix neufs approximative chez les grandes marques ?", options: ["En gros de 8 000 à 18 000 € et plus", "500 à 1 000 €", "40 000 à 60 000 €", "Exactement 9 999 €"], answer: 0, why: "Des fourchettes approximatives, qui varient selon les versions." },
-  { q: "Quels arguments utilise-t-on face à la Citroën Ami ?", options: ["Grande marque mais très basique : carrosserie en plastique, sièges peu confortables, pas de vrai coffre ni d’équipement, et plus de 8 000 €", "Elle ne roule pas", "Elle est interdite en France", "Ses clients sont mal informés"], answer: 0, why: "On compare avec des faits, sans dénigrer." },
+  { q: "Quels arguments utilise-t-on face à la Citroën Ami ?", options: ["Une comparaison factuelle : grande marque et réseau d’un côté ; de l’autre, prix de plus de 8 000 €, panneaux en plastique et équipement minimaliste, face à notre acier, notre équipement et environ 6 000 € livrée", "Elle ne roule pas", "Elle est interdite en France", "Ses clients sont mal informés"], answer: 0, why: "On compare avec des faits, sans dénigrer." },
   { q: "Combien coûte environ une NeoDrive Confort livrée, carte grise comprise ?", options: ["Autour de 6 000 € (5 789 € à 6 229 € selon la zone)", "3 990 €", "12 000 €", "15 000 €"], answer: 0, why: "4 990 € + livraison de la zone + 349 € de carte grise et mise à la route." },
   { q: "Un client a perdu son permis et doit aller travailler. Quelle attitude ?", options: ["On aide sans juger, en parlant délai et prix", "On lui fait la morale", "On refuse de lui vendre", "On lui demande pourquoi il a perdu son permis"], answer: 0, why: "On ne juge jamais : on aide." },
   { q: "Que dit-on d’une vieille voiture sans permis qui a déjà roulé ?", options: ["Moins chère à l’achat, mais sans garantie et avec des frais ; et on ne dit jamais « occasion »", "C’est toujours une arnaque", "C’est la meilleure solution", "Nous en vendons aussi"], answer: 0, why: "Nous ne vendons que du neuf, garanti 2 ans." },
@@ -428,7 +428,7 @@ const MARCHE_MODULE: Module = {
   summary: "Ordres de grandeur (chiffres approximatifs), les profils d’acheteurs, les saisons, les concurrents (Aixam, Ligier/Microcar, Citroën Ami, Fiat Topolino, Chatenet) et comment NeoDrive se positionne.",
   lessons: MARCHE_LESSONS,
   say: [
-    "« Vous avez raison de comparer. Une Ami, c’est plus de 8 000 € pour une voiture en plastique sans vrai coffre. Chez nous, la Confort en acier, bien équipée, livrée avec la carte grise, c’est autour de 6 000 €. »",
+    "« Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée avec la carte grise, c’est autour de 6 000 €. »",
     "« Dès 14 ans avec le permis AM, votre fils est au chaud, au sec et protégé par une carrosserie en acier : c’est plus sûr qu’un scooter. »",
     "« Le prix des grandes marques comprend la concession, le réseau et la publicité. Nous vendons en direct, sans intermédiaire. »",
   ],

@@ -30,7 +30,7 @@ const LESSONS: Lesson[] = [
     list: [
       "1. NeoDrive est une marque toulousaine de voitures sans permis électriques, neuves.",
       "2. C’est de la vente directe de la marque au particulier, sans intermédiaire, sans concession : le client est le premier propriétaire de sa voiture (première main).",
-      "3. C’est ce qui permet un prix dès 3 990 € : par rapport au circuit classique, le client économise 4 000 à 5 000 €.",
+      "3. C’est ce qui permet un prix dès 3 990 € : par rapport au circuit classique, le client économise 3 000 à 4 000 €, voire plus (par rapport à une voiture sans permis neuve de marque traditionnelle).",
       "4. Nous livrons partout en France métropolitaine, jusqu’à la porte du client, sur plateau, et la voiture lui est expliquée à la remise.",
       "5. Le client ne paie rien avant : il paie par virement instantané le jour de la livraison, après avoir vu et essayé la voiture. Aucun acompte. La voiture est garantie 2 ans.",
     ],

@@ -179,8 +179,8 @@ export const VALEUR_LESSONS: Lesson[] = [
     ],
   },
   {
-    title: "Pourquoi c’est moins cher : 4 000 à 5 000 € d’économie",
-    text: ["Le client économise 4 000 à 5 000 € par rapport au circuit classique. Il faut savoir expliquer pourquoi, simplement :"],
+    title: "Pourquoi c’est moins cher : 3 000 à 4 000 € d’économie, voire plus",
+    text: ["Le client économise 3 000 à 4 000 €, voire plus, par rapport au circuit classique. Il faut savoir expliquer pourquoi, simplement :"],
     list: [
       "Pas d’intermédiaire : le client achète en direct de la marque.",
       "Pas de budget marketing comme les grandes marques : leurs publicités télé coûtent plusieurs millions, et ce coût se retrouve dans le prix de la voiture.",
@@ -227,7 +227,7 @@ export const VALEUR_LESSONS: Lesson[] = [
 
 export const VALEUR_SAY: string[] = [
   "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »",
-  "« Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de pubs télé à plusieurs millions, pas de revendeur qui prend sa marge. Vous achetez en direct de la marque. »",
+  "« Vous économisez 3 000 à 4 000 €, voire plus : pas d’intermédiaire, pas de pubs télé à plusieurs millions, pas de revendeur qui prend sa marge. Vous achetez en direct de la marque. »",
   "« La livraison, c’est un vrai transport en camion depuis Toulouse jusque chez vous, avec le chauffeur qui vous l’amène. Et même livraison comprise, le total reste bien plus bas qu’ailleurs. »",
   "« Pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel : environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. »",
   "« Vous préférez payer en mensualités ? On fait la simulation ensemble sur notre page Financement. Un crédit vous engage et doit être remboursé : vérifiez vos capacités de remboursement avant de vous engager. »",
@@ -244,7 +244,7 @@ export const VALEUR_NEVER: string[] = [
 ];
 
 export const VALEUR_ARGUMENTAIRE: ArgItem[] = [
-  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 4 000 à 5 000 € : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs. Vous achetez en direct de la marque." },
+  { theme: "Valeur", objection: "« Pourquoi c’est si peu cher ? »", reponse: "Vous économisez 3 000 à 4 000 €, voire plus : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs. Vous achetez en direct de la marque." },
   { theme: "Valeur", objection: "« La livraison est chère. »", reponse: "C’est un vrai transport en camion depuis Toulouse jusque chez vous : le carburant, le chauffeur qui vous amène la voiture… Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs." },
   { theme: "Valeur", objection: "« Une occasion me coûterait moins cher. »", reponse: "À l’achat peut-être, mais pas à l’usage : une voiture neuve, garantie, zéro frais, pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel. Environ 2 000 € d’économies sur 3 ans par rapport à une vieille sans permis qui a déjà beaucoup roulé. (On ne reprend pas le mot « occasion ».)" },
   { theme: "Valeur", objection: "« Je ne peux pas payer d’un coup. »", reponse: "On peut passer par des mensualités avec un crédit : on fait la simulation ensemble sur notre page Financement, et vous déposez votre dossier en ligne. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
@@ -254,7 +254,7 @@ export const VALEUR_ARGUMENTAIRE: ArgItem[] = [
 export const VALEUR_QUIZ: Question[] = [
   { q: "Quelle version cherche-t-on toujours à vendre pour l’instant ?", options: ["La Confort, le milieu de gamme, en stock", "L’Essentielle, la moins chère", "La Confort Plus, la plus chère", "Peu importe"], answer: 0, why: "La Confort est en stock : « c’est la voiture la plus équilibrée »." },
   { q: "Quelle phrase dire pour orienter vers la Confort ?", options: ["« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée. »", "« Les autres versions sont mauvaises. »", "« Il n’en reste qu’une. »", "« La Confort est la seule qui roule. »"], answer: 0, why: "Une preuve sociale vraie, sans dénigrer les autres versions." },
-  { q: "Combien le client économise-t-il par rapport au circuit classique ?", options: ["4 000 à 5 000 €", "50 €", "20 000 €", "Rien"], answer: 0, why: "Pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de marge de revendeur." },
+  { q: "Combien le client économise-t-il par rapport au circuit classique ?", options: ["3 000 à 4 000 €, voire plus", "50 €", "20 000 €", "Rien"], answer: 0, why: "Pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de marge de revendeur." },
   { q: "Laquelle de ces raisons explique le prix bas ?", options: ["Pas de réseau de revendeurs ni de concession à rémunérer : c’est de la vente directe", "Les voitures sont d’occasion", "Il n’y a pas de garantie", "Les voitures n’ont pas de batterie"], answer: 0, why: "Avec la vente directe, il n’y a pas d’intermédiaire à payer. On ne donne jamais de chiffre de marge." },
   { q: "Le client trouve la livraison chère. Que répondez-vous ?", options: ["C’est un vrai transport en camion depuis Toulouse, avec le carburant et le chauffeur ; et le total livré reste bien plus bas qu’ailleurs", "Je lui offre la livraison", "Il peut venir la chercher", "Je lui dis que c’est le prix, point"], answer: 0, why: "On explique ce que paie la livraison, puis on rappelle le coût total." },
   { q: "Combien de temps sans contrôle technique ?", options: ["5 ans", "6 mois", "1 an", "Il faut un contrôle chaque année"], answer: 0, why: "Pas de contrôle technique pendant 5 ans : un vrai coût d’utilisation en moins." },
