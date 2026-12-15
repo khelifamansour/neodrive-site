@@ -10,6 +10,7 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
+import { CRM_FILTERS, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -19,7 +20,7 @@ const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
 const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Déjà acheté ailleurs": "Perdu", "Mauvais numéro": "Perdu" };
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
-const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null });
+const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "" });
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -179,6 +180,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // Tableau de bord du closer (file « 🎯 À appeler maintenant », températures, progression du jour) : lib/equipe-crm.ts.
+  if (b.action === "dashboard") { const d = await crmDashboard(db, owner, member.id, isWorkday); return NextResponse.json({ ok: true, ...d }); }
+  // Filtres « file », « chauds » (température 🔥 ou statut Chaud), « tiedes », « froids ».
+  if (b.action === "list" && CRM_FILTERS.has(String(b.filter))) {
+    const page = Math.max(0, Number(b.page) || 0);
+    const r = await crmFilterList(db, owner, member.id, String(b.filter), page);
+    const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+    return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
+  }
+
   if (b.action === "list") {
     const page = Math.max(0, Number(b.page) || 0); const per = 15;
     // Tri : « anciens » (ordre d'arrivée, du plus ancien au plus récent, pour s'entraîner) ou « recents » ; « À rappeler » reste trié par heure de rappel.
@@ -269,6 +280,10 @@ export async function POST(req: Request) {
   // Numéro copié (pour appeler depuis QuickTalk) : tracé.
   if (b.action === "copy_number") { await logActivity(member.id, "copy_number", id); return NextResponse.json({ ok: true }); }
 
+  // « 📩 Messages types » : textes fixes envoyés par le serveur (garde-fous dans lib/equipe-crm.ts), jamais de texte libre.
+  if (b.action === "message_type_state") return NextResponse.json({ ok: true, ...(await messageTypeState(db, lead, member.id)) });
+  if (b.action === "message_type") { const r = await sendMessageType(db, member, lead, b); return NextResponse.json(r.body, { status: r.status }); }
+
   // Commentaire libre sur la fiche, sans résultat d'appel.
   if (b.action === "note") {
     const note = clean(b.note, 1500); if (note.length < 3) return NextResponse.json({ ok: false, error: "Commentaire vide." }, { status: 400 });
@@ -302,7 +317,7 @@ export async function POST(req: Request) {
     const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
     const line = `[${stamp}] ${member.name} – ${result}${note ? ` : ${note}` : ""}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
     await db.from("leads").update({ historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, statut: STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut), phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
-    await logActivity(member.id, "call_result", id, { result, note, next });
+    await logActivity(member.id, "call_result", id, { result, note, next, temp: lead.temperature || null });
     return NextResponse.json({ ok: true });
   }
 

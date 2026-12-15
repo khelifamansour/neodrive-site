@@ -7,10 +7,13 @@ import Logistique from "./Logistique";
 import { MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
 import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
+import CrmDashboard, { TempBadge, W as WARM, warmBtn, type Dash } from "./CrmDashboard";
+import { MESSAGE_TYPES, type MessageTypeKey } from "../../lib/team-message-types";
+import type { QueueKind } from "../../lib/lead-temperature";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
+type Card = { recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -54,6 +57,8 @@ export default function Equipe() {
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
   const [crOk, setCrOk] = useState(false);
+  const [hanaOpen, setHanaOpen] = useState(true);
+  const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<{ blocked: string | null; sent_at: string | null; whatsapp: boolean; last_result: string | null; called: boolean } | null>(null); const [mtSel, setMtSel] = useState<{ type: MessageTypeKey; channel: "sms" | "whatsapp" } | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
@@ -61,12 +66,15 @@ export default function Equipe() {
   const loadList = useCallback(async (f = filter, p = page) => { try { const j = await api({ action: "list", filter: f, page: p, order }); setList(j.leads); setMore(j.more); } catch (e) { fail(e); } }, [filter, page, order, fail]);
 
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
+  const loadDash = useCallback(async () => { try { const j = await api({ action: "dashboard" }); setDash(j); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); } }, [fail]);
   const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
 
   useEffect(() => { loadMe(); try { const o = localStorage.getItem("equipe_order"); if (o === "recents" || o === "anciens" || o === "melange") setOrder(o); } catch {} }, [loadMe]);
   // Alertes : nouveaux messages client / échanges Hana depuis la dernière consultation (toutes les 2 minutes).
   useEffect(() => { if (state !== "in" || !me?.crm) return; loadAlerts(); const it = setInterval(loadAlerts, 120000); return () => clearInterval(it); }, [state, me?.crm, loadAlerts]);
   useEffect(() => { if (state === "in") loadList(); }, [state, filter, page, order]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Tableau de bord (file, températures, progression) : au chargement puis toutes les 3 minutes.
+  useEffect(() => { if (state !== "in") return; loadDash(); const it = setInterval(loadDash, 180000); return () => clearInterval(it); }, [state, loadDash]);
   // Temps de travail : un signal par minute quand l'onglet est visible.
   useEffect(() => {
     if (state !== "in") return;
@@ -78,9 +86,30 @@ export default function Equipe() {
 
   const login = async (e: React.FormEvent) => { e.preventDefault(); setErr(""); setBusy("login"); try { await api({ action: "login", code }); setCode(""); await loadMe(); } catch (x) { setErr((x as Error).message); } finally { setBusy(""); } };
   const logout = async () => { try { await api({ action: "logout" }); } catch { /* déconnecté */ } setState("login"); setMe(null); setLead(null); };
-  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setRecu(j.recu || null); setTf(null); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); window.scrollTo({ top: 0 }); } catch (e) { fail(e); } finally { setBusy(""); } };
+  const open = async (id: number) => { setErr(""); setMsg(""); setBusy("lead"); try { const j = await api({ action: "lead", id }); setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setRecu(j.recu || null); setTf(null); setConf(null); setRes(""); setNote(""); setNext(""); setWa(""); setMt(null); setMtSel(null); window.scrollTo({ top: 0 }); api({ action: "message_type_state", id }).then(setMt).catch(() => null); return j as { tel?: string | null }; } catch (e) { fail(e); return null; } finally { setBusy(""); } };
   const call = async () => { if (!lead) return; setBusy("call"); try { const j = await api({ action: "call", id: lead.id }); if (j.mode === "lien") window.location.href = j.href; else setMsg(j.message); } catch (e) { fail(e); } finally { setBusy(""); } };
-  const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); setMsg("✅ Compte-rendu enregistré."); const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; loadMe(); if (n) await open(n.id); else { setLead(null); loadList(); } } catch (e) { fail(e); } finally { setBusy(""); } };
+  const saveCall = async () => { if (!lead || !res) { setErr("Choisissez le résultat de l'appel."); return; } setBusy("res"); try { await api({ action: "call_result", id: lead.id, result: res, note, next }); let extra = "";
+      // « 📩 Message type » choisi avec le compte rendu : envoyé juste après (le serveur vérifie les garde-fous).
+      if (mtSel) { try { await api({ action: "message_type", id: lead.id, type: mtSel.type, channel: mtSel.channel }); extra = ` 📩 ${mtSel.channel === "whatsapp" ? "WhatsApp" : "SMS"} « ${MESSAGE_TYPES[mtSel.type].label} » envoyé.`; } catch (x) { extra = ` ⚠️ Message non envoyé : ${(x as Error).message}`; } }
+      setMsg(`✅ Compte-rendu enregistré.${extra}`); const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; loadMe(); loadDash(); if (n) await open(n.id); else { setLead(null); loadList(); } } catch (e) { fail(e); } finally { setBusy(""); } };
+  /** « 📞 Appeler le suivant » : ouvre la 1re fiche de la file « 🎯 À appeler maintenant » et copie son numéro. */
+  const callNext = async () => {
+    setErr(""); setMsg(""); setBusy("next");
+    try {
+      const j = await api({ action: "list", filter: "file", page: 0 });
+      setFilter("file"); setPage(0); setList(j.leads); setMore(j.more);
+      const n = (j.leads as Card[]).find(x => x.id !== lead?.id); if (!n) { setMsg("🎉 Plus personne dans la file pour l'instant."); loadDash(); return; }
+      setBusy("");
+      const f = await open(n.id);
+      if (f?.tel) { try { await navigator.clipboard.writeText(String(f.tel).replace(/\s/g, "")); setCopied(n.id); setTimeout(() => setCopied(c => c === n.id ? null : c), 2500); setMsg("📋 Numéro copié : appelez sur QuickTalk, puis notez le compte rendu."); api({ action: "copy_number", id: n.id }).catch(() => null); } catch { /* copie refusée par le navigateur : bouton « Copier » sur la fiche */ } }
+    } catch (e) { fail(e); } finally { setBusy(b => b === "next" ? "" : b); }
+  };
+  /** Message type seul (compte rendu déjà enregistré dans les 24 h). */
+  const sendMt = async () => {
+    if (!lead || !mtSel) return; setBusy("mt"); setErr("");
+    try { const j = await api({ action: "message_type", id: lead.id, type: mtSel.type, channel: mtSel.channel }); setMsg(`✅ ${mtSel.channel === "whatsapp" ? "WhatsApp" : "SMS"} « ${MESSAGE_TYPES[mtSel.type].label} » envoyé.`); setLead({ ...lead, historique: `${lead.historique ? lead.historique + "\n" : ""}${j.line}` }); setMt(m => m ? { ...m, sent_at: new Date().toISOString() } : m); setMtSel(null); }
+    catch (e) { fail(e); } finally { setBusy(""); }
+  };
   const draft = async () => { if (!lead) return; setBusy("draft"); try { const j = await api({ action: "draft", id: lead.id }); setWa(j.text || ""); } catch (e) { fail(e); } finally { setBusy(""); } };
   const sendWa = async () => { if (!lead) return; setBusy("wa"); try { await api({ action: "whatsapp", id: lead.id, text: wa }); setMsg("✅ Message WhatsApp envoyé."); setMsgs(m => [...m, { direction: "outbound", body: wa, created_at: new Date().toISOString() }]); setWa(""); loadMe(); } catch (e) { fail(e); } finally { setBusy(""); } };
   const saveConf = async () => {
@@ -146,6 +175,14 @@ export default function Equipe() {
           <p style={{ margin: "8px 0" }}>{tel ? "" : `📞 ${lead.tel} · `}✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13 }}>Origine : {lead.source} – {lead.annonce}</p> : null}
           <button onClick={call} disabled={busy === "call"} style={{ ...btn(C.ok), fontSize: 17, padding: "12px 20px" }}>📞 Appeler</button>
+          {lead.temp || thread?.items.length ? <div style={{ background: `linear-gradient(135deg,#fffaf6,${WARM.soft})`, border: "1px solid #f8c8b0", borderRadius: 14, padding: "10px 12px", margin: "10px 0 0" }}>
+            {lead.temp ? <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><TempBadge t={lead.temp} big /><span style={{ fontSize: 13, color: "#7c4a2d" }}>{lead.temp_reason}</span></div> : null}
+            {thread?.items.length ? <div style={{ marginTop: lead.temp ? 8 : 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: WARM.mute, marginBottom: 4 }}>💬 Derniers échanges</div>
+              {thread.items.filter(m => m.from === "client" || m.from === "hana" || m.from === "equipe").slice(-3).map((m, i) => <div key={i} style={{ fontSize: 13, margin: "3px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><b style={{ color: m.from === "client" ? WARM.ink : m.from === "hana" ? "#1d4ed8" : "#15803d" }}>{m.from === "client" ? "👤 Client" : m.from === "hana" ? "🤖 Hana" : "🧑 Équipe"}</b> <span style={{ color: WARM.mute }}>· {dt(m.at)}</span> : {m.body.replace(/\s+/g, " ")}</div>)}
+              <a href="#historique-hana" onClick={() => setHanaOpen(true)} style={{ fontSize: 13, color: WARM.orange, fontWeight: 700 }}>🤖 Voir tout l'historique Hana ↓</a>
+            </div> : null}
+          </div> : null}
           {recu ? <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "10px 0 0", fontSize: 14 }}>📥 <b>Reçue de {recu.from}</b> le {dt(recu.at)} : {recu.reason}{recu.note ? <> – <i>{recu.note}</i></> : null}</p> : null}
         </div>
 
@@ -170,7 +207,18 @@ export default function Equipe() {
           <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Commentaire obligatoire à chaque appel. Pas de réponse : une ligne suffit (« sonne dans le vide », « messagerie, message laissé »). Client joint (30 caractères min.) : ce qui s'est passé, ses questions, son budget, sa ville, s'il a déjà acheté ailleurs, la suite prévue…" style={input} />
           <label style={{ display: "block", margin: "8px 0 4px", color: C.mute, fontSize: 13 }}>Prochain rappel (facultatif)</label>
           <input type="datetime-local" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, maxWidth: 260 }} />
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><button onClick={saveCall} disabled={busy === "res"} style={btn(C.brand)}>Enregistrer et fiche suivante →</button></div>
+          {mt && !mt.blocked && !mt.sent_at ? <div style={{ background: WARM.cream, border: `1px solid ${WARM.line}`, borderRadius: 14, padding: "10px 12px", marginTop: 10 }}>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>📩 Envoyer aussi un message type <span style={{ fontWeight: 400, color: WARM.mute, fontSize: 12 }}>· facultatif, texte fixe, 1 par client sur 7 jours</span></div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+              {(Object.keys(MESSAGE_TYPES) as MessageTypeKey[]).map(k => { const on = mtSel?.type === k; const fit = !!res && (MESSAGE_TYPES[k].afterResults as readonly string[]).includes(res); return <button key={k} onClick={() => setMtSel(on ? null : { type: k, channel: mtSel?.channel || "sms" })} style={{ padding: "9px 12px", borderRadius: 12, border: `1px solid ${on ? WARM.orange : fit ? "#f3b08f" : WARM.line}`, background: on ? `linear-gradient(180deg,${WARM.orange2},${WARM.orange})` : fit ? WARM.soft : "#fff", color: on ? "#fff" : WARM.ink, fontWeight: 700, cursor: "pointer", font: "inherit", fontSize: 14 }}>{MESSAGE_TYPES[k].emoji} {MESSAGE_TYPES[k].label}{fit && !on ? " ✨" : ""}</button>; })}
+            </div>
+            {mtSel ? <>
+              {mt.whatsapp ? <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>{(["sms", "whatsapp"] as const).map(c => <button key={c} onClick={() => setMtSel({ ...mtSel, channel: c })} style={{ padding: "6px 12px", borderRadius: 999, border: `1px solid ${mtSel.channel === c ? WARM.ink : WARM.line}`, background: mtSel.channel === c ? WARM.ink : "#fff", color: mtSel.channel === c ? "#fff" : WARM.ink, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 700 }}>{c === "sms" ? "📱 SMS" : "💬 WhatsApp"}</button>)}</div> : null}
+              <div style={{ fontSize: 13, background: "#fff", borderRadius: 12, padding: "8px 10px", marginTop: 8, border: `1px dashed ${WARM.line}` }}>{MESSAGE_TYPES[mtSel.type].text}</div>
+              <div style={{ fontSize: 12, color: WARM.mute, marginTop: 4 }}>{mt.called ? <>Déjà un compte rendu sur cette fiche aujourd'hui : <button onClick={sendMt} disabled={busy === "mt"} style={{ ...warmBtn, padding: "5px 10px", fontSize: 12 }}>Envoyer maintenant</button> ou avec le prochain compte rendu.</> : "Il partira juste après l'enregistrement du compte rendu."}</div>
+            </> : null}
+          </div> : mt?.sent_at ? <p style={{ fontSize: 12, color: WARM.mute, margin: "8px 0 0" }}>📩 Message type déjà envoyé le {dt(mt.sent_at)} : prochain possible 7 jours après.</p> : null}
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><button onClick={saveCall} disabled={busy === "res"} style={btn(C.brand)}>{mtSel ? "Enregistrer, envoyer et fiche suivante →" : "Enregistrer et fiche suivante →"}</button></div>
         </div>
 
         <div style={box}>
@@ -195,12 +243,12 @@ export default function Equipe() {
         </div> : null}
 
         <div style={box}>
-          {thread ? <>
-            <b>Conversation avec le client</b> <span style={{ color: C.mute, fontSize: 12 }}>· WhatsApp (Hana), SMS, e-mails · lecture seule</span>
+          {thread ? <details id="historique-hana" open={hanaOpen} onToggle={e => setHanaOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ scrollMarginTop: 12 }}>
+            <summary style={{ cursor: "pointer", listStyle: "none" }}><b>🤖 Historique Hana</b> <span style={{ ...{ display: "inline-block", background: WARM.soft, color: "#b4461b", borderRadius: 999, padding: "1px 9px", fontSize: 12, fontWeight: 700 } }}>{thread.items.filter(m => m.from !== "info").length} message{thread.items.filter(m => m.from !== "info").length > 1 ? "s" : ""}</span> <span style={{ color: C.mute, fontSize: 12 }}>· conversation complète client / Hana / équipe (WhatsApp, SMS, e-mails), la plus récente en bas · lecture seule · {hanaOpen ? "▾ replier" : "▸ déplier"}</span></summary>
             {thread.mode || thread.resume ? <div style={{ background: "#f7f7f5", borderRadius: 10, padding: "8px 10px", margin: "8px 0", fontSize: 13 }}>{thread.mode ? <div><b>État :</b> {thread.mode}</div> : null}{thread.resume ? <div style={{ whiteSpace: "pre-wrap" }}><b>Résumé Hana :</b> {thread.resume}</div> : null}</div> : null}
             <div style={{ fontSize: 11, color: C.mute, display: "flex", gap: 10, flexWrap: "wrap", margin: "6px 0" }}><span><span style={{ background: BUBBLE.client, padding: "0 6px", borderRadius: 4 }}>Client</span></span><span><span style={{ background: BUBBLE.hana, padding: "0 6px", borderRadius: 4 }}>Hana (IA)</span></span><span><span style={{ background: BUBBLE.neodrive, padding: "0 6px", borderRadius: 4 }}>Envoi automatique NeoDrive</span></span><span><span style={{ background: BUBBLE.equipe, padding: "0 6px", borderRadius: 4 }}>Équipe</span></span></div>
             <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 460, overflow: "auto", margin: "8px 0", padding: "0 2px" }}>{thread.items.length ? thread.items.map((m, i) => m.from === "info" ? <div key={i} style={{ textAlign: "center", fontSize: 12, color: C.mute, margin: "6px 0" }}>{m.body} · {dt(m.at)}</div> : <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.from === "client" ? "flex-start" : "flex-end" }}><div style={{ maxWidth: "82%", background: BUBBLE[m.from], borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}><div style={{ fontSize: 11, fontWeight: 700, color: m.from === "hana" ? "#1d4ed8" : C.mute, marginBottom: 2 }}>{m.who} · {CH_ICON[m.channel] || m.channel}</div>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.at)}{m.status ? <span style={{ color: C.bad }}> · {m.status}</span> : null}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange enregistré avec ce client.</p>}</div>
-          </> : <>
+          </details> : <>
           <b>WhatsApp</b>
           <div style={{ maxHeight: 280, overflow: "auto", margin: "8px 0" }}>{msgs.length ? msgs.map((m, i) => <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "outbound" ? "flex-end" : "flex-start" }}><div style={{ maxWidth: "80%", background: m.direction === "outbound" ? "#dcf8c6" : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap" }}>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.created_at)}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange WhatsApp.</p>}</div>
           </>}
@@ -214,6 +262,7 @@ export default function Equipe() {
       </section> : <>
         <div style={{ display: "flex", gap: 6, margin: "12px 0 4px", flexWrap: "wrap" }}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([k, l]) => <button key={k} onClick={() => { setTab(k); setErr(""); setMsg(""); }} style={{ ...btn(tab === k ? C.brand : "#fff"), color: tab === k ? "#fff" : C.ink, border: `1px solid ${tab === k ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <CrmDashboard dash={dash} filter={filter} busy={busy === "next" || busy === "lead"} onNext={callNext} onFilter={f => { setFilter(f); setPage(0); setTimeout(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
         <MaJournee api={jApi} academy={!!me?.academy} goDossier={() => { setTab("dossier"); setErr(""); setMsg(""); window.scrollTo({ top: 0 }); }} onDone={done} />
         {(me?.tools || []).map(t => <div key={t.id} style={{ ...box, borderColor: "#bcd3f5", background: "#f3f8ff" }}>
           <b>📞 {t.label}</b> <span style={{ color: C.mute, fontSize: 12 }}>· pour appeler les clients</span>
@@ -233,12 +282,14 @@ export default function Equipe() {
           </button>)}
           {alertTotal > alerts.length ? <p style={{ color: C.mute, fontSize: 12, margin: 0 }}>… et {alertTotal - alerts.length} autre(s).</p> : null}
         </div> : null}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["arrives", "🆕 Arrivés (3 derniers jours)"], ...(me?.crm ? [["recues", `📥 Reçues${me.transfer?.received ? ` · ${me.transfer.received} nouvelle${me.transfer.received > 1 ? "s" : ""}` : ""}`]] : []), ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "📭 Jamais contactés"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
-        {filter !== "a_rappeler" && filter !== "arrives" && filter !== "recues" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["melange", "🔀 Mélange récents + anciens"], ["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
-        <div {...noCopy}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["arrives", "🆕 Arrivés (3 derniers jours)"], ...(me?.crm ? [["recues", `📥 Reçues${me.transfer?.received ? ` · ${me.transfer.received} nouvelle${me.transfer.received > 1 ? "s" : ""}` : ""}`]] : []), ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "📭 Jamais contactés"], ["file", `🎯 À appeler maintenant${dash?.queue.total ? ` · ${dash.queue.total}` : ""}`], ["chauds", `🔥 Chauds${dash ? ` · ${dash.temps.chaud}` : ""}`], ["tiedes", `🌤 Tièdes${dash ? ` · ${dash.temps.tiede}` : ""}`], ["froids", `❄️ Froids${dash ? ` · ${dash.temps.froid}` : ""}`]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
+        {!["a_rappeler", "arrives", "recues", "file", "chauds", "tiedes", "froids"].includes(filter) ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["melange", "🔀 Mélange récents + anciens"], ["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
+        <div id="liste-clients" {...noCopy} style={{ ...noCopy.style, scrollMarginTop: 12 }}>
+          {["file", "chauds", "tiedes", "froids"].includes(filter) ? <p style={{ color: C.mute, fontSize: 12, margin: "0 0 6px" }}>{filter === "file" ? "File du plus urgent au moins urgent : 📞 rappels demandés et appels manqués, 📥 reçues, 🆕 arrivés depuis moins d'1 h, 🔥 pas encore appelés aujourd'hui, ⏰ rappels prévus, puis 🌤." : "Triés du plus chaud au moins chaud (score calculé sur les échanges avec Hana)."}</p> : null}
           {list.length ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 4px" }}>Copiez le numéro pour appeler sur QuickTalk, puis ouvrez la fiche pour noter le résultat, un commentaire ou un rappel.</p> : null}
           {list.length ? list.map(l => <div key={l.id} style={{ ...box }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{l.nom}</b><span style={{ fontSize: 12, color: C.mute }}>{l.statut}{l.phase ? ` · ${l.phase}` : ""}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><b>{l.nom}</b><TempBadge t={l.temp} />{l.file ? <span style={{ background: WARM.soft, color: "#b4461b", border: "1px solid #f8c8b0", borderRadius: 999, padding: "1px 9px", fontSize: 12, fontWeight: 700 }}>{l.file.emoji} {l.file.label}</span> : null}</span><span style={{ fontSize: 12, color: C.mute }}>{l.statut}{l.phase ? ` · ${l.phase}` : ""}</span></div>
+            {l.temp_reason && l.temp !== "froid" ? <div style={{ fontSize: 12, color: "#7c4a2d", marginTop: 2 }}>🌡️ {l.temp_reason}</div> : null}
             <div style={{ color: C.mute, fontSize: 13 }}>{[l.ville, l.modele].filter(Boolean).join(" · ") || "—"}{l.arrive ? ` · arrivé le ${new Date(l.arrive).toLocaleDateString("fr-FR")}` : ""}{l.rappel ? ` · ⏰ ${dt(l.rappel)}` : ""}{l.dernier ? ` · dernier contact ${dt(l.dernier)}` : ""}</div>
             {l.recu ? <div style={{ fontSize: 13, background: l.recu.seen ? "#f3f8ff" : "#dbeafe", borderRadius: 8, padding: "4px 8px", marginTop: 6 }}>📥 {l.recu.seen ? "" : <b>Nouveau · </b>}de {l.recu.from} le {dt(l.recu.at)} : {l.recu.reason}{l.recu.note ? ` – ${l.recu.note}` : ""}</div> : null}
             {l.last_note ? <div style={{ fontSize: 12, color: "#444", background: "#f7f7f5", borderRadius: 8, padding: "4px 8px", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🕘 {l.last_note}</div> : null}
