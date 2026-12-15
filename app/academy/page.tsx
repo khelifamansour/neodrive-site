@@ -394,7 +394,6 @@ function TenDayProgram({ who, modules, byKey, open, go }: { who: string; modules
                 {d.revision.map((r, j) => <li key={j}>🔁 {r}</li>)}
                 <li>✍️ Script corrigé par l’IA : <button type="button" onClick={() => go("script")} style={link}>{sc(d.script)}</button></li>
                 <li>🎭 Jeu de rôle IA : <button type="button" onClick={() => go("roleplay")} style={link}>{rp(d.roleplay)}</button></li>
-                <li>📞 Objectif d’appels du jour (indicatif) : <b>{d.callsTarget}</b>{d.day === 1 ? ", l’après-midi, avec le script ouvert" : ""}</li>
               </ul>
               <p style={{ margin: "6px 0 0", fontSize: 14, color: "#444" }}>💡 {d.tip}</p>
             </div>
