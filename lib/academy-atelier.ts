@@ -40,7 +40,7 @@ const LESSONS: Lesson[] = [
       "1. Accueillir : « Je comprends, c’est une vraie somme. Vous la comparez à quoi ? »",
       "2. Ramener au total livré : « Pour 6 129 €, vous avez une voiture neuve, livrée jusqu’à votre porte, avec la carte grise faite pour vous, garantie 2 ans. Il n’y a pas de frais cachés. »",
       "3. Ramener au mois, à titre d’ordre de grandeur : « Si vous la gardez 5 ans, ça fait à peu près 100 € par mois, pour aller où vous voulez, quand vous voulez, sans dépendre de personne. » Attention : c’est le prix divisé par 60 mois, pas une mensualité de crédit. Pour un crédit, on ne donne jamais de mensualité ni de taux.",
-      "4. Ramener à l’usage : elle se recharge sur une prise normale de la maison, en environ 6 heures, pour quelques centimes ; pas de contrôle technique pendant 5 ans ; pas de vidange.",
+      "4. Ramener à l’usage : elle se recharge sur une prise normale de la maison, en environ 6 heures, pour moins d’1 € ; pas de contrôle technique pendant 5 ans ; pas de vidange.",
       "5. Si le problème est la somme d’un coup : « Est-ce que vous pensez payer comptant, ou plutôt avec un financement ? » (voir la leçon sur le client à crédit).",
       "6. Question de closing : « Si on met le prix de côté une seconde : est-ce que la Confort est la voiture qu’il vous faut ? » Si oui : « Alors on la réserve ? La réservation est gratuite, vous ne payez qu’à la livraison. »",
     ],

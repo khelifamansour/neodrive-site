@@ -632,7 +632,7 @@ const PRODUIT_LESSONS: Lesson[] = [
     list: [
       "Commercialement, on dit toujours : « environ 6 heures » de recharge, c’est-à-dire une nuit. Le client branche le soir, la voiture est prête le matin.",
       "Sur une prise électrique normale de la maison (220 V). Pas besoin d’installer une borne.",
-      "Le coût : quelques centimes par recharge, selon le prix de l’électricité. C’est le coût d’usage le plus bas qu’on puisse imaginer pour une voiture.",
+      "Le coût : moins d’1 € pour une recharge complète (batterie de 3,48 kWh au tarif bleu EDF ; calcul dans le module « Le marché de la voiture sans permis »). C’est le coût d’usage le plus bas qu’on puisse imaginer pour une voiture.",
       "Sur les bornes publiques : avec un adaptateur Type 2, peu cher et disponible en ligne (on peut envoyer un lien au client). Certaines bornes ont aussi une prise 220 V classique.",
       "On n’invente jamais de chiffre précis sur la batterie (durée de vie, prix de remplacement) : « un conseiller vous précise ».",
     ],
@@ -644,7 +644,7 @@ const PRODUIT_LESSONS: Lesson[] = [
       "Pas de fermeture centralisée → « Vous ouvrez toujours votre voiture, même batterie à plat. »",
       "Modules à 4 vis → « Une réparation rapide et pas chère. »",
       "Pas d’entretien → « Pas de facture de garage tous les ans. »",
-      "Recharge environ 6 heures sur prise normale → « Vous branchez le soir comme un téléphone, quelques centimes la recharge. »",
+      "Recharge environ 6 heures sur prise normale → « Vous branchez le soir comme un téléphone, moins d’1 € la recharge complète. »",
       "Garantie 2 ans + technicien qui peut se déplacer → « Vous n’êtes jamais seul. »",
       "Caméra de recul + Bluetooth → « Vous vous garez sans stress et vous téléphonez en sécurité. »",
     ],
@@ -656,7 +656,7 @@ const PRODUIT_LESSONS: Lesson[] = [
       "Vous : « C’est une très bonne question. Le prix est bas parce que nous vendons en direct, sans intermédiaire, pas parce que la voiture est fragile. Elle est en acier, carrosserie et châssis, et elle est volontairement simple : moins de gadgets, moins de pannes. »",
       "Cliente : « Et s’il y a un problème ? »",
       "Vous : « Elle est garantie 2 ans. La batterie, le moteur et le cerveau de la voiture sont chacun tenus par quatre vis environ : on fait d’abord un diagnostic à distance, et selon le cas on vous envoie la pièce ou un technicien vient sur place. Et pour les plaquettes ou les pneus, n’importe quel garage peut le faire. »",
-      "Cliente : « Et la recharge ? » — Vous : « Sur une prise normale, environ 6 heures : vous branchez le soir, c’est prêt le matin, pour quelques centimes. »",
+      "Cliente : « Et la recharge ? » — Vous : « Sur une prise normale, environ 6 heures : vous branchez le soir, c’est prêt le matin, pour moins d’1 €. »",
     ],
   },
 ];
@@ -666,7 +666,7 @@ const PRODUIT_QUIZ: Question[] = [
   { q: "Pourquoi n’y a-t-il pas de fermeture centralisée ?", options: ["Parce que c’est une source de pannes et qu’on peut avoir du mal à ouvrir quand la batterie est à plat", "Parce qu’on a oublié", "Parce que c’est interdit", "Pour faire baisser le prix de 1 000 €"], answer: 0, why: "Simplicité volontaire : moins de gadgets, moins de pannes." },
   { q: "Quels sont les trois grands modules de la voiture ?", options: ["La batterie, le contrôleur (le « cerveau ») et le moteur", "Le volant, la radio et les sièges", "Le toit, les portes et les roues", "Le GPS, la climatisation et l’alarme"], answer: 0, why: "Chacun est tenu par environ 4 vis : très facile à réparer." },
   { q: "Que dit-on commercialement du temps de recharge ?", options: ["« Environ 6 heures », c’est-à-dire une nuit", "« 30 minutes »", "« 24 heures »", "« Ça dépend, on ne sait pas »"], answer: 0, why: "Le client branche le soir, c’est prêt le matin." },
-  { q: "Combien coûte une recharge, en ordre d’idée ?", options: ["Quelques centimes", "Environ 50 €", "Environ 20 €", "C’est gratuit partout"], answer: 0, why: "Selon le prix de l’électricité, mais très peu." },
+  { q: "Combien coûte une recharge, en ordre d’idée ?", options: ["Moins d’1 € pour une recharge complète", "Environ 50 €", "Environ 20 €", "C’est gratuit partout"], answer: 0, why: "3,48 kWh × 20,01 c€/kWh (tarif bleu EDF) ≈ 0,70 €, environ 0,80 € avec les pertes." },
   { q: "Comment recharger sur une borne publique ?", options: ["Avec un adaptateur Type 2, peu cher et disponible en ligne, ou sur une prise 220 V si la borne en a une", "C’est impossible", "Il faut changer la batterie", "Avec un câble spécial vendu 2 000 €"], answer: 0, why: "On peut envoyer un lien vers l’adaptateur au client." },
   { q: "Quelle est la durée de la garantie ?", options: ["2 ans", "6 mois", "10 ans", "Aucune"], answer: 0, why: "Garantie 2 ans." },
   { q: "En cas de problème, quelles sont les solutions ?", options: ["Diagnostic à distance, envoi de la pièce, ou technicien sur place", "Le client se débrouille", "On rembourse toujours la voiture", "Le client la ramène à Toulouse"], answer: 0, why: "C’est le fondateur qui décide de la solution selon le cas." },
@@ -688,7 +688,7 @@ const PRODUIT_MODULE: Module = {
     "« Elle est en acier, carrosserie et châssis : vous êtes mieux protégé, et la voiture dure plus longtemps. »",
     "« On a gardé tout ce qui sert vraiment, et on a retiré les gadgets qui tombent en panne. »",
     "« La batterie, le cerveau et le moteur sont chacun tenus par quatre vis environ : une réparation rapide et pas chère. »",
-    "« Vous branchez le soir sur une prise normale, environ 6 heures, et c’est prêt le matin, pour quelques centimes. »",
+    "« Vous branchez le soir sur une prise normale, environ 6 heures, et c’est prêt le matin, pour moins d’1 €. »",
     "« Elle est garantie 2 ans, et pour les plaquettes ou les pneus, n’importe quel garage peut le faire. »",
   ],
   never: [
@@ -764,7 +764,7 @@ const OBJECTIONS_LESSONS: Lesson[] = [
     list: [
       "« Je comprends. Ce n’est pas un colis Amazon : c’est une voiture qu’on charge sur un plateau et qu’on remorque jusque chez vous, parfois sur des centaines de kilomètres. »",
       "« En France, le carburant coûte cher, et il faut louer et payer le matériel de transport, le chauffeur, son temps, les péages. C’est du travail et une responsabilité : on vous amène une voiture neuve, sans une rayure. »",
-      "« La bonne nouvelle : la voiture, elle, ne consomme presque rien. Quelques centimes par recharge. Le transport, vous le payez une fois ; les économies, vous les faites tous les jours. »",
+      "« La bonne nouvelle : la voiture, elle, ne consomme presque rien. Moins d’1 € pour une recharge complète. Le transport, vous le payez une fois ; les économies, vous les faites tous les jours. »",
       "« Et même avec la livraison et la carte grise, le total reste nettement moins cher qu’une voiture neuve d’une grande marque. »",
       "On ne promet jamais une livraison gratuite ni une remise sur le transport.",
     ],
@@ -783,7 +783,7 @@ const OBJECTIONS_LESSONS: Lesson[] = [
     title: "Dialogue type : deux objections dans le même appel",
     list: [
       "Client : « 890 € de livraison, c’est du vol ! »",
-      "Vous : « Je comprends, c’est une somme. Ce n’est pas un colis : on charge votre voiture sur un plateau et on la remorque jusqu’à chez vous, avec le carburant, le chauffeur et le matériel. Et la voiture, elle, ne vous coûtera que quelques centimes par recharge. »",
+      "Vous : « Je comprends, c’est une somme. Ce n’est pas un colis : on charge votre voiture sur un plateau et on la remorque jusqu’à chez vous, avec le carburant, le chauffeur et le matériel. Et la voiture, elle, ne vous coûtera que moins d’1 € par recharge complète. »",
       "Client : « Et qui me dit que ce n’est pas une arnaque ? »",
       "Vous : « Vous avez raison de vous poser la question. Vous ne payez rien avant : le paiement se fait par virement instantané à la livraison, quand vous l’avez vue et essayée. Je vous envoie le lien de nos vidéos de livraison et nos avis Google ? »",
       "Client : « Oui. » — Vous : « Parfait. Et pendant que vous regardez, je vous réserve la Confort gratuitement, sans acompte : je l’envoie par SMS ou par e-mail ? »",
