@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 type Today = { active: number; first: string | null; last: string | null; views: number; calls: number; results: number; byResult: Record<string, number>; messages: number; blocked: number };
 type M = { id: number; name: string; role: string; phone: string | null; email: string | null; active: boolean; expires_at: string | null; revoked_at: string | null; last_seen_at: string | null; can_see_numbers: boolean; ringover_number: string | null; max_views_per_hour: number; sections?: string[] | null; assigned: number; unread?: number; last_message_at?: string | null; online: boolean; today: Today };
-type Detail = { sessions: { started_at: string; last_seen_at: string; ended_at: string | null; active_seconds: number; ip: string; ua: string }[]; activity: { at: string; label: string; lead_id: number | null; detail: Record<string, unknown> | null }[]; reports: { created_at: string; body: string; ai_summary: string | null; ai_score: number | null }[] };
+type Detail = { sessions: { started_at: string; last_seen_at: string; ended_at: string | null; active_seconds: number; ip: string; ua: string }[]; activity: { at: string; label: string; lead_id: number | null; detail: Record<string, unknown> | null }[]; reports: { created_at: string; body: string; ai_summary: string | null; ai_score: number | null; ai_feedback?: string | null }[] };
 const box: React.CSSProperties = { background: "#fff", border: "1px solid #e5e0d8", borderRadius: 14, padding: 14, margin: "10px 0" };
 const btn = (bg = "#141414"): React.CSSProperties => ({ padding: "8px 12px", borderRadius: 10, border: 0, background: bg, color: "#fff", fontWeight: 700, cursor: "pointer", font: "inherit", fontSize: 14 });
 const input: React.CSSProperties = { padding: 9, borderRadius: 10, border: "1px solid #d8d2c8", font: "inherit", boxSizing: "border-box" };
@@ -12,7 +12,10 @@ const dt = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { dateS
 /** Sections proposées par défaut selon le rôle (modifiables). */
 const ROLE_SECTIONS: Record<string, string[]> = { closer: ["crm", "academy"], pros: ["prospection", "academy"], support: ["crm", "academy"], logistique: ["logistique", "conteneurs", "tournees", "vehicules", "academy"], social: ["contenu"], livreur: ["tournees"], autre: [] };
 type TM = { id: number; direction: "membre" | "fondateur"; kind: "message" | "rapport" | "contrat"; body: string; created_at: string; read_at: string | null };
-const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Rapport de la journée", contrat: "📄 Remarque sur le contrat" };
+const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Compte rendu de prestation", contrat: "📄 Remarque sur le contrat" };
+type RDay = { day: string; workday: boolean; active: number; sessions: number; views: number; results: number; byResult: Record<string, number>; notes: number; whatsapp: number; copies: number; academy: number; report: { kind: string | null; day: string | null; created_at: string; done: string | null; objectives: string | null; improve: string | null; question: string | null; body: string; ai_feedback: string | null; ai_module: string | null; ai_score: number | null } | null };
+type RMember = { id: number; name: string; role: string; concerned: boolean; days: RDay[] };
+const dday = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const t = (s: string | null) => s ? new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
 
 export default function EquipeAdmin() {
@@ -22,6 +25,7 @@ export default function EquipeAdmin() {
   const [newCode, setNewCode] = useState<{ name: string; code: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [detail, setDetail] = useState<Detail | null>(null); const [evalr, setEvalr] = useState<Record<string, any> | null>(null);
   const [assign, setAssign] = useState({ n: 20, statut: "Nouveau", source: "", order: "recents" });
+  const [rapports, setRapports] = useState<RMember[] | null>(null); const [showRap, setShowRap] = useState(false); const [openRep, setOpenRep] = useState<string | null>(null);
   const [chat, setChat] = useState<number | null>(null); const [thread, setThread] = useState<TM[] | null>(null); const [reply, setReply] = useState("");
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
@@ -35,6 +39,7 @@ export default function EquipeAdmin() {
   const evaluate = async (id: number) => { setEvalr({ loading: true }); try { const j = await call({ action: "evaluate", id }); setEvalr(j.evaluation || { resume: "Pas assez d'échanges aujourd'hui pour évaluer." }); } catch (e) { setMsg((e as Error).message); setEvalr(null); } };
   const showChat = async (id: number, force = false) => { if (chat === id && !force) { setChat(null); return; } setChat(id); if (!force) { setThread(null); setReply(""); } try { const j = await call({ action: "thread", id }); setThread(j.messages); setMembers(ms => ms.map(x => x.id === id ? { ...x, unread: 0 } : x)); } catch (e) { setMsg((e as Error).message); } };
   const sendReply = async (id: number) => { try { await call({ action: "reply", id, body: reply }); setReply(""); await showChat(id, true); } catch (e) { setMsg((e as Error).message); } };
+  const toggleRap = async () => { if (showRap) { setShowRap(false); return; } setShowRap(true); setRapports(null); try { const j = await call({ action: "reports", days: 14 }); setRapports(j.members); } catch (e) { setMsg((e as Error).message); } };
   const totalUnread = members.reduce((n, m) => n + (m.unread || 0), 0);
   const access = typeof window !== "undefined" ? `${window.location.origin}/equipe` : "/equipe";
 
@@ -49,6 +54,29 @@ export default function EquipeAdmin() {
     <p style={{ margin: "0 0 6px" }}><a href="/organisation" style={{ color: "#f05a28", fontWeight: 700 }}>← Organisation NeoDrive</a> · <a href="/equipe-paie" style={{ color: "#f05a28", fontWeight: 700 }}>🧾 Paie, dossiers et factures</a></p>
     <p style={{ color: "#666", margin: 0 }}>Lien de connexion à donner : <b>{access}</b> (prospects) ou <b>{access.replace(/\/equipe$/, "/organisation")}</b> (toutes les sections cochées) · {free} prospects non attribués · rapport automatique par e-mail chaque soir à 19 h 40.</p>
     {msg ? <p style={{ fontWeight: 600 }}>{msg}</p> : null}
+    <p style={{ margin: "8px 0" }}><button onClick={toggleRap} style={btn(showRap ? "#777" : "#f05a28")}>{showRap ? "Fermer les rapports" : "📊 Rapports (14 jours)"}</button></p>
+    {showRap ? <section style={box}>
+      <b>📊 Rapports des 14 derniers jours</b> <span style={{ color: "#666", fontSize: 13 }}>· compte rendu de prestation (un par jour ouvré) et compteurs clés · hors livreurs et comptes de test · « 📋 » = numéros copiés (appels QuickTalk)</span>
+      {!rapports ? <p>Chargement…</p> : rapports.map(rm => <div key={rm.id} style={{ marginTop: 14 }}>
+        <div style={{ fontWeight: 800 }}>{rm.name} <span style={{ fontWeight: 500, color: "#666", fontSize: 13 }}>· {roles[rm.role] || rm.role} · comptes rendus : {rm.days.filter(d => d.report).length} / {rm.days.filter(d => d.workday).length} jours ouvrés</span></div>
+        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse", marginTop: 4 }}>
+          <thead><tr style={{ textAlign: "left", color: "#666" }}>{["Jour", "Actif", "Fiches", "📋", "Résultats", "Comment.", "WhatsApp", "Academy", "Compte rendu"].map(h => <th key={h} style={{ padding: "3px 6px", borderBottom: "1px solid #e5e0d8" }}>{h}</th>)}</tr></thead>
+          <tbody>{rm.days.map(d => { const k = `${rm.id}-${d.day}`; const r = d.report; return <tr key={d.day} style={{ borderBottom: "1px solid #f0ece6", background: d.workday ? "transparent" : "#faf8f5", verticalAlign: "top" }}>
+            <td style={{ padding: "3px 6px", whiteSpace: "nowrap" }}>{dday(d.day)}</td>
+            <td style={{ padding: "3px 6px", whiteSpace: "nowrap" }}>{d.active ? hm(d.active) : "—"}</td>
+            <td style={{ padding: "3px 6px" }}>{d.views || "—"}</td>
+            <td style={{ padding: "3px 6px" }}>{d.copies || "—"}</td>
+            <td style={{ padding: "3px 6px" }} title={Object.entries(d.byResult).map(([a, b]) => `${a} ${b}`).join(" · ")}>{d.results || "—"}{d.byResult["Réservation"] ? ` (🎉 ${d.byResult["Réservation"]})` : ""}</td>
+            <td style={{ padding: "3px 6px" }}>{d.notes || "—"}</td>
+            <td style={{ padding: "3px 6px" }}>{d.whatsapp || "—"}</td>
+            <td style={{ padding: "3px 6px" }}>{d.academy || "—"}</td>
+            <td style={{ padding: "3px 6px", minWidth: 220 }}>{r ? <><button onClick={() => setOpenRep(openRep === k ? null : k)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: "#15803d", fontWeight: 700 }}>✅ {r.kind === "soir" ? "le soir" : r.kind === "matin" ? "le lendemain" : "envoyé"}{r.question ? " · ❓" : ""} {openRep === k ? "▲" : "▼"}</button>
+              {openRep === k ? <div style={{ whiteSpace: "pre-wrap", background: "#fffaf6", borderRadius: 8, padding: 8, marginTop: 4 }}>{r.done ? <><b>Fait :</b> {r.done}{"\n"}<b>Objectifs :</b> {r.objectives}{"\n"}<b>À améliorer :</b> {r.improve}{r.question ? <>{"\n"}<b>❓ Question :</b> {r.question}</> : null}</> : r.body}{r.ai_feedback ? <div style={{ color: "#555", marginTop: 6 }}><i>💡 Coaching : {r.ai_feedback}{r.ai_module ? ` · 🎓 ${r.ai_module}` : ""}</i></div> : null}{r.ai_score != null ? <div style={{ color: "#555" }}>Note IA de la journée : {r.ai_score}/100</div> : null}</div> : null}</>
+              : d.workday && rm.concerned ? <span style={{ color: "#b91c1c" }}>❌ pas de compte rendu</span> : <span style={{ color: "#aaa" }}>—</span>}</td>
+          </tr>; })}</tbody>
+        </table></div>
+      </div>)}
+    </section> : null}
     {totalUnread ? <p style={{ ...box, borderColor: "#f05a28", background: "#fff7f3", fontWeight: 700 }}>💬 {totalUnread} message{totalUnread > 1 ? "s" : ""} non lu{totalUnread > 1 ? "s" : ""} de l'équipe : {members.filter(m => m.unread).map(m => `${m.name} (${m.unread})`).join(" · ")}</p> : null}
     {newCode ? <div style={{ ...box, borderColor: "#f05a28", background: "#fff7f3" }}>
       <b>Code de {newCode.name} : <span style={{ fontSize: 22, letterSpacing: 2 }}>{newCode.code}</span></b>
@@ -115,8 +143,8 @@ export default function EquipeAdmin() {
           {!detail ? <p>Chargement…</p> : <>
             <h3 style={{ fontSize: 16 }}>Connexions (7 jours)</h3>
             {detail.sessions.length ? <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}><tbody>{detail.sessions.map((s, i) => <tr key={i} style={{ borderBottom: "1px solid #eee" }}><td>{dt(s.started_at)}</td><td>→ {t(s.ended_at || s.last_seen_at)}</td><td><b>{hm(s.active_seconds)}</b> actif</td><td style={{ color: "#888" }}>{s.ip}</td></tr>)}</tbody></table> : <p style={{ color: "#888" }}>Aucune connexion.</p>}
-            <h3 style={{ fontSize: 16 }}>Rapports de fin de journée</h3>
-            {detail.reports.length ? detail.reports.map((r, i) => <div key={i} style={{ fontSize: 14, margin: "6px 0" }}><b>{dt(r.created_at)}</b>{r.ai_score != null ? ` · note IA ${r.ai_score}/100` : ""}<div style={{ whiteSpace: "pre-wrap" }}>{r.body}</div></div>) : <p style={{ color: "#888" }}>Aucun rapport.</p>}
+            <h3 style={{ fontSize: 16 }}>Comptes rendus de prestation</h3>
+            {detail.reports.length ? detail.reports.map((r, i) => <div key={i} style={{ fontSize: 14, margin: "6px 0" }}><b>{dt(r.created_at)}</b>{r.ai_score != null ? ` · note IA ${r.ai_score}/100` : ""}<div style={{ whiteSpace: "pre-wrap" }}>{r.body}</div>{r.ai_feedback ? <div style={{ color: "#555", fontStyle: "italic" }}>💡 Coaching : {r.ai_feedback}</div> : null}</div>) : <p style={{ color: "#888" }}>Aucun rapport.</p>}
             <h3 style={{ fontSize: 16 }}>Journal d'activité</h3>
             <div style={{ maxHeight: 360, overflow: "auto", fontSize: 13 }}>{detail.activity.map((a, i) => <div key={i} style={{ borderBottom: "1px solid #f0f0f0", padding: "3px 0" }}>{dt(a.at)} · <b>{a.label}</b>{a.lead_id ? ` · fiche #${a.lead_id}` : ""}{a.detail && (a.detail as any).result ? ` · ${(a.detail as any).result}` : ""}{a.detail && (a.detail as any).note ? ` – ${(a.detail as any).note}` : ""}{a.detail && (a.detail as any).text ? ` – « ${String((a.detail as any).text).slice(0, 160)} »` : ""}</div>)}</div>
           </>}

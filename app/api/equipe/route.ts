@@ -5,6 +5,8 @@ import { CONFIRM_QUESTIONS } from "../../../lib/team-pay";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversations";
 import { missionDay, parisDayStart, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
+import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkday, prevWorkday } from "../../../lib/team-report";
+import { parisDate } from "../../../lib/team-day";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +78,9 @@ export async function POST(req: Request) {
     const secs = ((member as { sections?: string[] }).sections || []);
     const { data: tl } = await db.from("team_tools").select("id,label,url,login,password,sections").eq("active", true).order("position");
     const tools = (tl || []).filter(t => (t.sections || []).some((x: string) => secs.includes(x))).map(t => ({ id: t.id, label: t.label, url: t.url, login: t.login, password: t.password }));
-    return NextResponse.json({ ok: true, tools, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+    // Compte rendu de prestation : bloquant si celui du jour ouvré précédent manque (jamais pour le compte de test ni les livreurs).
+    const cr = await crStatus(db, member as Parameters<typeof crStatus>[1], now).catch(() => null);
+    return NextResponse.json({ ok: true, tools, cr, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
@@ -97,6 +101,29 @@ export async function POST(req: Request) {
     const c = (cs || []).find(x => x.status === "publie" || x.status === "accepte") || null;
     const contract = c ? { title: c.title, status: c.status, version: c.version, published_at: c.published_at, accepted_at: c.accepted_at } : { title: null, status: (cs || []).length ? "preparation" : "aucun" };
     return NextResponse.json({ ok: true, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+  }
+
+  // Compte rendu de prestation (5 minutes) : « matin » = sur le jour ouvré précédent, « soir » = sur aujourd'hui. Un par jour ouvré.
+  if (b.action === "cr_submit") {
+    const kind = b.kind === "soir" ? "soir" : "matin";
+    const today = parisDate(now);
+    if (kind === "soir" && !isWorkday(today)) return NextResponse.json({ ok: false, error: "Le compte rendu du soir se fait un jour ouvré (lundi au vendredi)." }, { status: 400 });
+    const day = kind === "soir" ? today : prevWorkday(today);
+    const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000) };
+    if (f.done.length < CR_MIN.done) return NextResponse.json({ ok: false, error: `« Ce que j'ai fait » : au moins ${CR_MIN.done} caractères (ici ${f.done.length}). Appels, résultats, clients prometteurs…` }, { status: 400 });
+    if (f.objectives.length < CR_MIN.objectives) return NextResponse.json({ ok: false, error: `« Mes objectifs » : au moins ${CR_MIN.objectives} caractères (ici ${f.objectives.length}).` }, { status: 400 });
+    if (f.improve.length < CR_MIN.improve) return NextResponse.json({ ok: false, error: `« Ce qui n'a pas marché / à améliorer » : au moins ${CR_MIN.improve} caractères (ici ${f.improve.length}).` }, { status: 400 });
+    const test = isTestMember(member as Parameters<typeof isTestMember>[0]);
+    if (!test) { const { data: ex } = await db.from("team_reports").select("id").eq("member_id", member.id).eq("day", day).limit(1); if (ex?.length) return NextResponse.json({ ok: false, error: "Le compte rendu de ce jour est déjà envoyé. Merci !" }, { status: 409 }); }
+    const body = crBody(kind, day, f);
+    const { data: rep, error } = await db.from("team_reports").insert({ member_id: member.id, day, kind, body, ...f, question: f.question || null }).select("id").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await db.from("team_messages").insert({ member_id: Number(owner), direction: "membre", kind: "rapport", body });
+    await logActivity(member.id, "report", null, { day, kind });
+    await applyStoredSecrets();
+    const c = await coaching(db, member as Parameters<typeof coaching>[1], member.id, day, f).catch(() => null);
+    if (c) await db.from("team_reports").update({ ai_feedback: c.conseil, ai_module: c.module }).eq("id", rep.id);
+    return NextResponse.json({ ok: true, day, kind, coaching: c });
   }
 
   if (b.action === "messages") {

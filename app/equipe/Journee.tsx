@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import CompteRendu, { type CrStatus } from "./CompteRendu";
 
 /* Espace équipe : « Ma journée » (repères du jour, objectifs indicatifs, contrat) et « Messages et rapports » (fil avec le fondateur). */
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -21,7 +22,7 @@ const dt = (s: string | null | undefined) => s ? new Date(s).toLocaleString("fr-
 const dlong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const tile: React.CSSProperties = { background: "#f6f4f0", borderRadius: 10, padding: "8px 10px" };
 const CONTRACT_ST: Record<string, [string, string]> = { publie: ["📬 À lire et à accepter dans l’Espace RH", "#b45309"], accepte: ["✅ Accepté", C.ok], preparation: ["⏳ En préparation", C.mute], aucun: ["Pas encore de contrat", C.mute] };
-const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Rapport de la journée", contrat: "📄 Remarque sur le contrat" };
+const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Compte rendu de prestation", contrat: "📄 Remarque sur le contrat" };
 
 export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; academy: boolean; goDossier: () => void; onDone: (m: string) => void }) {
   const [j, setJ] = useState<Journee | null>(null); const [err, setErr] = useState("");
@@ -58,7 +59,7 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Appels aujourd’hui</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.calls}{calls ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {calls} (objectif indicatif)</span> : null}</div>{calls ? <div style={{ height: 6, background: "#e9e5df", borderRadius: 99, marginTop: 4 }}><div style={{ height: 6, width: `${Math.min(100, Math.round(j.today.calls / calls * 100))}%`, background: C.brand, borderRadius: 99 }} /></div> : null}</div>
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Comptes-rendus détaillés</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.with_note}<span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {j.today.calls} appels</span></div><div style={{ fontSize: 12, color: C.mute }}>un compte-rendu après chaque appel</div></div>
           <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Réservations ce mois-ci</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.month.sales}{o?.sales_target ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> / {o.sales_target} (objectif indicatif)</span> : null}</div><div style={{ fontSize: 12, color: C.mute }}>comptes-rendus « Réservation »</div></div>
-          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Rapport du soir</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
+          <div style={tile}><div style={{ fontSize: 12, color: C.mute }}>Compte rendu de prestation</div><div style={{ fontWeight: 800, fontSize: 18 }}>{j.today.report_sent ? "✅ Envoyé" : "À envoyer"}</div><div style={{ fontSize: 12, color: C.mute }}>dans « Messages et rapports »</div></div>
         </div>
 
         <div style={{ marginTop: 12 }}><b>🗓 Mon agenda du jour</b> <span style={{ color: C.mute, fontSize: 12 }}>· proposition d’organisation, à adapter librement</span></div>
@@ -68,7 +69,7 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
             ["10 h – 10 h 30", "🆕 Les nouveaux d’abord", "Filtre « Arrivés (3 derniers jours) » : rappelez vite les personnes qui viennent de demander, c’est là que la vente se joue."],
             ["10 h 30 – 12 h 30", "📞 Appels", "Ordre « 🔀 Mélange récents + anciens » : un client récent, un ancien, et ainsi de suite."],
             ["14 h – 17 h 30", "📞 Appels et rappels", "D’abord « ⏰ À rappeler », puis reprise du mélange. Repère : 50 à 60 appels dans la journée."],
-            ["17 h 30 – 18 h", "📝 Rapport du soir", "Quelques lignes dans « 💬 Messages et rapports » : appels, clients intéressés, questions difficiles."],
+            ["17 h 30 – 18 h", "📝 Compte rendu de prestation", "5 minutes dans « 💬 Messages et rapports » : ce que vous avez fait, vos objectifs pour demain, ce que vous voulez améliorer. Sinon, il vous sera demandé demain à l’ouverture de l’espace."],
           ] as const).map(([h, t, d]) => <div key={h} style={{ display: "flex", gap: 10, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "8px 10px" }}><div style={{ fontWeight: 800, fontSize: 13, minWidth: 92 }}>{h}</div><div style={{ fontSize: 14 }}><b>{t}</b><br /><span style={{ color: C.mute }}>{d}</span></div></div>)}
         </div>
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>Après chaque appel : <b>un commentaire sur la fiche</b> (joint ou non, ce qui s’est passé, comptant ou crédit, déjà acheté ailleurs…). Pas intéressé → « Pas intéressé » ; déjà équipé → « Déjà acheté ailleurs ». Ça trie le fichier pour toute l’équipe.</p>
@@ -91,18 +92,23 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
   </>;
 }
 
-export function Messages({ api, onDone }: { api: Api; onDone: (m: string) => void }) {
-  const [list, setList] = useState<TM[]>([]); const [text, setText] = useState(""); const [rapport, setRapport] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+export function Messages({ api, onDone, cr }: { api: Api; onDone: (m: string) => void; cr?: CrStatus | null }) {
+  const [list, setList] = useState<TM[]>([]); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [crOpen, setCrOpen] = useState(false); const [crSent, setCrSent] = useState(false);
   const load = useCallback(async () => { try { const r = await api({ action: "messages" }); setList(r.messages || []); } catch (e) { setErr((e as Error).message); } }, [api]);
   useEffect(() => { load(); const it = setInterval(load, 120000); return () => clearInterval(it); }, [load]);
   const send = async () => {
     setBusy(true); setErr("");
-    try { await api({ action: "send_message", kind: rapport ? "rapport" : "message", body: text }); setText(""); onDone(rapport ? "✅ Rapport envoyé. Bonne soirée !" : "✅ Message envoyé à Mansour."); setRapport(false); await load(); }
+    try { await api({ action: "send_message", kind: "message", body: text }); setText(""); onDone("✅ Message envoyé à Mansour."); await load(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return <div style={{ ...box, marginTop: 24 }}>
     <b>💬 Messages et rapports</b>
-    <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Votre fil avec Mansour : une question, une info, et le rapport du soir (ce que vous avez fait, les clients prometteurs, les difficultés, vos questions).</p>
+    <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Votre fil avec Mansour : une question, une info, et votre compte rendu de prestation du jour.</p>
+    {crOpen ? <CompteRendu api={api} kind="soir" status={cr} onCancel={() => setCrOpen(false)} onFinished={() => { setCrOpen(false); setCrSent(true); load(); }} />
+      : cr?.todayDone || crSent ? <p style={{ fontSize: 14, margin: "0 0 8px" }}>✅ Compte rendu du jour envoyé.</p>
+      : cr?.workday === false ? null
+      : <button onClick={() => setCrOpen(true)} style={{ ...btn(C.brand), margin: "0 0 8px" }}>📝 Mon compte rendu du jour (5 min)</button>}
     <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 380, overflow: "auto", padding: "0 2px" }}>
       {list.length ? list.map(m => <div key={m.id} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "membre" ? "flex-end" : "flex-start" }}>
         <div style={{ maxWidth: "82%", background: m.direction === "membre" ? (m.kind === "rapport" ? "#fff4e5" : m.kind === "contrat" ? "#eef2ff" : "#dcf8c6") : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
@@ -112,9 +118,8 @@ export function Messages({ api, onDone }: { api: Api; onDone: (m: string) => voi
         </div>
       </div>) : <p style={{ color: C.mute, fontSize: 14 }}>Aucun message pour l’instant.</p>}
     </div>
-    <textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder={rapport ? "Mon rapport de la journée : appels, clients prometteurs, difficultés, questions…" : "Votre message à Mansour…"} style={{ ...input, marginTop: 8 }} />
-    <label style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0", fontSize: 14 }}><input type="checkbox" checked={rapport} onChange={e => setRapport(e.target.checked)} style={{ width: 18, height: 18 }} /> C’est mon rapport de la journée</label>
-    <button onClick={send} disabled={busy || text.trim().length < (rapport ? 10 : 2)} style={btn(C.brand)}>{rapport ? "Envoyer mon rapport" : "Envoyer"}</button>
+    <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="Votre message à Mansour…" style={{ ...input, marginTop: 8 }} />
+    <button onClick={send} disabled={busy || text.trim().length < 2} style={{ ...btn(C.ink), marginTop: 6 }}>Envoyer</button>
     {err ? <p style={{ color: C.bad, margin: "6px 0 0" }}>{err}</p> : null}
   </div>;
 }

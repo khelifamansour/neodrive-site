@@ -5,6 +5,7 @@ import Dossier from "./Dossier";
 import Factures from "./Factures";
 import Logistique from "./Logistique";
 import { MaJournee, Messages } from "./Journee";
+import CompteRendu, { type CrStatus } from "./CompteRendu";
 
 type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
 type Lead = Card & { historique: string; commentaire: string };
@@ -38,7 +39,7 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
 }
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; cr?: CrStatus | null; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents" | "melange">(() => new Date() >= new Date("2026-12-16T00:00:00+01:00") ? "melange" : "anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
@@ -49,6 +50,7 @@ export default function Equipe() {
   const [tab, setTab] = useState<"crm" | "dossier" | "factures" | "logistique">("crm");
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
+  const [crOk, setCrOk] = useState(false);
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); if (j.logistique && !j.crm) setTab(t => t === "crm" ? "logistique" : t); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
@@ -121,7 +123,8 @@ export default function Equipe() {
       {err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
-      {lead ? <section {...noCopy}>
+      {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} />
+      : lead ? <section {...noCopy}>
         <div style={box}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <div><div style={{ fontWeight: 800, fontSize: 20 }}>{lead.nom}</div><div style={{ color: C.mute }}>{[lead.ville, lead.departement].filter(Boolean).join(" · ") || "Ville inconnue"} · {lead.statut}{lead.phase ? ` · ${lead.phase}` : ""}</div></div>
@@ -218,7 +221,7 @@ export default function Equipe() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>{page > 0 ? <button onClick={() => setPage(page - 1)} style={btn("#777")}>← Précédents</button> : null}{more ? <button onClick={() => setPage(page + 1)} style={btn("#777")}>Suivants →</button> : null}</div>
 
-        <Messages api={jApi} onDone={done} />
+        <Messages api={jApi} onDone={done} cr={me?.cr} />
       </>}
       </>}
     </div>
