@@ -164,7 +164,7 @@ const LESSONS: Lesson[] = [
     title: "Vos appels cet après-midi",
     list: [
       "Dans l’espace équipe, copiez le numéro du client, appelez-le depuis QuickTalk, puis faites le compte-rendu sur sa fiche juste après l’appel. Jamais avec votre téléphone personnel.",
-      "Votre plage : du mardi au samedi, 10 h – 18 h 30 (heure de France), 30 minutes de pause. Pas d’appel entre 13 h et 14 h ; le samedi, uniquement les clients qui ont demandé à être appelés.",
+      "Votre plage : du mardi au samedi, 10 h – 13 h et 13 h 30 – 18 h (heure de France). Pas d’appel entre 13 h et 14 h ; le samedi, uniquement les clients qui ont demandé à être appelés.",
       "Ordre des priorités : les appels manqués, puis les réservations à confirmer, les prospects chauds, les prospects récents, et enfin le reste du fichier.",
       "Avant d’appeler : relisez la fiche (pour qui, la ville, les questions déjà posées) et préparez le total de sa zone.",
       "Une question difficile, un client à crédit, une réservation à confirmer : notez tout sur la fiche et demandez à Mansour. Aucune livraison n’est programmée sans la confirmation ferme (vous l’apprendrez au jour 10).",
