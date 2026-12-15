@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 /* « 💬 Retours et suggestions » (boîte permanente) et « avis sur l'entreprise » (facultatif, à 30 jours puis tous les 3 mois). */
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Status = { categories: string[]; labels: Record<string, string>; unlock_in: number; survey: { due: boolean; show: boolean; questions: { key: string; q: string }[]; last: string | null }; mine: { id: number; category: string; body: string; created_at: string; read_at: string | null }[] };
+type Status = { categories: string[]; labels: Record<string, string>; unlock_in: number; survey: { due: boolean; show: boolean; questions: { key: string; q: string }[]; last: string | null }; mine: { id: number; category: string; body: string; created_at: string; read_at: string | null; file_name?: string | null; file_size?: number | null }[] };
 
 import { W, warmBtn, warmCard, warmChip, warmGhost, warmInput, warmOk, warmPill, warmTitle } from "./warm";
 const dt = (s: string) => new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
@@ -55,6 +55,6 @@ export function Retours({ api }: { api: Api }) {
     {avis ? <AvisEntreprise api={api} force onClose={() => setAvis(false)} /> : null}
     {ok ? <p style={{ color: W.ok, margin: "8px 0 0", fontWeight: 700 }}>{ok}</p> : null}
     {err ? <p style={{ color: W.bad, margin: "8px 0 0" }}>{err}</p> : null}
-    {st.mine.length ? <div style={{ marginTop: 12, fontSize: 13, color: W.mute }}><b style={{ color: W.ink }}>Mes derniers retours</b>{st.mine.slice(0, 5).map(x => <div key={x.id} style={{ background: W.soft, borderRadius: 10, padding: "6px 10px", marginTop: 6 }}>{dt(x.created_at)} · {st.labels[x.category] || x.category}{x.read_at ? " · ✓ lu" : ""}<div style={{ color: W.ink }}>{x.body.slice(0, 140)}</div></div>)}</div> : null}
+    {st.mine.length ? <div style={{ marginTop: 12, fontSize: 13, color: W.mute }}><b style={{ color: W.ink }}>Mes derniers retours</b>{st.mine.slice(0, 5).map(x => <div key={x.id} style={{ background: W.soft, borderRadius: 10, padding: "6px 10px", marginTop: 6 }}>{dt(x.created_at)} · {st.labels[x.category] || x.category}{x.read_at ? " · ✓ lu" : ""}<div style={{ color: W.ink }}>{x.body.slice(0, 140)}</div>{x.file_name ? <div style={{ color: W.ink, fontWeight: 700, marginTop: 2 }}>📎 {x.file_name}{x.file_size ? ` · ${x.file_size >= 1048576 ? `${(x.file_size / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(x.file_size / 1024))} Ko`}` : ""}</div> : null}</div>)}</div> : null}
   </div>;
 }

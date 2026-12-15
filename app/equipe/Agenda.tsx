@@ -9,9 +9,10 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TempBadge } from "./CrmDashboard";
+import { leadVisual } from "../../lib/lead-visual";
 
 type Api = (b: object) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Client = { nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string };
+type Client = { nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string; optout?: boolean; rappel?: string | null };
 type Callback = Client & { id: number; at: string };
 type Entry = { id: number; title: string; starts_at: string; ends_at: string | null; note: string | null; lead_id: number | null; client: Client | null; reminder: boolean; done_at: string | null };
 type Item = { k: string; s: number; e: number; cb: Callback | null; en: Entry | null };
@@ -63,15 +64,15 @@ function When({ date, time, set }: { date: string; time: string; set: (date: str
  * « 📅 Ajouter à l'agenda » depuis une carte client ou la fiche : Rappel (leads.next_followup_at, visible aussi dans
  * « À rappeler aujourd'hui ») ou Rendez-vous (team_agenda rattaché au client). Petite fenêtre au-dessus de la page.
  */
-export function AddToAgenda({ client, current, onSave, onClose }: { client: { id: number; nom: string; ville?: string }; current?: string | null; onSave: (kind: "rappel" | "rdv", iso: string | null, note: string) => Promise<boolean>; onClose: () => void }) {
+export function AddToAgenda({ client, current, onSave, onClose }: { client: { id: number; nom: string; ville?: string }; current?: string | null; onSave: (kind: "rappel" | "rdv", iso: string | null, note: string, sms?: boolean) => Promise<boolean>; onClose: () => void }) {
   const [kind, setKind] = useState<"rappel" | "rdv">("rappel");
-  const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [sms, setSms] = useState(false);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const save = async (clear = false) => {
     const d = new Date(`${date}T${time}`);
     if (!clear && (!date || !time || isNaN(d.getTime()))) { setErr("Choisissez quand : un bouton rapide, ou la date et l'heure."); return; }
     setBusy(true); setErr("");
-    const ok = await onSave(kind, clear ? null : d.toISOString(), note.trim());
+    const ok = await onSave(kind, clear ? null : d.toISOString(), note.trim(), kind === "rdv" && sms);
     setBusy(false); if (ok) onClose();
   };
   return <div className="ag-dlg-bg" onClick={onClose} onCopy={e => e.stopPropagation()}>
@@ -88,6 +89,7 @@ export function AddToAgenda({ client, current, onSave, onClose }: { client: { id
       <div className="ag-lb">Quand ?</div>
       <When date={date} time={time} set={(d, t) => { setDate(d); setTime(t); setErr(""); }} />
       <label className="ag-lb">Note <span style={{ fontWeight: 400 }}>(facultatif)</span><input value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === "Enter") save(); }} maxLength={500} placeholder={kind === "rappel" ? "Ex. : attend la réponse de sa banque" : "Ex. : essai du Tiggo 4, vient avec sa femme"} style={inp} /></label>
+      {kind === "rdv" ? <SmsBox on={sms} set={setSms} /> : null}
       {kind === "rappel" && current ? <div style={{ fontSize: 13, color: K.mute, marginTop: 8 }}>Rappel déjà prévu : <b style={{ color: K.ink }}>{longDay(new Date(current))} à {hm(current)}</b>, il sera remplacé.</div> : null}
       {err ? <div role="alert" style={{ color: K.bad, fontWeight: 700, marginTop: 8 }}>{err}</div> : null}
       <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", alignItems: "center" }}>
@@ -99,11 +101,19 @@ export function AddToAgenda({ client, current, onSave, onClose }: { client: { id
   </div>;
 }
 
+/** Case « Envoyer la confirmation au client par SMS » (décochée par défaut) : modèle « Confirmation de rendez-vous ». */
+function SmsBox({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 12, padding: "11px 12px", borderRadius: 14, border: `2px solid ${on ? K.brand : K.line}`, background: on ? K.soft : "#fff", cursor: "pointer", fontSize: 15 }}>
+    <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 22, height: 22, marginTop: 1, accentColor: K.brand, flex: "0 0 auto" }} />
+    <span><b>📱 Envoyer la confirmation au client par SMS</b><br /><small style={{ color: K.mute }}>« Je vous rappelle le … à … », signé de votre prénom. Texte validé par NeoDrive.</small></span>
+  </label>;
+}
+
 type Dlg =
   | { kind: "view"; it: Item }
   | { kind: "list"; its: Item[] }
   | { kind: "move"; cb: Callback; date: string; time: string; note: string }
-  | { kind: "entry"; id?: number; title: string; date: string; start: string; end: string; note: string; lead_id: number | null; lead_name: string | null; as: "rdv" | "rappel"; reminder: boolean; done: boolean };
+  | { kind: "entry"; id?: number; title: string; date: string; start: string; end: string; note: string; lead_id: number | null; lead_name: string | null; as: "rdv" | "rappel"; reminder: boolean; done: boolean; sms?: boolean };
 
 export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, say, refreshKey, onChanged }: { api: Api; crm: boolean; onOpenLead: (id: number) => void; onFait: (id: number) => void; onCopy: (id: number, tel: string) => void; copied: number | null; say: (t: string, bad?: boolean) => void; refreshKey: number; onChanged: () => void }) {
   const [view, setView] = useState<"day" | "week">("week"); const [anchor, setAnchor] = useState(() => dayStart(new Date()));
@@ -159,9 +169,10 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
     if (e && e <= s) { say("L'heure de fin doit être après l'heure de début.", true); return; }
     setSaving(true);
     try {
-      await api({ action: "agenda_save", id: dlg.id, title, starts_at: s.toISOString(), ends_at: e ? e.toISOString() : null, note: dlg.note, lead_id: dlg.lead_id, reminder: dlg.reminder });
+      const j = await api({ action: "agenda_save", id: dlg.id, title, starts_at: s.toISOString(), ends_at: e ? e.toISOString() : null, note: dlg.note, lead_id: dlg.lead_id, reminder: dlg.reminder, ...(dlg.sms && dlg.lead_id && !dlg.id ? { confirm_sms: true } : {}) });
       if (dlg.id) { const was = data?.entries.find(x => x.id === dlg.id); if (!!was?.done_at !== dlg.done) await api({ action: "agenda_done", id: dlg.id, done: dlg.done }); }
-      say(dlg.id ? "✅ Modifié." : "✅ Ajouté à l'agenda."); setDlg(null); setAnchor(dayStart(s)); changed();
+      if (j.sms && !j.sms.ok) say(`✅ Ajouté à l'agenda, mais SMS non envoyé : ${j.sms.error}`, true);
+      else say(dlg.id ? "✅ Modifié." : `✅ Ajouté à l'agenda.${j.sms?.ok ? " 📱 SMS de confirmation envoyé." : ""}`); setDlg(null); setAnchor(dayStart(s)); changed();
     } catch (x) { err(x); } finally { setSaving(false); }
   };
   const delEntry = async (id: number) => { if (!window.confirm("Supprimer de l'agenda ?")) return; setSaving(true); try { await api({ action: "agenda_delete", id }); say("🗑 Supprimé de l'agenda."); setDlg(null); changed(); } catch (x) { err(x); } finally { setSaving(false); } };
@@ -210,6 +221,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
       <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
         <b className={`ag-t ${k}`} style={{ color: late ? K.bad : undefined }}>{hm(it.s)}{e?.ends_at ? `–${hm(e.ends_at)}` : ""}{late ? " ⚠️" : ""}</b>
         {c && lid ? <button onClick={() => onOpenLead(lid)} className="ag-name" style={{ fontSize: big ? 21 : 18 }}>{c.nom}</button> : <span className="ag-name" style={{ fontSize: big ? 21 : 18, textDecoration: e?.done_at ? "line-through" : "none" }}>{e?.title}</span>}
+        {c ? (() => { const v = leadVisual({ ...c, rappel: it.cb ? it.cb.at : c.rappel }); return <span title={v.hint} style={{ background: v.bg, color: v.color, border: `1px solid ${v.line}`, borderRadius: 999, padding: "2px 10px 2px 6px", fontSize: 13, fontWeight: 900 }}>{v.emoji} {v.label}</span>; })() : null}
         {c?.ville ? <span style={{ color: K.mute, fontSize: 14 }}>📍 {c.ville}</span> : null}
         {c?.temp ? <TempBadge t={c.temp} /> : null}
         {e?.reminder && !e.done_at ? <span title="Bandeau d'alerte 15 min avant" style={{ fontSize: 13 }}>🔔</span> : null}
@@ -303,7 +315,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
                     </button>; }
                   const k = kindOf(it); const c = it.cb || it.en?.client || null;
                   return <button key={it.k} onClick={ev => { ev.stopPropagation(); setDlg({ kind: "view", it }); }} className={`ag-ev ${k}${it.en?.done_at ? " done" : ""}${it.cb && it.s < Date.now() ? " late" : ""}`} style={{ top: y, height: h, left: `calc(${(it.col / it.n) * 100}% + 2px)`, width: `calc(${100 / it.n}% - 4px)` }} title={`${hm(it.s)} · ${c ? `${c.nom}${c.ville ? ` · ${c.ville}` : ""}` : it.en?.title || ""}`}>
-                    <span className="l1"><b>{out ? "⚠️ " : ""}{hm(it.s)}</b> {k === "cb" ? "📞" : k === "rv" ? "🤝" : ""} <b>{c ? c.nom : it.en?.title}</b></span>
+                    <span className="l1"><b>{out ? "⚠️ " : ""}{hm(it.s)}</b> {k === "cb" ? "📞" : k === "rv" ? "🤝" : ""} {c ? leadVisual({ ...c, rappel: it.cb ? it.cb.at : c.rappel }).emoji : ""} <b>{c ? c.nom : it.en?.title}</b></span>
                     {h >= 40 ? <span className="l2">{c ? [c.ville, k === "rv" ? it.en?.title : ""].filter(Boolean).join(" · ") || c.tel : it.en?.note || ""}</span> : null}
                   </button>; })}
               </div>)}
@@ -367,6 +379,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
         </div>
         <label className="ag-lb">Note<textarea value={dlg.note} onChange={e => setDlg({ ...dlg, note: e.target.value })} rows={2} maxLength={1000} style={inp} /></label>
         {dlg.as === "rdv" || !dlg.lead_id ? <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 15 }}><input type="checkbox" checked={dlg.reminder} onChange={e => setDlg({ ...dlg, reminder: e.target.checked })} style={{ width: 18, height: 18 }} /> 🔔 M&apos;avertir 15 minutes avant (bandeau en haut de la page)</label> : null}
+        {crm && dlg.lead_id && !dlg.id && dlg.as === "rdv" ? <SmsBox on={!!dlg.sms} set={v => setDlg({ ...dlg, sms: v })} /> : null}
         {dlg.id ? <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, fontSize: 15 }}><input type="checkbox" checked={dlg.done} onChange={e => setDlg({ ...dlg, done: e.target.checked })} style={{ width: 18, height: 18 }} /> ✅ Fait</label> : null}
         <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
           <button onClick={saveEntry} disabled={saving} style={{ ...bt(dlg.lead_id ? (dlg.as === "rappel" ? K.brand : K.green) : K.blue), padding: "11px 16px", opacity: saving ? 0.6 : 1 }}>{saving ? "Enregistrement…" : "💾 Enregistrer"}</button>
