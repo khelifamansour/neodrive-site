@@ -37,15 +37,14 @@ const LEARN_AGENDA: AgendaItem[] = [
   { h: "14 h 30 – 17 h 30", t: "📞 Appels pour s'entraîner", d: "Vos anciens contacts (ordre « Les plus anciens d'abord ») : appliquez ce que vous avez appris le matin. Un commentaire après chaque appel. Les particuliers : jamais entre 13 h et 14 h." },
   CR,
 ];
-/** Conseiller particuliers (mardi au samedi, 10 h – 13 h et 13 h 30 – 18 h, décision 15/12) : pas d'appel entre 13 h et 14 h. */
-const CR_CLOSER: AgendaItem = CR;
-const PAUSE_CLOSER: AgendaItem = { h: "13 h – 13 h 30", t: "🍽 Pause", d: "30 minutes." };
+/** Conseiller particuliers (mardi au samedi, 10 h – 13 h et 14 h – 18 h 30, décision 15/12) : la pause tombe pendant l'heure sans appel (13 h – 14 h), le soir sert aux rappels. */
+const CR_CLOSER: AgendaItem = { h: "18 h – 18 h 30", t: CR.t, d: CR.d };
+const PAUSE_CLOSER: AgendaItem = { h: "13 h – 14 h", t: "🍽 Pause", d: "Une heure (pas d'appel aux particuliers entre 13 h et 14 h)." };
 const LEARN_AGENDA_CLOSER: AgendaItem[] = [
   { h: "10 h – 13 h", t: "🎓 Formation du matin", d: LEARN_AGENDA[0].d },
   PAUSE_CLOSER,
-  { h: "13 h 30 – 14 h", t: "🗂 Préparer ses appels", d: "Relire les fiches de l'après-midi (pour qui, la ville, les questions déjà posées). Pas d'appel entre 13 h et 14 h." },
   { h: "14 h – 14 h 30", t: LEARN_AGENDA[1].t, d: LEARN_AGENDA[1].d },
-  { h: "14 h 30 – 17 h 30", t: LEARN_AGENDA[2].t, d: LEARN_AGENDA[2].d },
+  { h: "14 h 30 – 18 h", t: LEARN_AGENDA[2].t, d: LEARN_AGENDA[2].d },
   CR_CLOSER,
 ];
 const SATURDAY_NOTE = "Le samedi : uniquement les clients qui ont demandé à être appelés (nouveaux, reçus, rappels demandés) ; pas d'anciens contacts.";
@@ -90,8 +89,8 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
       { h: "10 h – 10 h 30", t: "🆕 Nouveaux et reçus d'abord", d: "Filtres « 🆕 Arrivés » puis « 📥 Reçues » : rappelez vite ceux qui viennent de demander." },
       { h: "10 h 30 – 13 h", t: "📞 Appels", d: "Ordre « 🔀 Mélange récents + anciens »." },
       PAUSE_CLOSER,
-      { h: "13 h 30 – 14 h", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script ». Pas d'appel entre 13 h et 14 h." },
-      { h: "14 h – 17 h 30", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
+      { h: "14 h – 14 h 30", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script »." },
+      { h: "14 h 30 – 18 h", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
       CR_CLOSER,
     ],
     oldContacts: "Nouveaux, reçus et rappels du jour faits ? Vos anciens contacts : filtre « Tous », ordre « Les plus anciens d'abord ».",
