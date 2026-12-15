@@ -6,7 +6,10 @@ import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { ACTION_FR, ROLES, endSessions, newCode, sha } from "../../../lib/team";
 import { SECTIONS, isSection } from "../../../lib/access";
 import { MODULES } from "../../../lib/academy";
-import { crConcerned, isTestMember, isWorkday } from "../../../lib/team-report";
+import { crConcerned, inactivityAlerts, isTestMember, isWorkday } from "../../../lib/team-report";
+import { whatsappOwner } from "../../../lib/package-sender";
+import { notifyOwner } from "../../../lib/import-notify";
+import { FEEDBACK_CAT } from "../../../lib/team-feedback";
 import { parisDate } from "../../../lib/team-day";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +70,8 @@ export async function PUT(req: Request) {
     const unread: Record<number, number> = {}; const lastMsg: Record<number, string> = {};
     for (const x of tm || []) { if (!lastMsg[x.member_id]) lastMsg[x.member_id] = x.created_at; if (x.direction === "membre" && !x.read_at) unread[x.member_id] = (unread[x.member_id] || 0) + 1; }
     for (const m of out as Record<string, any>[]) { m.unread = unread[m.id] || 0; m.last_message_at = lastMsg[m.id] || null; }
-    return NextResponse.json({ ok: true, members: out, roles: ROLES, sections: SECTIONS, freeLeads: free || 0 });
+    const { count: fbUnread } = await db.from("team_feedback").select("id", { count: "exact", head: true }).is("read_at", null);
+    return NextResponse.json({ ok: true, members: out, roles: ROLES, sections: SECTIONS, freeLeads: free || 0, feedbackUnread: fbUnread || 0 });
   }
 
   if (b.action === "create") {
@@ -78,6 +82,16 @@ export async function PUT(req: Request) {
     return NextResponse.json({ ok: true, id: data.id, code });
   }
 
+  // 💬 Retours et suggestions de l'équipe (plateforme / CRM, entreprise, avis sur l'entreprise) : ouvrir = lu.
+  if (b.action === "feedback") {
+    const { data, error } = await db.from("team_feedback").select("id,member_id,category,body,rating,created_at,read_at").order("created_at", { ascending: false }).limit(200);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const { data: ms } = await db.from("team_members").select("id,name");
+    const names = new Map((ms || []).map(m => [m.id, m.name]));
+    if (b.mark_read !== false) await db.from("team_feedback").update({ read_at: new Date().toISOString() }).is("read_at", null);
+    return NextResponse.json({ ok: true, labels: FEEDBACK_CAT, items: (data || []).map(x => ({ ...x, name: names.get(x.member_id) || `#${x.member_id}` })) });
+  }
+
   // 📊 Rapports : 14 derniers jours par membre (comptes rendus de prestation + compteurs clés). Hors livreurs et comptes de test.
   if (b.action === "reports") {
     const days = Math.min(Math.max(Number(b.days) || 14, 1), 31);
@@ -86,10 +100,11 @@ export async function PUT(req: Request) {
     const since = new Date(Date.now() - days * 86400e3); const dates: string[] = [];
     for (let i = 0; i < days; i++) dates.push(parisDate(new Date(Date.now() - i * 86400e3)));
     const ids = list.map(m => m.id);
-    const [{ data: acts }, { data: reps }, { data: sess }] = await Promise.all([
+    const [{ data: acts }, { data: reps }, { data: sess }, { data: fbs }] = await Promise.all([
       db.from("team_activity").select("member_id,action,at,detail").in("member_id", ids.length ? ids : [0]).gte("at", since.toISOString()).limit(20000),
-      db.from("team_reports").select("member_id,day,kind,created_at,done,objectives,improve,question,body,ai_feedback,ai_module,ai_score,ai_summary").in("member_id", ids.length ? ids : [0]).gte("created_at", new Date(since.getTime() - 86400e3).toISOString()).order("created_at", { ascending: true }),
+      db.from("team_reports").select("member_id,day,kind,created_at,done,objectives,improve,question,suggestion,body,ai_feedback,ai_module,ai_score,ai_summary").in("member_id", ids.length ? ids : [0]).gte("created_at", new Date(since.getTime() - 86400e3).toISOString()).order("created_at", { ascending: true }),
       db.from("team_sessions").select("member_id,started_at,active_seconds").in("member_id", ids.length ? ids : [0]).gte("started_at", since.toISOString()),
+      db.from("team_feedback").select("member_id,created_at").in("member_id", ids.length ? ids : [0]).gte("created_at", since.toISOString()),
     ]);
     const pd = (t: string) => parisDate(new Date(t));
     const rows = list.map(m => ({ id: m.id, name: m.name, role: m.role, concerned: crConcerned(m), days: dates.map(d => {
@@ -98,7 +113,7 @@ export async function PUT(req: Request) {
       const res: Record<string, number> = {}; a.filter(x => x.action === "call_result" || x.action === "pro_result").forEach(x => { const r = String((x.detail as Det)?.result || "?"); res[r] = (res[r] || 0) + 1; });
       const rep = (reps || []).filter(r => r.member_id === m.id && (r.day || pd(r.created_at)) === d).pop() || null;
       const ss = (sess || []).filter(x => x.member_id === m.id && pd(x.started_at) === d);
-      return { day: d, workday: isWorkday(d), active: ss.reduce((t, x) => t + (x.active_seconds || 0), 0), sessions: ss.length, views: n("view_lead"), results: n("call_result") + n("pro_result"), byResult: res, notes: a.filter(x => ["call_result", "note", "pro_result"].includes(x.action) && String((x.detail as Det)?.note || "").trim()).length, whatsapp: n("whatsapp"), copies: n("copy_number"), academy: n("academy_module_passed"), report: rep };
+      return { day: d, workday: isWorkday(d), active: ss.reduce((t, x) => t + (x.active_seconds || 0), 0), sessions: ss.length, views: n("view_lead"), results: n("call_result") + n("pro_result"), byResult: res, notes: a.filter(x => ["call_result", "note", "pro_result"].includes(x.action) && String((x.detail as Det)?.note || "").trim()).length, whatsapp: n("whatsapp"), copies: n("copy_number"), academy: n("academy_module_passed"), transfers: n("lead_transfer") + n("pro_transfer"), feedback: (fbs || []).filter(x => x.member_id === m.id && pd(x.created_at) === d).length, work: a.filter(x => !["login", "logout", "login_failed"].includes(x.action)).length, report: rep };
     }) }));
     return NextResponse.json({ ok: true, members: rows });
   }
@@ -163,20 +178,31 @@ export async function PUT(req: Request) {
 /** Rapport journalier envoyé au fondateur (cron, 19 h 40 à Paris) : UN seul e-mail par jour, un bloc par membre (hors livreurs et comptes de test). */
 export async function GET(req: Request) {
   if (!isAuthorized(req)) return NextResponse.json({ ok: false }, { status: 401 });
-  await applyStoredSecrets(); const db = crmDatabase(); const since = parisDayStart(); const today = parisDate();
+  await applyStoredSecrets(); const db = crmDatabase();
+  // Alerte inactivité à 11 h (Paris), au fondateur uniquement : cron « ?inactivity=1 » à 9 h et 10 h UTC (11 h de Paris été comme hiver).
+  const url = new URL(req.url);
+  if (url.searchParams.get("inactivity")) {
+    const hour = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
+    const dry = url.searchParams.get("dry") === "1";
+    if (hour !== 11 && !dry) return NextResponse.json({ ok: true, skipped: `il est ${hour} h à Paris` });
+    const r = await inactivityAlerts(db, async text => (await whatsappOwner(text, "Équipe : inactivité").catch(() => false)) ? "whatsapp" : (await notifyOwner(text)).sms ? "sms" : null, { dry });
+    return NextResponse.json({ ok: true, ...r });
+  }
+  const since = parisDayStart(); const today = parisDate();
   const { data: all } = await db.from("team_members").select("id,name,role,active,expires_at,sections,is_test,view_as,start_date").eq("active", true).order("id");
   const members = (all || []).filter(m => !isTestMember(m) && m.role !== "livreur");
   const title = new Map(MODULES.map(x => [x.key, x.title]));
   const fmt = (d: string | null) => d ? new Date(d).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "—";
   const br = (t: unknown) => esc(t).replace(/\n/g, "<br>");
-  const blocks: string[] = []; const missing: string[] = [];
+  const blocks: string[] = []; const missing: string[] = []; const suggestions: string[] = [];
   for (const m of members) {
     const s = await stats(m.id, since);
     // Comptes rendus : celui du soir sur aujourd'hui et/ou celui envoyé ce matin sur le jour ouvré précédent.
-    const { data: reps } = await db.from("team_reports").select("id,day,kind,body,done,objectives,improve,question,ai_feedback,ai_module,created_at").eq("member_id", m.id).or(`day.eq.${today},created_at.gte.${since.toISOString()}`).order("created_at", { ascending: true });
+    const { data: reps } = await db.from("team_reports").select("id,day,kind,body,done,objectives,improve,question,suggestion,ai_feedback,ai_module,created_at").eq("member_id", m.id).or(`day.eq.${today},created_at.gte.${since.toISOString()}`).order("created_at", { ascending: true });
     const { data: ac } = await db.from("academy_progress").select("module_key,read_at,passed_at,best_score,updated_at").eq("member_id", m.id).gte("updated_at", since.toISOString());
     const acad = (ac || []).map(a => `${title.get(a.module_key) || a.module_key}${a.passed_at && new Date(a.passed_at) >= since ? ` ✅ validé (${a.best_score} %)` : a.read_at && new Date(a.read_at) >= since ? " (lu)" : " (en cours)"}`);
     const repHtml = (reps || []).length ? (reps || []).map(r => r.done ? `<div style="background:#fffaf6;border:1px solid #f8c8b0;border-radius:8px;padding:8px;margin:6px 0"><b>📝 Compte rendu ${r.kind === "soir" ? "du soir (aujourd'hui)" : `du matin (sur le ${esc(r.day)})`}</b><br><b>Fait :</b> ${br(r.done)}<br><b>Objectifs :</b> ${br(r.objectives)}<br><b>À améliorer :</b> ${br(r.improve)}${r.question ? `<br><b style="color:#b45309">❓ Question pour vous :</b> ${br(r.question)}` : ""}${r.ai_feedback ? `<br><i style="color:#555">💡 Coaching envoyé : ${esc(r.ai_feedback)}${r.ai_module ? ` · 🎓 ${esc(r.ai_module)}` : ""}</i>` : ""}</div>` : `<p><b>Rapport :</b><br>${br(r.body)}</p>`).join("") : "";
+    for (const r of reps || []) if (r.suggestion) suggestions.push(`<li><b>${esc(m.name)}</b> : ${br(r.suggestion)}</li>`);
     const hasToday = (reps || []).some(r => r.day === today);
     if (!hasToday && crConcerned(m)) missing.push(m.name);
     const crLine = repHtml || "<p>❌ Pas de compte rendu</p>";
@@ -193,7 +219,12 @@ ${Object.keys(s.other).length ? `<li>Autres : ${Object.entries(s.other).map(([k,
 <li>🎓 Academy aujourd'hui : ${acad.length ? acad.map(esc).join(" · ") : "—"}</li>
 ${s.blocked ? `<li>⚠️ Bloqué ${s.blocked} fois (trop de fiches ouvertes)</li>` : ""}</ul>${ev ? `<p><b>Qualité (IA) : ${ev.score}/100</b> – ${esc(ev.resume)}</p>${ev.points_forts?.length ? `<p>👍 ${ev.points_forts.map(esc).join(" · ")}</p>` : ""}${ev.a_ameliorer?.length ? `<p>🛠 ${ev.a_ameliorer.map(esc).join(" · ")}</p>` : ""}${ev.alertes?.length ? `<p style="color:#b91c1c">⚠️ ${ev.alertes.map(esc).join(" · ")}</p>` : ""}` : ""}${crLine}`);
   }
-  const head = isWorkday(today) && missing.length ? `<p>Compte rendu du soir pas encore envoyé : ${missing.map(esc).join(", ")} (il leur sera demandé demain à l'ouverture de l'espace).</p>` : "";
+  // Retours envoyés aujourd'hui (boîte permanente) et avis sur l'entreprise (résumé le jour de l'envoi). Hors comptes de test.
+  const { data: fb } = await db.from("team_feedback").select("member_id,category,body,rating").gte("created_at", since.toISOString()).order("created_at", { ascending: true });
+  const memberName = new Map(members.map(m => [m.id, m.name]));
+  for (const f of fb || []) { const n = memberName.get(f.member_id); if (!n) continue; suggestions.push(f.category === "avis_entreprise" ? `<li><b>${esc(n)}</b> · 🗣 avis sur l'entreprise${f.rating ? ` (${f.rating}/5)` : ""} :<br>${br(f.body)}</li>` : `<li><b>${esc(n)}</b> · ${esc(FEEDBACK_CAT[f.category] || f.category)} : ${br(f.body)}</li>`); }
+  const sugg = suggestions.length ? `<div style="background:#f3f8ff;border:1px solid #bcd3f5;border-radius:8px;padding:8px 12px;margin-bottom:12px"><b>💡 Suggestions de l'équipe</b><ul style="margin:6px 0">${suggestions.join("")}</ul></div>` : "";
+  const head = sugg + (isWorkday(today) && missing.length ? `<p>Compte rendu du soir pas encore envoyé : ${missing.map(esc).join(", ")} (il leur sera demandé demain à l'ouverture de l'espace).</p>` : "");
   if (blocks.length && brevoReady()) await sendEmail(OWNER_EMAIL, "Mansour", `Équipe NeoDrive – rapport du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`, `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${head}${blocks.join("<hr>")}<p><a href="https://www.easydrive-auto.fr/equipe-admin">Ouvrir l'espace équipe (📊 Rapports sur 14 jours)</a></p></div>`);
   return NextResponse.json({ ok: true, members: blocks.length });
 }

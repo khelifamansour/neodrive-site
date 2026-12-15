@@ -12,9 +12,19 @@ export const CR_MIN = { done: 80, objectives: 40, improve: 20 } as const;
 
 const noon = (s: string) => new Date(`${s}T12:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-export const isWorkday = (s: string) => { const w = noon(s).getUTCDay(); return w >= 1 && w <= 5; };
+/** Jours fériés en France métropolitaine (année donnée), AAAA-MM-JJ : fixes + lundi de Pâques, Ascension, lundi de Pentecôte. */
+export function frenchHolidays(y: number) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const easter = Date.UTC(y, month - 1, day, 12); const plus = (n: number) => iso(new Date(easter + n * 86400e3));
+  return new Set([`${y}-01-01`, plus(1), `${y}-05-01`, `${y}-05-08`, plus(39), plus(50), `${y}-07-14`, `${y}-08-15`, `${y}-11-01`, `${y}-11-11`, `${y}-12-25`]);
+}
+export const isHoliday = (s: string) => frenchHolidays(Number(s.slice(0, 4))).has(s.slice(0, 10));
+/** Jour ouvré : lundi au vendredi, hors jours fériés. */
+export const isWorkday = (s: string) => { const w = noon(s).getUTCDay(); return w >= 1 && w <= 5 && !isHoliday(s); };
 /** Jour ouvré (lundi–vendredi) précédant la date AAAA-MM-JJ. */
-export function prevWorkday(s: string) { const d = noon(s); do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6); return iso(d); }
+export function prevWorkday(s: string) { const d = noon(s); do d.setUTCDate(d.getUTCDate() - 1); while (!isWorkday(iso(d))); return iso(d); }
 /** Bornes (instants UTC) d'une journée de Paris. */
 export function dayBounds(s: string) { const n = noon(s); n.setUTCDate(n.getUTCDate() + 1); return { from: parisDayStart(noon(s)), to: parisDayStart(n) }; }
 
@@ -45,8 +55,8 @@ export async function crStatus(db: Db, m: M, now = new Date()) {
 
 const dayLabel = (s: string) => noon(s).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 /** Texte lisible du compte rendu (copié dans team_reports.body et dans le fil de messages). */
-export function crBody(kind: "matin" | "soir", day: string, f: { done: string; objectives: string; improve: string; question: string }) {
-  return [`📝 Compte rendu de prestation – ${dayLabel(day)} (${kind === "soir" ? "envoyé le soir" : "envoyé le lendemain matin"})`, "", `✅ Ce que j'ai fait :\n${f.done}`, "", `🎯 Mes objectifs ${kind === "soir" ? "pour demain" : "aujourd'hui"} :\n${f.objectives}`, "", `🛠 Ce qui n'a pas marché / ce que je veux améliorer :\n${f.improve}`, ...(f.question ? ["", `❓ Question pour Mansour :\n${f.question}`] : [])].join("\n");
+export function crBody(kind: "matin" | "soir", day: string, f: { done: string; objectives: string; improve: string; question: string; suggestion?: string }) {
+  return [`📝 Compte rendu de prestation – ${dayLabel(day)} (${kind === "soir" ? "envoyé le soir" : "envoyé le lendemain matin"})`, "", `✅ Ce que j'ai fait :\n${f.done}`, "", `🎯 Mes objectifs ${kind === "soir" ? "pour demain" : "aujourd'hui"} :\n${f.objectives}`, "", `🛠 Ce qui n'a pas marché / ce que je veux améliorer :\n${f.improve}`, ...(f.question ? ["", `❓ Question pour Mansour :\n${f.question}`] : []), ...(f.suggestion ? ["", `💡 Suggestion pour la plateforme / le CRM :\n${f.suggestion}`] : [])].join("\n");
 }
 
 /** Résumé de l'activité d'un membre sur une journée (pour le coaching). */
@@ -80,4 +90,48 @@ export async function coaching(db: Db, m: M, activityMemberId: number, day: stri
     const words = String(j.conseil).trim().split(/\s+/);
     return { conseil: words.length > 130 ? words.slice(0, 120).join(" ") + "…" : words.join(" "), module: j.module && mods.includes(j.module) ? j.module : null };
   } catch { return null; }
+}
+
+/** Dernière activité d'un membre en clair : « hier 18 h 12 », « vendredi 18 h 12 », « le 3 décembre ». */
+export function lastSeenLabel(at: string | null, now = new Date()) {
+  if (!at) return "aucune activité enregistrée";
+  const d = new Date(at); const day = parisDate(d); const t = d.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+  const diff = Math.round((noon(parisDate(now)).getTime() - noon(day).getTime()) / 86400e3);
+  if (diff === 0) return `aujourd'hui ${t}`; if (diff === 1) return `hier ${t}`;
+  if (diff < 7) return `${noon(day).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" })} ${t}`;
+  return `le ${noon(day).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })}`;
+}
+
+/**
+ * Alerte au FONDATEUR (jamais au membre : prestataires indépendants) si un membre commercial actif n'a aucune activité à 11 h (Paris), un jour ouvré.
+ * Membres visés : actifs, non expirés, sections crm / prospection / logistique, hors livreurs et comptes de test ; avec start_date ≤ aujourd'hui,
+ * ou sans start_date mais actifs dans l'espace au cours des 7 derniers jours. Une alerte par membre et par jour (team_alerts).
+ * send : fonction d'envoi (WhatsApp au fondateur) ; dry = true pour simuler sans rien envoyer.
+ */
+export async function inactivityAlerts(db: Db, send: (text: string) => Promise<string | null>, opts: { now?: Date; dry?: boolean } = {}) {
+  const now = opts.now || new Date(); const today = parisDate(now);
+  if (!isWorkday(today)) return { skipped: "jour non ouvré", alerts: [] as string[] };
+  const { data: ms } = await db.from("team_members").select("id,name,role,sections,is_test,view_as,start_date,active,expires_at,revoked_at").eq("active", true).is("revoked_at", null);
+  const since = dayBounds(today).from; const out: string[] = [];
+  for (const m of (ms || []) as (M & { expires_at: string | null })[]) {
+    if (!crConcerned(m) || (m.expires_at && new Date(m.expires_at) < now)) continue;
+    const start = String(m.start_date || "").slice(0, 10);
+    if (start && start > today) continue;
+    const { data: last } = await db.from("team_activity").select("at").eq("member_id", m.id).neq("action", "login_failed").order("at", { ascending: false }).limit(1);
+    const lastAt = last?.[0]?.at || null;
+    if (lastAt && new Date(lastAt) >= since) continue; // actif ce matin
+    const { count: live } = await db.from("team_sessions").select("id", { count: "exact", head: true }).eq("member_id", m.id).gte("last_seen_at", since.toISOString());
+    if (live) continue; // espace ouvert ce matin (session commencée la veille)
+    if (!start && (!lastAt || now.getTime() - new Date(lastAt).getTime() > 7 * 86400e3)) continue; // sans date de début : seulement s'il travaillait récemment
+    const { data: done } = await db.from("team_alerts").select("id").eq("member_id", m.id).eq("day", today).eq("kind", "inactif_11h").limit(1);
+    if (done?.length) continue;
+    const text = `NeoDrive équipe : ${m.name.split(/\s+/)[0]} ne s'est pas connecté ce matin (dernière activité : ${lastSeenLabel(lastAt, now)}).`;
+    out.push(text);
+    if (opts.dry) continue;
+    const { error } = await db.from("team_alerts").insert({ member_id: m.id, day: today, kind: "inactif_11h", text });
+    if (error) continue; // déjà enregistrée par une exécution parallèle
+    const channel = await send(text).catch(() => null);
+    await db.from("team_alerts").update({ channel }).eq("member_id", m.id).eq("day", today).eq("kind", "inactif_11h");
+  }
+  return { alerts: out };
 }

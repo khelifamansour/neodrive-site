@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
+import { AvisEntreprise, Retours } from "./Retours";
+import { warmBtn } from "./warm";
 import type { AgendaItem, RoleDay } from "../../lib/team-roles";
 
 /* Espace équipe : « Ma journée » (repères du jour, objectifs indicatifs, contrat) et « Messages et rapports » (fil avec le fondateur). */
@@ -46,6 +48,7 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
   const calls = o?.calls_per_day || null;
   const st = CONTRACT_ST[j.contract.status] || [j.contract.status, C.mute];
   return <>
+    <AvisEntreprise api={api} />
     <div style={{ ...box, borderColor: "#f8c8b0", background: "#fffaf6" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <b style={{ fontSize: 18 }}>📅 Ma journée{m && !m.before ? ` · J${m.day}` : ""}{m && !m.before ? <span style={{ fontWeight: 500, color: C.mute, fontSize: 14 }}> · mois {m.month} de la mission</span> : null}</b>
@@ -116,13 +119,13 @@ export function Messages({ api, onDone, cr }: { api: Api; onDone: (m: string) =>
     try { await api({ action: "send_message", kind: "message", body: text }); setText(""); onDone("✅ Message envoyé à Mansour."); await load(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  return <div style={{ ...box, marginTop: 24 }}>
+  return <><div style={{ ...box, marginTop: 24 }}>
     <b>💬 Messages et rapports</b>
     <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Votre fil avec Mansour : une question, une info, et votre compte rendu de prestation du jour.</p>
     {crOpen ? <CompteRendu api={api} kind="soir" status={cr} onCancel={() => setCrOpen(false)} onFinished={() => { setCrOpen(false); setCrSent(true); load(); }} />
       : cr?.todayDone || crSent ? <p style={{ fontSize: 14, margin: "0 0 8px" }}>✅ Compte rendu du jour envoyé.</p>
       : cr?.workday === false ? null
-      : <button onClick={() => setCrOpen(true)} style={{ ...btn(C.brand), margin: "0 0 8px" }}>📝 Mon compte rendu du jour (5 min)</button>}
+      : <button onClick={() => setCrOpen(true)} style={{ ...warmBtn, margin: "0 0 8px" }}>📝 Mon compte rendu du jour (5 min)</button>}
     <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 380, overflow: "auto", padding: "0 2px" }}>
       {list.length ? list.map(m => <div key={m.id} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "membre" ? "flex-end" : "flex-start" }}>
         <div style={{ maxWidth: "82%", background: m.direction === "membre" ? (m.kind === "rapport" ? "#fff4e5" : m.kind === "contrat" ? "#eef2ff" : "#dcf8c6") : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
@@ -135,5 +138,5 @@ export function Messages({ api, onDone, cr }: { api: Api; onDone: (m: string) =>
     <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="Votre message à Mansour…" style={{ ...input, marginTop: 8 }} />
     <button onClick={send} disabled={busy || text.trim().length < 2} style={{ ...btn(C.ink), marginTop: 6 }}>Envoyer</button>
     {err ? <p style={{ color: C.bad, margin: "6px 0 0" }}>{err}</p> : null}
-  </div>;
+  </div><Retours api={api} /></>;
 }

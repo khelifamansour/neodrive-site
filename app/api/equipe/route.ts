@@ -7,6 +7,7 @@ import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversation
 import { missionDay, parisDayStart, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
 import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkday, prevWorkday } from "../../../lib/team-report";
 import { parisDate } from "../../../lib/team-day";
+import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 
@@ -136,14 +137,14 @@ export async function POST(req: Request) {
     const today = parisDate(now);
     if (kind === "soir" && !isWorkday(today)) return NextResponse.json({ ok: false, error: "Le compte rendu du soir se fait un jour ouvré (lundi au vendredi)." }, { status: 400 });
     const day = kind === "soir" ? today : prevWorkday(today);
-    const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000) };
+    const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000), suggestion: clean(b.suggestion, 1500) };
     if (f.done.length < CR_MIN.done) return NextResponse.json({ ok: false, error: `« Ce que j'ai fait » : au moins ${CR_MIN.done} caractères (ici ${f.done.length}). Appels, résultats, clients prometteurs…` }, { status: 400 });
     if (f.objectives.length < CR_MIN.objectives) return NextResponse.json({ ok: false, error: `« Mes objectifs » : au moins ${CR_MIN.objectives} caractères (ici ${f.objectives.length}).` }, { status: 400 });
     if (f.improve.length < CR_MIN.improve) return NextResponse.json({ ok: false, error: `« Ce qui n'a pas marché / à améliorer » : au moins ${CR_MIN.improve} caractères (ici ${f.improve.length}).` }, { status: 400 });
     const test = isTestMember(member as Parameters<typeof isTestMember>[0]);
     if (!test) { const { data: ex } = await db.from("team_reports").select("id").eq("member_id", member.id).eq("day", day).limit(1); if (ex?.length) return NextResponse.json({ ok: false, error: "Le compte rendu de ce jour est déjà envoyé. Merci !" }, { status: 409 }); }
     const body = crBody(kind, day, f);
-    const { data: rep, error } = await db.from("team_reports").insert({ member_id: member.id, day, kind, body, ...f, question: f.question || null }).select("id").single();
+    const { data: rep, error } = await db.from("team_reports").insert({ member_id: member.id, day, kind, body, ...f, question: f.question || null, suggestion: f.suggestion || null }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     await db.from("team_messages").insert({ member_id: Number(owner), direction: "membre", kind: "rapport", body });
     await logActivity(member.id, "report", null, { day, kind });
@@ -152,6 +153,9 @@ export async function POST(req: Request) {
     if (c) await db.from("team_reports").update({ ai_feedback: c.conseil, ai_module: c.module }).eq("id", rep.id);
     return NextResponse.json({ ok: true, day, kind, coaching: c });
   }
+
+  // Retours et suggestions (boîte permanente) et avis sur l'entreprise : lib/team-feedback.ts.
+  if (String(b.action || "").startsWith("fb_")) { const r = await feedbackAction(db, member as Parameters<typeof feedbackAction>[1], b); return NextResponse.json(r.body, { status: r.status }); }
 
   if (b.action === "messages") {
     const oid = Number(owner);

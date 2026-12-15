@@ -66,6 +66,10 @@
       "schedule": "40 18 * * *"
     },
     {
+      "path": "/api/equipe-admin?inactivity=1",
+      "schedule": "5 9,10 * * 1-5"
+    },
+    {
       "path": "/api/conteneurs/relances",
       "schedule": "45 7 * * 1-6"
     },

@@ -13,7 +13,24 @@ const dt = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { dateS
 const ROLE_SECTIONS: Record<string, string[]> = { closer: ["crm", "academy"], pros: ["prospection", "academy"], support: ["crm", "academy"], logistique: ["logistique", "conteneurs", "tournees", "vehicules", "academy"], social: ["contenu"], livreur: ["tournees"], autre: [] };
 type TM = { id: number; direction: "membre" | "fondateur"; kind: "message" | "rapport" | "contrat"; body: string; created_at: string; read_at: string | null };
 const KIND: Record<TM["kind"], string> = { message: "Message", rapport: "📝 Compte rendu de prestation", contrat: "📄 Remarque sur le contrat" };
-type RDay = { day: string; workday: boolean; active: number; sessions: number; views: number; results: number; byResult: Record<string, number>; notes: number; whatsapp: number; copies: number; academy: number; report: { kind: string | null; day: string | null; created_at: string; done: string | null; objectives: string | null; improve: string | null; question: string | null; body: string; ai_feedback: string | null; ai_module: string | null; ai_score: number | null } | null };
+type RDay = { day: string; workday: boolean; active: number; sessions: number; views: number; results: number; byResult: Record<string, number>; notes: number; whatsapp: number; copies: number; academy: number; transfers: number; work: number; feedback: number; report: { kind: string | null; suggestion: string | null; day: string | null; created_at: string; done: string | null; objectives: string | null; improve: string | null; question: string | null; body: string; ai_feedback: string | null; ai_module: string | null; ai_score: number | null } | null };
+/* Palette chaleureuse (carte « réservation » du site) pour les vues Rapports, Suivi entreprise et Retours. */
+const warm: React.CSSProperties = { background: "linear-gradient(180deg, #fff7f0 0%, #ffffff 60%)", border: "1px solid #f3d9c8", borderRadius: 18, padding: 16, margin: "12px 0", boxShadow: "0 10px 28px rgba(240, 90, 40, 0.10)" };
+const warmBtn = (on: boolean): React.CSSProperties => ({ padding: "9px 14px", borderRadius: 12, border: on ? "1px solid #f3d9c8" : 0, background: on ? "#fff" : "linear-gradient(135deg, #ff8a00, #f05a28)", color: on ? "#1f1a17" : "#fff", fontWeight: 800, cursor: "pointer", font: "inherit", fontSize: 14, boxShadow: on ? "none" : "0 8px 20px rgba(240, 90, 40, 0.25)" });
+const th: React.CSSProperties = { padding: "6px 8px", borderBottom: "2px solid #f3d9c8", color: "#b4461b", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.3, whiteSpace: "nowrap" };
+type FB = { id: number; member_id: number; name: string; category: string; body: string; rating: number | null; created_at: string; read_at: string | null };
+/** Regroupe les jours par semaine (lundi) pour le suivi entreprise. */
+function weeks(days: RDay[]) {
+  const map = new Map<string, { monday: string; workdays: number; active: number; reports: number; results: number; resa: number; transfers: number; sugg: number }>();
+  for (const d of days) {
+    const x = new Date(`${d.day}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); const monday = x.toISOString().slice(0, 10);
+    const w = map.get(monday) || { monday, workdays: 0, active: 0, reports: 0, results: 0, resa: 0, transfers: 0, sugg: 0 };
+    if (d.workday) w.workdays++; if (d.work || d.active) w.active++; if (d.report) w.reports++;
+    w.results += d.results; w.resa += d.byResult["Réservation"] || 0; w.transfers += d.transfers; w.sugg += d.feedback + (d.report?.suggestion ? 1 : 0);
+    map.set(monday, w);
+  }
+  return [...map.values()].sort((a, b) => b.monday.localeCompare(a.monday));
+}
 type RMember = { id: number; name: string; role: string; concerned: boolean; days: RDay[] };
 const dday = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const t = (s: string | null) => s ? new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
@@ -25,11 +42,12 @@ export default function EquipeAdmin() {
   const [newCode, setNewCode] = useState<{ name: string; code: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [detail, setDetail] = useState<Detail | null>(null); const [evalr, setEvalr] = useState<Record<string, any> | null>(null);
   const [assign, setAssign] = useState({ n: 20, statut: "Nouveau", source: "", order: "recents" });
-  const [rapports, setRapports] = useState<RMember[] | null>(null); const [showRap, setShowRap] = useState(false); const [openRep, setOpenRep] = useState<string | null>(null);
+  const [rapports, setRapports] = useState<RMember[] | null>(null); const [showRap, setShowRap] = useState(false); const [showSuivi, setShowSuivi] = useState(false);
+  const [fbUnread, setFbUnread] = useState(0); const [fb, setFb] = useState<FB[] | null>(null); const [fbLabels, setFbLabels] = useState<Record<string, string>>({}); const [showFb, setShowFb] = useState(false); const [openRep, setOpenRep] = useState<string | null>(null);
   const [chat, setChat] = useState<number | null>(null); const [thread, setThread] = useState<TM[] | null>(null); const [reply, setReply] = useState("");
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
-  const load = async (pc = code) => { try { const j = await call({ action: "list" }, pc); setMembers(j.members); setRoles(j.roles); setSections(j.sections || {}); setFree(j.freeLeads); setAuthed(true); try { sessionStorage.setItem("nd_pc", pc); } catch { /* privé */ } } catch (e) { setMsg((e as Error).message); } };
+  const load = async (pc = code) => { try { const j = await call({ action: "list" }, pc); setMembers(j.members); setRoles(j.roles); setSections(j.sections || {}); setFree(j.freeLeads); setFbUnread(j.feedbackUnread || 0); setAuthed(true); try { sessionStorage.setItem("nd_pc", pc); } catch { /* privé */ } } catch (e) { setMsg((e as Error).message); } };
   const run = async (body: object, ok = "") => { setMsg(""); try { const j = await call(body); if (ok) setMsg(ok); await load(); return j; } catch (e) { setMsg((e as Error).message); } };
   useEffect(() => { try { const pc = sessionStorage.getItem("nd_pc"); if (pc) { setCode(pc); load(pc); } } catch { /* privé */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!authed) return; const it = setInterval(() => load(), 60000); return () => clearInterval(it); }, [authed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,7 +57,10 @@ export default function EquipeAdmin() {
   const evaluate = async (id: number) => { setEvalr({ loading: true }); try { const j = await call({ action: "evaluate", id }); setEvalr(j.evaluation || { resume: "Pas assez d'échanges aujourd'hui pour évaluer." }); } catch (e) { setMsg((e as Error).message); setEvalr(null); } };
   const showChat = async (id: number, force = false) => { if (chat === id && !force) { setChat(null); return; } setChat(id); if (!force) { setThread(null); setReply(""); } try { const j = await call({ action: "thread", id }); setThread(j.messages); setMembers(ms => ms.map(x => x.id === id ? { ...x, unread: 0 } : x)); } catch (e) { setMsg((e as Error).message); } };
   const sendReply = async (id: number) => { try { await call({ action: "reply", id, body: reply }); setReply(""); await showChat(id, true); } catch (e) { setMsg((e as Error).message); } };
-  const toggleRap = async () => { if (showRap) { setShowRap(false); return; } setShowRap(true); setRapports(null); try { const j = await call({ action: "reports", days: 14 }); setRapports(j.members); } catch (e) { setMsg((e as Error).message); } };
+  const loadRap = async () => { try { const j = await call({ action: "reports", days: 14 }); setRapports(j.members); } catch (e) { setMsg((e as Error).message); } };
+  const toggleRap = async () => { if (showRap) { setShowRap(false); return; } setShowRap(true); setRapports(null); await loadRap(); };
+  const toggleSuivi = async () => { if (showSuivi) { setShowSuivi(false); return; } setShowSuivi(true); if (!rapports) await loadRap(); };
+  const toggleFb = async () => { if (showFb) { setShowFb(false); return; } setShowFb(true); setFb(null); try { const j = await call({ action: "feedback" }); setFb(j.items); setFbLabels(j.labels || {}); setFbUnread(0); } catch (e) { setMsg((e as Error).message); } };
   const totalUnread = members.reduce((n, m) => n + (m.unread || 0), 0);
   const access = typeof window !== "undefined" ? `${window.location.origin}/equipe` : "/equipe";
 
@@ -54,13 +75,29 @@ export default function EquipeAdmin() {
     <p style={{ margin: "0 0 6px" }}><a href="/organisation" style={{ color: "#f05a28", fontWeight: 700 }}>← Organisation NeoDrive</a> · <a href="/equipe-paie" style={{ color: "#f05a28", fontWeight: 700 }}>🧾 Paie, dossiers et factures</a></p>
     <p style={{ color: "#666", margin: 0 }}>Lien de connexion à donner : <b>{access}</b> (prospects) ou <b>{access.replace(/\/equipe$/, "/organisation")}</b> (toutes les sections cochées) · {free} prospects non attribués · rapport automatique par e-mail chaque soir à 19 h 40.</p>
     {msg ? <p style={{ fontWeight: 600 }}>{msg}</p> : null}
-    <p style={{ margin: "8px 0" }}><button onClick={toggleRap} style={btn(showRap ? "#777" : "#f05a28")}>{showRap ? "Fermer les rapports" : "📊 Rapports (14 jours)"}</button></p>
-    {showRap ? <section style={box}>
+    <p style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}><button onClick={toggleRap} style={warmBtn(showRap)}>{showRap ? "Fermer les rapports" : "📊 Rapports (14 jours)"}</button><button onClick={toggleSuivi} style={warmBtn(showSuivi)}>{showSuivi ? "Fermer le suivi" : "📈 Suivi entreprise"}</button><button onClick={toggleFb} style={warmBtn(showFb)}>{showFb ? "Fermer les retours" : `💬 Retours de l'équipe${fbUnread ? ` (${fbUnread} non lu${fbUnread > 1 ? "s" : ""})` : ""}`}</button></p>
+    {showFb ? <section style={warm}>
+      <b>💬 Retours et suggestions de l’équipe</b> <span style={{ color: "#666", fontSize: 13 }}>· boîte permanente et avis sur l’entreprise (à 30 jours puis tous les 3 mois)</span>
+      {!fb ? <p>Chargement…</p> : fb.length ? fb.map(x => <div key={x.id} style={{ border: "1px solid #f3d9c8", borderRadius: 14, padding: "10px 12px", margin: "8px 0", fontSize: 14, background: x.read_at ? "#fff" : "linear-gradient(135deg, #fff1e4, #fff)", boxShadow: "0 4px 12px rgba(240, 90, 40, 0.06)" }}><b>{x.name}</b> <span style={{ color: "#666", fontSize: 12 }}>· {fbLabels[x.category] || x.category}{x.rating ? ` · ${x.rating}/5` : ""} · {dt(x.created_at)}{x.read_at ? "" : " · nouveau"}</span><div style={{ whiteSpace: "pre-wrap" }}>{x.body}</div></div>) : <p style={{ color: "#888" }}>Aucun retour pour l’instant.</p>}
+    </section> : null}
+    {showSuivi ? <section style={warm}>
+      <b>📈 Suivi entreprise</b> <span style={{ color: "#666", fontSize: 13 }}>· par semaine (lundi → dimanche), 14 derniers jours · hors livreurs et comptes de test</span>
+      {!rapports ? <p>Chargement…</p> : <div style={{ overflowX: "auto" }}><table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse", marginTop: 6 }}>
+        <thead><tr style={{ textAlign: "left", color: "#666" }}>{["Membre", "Semaine du", "Jours d'activité", "Comptes rendus", "Appels avec compte-rendu", "Réservations", "Passations", "Suggestions"].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+        <tbody>{rapports.flatMap(rm => weeks(rm.days).map(w => <tr key={`${rm.id}-${w.monday}`} style={{ borderBottom: "1px solid #f0ece6" }}>
+          <td style={{ padding: "3px 6px", fontWeight: 700 }}>{rm.name}</td><td style={{ padding: "3px 6px" }}>{dday(w.monday)}</td>
+          <td style={{ padding: "3px 6px" }}>{w.active} / {w.workdays}</td><td style={{ padding: "3px 6px", color: rm.concerned && w.reports < w.workdays ? "#b91c1c" : undefined }}>{w.reports} / {w.workdays}</td>
+          <td style={{ padding: "3px 6px" }}>{w.results}</td><td style={{ padding: "3px 6px" }}>{w.resa ? `🎉 ${w.resa}` : "0"}</td><td style={{ padding: "3px 6px" }}>{w.transfers}</td><td style={{ padding: "3px 6px" }}>{w.sugg}</td>
+        </tr>))}</tbody>
+      </table></div>}
+      <p style={{ color: "#888", fontSize: 12, margin: "6px 0 0" }}>Jours ouvrés hors fériés. Les appels passés sur QuickTalk seront comptés quand l’intégration sera branchée ; en attendant, voir « 📋 numéros copiés » dans les Rapports.</p>
+    </section> : null}
+    {showRap ? <section style={warm}>
       <b>📊 Rapports des 14 derniers jours</b> <span style={{ color: "#666", fontSize: 13 }}>· compte rendu de prestation (un par jour ouvré) et compteurs clés · hors livreurs et comptes de test · « 📋 » = numéros copiés (appels QuickTalk)</span>
       {!rapports ? <p>Chargement…</p> : rapports.map(rm => <div key={rm.id} style={{ marginTop: 14 }}>
         <div style={{ fontWeight: 800 }}>{rm.name} <span style={{ fontWeight: 500, color: "#666", fontSize: 13 }}>· {roles[rm.role] || rm.role} · comptes rendus : {rm.days.filter(d => d.report).length} / {rm.days.filter(d => d.workday).length} jours ouvrés</span></div>
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse", marginTop: 4 }}>
-          <thead><tr style={{ textAlign: "left", color: "#666" }}>{["Jour", "Actif", "Fiches", "📋", "Résultats", "Comment.", "WhatsApp", "Academy", "Compte rendu"].map(h => <th key={h} style={{ padding: "3px 6px", borderBottom: "1px solid #e5e0d8" }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ textAlign: "left", color: "#666" }}>{["Jour", "Actif", "Fiches", "📋", "Résultats", "Comment.", "WhatsApp", "Academy", "Compte rendu"].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>{rm.days.map(d => { const k = `${rm.id}-${d.day}`; const r = d.report; return <tr key={d.day} style={{ borderBottom: "1px solid #f0ece6", background: d.workday ? "transparent" : "#faf8f5", verticalAlign: "top" }}>
             <td style={{ padding: "3px 6px", whiteSpace: "nowrap" }}>{dday(d.day)}</td>
             <td style={{ padding: "3px 6px", whiteSpace: "nowrap" }}>{d.active ? hm(d.active) : "—"}</td>
@@ -70,8 +107,8 @@ export default function EquipeAdmin() {
             <td style={{ padding: "3px 6px" }}>{d.notes || "—"}</td>
             <td style={{ padding: "3px 6px" }}>{d.whatsapp || "—"}</td>
             <td style={{ padding: "3px 6px" }}>{d.academy || "—"}</td>
-            <td style={{ padding: "3px 6px", minWidth: 220 }}>{r ? <><button onClick={() => setOpenRep(openRep === k ? null : k)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: "#15803d", fontWeight: 700 }}>✅ {r.kind === "soir" ? "le soir" : r.kind === "matin" ? "le lendemain" : "envoyé"}{r.question ? " · ❓" : ""} {openRep === k ? "▲" : "▼"}</button>
-              {openRep === k ? <div style={{ whiteSpace: "pre-wrap", background: "#fffaf6", borderRadius: 8, padding: 8, marginTop: 4 }}>{r.done ? <><b>Fait :</b> {r.done}{"\n"}<b>Objectifs :</b> {r.objectives}{"\n"}<b>À améliorer :</b> {r.improve}{r.question ? <>{"\n"}<b>❓ Question :</b> {r.question}</> : null}</> : r.body}{r.ai_feedback ? <div style={{ color: "#555", marginTop: 6 }}><i>💡 Coaching : {r.ai_feedback}{r.ai_module ? ` · 🎓 ${r.ai_module}` : ""}</i></div> : null}{r.ai_score != null ? <div style={{ color: "#555" }}>Note IA de la journée : {r.ai_score}/100</div> : null}</div> : null}</>
+            <td style={{ padding: "3px 6px", minWidth: 220 }}>{r ? <><button onClick={() => setOpenRep(openRep === k ? null : k)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: "#15803d", fontWeight: 700 }}>✅ {r.kind === "soir" ? "le soir" : r.kind === "matin" ? "le lendemain" : "envoyé"}{r.question ? " · ❓" : ""}{r.suggestion ? " · 💡" : ""} {openRep === k ? "▲" : "▼"}</button>
+              {openRep === k ? <div style={{ whiteSpace: "pre-wrap", background: "#fffaf6", borderRadius: 8, padding: 8, marginTop: 4 }}>{r.done ? <><b>Fait :</b> {r.done}{"\n"}<b>Objectifs :</b> {r.objectives}{"\n"}<b>À améliorer :</b> {r.improve}{r.question ? <>{"\n"}<b>❓ Question :</b> {r.question}</> : null}{r.suggestion ? <>{"\n"}<b>💡 Suggestion :</b> {r.suggestion}</> : null}</> : r.body}{r.ai_feedback ? <div style={{ color: "#555", marginTop: 6 }}><i>💡 Coaching : {r.ai_feedback}{r.ai_module ? ` · 🎓 ${r.ai_module}` : ""}</i></div> : null}{r.ai_score != null ? <div style={{ color: "#555" }}>Note IA de la journée : {r.ai_score}/100</div> : null}</div> : null}</>
               : d.workday && rm.concerned ? <span style={{ color: "#b91c1c" }}>❌ pas de compte rendu</span> : <span style={{ color: "#aaa" }}>—</span>}</td>
           </tr>; })}</tbody>
         </table></div>
