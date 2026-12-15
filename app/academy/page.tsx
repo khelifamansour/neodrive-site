@@ -140,8 +140,11 @@ export default function Academy() {
       {track === "closer" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Mon script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez VOS phrases (accroche, Leboncoin, « pourquoi moins cher », closing), gardez-les et améliorez-les. Correction par l’IA.</span>
       </button> : null}
+      {track === "pros" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
+        <b style={{ fontSize: 17 }}>✍️ Mon script (semaine 1)</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 1, entraînement particuliers : écrivez VOS phrases (accroche, Leboncoin, « pourquoi moins cher », closing). Correction par l’IA.</span>
+      </button> : null}
       {track === "pros" ? <button onClick={() => go("monscript:strategie-pros")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
-        <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>À faire dès les premiers jours : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
+        <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 2 : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
       </button> : null}
       <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>

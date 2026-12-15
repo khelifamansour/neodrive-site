@@ -36,6 +36,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Bonjour + le nom du client + votre prénom + NeoDrive", "Pourquoi vous appelez (sa demande, son annonce Leboncoin, le site)", "« Vous avez deux minutes ? »", "Annoncer les questions et le prix exact livré chez lui", "Ton chaleureux, vouvoiement, phrases courtes"],
     placeholder: "« Bonjour Madame …, je suis Adam, conseiller chez NeoDrive… »",
     day: 1,
+    tracks: ["closer", "pros"],
   },
   {
     key: "leboncoin",
@@ -44,6 +45,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Accueillir la question calmement (« Bonne question », « Je comprends »)", "Nous publions une annonce dans chaque ville parce que nous livrons à domicile, partout en France", "NeoDrive est une marque toulousaine, nationale", "La voiture arrive sur une remorque jusqu’à sa porte, il ne paie que la livraison de sa zone", "Paiement par virement instantané à la livraison, après l’avoir vue et essayée", "Une question pour continuer (département, total exact, trajets)"],
     placeholder: "« Bonne question, beaucoup de clients me la posent… »",
     day: 1,
+    tracks: ["closer", "pros"],
   },
   {
     key: "moins-cher",
@@ -52,6 +54,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Pas d’intermédiaire, pas de concession ni de garage entre la marque et lui", "Vente directe de la marque au particulier, première main", "Tout est optimisé, nous travaillons sur le volume plutôt que sur la marge", "La voiture est neuve, garantie 2 ans, dès 3 990 €", "Ton rassurant et fier, jamais « pas cher » ou « bas de gamme »", "Une question de closing pour finir"],
     placeholder: "« C’est une très bonne question, et la réponse est simple… »",
     day: 2,
+    tracks: ["closer", "pros"],
   },
   {
     key: "reflechir",
@@ -60,6 +63,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Respecter la décision (« Bien sûr, c’est une décision importante »)", "Une question pour trouver le vrai frein (prix, paiement, délai, confiance)", "Traiter ce frein avec un fait", "Proposer la réservation gratuite, ou un rappel avec un jour et une heure"],
     placeholder: "« Bien sûr, c’est une décision importante… »",
     day: 3,
+    tracks: ["closer", "pros"],
   },
   {
     key: "closing",
@@ -68,14 +72,16 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     reperes: ["Question test : « À ce stade, qu’est-ce que vous en pensez ? »", "Récapitulatif : la Confort, ses trajets, le total livré carte grise comprise, livrée en 1 à 4 semaines", "Virement instantané à la livraison, aucun acompte", "La demande : « On vous réserve la Confort ? », puis silence", "Après le oui : réservation gratuite, lien envoyé, il signe lui-même"],
     placeholder: "« À ce stade, qu’est-ce que vous en pensez ? … »",
     day: 3,
+    tracks: ["closer", "pros"],
   },
   {
     key: "strategie-pros",
     title: "✍️ Ma stratégie pros : catégories, critères, régions, méthode",
-    consigne: "Texte INTERNE (pas un discours au client) pour le commercial pros et revendeurs. Écrivez votre propre stratégie d’ouverture de comptes revendeurs : quelles catégories de prospects vous appelez en premier et pourquoi, vos critères de choix, vos régions prioritaires, et votre méthode de la semaine (appels, e-mails, relances, suivi dans /prospection). Chez les professionnels, l’acompte de 30 % à la commande est normal ; il ne s’applique jamais aux particuliers.",
-    reperes: ["Les catégories : magasins de mobilité électrique en priorité, garages multimarques au cas par cas, revendeurs spécialisés en voitures sans permis (surtout thermiques) avec prudence", "Les critères : bons avis Google, entreprise solide et ancienne, gérant motivé pour développer la voiture sans permis", "Les régions : Bretagne (Brest), Alsace (Strasbourg), Occitanie et Nouvelle-Aquitaine, PACA (Toulon, Marseille), Normandie", "La méthode : environ 50 appels par jour, e-mails et relances depuis /prospection, suivi sur plusieurs semaines, devis validé par le fondateur", "Le repère : environ 3 comptes ouverts par mois (repère, pas quota)", "Jamais de prix revendeur à un particulier ; vocabulaire : « marque toulousaine », jamais importation ni usine"],
+    consigne: "Texte INTERNE (pas un discours au client) pour le commercial pros et revendeurs. Écrivez votre propre stratégie d’ouverture de comptes revendeurs : quelles catégories de prospects vous appelez en premier et pourquoi, vos critères de choix, vos régions prioritaires, et votre méthode de la semaine (appels, e-mails, relances, suivi dans /prospection). Ajoutez vos arguments pour le gérant : fiabilité et simplicité, pièces détachées disponibles et achetables par lots, enlèvement gratuit au dépôt ou livraison par notre transporteur, marge confortable, formation à la méthode Leboncoin, besoin de mobilité du quotidien. Chez les professionnels, l’acompte de 30 % à la commande est normal ; il ne s’applique jamais aux particuliers.",
+    reperes: ["Les catégories : magasins de mobilité électrique en priorité, garages multimarques au cas par cas, revendeurs spécialisés en voitures sans permis (surtout thermiques) avec prudence ; jamais les revendeurs liés à Aixam, Ligier, Microcar, Chatenet, Voltango…",
+      "Les arguments revendeur : fiabilité et simplicité, pièces disponibles par lots, livraisons par lot (enlèvement gratuit au dépôt ou notre transporteur), marge confortable, formation Leboncoin, vrai besoin de mobilité", "Les critères : bons avis Google, entreprise solide et ancienne, gérant motivé pour développer la voiture sans permis", "Les régions : Bretagne (Brest), Alsace (Strasbourg), Occitanie et Nouvelle-Aquitaine, PACA (Toulon, Marseille), Normandie", "La méthode : environ 50 appels par jour, e-mails et relances depuis /prospection, suivi sur plusieurs semaines, devis validé par le fondateur", "Le repère : environ 3 comptes ouverts par mois (repère, pas quota)", "Jamais de prix revendeur à un particulier ; vocabulaire : « marque toulousaine », jamais importation ni usine"],
     placeholder: "« Cette semaine, je commence par les magasins de mobilité électrique en Bretagne… »",
-    day: 1,
+    day: 6,
     tracks: ["pros"],
   },
 ];

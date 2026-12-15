@@ -66,6 +66,33 @@ const OFFRE_LESSONS: Lesson[] = [
       "Une marque toulousaine, joignable par téléphone, avec une équipe réactive.",
       "Les mêmes règles de vocabulaire que pour les particuliers : pas d’importation, pas de « fabriquée en France », NeoDrive n’est pas présentée comme le fabricant.",
     ],
+  },  {
+    title: "Ce qui compte pour un revendeur (consignes du fondateur, 15/12/2026)",
+    text: [
+      "En France, le cadre légal est exigeant : un professionnel qui revend une voiture doit à son client la garantie légale de conformité et la garantie des vices cachés. Avant la marge, un revendeur se demande donc : « Est-ce fiable ? Est-ce que je trouverai les pièces ? Est-ce que je serai soutenu ? » Répondez d’abord à ces questions, avec des faits.",
+    ],
+    list: [
+      "La fiabilité et la simplicité : structure et carrosserie en acier, conception modulaire (batterie, contrôleur et moteur tenus par environ 4 vis), pas de gadgets fragiles ; son atelier répare vite.",
+      "Les pièces détachées : disponibles, et achetables par lots. Conditions de la page /devenir-partenaire : pièces défectueuses à −50 % pendant 2 ans, toutes les autres pièces à −40 %. Le revendeur peut commander un stock de pièces livré avec ses voitures, ou un envoi rapide depuis son espace pro (/pro/pieces). Le catalogue public des pièces est sur /pieces. Les conditions exactes sont celles du devis validé par le fondateur (côté logistique : module « Les pièces détachées »).",
+      "Les livraisons par lot : enlèvement gratuit à notre dépôt (centre logistique de Gennevilliers), ou livraison par notre transporteur partenaire, à sa charge (page /devenir-partenaire, catalogue /catalogue-pro).",
+      "La marge : notre prix d’achat revendeur est bas, ce qui lui laisse une marge confortable (calculez-la avec lui, avec ses chiffres : voir « Parler marge à un chef d’entreprise »). Le volume : on commence par un lot de 3, puis il recommande quand il vend.",
+      "La vente : nous pouvons le former à notre méthode Leboncoin (beaucoup d’annonces locales, une par ville de son secteur) pour faire venir des clients.",
+      "Le besoin : la voiture sans permis répond à un vrai problème de mobilité du quotidien, pour des trajets courts : adolescents dès 14 ans avec le permis AM, seniors, habitants des zones sans transports, personnes privées de permis. Beaucoup de gens en France en ont besoin.",
+      "Les conditions pros : acompte de 30 % à la commande (jamais pour un particulier). Les prix revendeurs ne sont jamais donnés à un particulier.",
+      "À éviter en prospection : les revendeurs liés à une marque concurrente (Aixam, Ligier, Microcar, Chatenet, Voltango, etc.) ; l’outil /prospection les marque « concurrent » et les retire des listes (lib/prospection.ts). On ne les démarche pas et on ne critique jamais leur marque.",
+    ],
+  },
+  {
+    title: "Script du premier appel à un revendeur",
+    list: [
+      "Vous : « Bonjour, c’est Chakib de NeoDrive, une marque toulousaine de voitures sans permis électriques neuves. Je souhaiterais parler au gérant, s’il vous plaît. »",
+      "Gérant : « C’est moi. »",
+      "Vous : « Je serai bref. Nous ouvrons notre réseau de revendeurs et nous cherchons un partenaire dans votre secteur. Vos clients vous demandent parfois une voiture sans permis ? » (Vous écoutez.)",
+      "Vous : « Je sais ce qui compte pour un professionnel : la fiabilité et les pièces. La voiture est en acier, très simple et modulaire : batterie, cerveau et moteur tenus par environ 4 vis, votre atelier la répare vite. Les pièces sont disponibles, vous pouvez en prendre un stock avec vos voitures, avec une remise revendeur. »",
+      "Vous : « Côté marge, notre prix d’achat est bas : vous la revendez au prix du marché dans votre région en gardant une belle marge. On commence par un lot de 3, que vous venez chercher gratuitement à notre dépôt ou que notre transporteur vous livre. Et on peut vous former à notre méthode d’annonces Leboncoin pour faire venir les clients. »",
+      "Vous : « Je vous envoie notre catalogue partenaires par e-mail, et on se rappelle jeudi pour faire le calcul de marge ensemble ? »",
+      "Après l’appel : résultat et prochaine action dans /prospection.",
+    ],
   },
 ];
 
@@ -81,6 +108,11 @@ const OFFRE_QUIZ: Question[] = [
   { q: "Peut-on promettre un volume de ventes au revendeur ?", options: ["Non, jamais", "Oui, 50 par an", "Oui, s’il commande 13 voitures", "Oui, par écrit"], answer: 0, why: "On calcule avec ses chiffres, on ne promet pas de résultat." },
   { q: "Les conditions de paiement pro sont-elles les mêmes que pour un particulier ?", options: ["Non : pour les pros, acompte à la commande et solde avant le départ du camion, selon le barème et le devis validé", "Oui, virement à la livraison sans acompte", "Paiement en espèces", "Paiement après revente"], answer: 0, why: "La règle « aucun acompte » concerne les particuliers." },
   { q: "Qui valide chaque devis pro ?", options: ["Le fondateur", "Le revendeur", "Le transporteur", "Personne"], answer: 0, why: "Aucun devis ni remise sans validation du fondateur." },
+  { q: "Qu’est-ce qu’un revendeur regarde en premier, avant la marge ?", options: ["La fiabilité du produit et la disponibilité des pièces, car il doit les garanties légales à ses clients", "La couleur du logo", "Le nombre de nos annonces", "Rien, seulement le prix"], answer: 0, why: "En France, le cadre légal et les garanties sont exigeants." },
+  { q: "Que dit-on à un revendeur sur les pièces détachées ?", options: ["Elles sont disponibles, achetables par lots ou en stock avec ses voitures, avec une remise revendeur (−50 % sur les pièces défectueuses pendant 2 ans, −40 % sur les autres)", "Il n’y a pas de pièces", "Il doit les chercher lui-même ailleurs", "Elles sont gratuites à vie"], answer: 0, why: "Conditions de la page /devenir-partenaire ; le devis validé par le fondateur fait foi." },
+  { q: "Comment le revendeur reçoit-il son lot ?", options: ["Enlèvement gratuit à notre dépôt, ou livraison par notre transporteur à sa charge", "Livraison gratuite partout", "Par la poste", "Il doit aller chez le fabricant"], answer: 0, why: "Page /devenir-partenaire et catalogue /catalogue-pro." },
+  { q: "Quel service pouvez-vous proposer pour l’aider à vendre ?", options: ["Le former à notre méthode d’annonces Leboncoin locales", "Lui donner nos clients particuliers", "Baisser nos prix publics", "Lui promettre 20 ventes par mois"], answer: 0, why: "On aide à vendre, on ne promet jamais de volume." },
+  { q: "Un garage est concessionnaire Aixam. Vous…", options: ["Ne le démarchez pas : l’outil le marque « concurrent » et le retire des listes", "L’appelez pour critiquer Aixam", "Lui envoyez nos prix revendeurs quand même", "Insistez jusqu’à ce qu’il accepte"], answer: 0, why: "Aixam, Ligier, Microcar, Chatenet, Voltango… sont filtrés par /prospection." },
 ];
 
 const OFFRE_MODULE: Module = {
@@ -88,7 +120,7 @@ const OFFRE_MODULE: Module = {
   audience: "pros",
   icon: "🏢",
   title: "Vendre aux professionnels : les cibles, l’offre et la marge",
-  summary: "Votre mission, les cibles (garages, revendeurs VSP, marchands VO, loueurs, campings, collectivités), commencer loin des centres, l’offre revendeur interne (3 990 € HT, lots de 3) et parler marge.",
+  summary: "Votre mission, les cibles (garages, revendeurs VSP, marchands VO, loueurs, campings, collectivités), commencer loin des centres, l’offre revendeur interne (3 990 € HT, lots de 3), parler marge, ce qui compte pour un revendeur (fiabilité, pièces, livraisons par lot, formation Leboncoin) et le script du premier appel.",
   lessons: OFFRE_LESSONS,
   say: [
     "« Dans votre région, un particulier qui achète en direct paie la voiture environ 6 200 € livrée. Vous, vous l’avez sur place et vous la vendez autour de 6 100 €. »",

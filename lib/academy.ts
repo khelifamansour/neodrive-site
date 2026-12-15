@@ -2029,12 +2029,14 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours du commercial professionnels et revendeurs (pros) : la méthode pro arrive juste après le tronc commun (premiers jours). */
   pros: [
-    ...TRONC_COMMUN,
-    { title: "Vendre aux professionnels : l’offre, la stratégie revendeurs, la prospection, le suivi", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
-    { title: "Techniques de vente avancées", modules: ["bases", "ecoute", "mental"] },
-    { title: "La parole du fondateur, le produit, les prix et la loi", modules: ["fondateur", "gamme", "commun-produit", "fondateur-valeur", "loi"] },
-    { title: "Les objections", modules: ["objections"] },
-    { title: "Livraison, paiement et SAV", modules: ["paiement", "parcours-client", "sav"] },
+    /* Semaine 1 (consigne du fondateur, 15/12/2026) : la formation vente aux particuliers d’abord ; il s’entraîne sur des contacts particuliers pour connaître le produit et les objections. */
+    { title: "Semaine 1 · Vendre aux particuliers : démarrage, objections, closing", modules: ["demarrage", "commun-psychologie-vente", "closing", "atelier-closing", "commun-objections", "objections"] },
+    { title: "Semaine 1 · Le produit, la gamme et l’entreprise", modules: ["commun-produit", "gamme", "commun-systeme", "commun-site", "fondateur"] },
+    { title: "Semaine 1 · Le marché, la livraison, le client et le droit", modules: ["commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "commun-confiance-droit", "commun-client-mecontent", "commun-savoir-etre"] },
+    /* Semaine 2 et suivantes : les professionnels. */
+    { title: "Semaine 2 · Vendre aux professionnels : ce qui compte pour un revendeur, la stratégie, la prospection, le suivi", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
+    { title: "Semaine 2 et suivantes · Techniques de vente avancées", modules: ["bases", "ecoute", "mental"] },
+    { title: "Semaine 2 et suivantes · Prix, paiement, loi et SAV", modules: ["fondateur-valeur", "loi", "paiement", "parcours-client", "sav"] },
   ],
   /** Parcours de la coordinatrice logistique (logistique). */
   logistique: [
@@ -2065,7 +2067,7 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   pros: {
     label: "Pros",
     welcome: "Voici votre formation de commercial professionnels et revendeurs NeoDrive.",
-    focus: "Votre objectif : ouvrir des revendeurs et des clients professionnels partout en France. Vous commencez par le tronc commun de toute l’équipe (vente, NeoDrive et livraison, le client et le droit), puis, dès les premiers jours, la méthode pro et la stratégie revendeurs : écrivez « ✍️ Ma stratégie pros ». Vous apprenez la vente (partie A), NeoDrive et son produit, puis la méthode pro : cibles, marge, appel à froid, suivi sur plusieurs semaines. Les prix revendeurs ne sont jamais donnés à un particulier.",
+    focus: "Votre objectif : ouvrir des revendeurs et des clients professionnels partout en France. Semaine 1 : la formation vente aux particuliers (Démarrage express, objections, closing, produit) et des appels d’entraînement à des contacts particuliers, avec vos phrases dans « ✍️ Mon script ». Semaine 2 et suivantes : les professionnels (ce qui compte pour un revendeur, stratégie, prospection, suivi) et « ✍️ Ma stratégie pros ». Les prix revendeurs ne sont jamais donnés à un particulier.",
   },
   support: {
     label: "Support",
