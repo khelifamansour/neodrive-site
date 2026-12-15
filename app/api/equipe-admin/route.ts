@@ -6,7 +6,7 @@ import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { ACTION_FR, ROLES, endSessions, newCode, sha } from "../../../lib/team";
 import { SECTIONS, isSection } from "../../../lib/access";
 import { MODULES } from "../../../lib/academy";
-import { crConcerned, inactivityAlerts, isTestMember, isWorkday } from "../../../lib/team-report";
+import { crConcerned, inactivityAlerts, isTestMember, isWorkday, isWorkdayFor } from "../../../lib/team-report";
 import { whatsappOwner } from "../../../lib/package-sender";
 import { notifyOwner } from "../../../lib/import-notify";
 import { FEEDBACK_CAT } from "../../../lib/team-feedback";
@@ -113,7 +113,7 @@ export async function PUT(req: Request) {
       const res: Record<string, number> = {}; a.filter(x => x.action === "call_result" || x.action === "pro_result").forEach(x => { const r = String((x.detail as Det)?.result || "?"); res[r] = (res[r] || 0) + 1; });
       const rep = (reps || []).filter(r => r.member_id === m.id && (r.day || pd(r.created_at)) === d).pop() || null;
       const ss = (sess || []).filter(x => x.member_id === m.id && pd(x.started_at) === d);
-      return { day: d, workday: isWorkday(d), active: ss.reduce((t, x) => t + (x.active_seconds || 0), 0), sessions: ss.length, views: n("view_lead"), results: n("call_result") + n("pro_result"), byResult: res, notes: a.filter(x => ["call_result", "note", "pro_result"].includes(x.action) && String((x.detail as Det)?.note || "").trim()).length, whatsapp: n("whatsapp"), copies: n("copy_number"), academy: n("academy_module_passed"), transfers: n("lead_transfer") + n("pro_transfer"), feedback: (fbs || []).filter(x => x.member_id === m.id && pd(x.created_at) === d).length, work: a.filter(x => !["login", "logout", "login_failed"].includes(x.action)).length, report: rep };
+      return { day: d, workday: isWorkdayFor(m.role, d), active: ss.reduce((t, x) => t + (x.active_seconds || 0), 0), sessions: ss.length, views: n("view_lead"), results: n("call_result") + n("pro_result"), byResult: res, notes: a.filter(x => ["call_result", "note", "pro_result"].includes(x.action) && String((x.detail as Det)?.note || "").trim()).length, whatsapp: n("whatsapp"), copies: n("copy_number"), academy: n("academy_module_passed"), transfers: n("lead_transfer") + n("pro_transfer"), feedback: (fbs || []).filter(x => x.member_id === m.id && pd(x.created_at) === d).length, work: a.filter(x => !["login", "logout", "login_failed"].includes(x.action)).length, report: rep };
     }) }));
     return NextResponse.json({ ok: true, members: rows });
   }

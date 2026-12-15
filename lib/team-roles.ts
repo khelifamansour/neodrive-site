@@ -37,12 +37,24 @@ const LEARN_AGENDA: AgendaItem[] = [
   { h: "14 h 30 – 17 h 30", t: "📞 Appels pour s'entraîner", d: "Vos anciens contacts (ordre « Les plus anciens d'abord ») : appliquez ce que vous avez appris le matin. Un commentaire après chaque appel." },
   CR,
 ];
+/** Conseiller particuliers (mardi au samedi, 10 h – 18 h 30, 30 min de pause) : pas d'appel entre 13 h et 14 h ni après 20 h. */
+const CR_CLOSER: AgendaItem = { h: "18 h – 18 h 30", t: "📝 Compte rendu de prestation", d: CR.d };
+const PAUSE_CLOSER: AgendaItem = { h: "13 h – 13 h 30", t: "🍽 Pause", d: "30 minutes." };
+const LEARN_AGENDA_CLOSER: AgendaItem[] = [
+  { h: "10 h – 13 h", t: "🎓 Formation du matin", d: LEARN_AGENDA[0].d },
+  PAUSE_CLOSER,
+  { h: "13 h 30 – 14 h", t: "🗂 Préparer ses appels", d: "Relire les fiches de l'après-midi (pour qui, la ville, les questions déjà posées). Pas d'appel entre 13 h et 14 h." },
+  { h: "14 h – 14 h 30", t: LEARN_AGENDA[1].t, d: LEARN_AGENDA[1].d },
+  { h: "14 h 30 – 18 h", t: LEARN_AGENDA[2].t, d: LEARN_AGENDA[2].d },
+  CR_CLOSER,
+];
+const SATURDAY_NOTE = "Le samedi : uniquement les clients qui ont demandé à être appelés (nouveaux, reçus, rappels demandés) ; pas d'anciens contacts.";
 const LEARN_NOTE = "Cette semaine, l'objectif est d'apprendre : formation le matin, appels pour s'entraîner l'après-midi. Même organisation chaque jour de la semaine.";
 
 export function roleDay(role: string, o: RoleOpts): RoleDay | null {
   const d = roleDayBase(role, o);
   if (!d || !o.learnWeek || role === "pros") return d;
-  return { ...d, title: `Semaine d'apprentissage · ${d.title}`, agenda: LEARN_AGENDA, note: d.note ? `${LEARN_NOTE} ${d.note}` : LEARN_NOTE };
+  return { ...d, title: `Semaine d'apprentissage · ${d.title}`, agenda: role === "closer" ? LEARN_AGENDA_CLOSER : LEARN_AGENDA, note: d.note ? `${LEARN_NOTE} ${d.note}` : LEARN_NOTE };
 }
 
 function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
@@ -65,13 +77,15 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
       ? [`À Sandra, à partir de son arrivée (${dfr(o.supportFrom!)}) : « hésite / attend son crédit » et « a réservé ». D'ici là, gardez la fiche.`]
       : ["À Sandra (➡️ Passer à…) : « hésite / attend son crédit » et « a réservé : suivi jusqu'à la livraison », avec une note claire."],
     agenda: [
-      { h: "9 h – 10 h", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script »." },
       { h: "10 h – 10 h 30", t: "🆕 Nouveaux et reçus d'abord", d: "Filtres « 🆕 Arrivés » puis « 📥 Reçues » : rappelez vite ceux qui viennent de demander." },
-      { h: "10 h 30 – 12 h 30", t: "📞 Appels", d: "Ordre « 🔀 Mélange récents + anciens »." },
-      { h: "14 h – 17 h 30", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
-      CR,
+      { h: "10 h 30 – 13 h", t: "📞 Appels", d: "Ordre « 🔀 Mélange récents + anciens »." },
+      PAUSE_CLOSER,
+      { h: "13 h 30 – 14 h", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script ». Pas d'appel entre 13 h et 14 h." },
+      { h: "14 h – 18 h", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ à Sandra." },
+      CR_CLOSER,
     ],
     oldContacts: "Nouveaux, reçus et rappels du jour faits ? Vos anciens contacts : filtre « Tous », ordre « Les plus anciens d'abord ».",
+    note: SATURDAY_NOTE,
   };
 
   if (role === "pros") return o.prosWeek1 ? {

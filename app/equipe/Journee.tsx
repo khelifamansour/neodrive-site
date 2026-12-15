@@ -8,7 +8,7 @@ import type { AgendaItem, RoleDay } from "../../lib/team-roles";
 /* Espace équipe : « Ma journée » (repères du jour, objectifs indicatifs, contrat) et « Messages et rapports » (fil avec le fondateur). */
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Journee = {
-  role?: string; role_day?: RoleDay | null;
+  role?: string; role_day?: RoleDay | null; plage?: string;
   mission: { day: number; before: boolean; weekend: boolean; month: number; start: string } | null;
   training: { title: string; training: string[]; callsTarget: number | null; source: string } | null;
   objective: { month: number; calls_per_day: number | null; sales_target: number | null; note: string | null } | null;
@@ -56,9 +56,9 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
       </div>
       {!m ? <p style={{ color: C.mute, margin: "6px 0 0" }}>Votre date de début de mission n’est pas encore renseignée : Mansour l’ajoutera.</p>
         : m.before ? <p style={{ margin: "6px 0 0" }}>Votre mission commence le <b>{dlong(m.start)}</b> (J1). D’ici là, vous pouvez déjà découvrir la NeoDrive Academy.</p>
-        : m.weekend ? <p style={{ margin: "6px 0 0" }}>C’est le week-end : en dehors de la plage convenue. Prochain jour de mission : <b>J{m.day}</b>, lundi. Le programme ci-dessous est celui de ce jour-là.</p> : null}
+        : m.weekend ? <p style={{ margin: "6px 0 0" }}>Jour de repos : en dehors de la plage convenue. Prochain jour de mission : <b>J{m.day}</b>. Le programme ci-dessous est celui de ce jour-là.</p> : null}
       {open ? <>
-        <p style={{ color: C.mute, fontSize: 13, margin: "6px 0 0" }}>🕘 Plage indicative convenue ensemble : <b>du lundi au vendredi, de 9 h à 18 h</b>. Les horaires ci-dessous sont une organisation conseillée : vous organisez librement votre travail.</p>
+        <p style={{ color: C.mute, fontSize: 13, margin: "6px 0 0" }}>🕘 Plage indicative convenue ensemble : <b>{j.plage || "du lundi au vendredi, de 9 h à 18 h"}</b>. Les horaires ci-dessous sont une organisation conseillée : vous organisez librement votre travail.</p>
 
         {j.role_day ? <div style={{ marginTop: 10 }}>
           <b>🎯 Ma mission</b> <span style={{ color: C.mute, fontSize: 13 }}>· {j.role_day.title}</span>

@@ -23,8 +23,10 @@ export function frenchHolidays(y: number) {
 export const isHoliday = (s: string) => frenchHolidays(Number(s.slice(0, 4))).has(s.slice(0, 10));
 /** Jour ouvré : lundi au vendredi, hors jours fériés. */
 export const isWorkday = (s: string) => { const w = noon(s).getUTCDay(); return w >= 1 && w <= 5 && !isHoliday(s); };
-/** Jour ouvré (lundi–vendredi) précédant la date AAAA-MM-JJ. */
-export function prevWorkday(s: string) { const d = noon(s); do d.setUTCDate(d.getUTCDate() - 1); while (!isWorkday(iso(d))); return iso(d); }
+/** Jour de la plage convenue du membre (conseiller particuliers : mardi au samedi), hors jours fériés. */
+export const isWorkdayFor = (role: string | null | undefined, s: string) => { const w = noon(s).getUTCDay(); return (role === "closer" ? w >= 2 && w <= 6 : w >= 1 && w <= 5) && !isHoliday(s); };
+/** Jour ouvré précédant la date AAAA-MM-JJ (selon la plage du rôle si fourni). */
+export function prevWorkday(s: string, role?: string | null) { const d = noon(s); do d.setUTCDate(d.getUTCDate() - 1); while (!isWorkdayFor(role, iso(d))); return iso(d); }
 /** Bornes (instants UTC) d'une journée de Paris. */
 export function dayBounds(s: string) { const n = noon(s); n.setUTCDate(n.getUTCDate() + 1); return { from: parisDayStart(noon(s)), to: parisDayStart(n) }; }
 
@@ -41,10 +43,10 @@ export const crConcerned = (m: M) => !isTestMember(m) && m.role !== "livreur" &&
  * - jamais pour les comptes de test (view_as) ni les livreurs.
  */
 export async function crStatus(db: Db, m: M, now = new Date()) {
-  const today = parisDate(now); const prev = prevWorkday(today);
+  const today = parisDate(now); const prev = prevWorkday(today, m.role);
   const { data: reps } = await db.from("team_reports").select("day,kind,created_at").eq("member_id", m.id).in("day", [prev, today]);
   const has = (d: string) => (reps || []).some(r => r.day === d);
-  const base = { today, prev, prevDone: has(prev), todayDone: has(today), workday: isWorkday(today), concerned: crConcerned(m) };
+  const base = { today, prev, prevDone: has(prev), todayDone: has(today), workday: isWorkdayFor(m.role, today), concerned: crConcerned(m) };
   if (!base.concerned || !base.workday || base.prevDone || base.todayDone) return { ...base, required: false };
   let worked = false;
   const start = String(m.start_date || "").slice(0, 10);
@@ -110,11 +112,11 @@ export function lastSeenLabel(at: string | null, now = new Date()) {
  */
 export async function inactivityAlerts(db: Db, send: (text: string) => Promise<string | null>, opts: { now?: Date; dry?: boolean } = {}) {
   const now = opts.now || new Date(); const today = parisDate(now);
-  if (!isWorkday(today)) return { skipped: "jour non ouvré", alerts: [] as string[] };
+  if (!isWorkdayFor(null, today) && !isWorkdayFor("closer", today)) return { skipped: "jour non ouvré", alerts: [] as string[] };
   const { data: ms } = await db.from("team_members").select("id,name,role,sections,is_test,view_as,start_date,active,expires_at,revoked_at").eq("active", true).is("revoked_at", null);
   const since = dayBounds(today).from; const out: string[] = [];
   for (const m of (ms || []) as (M & { expires_at: string | null })[]) {
-    if (!crConcerned(m) || (m.expires_at && new Date(m.expires_at) < now)) continue;
+    if (!crConcerned(m) || (m.expires_at && new Date(m.expires_at) < now) || !isWorkdayFor(m.role, today)) continue;
     const start = String(m.start_date || "").slice(0, 10);
     if (start && start > today) continue;
     const { data: last } = await db.from("team_activity").select("at").eq("member_id", m.id).neq("action", "login_failed").order("at", { ascending: false }).limit(1);

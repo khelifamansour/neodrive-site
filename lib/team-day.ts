@@ -9,13 +9,17 @@ export const parisDayStart = (d = new Date()) => { const p = new Date(d.toLocale
 export const parisDate = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
 
 const utc = (s: string) => new Date(`${s}T12:00:00Z`);
-const isWorkday = (d: Date) => d.getUTCDay() >= 1 && d.getUTCDay() <= 5;
+/** Jours de la plage convenue (0 = dimanche) : conseiller particuliers du mardi au samedi (décision 14/12), les autres du lundi au vendredi. */
+export const workdaysFor = (role?: string | null) => role === "closer" ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
+/** Plage indicative affichée dans « Ma journée ». */
+export const plageFor = (role?: string | null) => role === "closer" ? "du mardi au samedi, de 10 h à 18 h 30 (30 minutes de pause)" : "du lundi au vendredi, de 9 h à 18 h";
 
 /**
- * Jour de mission : J1 = date de début, puis un jour par jour ouvré (lundi au vendredi, la plage convenue).
- * Le week-end, on renvoie le prochain jour ouvré (weekend = true).
+ * Jour de mission : J1 = date de début, puis un jour par jour de la plage convenue (days, par défaut lundi au vendredi).
+ * Un jour de repos, on renvoie le prochain jour de mission (weekend = true).
  */
-export function missionDay(start: string | null, today = parisDate()) {
+export function missionDay(start: string | null, today = parisDate(), days: number[] = [1, 2, 3, 4, 5]) {
+  const isWorkday = (d: Date) => days.includes(d.getUTCDay());
   if (!start || !/^\d{4}-\d{2}-\d{2}/.test(start)) return null;
   const s = utc(start.slice(0, 10)); const t = utc(today);
   const calendarDays = Math.round((t.getTime() - s.getTime()) / 86400e3);

@@ -4,8 +4,8 @@ import { crmDatabase, generateCommercialReply, normalizePhone, sendWhatsApp } fr
 import { CONFIRM_QUESTIONS } from "../../../lib/team-pay";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversations";
-import { missionDay, parisDayStart, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
-import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkday, prevWorkday } from "../../../lib/team-report";
+import { missionDay, parisDayStart, plageFor, workdaysFor, pickObjective, trainingForDay, type Objective } from "../../../lib/team-day";
+import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkdayFor, prevWorkday } from "../../../lib/team-report";
 import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
@@ -104,7 +104,8 @@ export async function POST(req: Request) {
     const oid = Number(owner);
     const since = parisDayStart();
     const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date").eq("id", oid).maybeSingle();
-    const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null);
+    const omRole = String((om as { role?: string } | null)?.role || "");
+    const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null, undefined, workdaysFor(omRole));
     const { data: objs } = await db.from("team_objectives").select("member_id,month,calls_per_day,sales_target,note");
     const obj = pickObjective((objs || []) as Objective[], oid, md?.month || 1);
     const training = md && !md.before ? trainingForDay(md.day) : null;
@@ -123,19 +124,19 @@ export async function POST(req: Request) {
     // Semaine 1 (apprentissage) = les 5 premiers jours ouvrés depuis la date de début (à défaut, la première connexion) ; pas encore commencé → semaine 1.
     let start = String((om as { start_date?: string | null } | null)?.start_date || "").slice(0, 10);
     if (!start) { const { data: fl } = await db.from("team_activity").select("at").eq("member_id", oid).eq("action", "login").order("at", { ascending: true }).limit(1); start = fl?.[0]?.at ? parisDate(new Date(fl[0].at)) : ""; }
-    const md1 = start ? missionDay(start) : null;
+    const md1 = start ? missionDay(start, undefined, workdaysFor(role)) : null;
     const week1 = !md1 || md1.before || md1.day <= 5;
     const prosWeek1 = role === "pros" && week1;
     const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1, learnWeek: week1 });
-    return NextResponse.json({ ok: true, role, role_day, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+    return NextResponse.json({ ok: true, role, role_day, plage: plageFor(role), mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
   }
 
   // Compte rendu de prestation (5 minutes) : « matin » = sur le jour ouvré précédent, « soir » = sur aujourd'hui. Un par jour ouvré.
   if (b.action === "cr_submit") {
     const kind = b.kind === "soir" ? "soir" : "matin";
     const today = parisDate(now);
-    if (kind === "soir" && !isWorkday(today)) return NextResponse.json({ ok: false, error: "Le compte rendu du soir se fait un jour ouvré (lundi au vendredi)." }, { status: 400 });
-    const day = kind === "soir" ? today : prevWorkday(today);
+    if (kind === "soir" && !isWorkdayFor(member.role, today)) return NextResponse.json({ ok: false, error: `Le compte rendu du soir se fait un jour de votre plage (${plageFor(member.role).split(", de")[0]}).` }, { status: 400 });
+    const day = kind === "soir" ? today : prevWorkday(today, member.role);
     const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000), suggestion: clean(b.suggestion, 1500) };
     if (f.done.length < CR_MIN.done) return NextResponse.json({ ok: false, error: `« Ce que j'ai fait » : au moins ${CR_MIN.done} caractères (ici ${f.done.length}). Appels, résultats, clients prometteurs…` }, { status: 400 });
     if (f.objectives.length < CR_MIN.objectives) return NextResponse.json({ ok: false, error: `« Mes objectifs » : au moins ${CR_MIN.objectives} caractères (ici ${f.objectives.length}).` }, { status: 400 });
@@ -206,7 +207,7 @@ export async function POST(req: Request) {
   }
 
   // Tableau de bord du closer (file « 🎯 À appeler maintenant », températures, progression du jour) : lib/equipe-crm.ts.
-  if (b.action === "dashboard") { const d = await crmDashboard(db, owner, member.id, isWorkday); return NextResponse.json({ ok: true, ...d }); }
+  if (b.action === "dashboard") { const d = await crmDashboard(db, owner, member.id, (d: string) => isWorkdayFor(member.role, d)); return NextResponse.json({ ok: true, ...d }); }
   // En tête de liste : « 📞 Transmis par Mansour » (clients qui ont appelé le fondateur, sans compte rendu d'appel) et rappels demandés / appels manqués.
   if (b.action === "priority") {
     if (!hasCrm) return NextResponse.json({ ok: true, transmis: [], rappels: [] });
