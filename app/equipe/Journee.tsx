@@ -63,6 +63,7 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
         {j.role_day ? <div style={{ marginTop: 10 }}>
           <b>🎯 Ma mission</b> <span style={{ color: C.mute, fontSize: 13 }}>· {j.role_day.title}</span>
           <ul style={{ margin: "4px 0", paddingLeft: 20, fontSize: 14 }}>{j.role_day.mission.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          {j.role_day.note ? <p style={{ background: "linear-gradient(135deg,#fff7f3,#fff1e8)", border: "1px solid #f8c8b0", borderRadius: 14, padding: "8px 12px", margin: "6px 0", fontSize: 14 }}>🌱 {j.role_day.note}</p> : null}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 8, marginTop: 8 }}>
             <div style={tile}><b style={{ fontSize: 14 }}>📥 Qui me passe quoi</b><ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13 }}>{j.role_day.receive.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
             <div style={tile}><b style={{ fontSize: 14 }}>➡️ À qui je passe</b><ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13 }}>{j.role_day.give.map((x, i) => <li key={i}>{x}</li>)}</ul></div>

@@ -120,15 +120,13 @@ export async function POST(req: Request) {
     const role = String((om as { role?: string } | null)?.role || "");
     const { data: sup } = await db.from("team_members").select("start_date").eq("role", "support").eq("active", true).not("start_date", "is", null).order("start_date", { ascending: true }).limit(1);
     const sf = String(sup?.[0]?.start_date || "").slice(0, 10);
-    let prosWeek1 = false;
-    if (role === "pros") {
-      // Semaine 1 = les 5 premiers jours ouvrés depuis la date de début (à défaut, la première connexion) ; pas encore commencé → semaine 1.
-      let start = String((om as { start_date?: string | null } | null)?.start_date || "").slice(0, 10);
-      if (!start) { const { data: fl } = await db.from("team_activity").select("at").eq("member_id", oid).eq("action", "login").order("at", { ascending: true }).limit(1); start = fl?.[0]?.at ? parisDate(new Date(fl[0].at)) : ""; }
-      const d = start ? missionDay(start) : null;
-      prosWeek1 = !d || d.before || d.day <= 5;
-    }
-    const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1 });
+    // Semaine 1 (apprentissage) = les 5 premiers jours ouvrés depuis la date de début (à défaut, la première connexion) ; pas encore commencé → semaine 1.
+    let start = String((om as { start_date?: string | null } | null)?.start_date || "").slice(0, 10);
+    if (!start) { const { data: fl } = await db.from("team_activity").select("at").eq("member_id", oid).eq("action", "login").order("at", { ascending: true }).limit(1); start = fl?.[0]?.at ? parisDate(new Date(fl[0].at)) : ""; }
+    const md1 = start ? missionDay(start) : null;
+    const week1 = !md1 || md1.before || md1.day <= 5;
+    const prosWeek1 = role === "pros" && week1;
+    const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1, learnWeek: week1 });
     return NextResponse.json({ ok: true, role, role_day, mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
   }
 

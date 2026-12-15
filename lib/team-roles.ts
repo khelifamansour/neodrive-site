@@ -25,12 +25,27 @@ export const isTransferReason = (r: unknown): r is TransferReason => typeof r ==
 export type AgendaItem = { h: string; t: string; d: string };
 export type RoleDay = { title: string; mission: string[]; receive: string[]; give: string[]; agenda: AgendaItem[]; oldContacts: string; note?: string };
 /** supportFrom : date d'arrivée de Sandra si elle est dans le futur (AAAA-MM-JJ), sinon null. prosWeek1 : première semaine de Chakib. */
-export type RoleOpts = { supportFrom: string | null; prosWeek1: boolean };
+export type RoleOpts = { supportFrom: string | null; prosWeek1: boolean; learnWeek?: boolean };
 
 const CR: AgendaItem = { h: "17 h 30 – 18 h", t: "📝 Compte rendu de prestation", d: "5 minutes dans « 💬 Messages et rapports » : ce que vous avez fait, vos objectifs pour demain, ce que vous voulez améliorer." };
 const dfr = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
+/** Semaine d'apprentissage (5 premiers jours ouvrés, règle fondateur 15/12) : le matin une petite formation, l'après-midi des appels pour s'entraîner. */
+const LEARN_AGENDA: AgendaItem[] = [
+  { h: "9 h – 12 h 30", t: "🎓 Formation du matin", d: "Les modules du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script » et une simulation d'appel avec l'IA." },
+  { h: "14 h – 14 h 30", t: "🆕 Nouveaux et reçus", d: "Filtres « 🎯 À appeler maintenant », « 🆕 Arrivés » et « 📥 Reçues » : un client qui vient d'appeler ou de demander ne doit pas attendre." },
+  { h: "14 h 30 – 17 h 30", t: "📞 Appels pour s'entraîner", d: "Vos anciens contacts (ordre « Les plus anciens d'abord ») : appliquez ce que vous avez appris le matin. Un commentaire après chaque appel." },
+  CR,
+];
+const LEARN_NOTE = "Cette semaine, l'objectif est d'apprendre : formation le matin, appels pour s'entraîner l'après-midi. Même organisation chaque jour de la semaine.";
+
 export function roleDay(role: string, o: RoleOpts): RoleDay | null {
+  const d = roleDayBase(role, o);
+  if (!d || !o.learnWeek || role === "pros") return d;
+  return { ...d, title: `Semaine d'apprentissage · ${d.title}`, agenda: LEARN_AGENDA, note: d.note ? `${LEARN_NOTE} ${d.note}` : LEARN_NOTE };
+}
+
+function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
   const before = Boolean(o.supportFrom);
   const arrive = o.supportFrom ? `Sandra arrive le ${dfr(o.supportFrom)}` : "";
 
