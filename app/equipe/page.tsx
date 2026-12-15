@@ -14,7 +14,7 @@ import Inbox from "./Inbox";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { notes?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
+type Card = { notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -382,7 +382,7 @@ export default function Equipe() {
             <div className="crm-tel">{num ? <button onClick={e => { e.stopPropagation(); copyNum(l.id, l.tel); }} title="Copier le numéro" style={{ border: `1px solid ${copied === l.id ? C.ok : C.resaLine}`, background: copied === l.id ? "#effaf2" : C.resa, color: copied === l.id ? C.ok : C.ink, borderRadius: 10, padding: "6px 10px", fontWeight: 800, fontSize: 16, letterSpacing: 0.4, cursor: "copy", font: "inherit", whiteSpace: "nowrap" }}>{copied === l.id ? "✅ Copié" : `📋 ${l.tel}`}</button> : <span style={{ color: C.mute }}>{l.tel}</span>}</div>
             <div className="crm-temp">{l.temp ? <TempBadge t={l.temp} /> : <span style={{ color: C.mute, fontSize: 13 }}>—</span>}</div>
             <div className="crm-stat"><div className="crm-ell" style={{ fontWeight: 700, fontSize: 15 }}>{l.phase || l.statut}{l.phase && l.statut && l.phase !== l.statut ? <span style={{ fontWeight: 400, color: C.mute }}> · {l.statut}</span> : null}</div>
-              <div className="crm-ell" style={{ fontSize: 12, color: C.mute }}>{l.file ? `${l.file.emoji} ${l.file.label}` : l.recu ? `📥 de ${l.recu.from} : ${l.recu.reason}` : l.rappel ? `⏰ rappel ${dt(l.rappel)}` : l.last_note ? `🕘 ${l.last_note.replace(/^\[[^\]]*\]\s*/, "")}` : ""}</div></div>
+              <div className="crm-ell" style={{ fontSize: 12, color: C.mute }}>{l.hana_at ? `💬 A écrit à Hana le ${dt(l.hana_at)} – à rappeler vite` : l.file ? `${l.file.emoji} ${l.file.label}` : l.recu ? `📥 de ${l.recu.from} : ${l.recu.reason}` : l.rappel ? `⏰ rappel ${dt(l.rappel)}` : l.last_note ? `🕘 ${l.last_note.replace(/^\[[^\]]*\]\s*/, "")}` : ""}</div></div>
             <div className="crm-go">›</div>
           </div>; }) : <p style={{ color: C.mute, background: "#fff", border: `1px dashed ${C.line}`, borderRadius: 14, padding: 14 }}>{listBusy ? "Chargement…" : q ? "Aucun client trouvé. Essayez une autre partie du nom ou du numéro." : "Aucun client dans cette liste."}</p>}
         </div>

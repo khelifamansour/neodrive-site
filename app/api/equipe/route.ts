@@ -284,8 +284,24 @@ export async function POST(req: Request) {
         data = out;
       } else ({ data } = await base().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" }).range(page * per, page * per + per - 1));
     }
+    // Règle du fondateur (15/12) : les clients qui ont écrit à Hana (3 derniers jours) passent en tête, le premier arrivé d'abord,
+    // tant que ce membre n'a pas noté d'appel sur la fiche depuis leur dernier message. Page 1 seulement, hors « Reçues » et « À rappeler ».
+    const hana = new Map<number, string>();
+    if (page === 0 && b.filter !== "recues" && b.filter !== "a_rappeler") {
+      const { data: w } = await db.from("whatsapp_ai_processed").select("phone,created_at").not("user_text", "is", null).gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: true }).limit(2000);
+      const first = new Map<string, string>(), last = new Map<string, string>();
+      for (const r of w || []) { const k = String(r.phone || ""); if (!first.has(k)) first.set(k, r.created_at); last.set(k, r.created_at); }
+      const phones = [...first.keys()];
+      const hl = phones.length ? (await mine().in("telephone", phones).is("opted_out_at", null).limit(200)).data || [] : [];
+      const ids = hl.map(l => Number(l.id));
+      const calls = ids.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).eq("action", "call_result").in("lead_id", ids)).data || [] : [];
+      const lastCall = new Map<number, string>(); for (const c of calls) if ((lastCall.get(Number(c.lead_id)) || "") < c.at) lastCall.set(Number(c.lead_id), c.at);
+      const todo = hl.filter(l => (lastCall.get(Number(l.id)) || "") < (last.get(String(l.telephone)) || "")).sort((a, x) => (first.get(String(a.telephone)) || "").localeCompare(first.get(String(x.telephone)) || ""));
+      for (const l of todo) hana.set(Number(l.id), first.get(String(l.telephone)) || "");
+      if (todo.length) data = [...todo, ...(data || []).filter(l => !hana.has(Number(l.id)))];
+    }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}) })), page, more: b.filter === "recues" ? recus.size > page * per + per : (data || []).length === per });
+    return NextResponse.json({ ok: true, leads: (data || []).map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}) })), page, more: b.filter === "recues" ? recus.size > page * per + per : (data || []).length === per });
   }
 
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
