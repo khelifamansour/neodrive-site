@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 import { LATER_WEEKS, MORNING_ROUTINE, PARCOURS_10_JOURS } from "../../lib/academy-programme";
+import { MON_SCRIPT_EXERCISES, MON_SCRIPT_MAX_CHARS, MON_SCRIPT_MIN_CHARS, forbiddenWords, type MonScriptExercise } from "../../lib/academy-mon-script";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
 
@@ -83,6 +84,7 @@ export default function Academy() {
   if ((kind === "module" || kind === "qcm") && mod && !open(idx)) return <Shell me={me}><Locked mod={mod} prev={MODULES[idx - 1]} go={go} /></Shell>;
   if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
   if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
+  if (kind === "monscript" && track === "closer") return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
@@ -134,6 +136,9 @@ export default function Academy() {
       </button>
       {track === "closer" ? <button onClick={() => go("script")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>✍️ Écris ton script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez ou dictez votre appel : l’IA le corrige et le note sur 20.</span>
+      </button> : null}
+      {track === "closer" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
+        <b style={{ fontSize: 17 }}>✍️ Mon script</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Écrivez VOS phrases (accroche, Leboncoin, « pourquoi moins cher », closing), gardez-les et améliorez-les. Correction par l’IA.</span>
       </button> : null}
       <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>
@@ -346,6 +351,7 @@ for (const d of PARCOURS_10_JOURS) {
   for (const k of [...d.modules, ...(d.reecouter || [])]) if (!keys.includes(k)) throw new Error(`Parcours 10 jours : module inconnu ${k}`);
   if (!SCRIPT_SCENARIOS.some(s => s.id === d.script)) throw new Error(`Parcours 10 jours : scénario inconnu ${d.script}`);
   if (!ROLEPLAY_PROFILES.some(p => p.id === d.roleplay)) throw new Error(`Parcours 10 jours : profil inconnu ${d.roleplay}`);
+  for (const k of d.monScript || []) if (!MON_SCRIPT_EXERCISES.some(e => e.key === k)) throw new Error(`Parcours 10 jours : exercice « Mon script » inconnu ${k}`);
 }
 
 /** Jour 1 (Démarrage express + premiers appels), jours 2 à 10 le matin avant les appels, puis les semaines 3 et 4. Case « fait » par jour, gardée dans ce navigateur. */
@@ -392,6 +398,7 @@ function TenDayProgram({ who, modules, byKey, open, go }: { who: string; modules
                 <li>📖 Lire ou écouter 🔊, puis valider le QCM : {d.modules.map((k, j) => { const m = title(k); const i = m ? modules.indexOf(m) : -1; const ok = !!byKey[k]?.passed_at; return <span key={k}>{j ? " · " : ""}{m ? <button type="button" onClick={() => go(`module:${k}`)} style={{ ...link, color: ok ? C.green : i >= 0 && open(i) ? C.brand : C.mute }}>{ok ? "✅ " : i >= 0 && !open(i) ? "🔒 " : ""}{m.title}</button> : k}</span>; })}</li>
                 {d.reecouter?.length ? <li>🔊 Réécouter : {d.reecouter.map((k, j) => <span key={k}>{j ? " · " : ""}<button type="button" onClick={() => go(`module:${k}`)} style={link}>{title(k)?.title || k}</button></span>)}</li> : null}
                 {d.revision.map((r, j) => <li key={j}>🔁 {r}</li>)}
+                {d.monScript?.length ? <li>📝 Mon script, à écrire avec vos mots : {d.monScript.map((k, j) => <span key={k}>{j ? " · " : ""}<button type="button" onClick={() => go(`monscript:${k}`)} style={link}>{MON_SCRIPT_EXERCISES.find(e => e.key === k)?.title || k}</button></span>)}</li> : null}
                 <li>✍️ Script corrigé par l’IA : <button type="button" onClick={() => go("script")} style={link}>{sc(d.script)}</button></li>
                 <li>🎭 Jeu de rôle IA : <button type="button" onClick={() => go("roleplay")} style={link}>{rp(d.roleplay)}</button></li>
               </ul>
@@ -681,5 +688,99 @@ function RoleplayView({ go, pc }: { go: (v: string) => void; pc: string }) {
       {end.closing ? <p style={{ marginTop: 8 }}><b>💡 Le closing idéal :</b> {end.closing}</p> : null}
       <button onClick={() => restart()} style={{ ...btn(C.brand), width: "100%", marginTop: 8 }}>Nouveau client</button>
     </section>}
+  </div>;
+}
+
+/* ───────────── ✍️ Mon script : le commercial écrit SES phrases, les enregistre, les améliore, les fait corriger ───────────── */
+
+type MsFeedback = { score: number | null; bien: string[]; ameliorer: string[]; interdits: string[]; version: string };
+type MsScript = { id: number; exercise_key: string; body: string; ai_feedback: MsFeedback | null; ai_at: string | null; updated_at: string };
+type MsVersion = { id: number; body: string; ai_feedback: MsFeedback | null; created_at: string };
+const fmtWhen = (iso: string | null) => iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+
+async function scriptsApi(body: Record<string, unknown>, pc: string) {
+  const r = await fetch("/api/academy/scripts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) });
+  const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" }));
+  if (!j.ok) throw new Error(j.error || "Erreur");
+  return j;
+}
+
+function MonScriptView({ go, pc, exKey }: { go: (v: string) => void; pc: string; exKey?: string }) {
+  const [list, setList] = useState<MsScript[] | null>(null); const [err, setErr] = useState("");
+  useEffect(() => { if (exKey) return; scriptsApi({ action: "list" }, pc).then(j => setList(j.scripts || [])).catch(e => { setErr((e as Error).message); setList([]); }); }, [pc, exKey]);
+  const ex = MON_SCRIPT_EXERCISES.find(e => e.key === exKey);
+  if (ex) return <MonScriptEditor key={ex.key} ex={ex} go={go} pc={pc} />;
+  const mine = (k: string) => list?.find(s => s.exercise_key === k);
+  return <div style={{ fontSize: 17, lineHeight: 1.55 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
+    <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>✍️ Mon script</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Ici, c’est vous qui écrivez. Pour chaque moment clé de l’appel, écrivez vos propres phrases, avec vos mots. Elles sont enregistrées : vous pouvez les rouvrir, les améliorer après vos appels, et les faire corriger par l’IA. Relisez-les à voix haute avant d’appeler.</p>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    <div style={{ display: "grid", gap: 8 }}>{MON_SCRIPT_EXERCISES.map(e => {
+      const s = mine(e.key); const sc = s?.ai_feedback?.score;
+      return <button key={e.key} onClick={() => go(`monscript:${e.key}`)} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, width: "100%" }}>
+        <span style={{ color: C.brand, fontWeight: 800, fontSize: 12, letterSpacing: .5 }}>JOUR {e.day}</span><br />
+        <b style={{ fontSize: 17 }}>{e.title}</b><br />
+        <span style={{ color: C.mute, fontSize: 14 }}>{list == null ? "…" : s ? <>📝 Enregistré le {fmtWhen(s.updated_at)}{s.ai_at ? <> · 🤖 corrigé{sc != null ? ` (${sc}/20)` : ""}</> : null}<br /><i>« {s.body.slice(0, 110)}{s.body.length > 110 ? "…" : ""} »</i></> : "À écrire"}</span>
+      </button>;
+    })}</div>
+  </div>;
+}
+
+function MonScriptEditor({ ex, go, pc }: { ex: MonScriptExercise; go: (v: string) => void; pc: string }) {
+  const [text, setText] = useState(""); const [saved, setSaved] = useState<MsScript | null>(null); const [versions, setVersions] = useState<MsVersion[]>([]);
+  const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState<"" | "save" | "ai">(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+  const [fb, setFb] = useState<MsFeedback | null>(null); const [showHist, setShowHist] = useState(false);
+  const load = useCallback(async () => {
+    const j = await scriptsApi({ action: "get", exercise: ex.key }, pc);
+    setSaved(j.script); setVersions(j.versions || []); return j.script as MsScript | null;
+  }, [ex.key, pc]);
+  useEffect(() => { load().then(s => { setText(s?.body || ""); setFb(s?.ai_feedback || null); }).catch(e => setErr((e as Error).message)).finally(() => setLoaded(true)); }, [load]);
+  const dirty = text.trim() !== (saved?.body || "").trim();
+  const warn = forbiddenWords(text);
+  const save = async () => { setBusy("save"); setErr(""); setMsg(""); try { const j = await scriptsApi({ action: "save", exercise: ex.key, body: text }, pc); setSaved(j.script); await load(); setMsg(j.changed ? "✅ Enregistré." : "Déjà enregistré : rien n’a changé."); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); } };
+  const correct = async () => { setBusy("ai"); setErr(""); setMsg(""); try { const j = await scriptsApi({ action: "correct", exercise: ex.key, body: text }, pc); setFb(j.feedback); await load(); setMsg("✅ Enregistré et corrigé."); } catch (e) { setErr((e as Error).message); await load().catch(() => null); } finally { setBusy(""); } };
+  return <div style={{ fontSize: 17, lineHeight: 1.55 }}>
+    <p style={{ margin: "14px 0 0", display: "flex", gap: 6, flexWrap: "wrap" }}><button onClick={() => go("monscript")} style={ghost}>← Mes scripts</button><button onClick={() => go("")} style={ghost}>Les modules</button></p>
+    <h1 style={{ fontSize: 22, margin: "10px 0 4px" }}>✍️ {ex.title}</h1>
+    <div style={{ ...card, background: C.soft, borderColor: "#f8c8b0", fontSize: 16 }}>📋 {ex.consigne}
+      <ul style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15 }}>{ex.reperes.map((r, i) => <li key={i}>{r}</li>)}</ul>
+    </div>
+    <p style={{ color: C.mute, fontSize: 14, margin: "8px 0 0" }}>Écrivez comme vous parlez au téléphone : des phrases courtes, le vouvoiement, et une question à la fin.</p>
+    <textarea value={text} onChange={e => { setText(e.target.value); setMsg(""); }} rows={9} disabled={!loaded} placeholder={loaded ? ex.placeholder : "Chargement…"} style={{ ...input, marginTop: 6, lineHeight: 1.5 }} />
+    <div style={{ fontSize: 13, color: C.mute, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+      <span>{saved ? <>Dernier enregistrement : {fmtWhen(saved.updated_at)}{dirty ? <b style={{ color: C.brand }}> · modifications non enregistrées</b> : null}</> : "Pas encore enregistré"}</span>
+      <span>{text.length} / {MON_SCRIPT_MAX_CHARS}</span>
+    </div>
+    {warn.length ? <div style={{ ...card, marginTop: 8, background: "#fef2f2", borderColor: "#fecaca", fontSize: 15 }}><b style={{ color: C.red }}>🚫 À ne pas dire au client :</b><ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{warn.map(w => <li key={w.label}>{w.label} : {w.fix}</li>)}</ul></div> : null}
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start", marginTop: 8 }}>
+      <Mic onText={t => setText(x => (x ? x + " " : "") + t)} />
+      <button onClick={save} disabled={!!busy || !text.trim() || !dirty} style={{ ...btn(!text.trim() || !dirty ? "#bbb" : C.ink), flex: 1, minWidth: 150 }}>{busy === "save" ? "Enregistrement…" : "💾 Enregistrer"}</button>
+      <button onClick={correct} disabled={!!busy || text.trim().length < MON_SCRIPT_MIN_CHARS} style={{ ...btn(text.trim().length < MON_SCRIPT_MIN_CHARS ? "#bbb" : C.brand), flex: 1, minWidth: 220 }}>{busy === "ai" ? "Correction en cours…" : "🤖 Faire corriger par l’IA"}</button>
+    </div>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    {msg ? <p style={{ color: C.green, fontWeight: 600, margin: "8px 0 0" }}>{msg}</p> : null}
+    {fb ? <section style={{ ...card, marginTop: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+        <b style={{ fontSize: 18 }}>🤖 Correction de l’IA</b>
+        {fb.score != null ? <span style={{ fontSize: 26, fontWeight: 900, color: fb.score >= 16 ? C.green : fb.score >= 12 ? C.brand : C.red }}>{fb.score} / 20</span> : null}
+      </div>
+      {saved?.ai_at ? <small style={{ color: C.mute }}>Corrigé le {fmtWhen(saved.ai_at)}{dirty ? " (sur une version précédente de votre texte)" : ""}</small> : null}
+      <Bullets title="✅ Ce qui est bien" items={fb.bien} color={C.green} />
+      <Bullets title="✏️ À améliorer" items={fb.ameliorer} color={C.brand} />
+      <Bullets title="🚫 Mots ou promesses interdits" items={fb.interdits} color={C.red} />
+      {!fb.interdits.length ? <p style={{ margin: "8px 0 0", color: C.green, fontSize: 15 }}>🚫 Aucun mot interdit trouvé.</p> : null}
+      {fb.version ? <div style={{ marginTop: 10 }}><b>💡 Proposition de version, à dire au téléphone</b><div style={{ whiteSpace: "pre-wrap", background: "#f0fdf4", borderRadius: 10, padding: 10, marginTop: 4 }}>{fb.version}</div>
+        <p style={{ fontSize: 14, color: C.mute, margin: "6px 0" }}>Le mieux : reprenez les bonnes idées avec vos propres mots. Vous pouvez aussi partir de cette version et la retoucher (pensez à enregistrer).</p>
+        <button onClick={() => { setText(fb.version); setMsg(""); window.scrollTo(0, 0); }} style={ghost}>Partir de cette version</button></div> : null}
+    </section> : null}
+    {versions.length ? <section style={{ marginTop: 12 }}>
+      <button onClick={() => setShowHist(!showHist)} style={ghost}>{showHist ? "Masquer" : "Voir"} l’historique ({versions.length} version{versions.length > 1 ? "s" : ""})</button>
+      {showHist ? <div style={{ display: "grid", gap: 8, marginTop: 8 }}>{versions.map((v, i) => <div key={v.id} style={{ ...card, fontSize: 15 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{i === 0 ? "Dernière version" : `Version du ${fmtWhen(v.created_at)}`}</b><span style={{ color: C.mute, fontSize: 13 }}>{fmtWhen(v.created_at)}{v.ai_feedback?.score != null ? ` · 🤖 ${v.ai_feedback.score}/20` : ""}</span></div>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{v.body}</div>
+        {i > 0 ? <button onClick={() => { setText(v.body); setFb(v.ai_feedback); setMsg(""); window.scrollTo(0, 0); }} style={{ ...ghost, marginTop: 6 }}>Reprendre cette version</button> : null}
+      </div>)}</div> : null}
+    </section> : null}
   </div>;
 }

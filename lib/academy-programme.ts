@@ -25,6 +25,8 @@ export type ProgrammeDay = {
   script: string;
   /** Profil du jeu de rôle IA (ROLEPLAY_PROFILES). */
   roleplay: string;
+  /** Exercices « ✍️ Mon script » du jour : le commercial écrit ses propres phrases (MON_SCRIPT_EXERCISES, lib/academy-mon-script.ts). */
+  monScript?: string[];
   /** Objectif d’appels du jour, indicatif. */
   callsTarget: number;
   /** Conseil du jour. */
@@ -61,6 +63,7 @@ export const PROGRAMME_MODULE_LABELS: Record<string, string> = {
 };
 
 const SCRIPT_LABELS: Record<string, string> = { senior: "retraitée prudente", parent: "père pressé", reflechir: "« je vais réfléchir »", arnaque: "client méfiant", confirmation: "confirmation ferme" };
+const MON_SCRIPT_LABELS: Record<string, string> = { accroche: "mon accroche", leboncoin: "« Vous êtes où ? » (Leboncoin)", "moins-cher": "« Pourquoi moins cher ? »", reflechir: "« Je vais réfléchir »", closing: "mon closing" };
 const ROLEPLAY_LABELS: Record<string, string> = { senior: "senior prudente", parent: "parent pressé", jeune: "jeune enthousiaste", mefiant: "client méfiant", comparateur: "comparateur rationnel" };
 
 export const PARCOURS_10_JOURS: ProgrammeDay[] = [
@@ -72,8 +75,9 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
     revision: ["Relire à voix haute « Le discours qui fait 70 % de vos appels » juste avant le premier appel."],
     script: "senior",
     roleplay: "senior",
+    monScript: ["accroche", "leboncoin"],
     callsTarget: 15,
-    tip: "Le matin : le module et son QCM (30 à 40 min), puis un jeu de rôle. L’après-midi : appelez avec le script ouvert. Ce que vous ne savez pas : « je vérifie et je vous rappelle ».",
+    tip: "Le matin : le module et son QCM (30 à 40 min), puis un jeu de rôle, et écrivez dans « ✍️ Mon script » votre accroche et votre réponse à « Vous êtes où ? ». L’après-midi : appelez avec le script ouvert. Ce que vous ne savez pas : « je vérifie et je vous rappelle ».",
   },
   {
     day: 2,
@@ -83,6 +87,7 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
     revision: ["Relire le script du Démarrage express (J+1).", "Révision du jour (bouton « Commencer ma révision »)."],
     script: "parent",
     roleplay: "parent",
+    monScript: ["moins-cher"],
     callsTarget: 25,
     tip: "Aujourd’hui, à chaque appel : une question, puis vous vous taisez. Reformulez avant de présenter la Confort.",
   },
@@ -95,6 +100,7 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
     revision: ["Réécouter le Démarrage express (J+2).", "Révision du jour."],
     script: "reflechir",
     roleplay: "comparateur",
+    monScript: ["reflechir", "closing"],
     callsTarget: 30,
     tip: "Dites les phrases de l’atelier à voix haute, plusieurs fois. À chaque appel, posez la question : « On vous réserve la Confort ? », puis silence.",
   },
@@ -118,6 +124,7 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
     revision: ["Refaire le QCM du Démarrage express (J+4).", "Révision du jour."],
     script: "arnaque",
     roleplay: "mefiant",
+    monScript: ["leboncoin", "moins-cher"],
     callsTarget: 35,
     tip: "Face à la méfiance, on ne se vexe pas : on rassure avec un fait. « Vous ne payez qu’à la livraison, après l’avoir essayée. »",
   },
@@ -165,6 +172,7 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
     revision: ["Réécouter Enlever la peur (J+4).", "Révision du jour."],
     script: "arnaque",
     roleplay: "comparateur",
+    monScript: ["accroche", "leboncoin", "moins-cher", "reflechir", "closing"],
     callsTarget: 40,
     tip: "Gardez l’Argumentaire ouvert pendant vos appels. Après chaque objection traitée : une question de closing.",
   },
@@ -186,7 +194,7 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
 export const MORNING_ROUTINE: string[] = [
   "Révision du jour : les questions qui reviennent aujourd’hui (bouton « Commencer ma révision »), puis la relecture ou la réécoute prévue.",
   "Le thème du jour : lire ou écouter les modules, puis valider leur QCM.",
-  "Un exercice : le script corrigé par l’IA ou le jeu de rôle du jour (10 à 15 minutes).",
+  "Un exercice : le script corrigé par l’IA ou le jeu de rôle du jour (10 à 15 minutes), et « ✍️ Mon script » quand il est prévu : vous écrivez vos propres phrases, puis vous les améliorez après vos appels.",
   "Puis les appels : dans l’espace équipe, copiez le numéro du client, appelez-le depuis QuickTalk, et faites le compte-rendu sur sa fiche juste après l’appel.",
 ];
 
@@ -220,6 +228,7 @@ export function programmeDay(n: number): { day: number; title: string; training:
         ...d.revision,
         ...(d.reecouter?.length && !d.revision.some(r => r.startsWith("Réécouter")) ? [`Réécouter : ${d.reecouter.map(k => PROGRAMME_MODULE_LABELS[k] || k).join(", ")}`] : []),
         ...(day === 1 ? ["Cet après-midi : premiers appels, le script du Démarrage express ouvert à côté de vous"] : []),
+        ...(d.monScript?.length ? [`✍️ Mon script, à écrire avec vos mots : ${d.monScript.map(k => MON_SCRIPT_LABELS[k] || k).join(", ")}`] : []),
         `Script IA : ${SCRIPT_LABELS[d.script] || d.script} · Jeu de rôle IA : ${ROLEPLAY_LABELS[d.roleplay] || d.roleplay}`,
       ],
       callsTarget: d.callsTarget,

@@ -139,6 +139,21 @@ const LESSONS: Lesson[] = [
     ],
   },
   {
+    title: "« Vous êtes où ? L’annonce est dans ma ville » et « Pourquoi vous êtes moins chers ? »",
+    text: [
+      "Deux questions que vous entendrez tous les jours. Nous publions une centaine d’annonces Leboncoin, dans des villes différentes : beaucoup de clients croient que la voiture est dans la ville de l’annonce. Et un prix bas fait parfois peur. Dans les deux cas : calme, assurance, un fait, puis une question de closing.",
+    ],
+    list: [
+      "« Vous êtes où ? » / « La voiture est à [ville] ? » : « Nous sommes NeoDrive, une marque toulousaine, et nous livrons partout en France. Si l’annonce indique votre ville, c’est parce que nous livrons chez vous : la voiture arrive sur une remorque jusqu’à votre porte, et en plus de la voiture vous ne payez que la livraison de votre zone. »",
+      "« Pourquoi autant d’annonces ? » : « Parce que nous livrons dans toute la France : une annonce par ville, pour que chacun nous trouve près de chez lui. Même voiture, même prix partout. »",
+      "Closing après la question Leboncoin : « Vous êtes dans quel département ? Je vous donne le total exact, livrée chez vous, et on regarde ensemble si la Confort vous convient. »",
+      "« Pourquoi vous êtes moins chers ? » : « Il n’y a pas d’intermédiaire : pas de concession, pas de garage entre la marque et vous. C’est de la vente directe de la marque au particulier, première main. Tout est optimisé, et nous travaillons sur le volume plutôt que sur la marge. Vous payez la voiture, pas la concession. »",
+      "Le ton : rassurant et fier, jamais « pas cher » ni « bas de gamme ». La voiture est neuve, garantie 2 ans, dès 3 990 €.",
+      "Closing après la question du prix : « Si le prix est juste et que vous ne payez qu’à la livraison, après l’avoir essayée, qu’est-ce qui vous empêcherait de la réserver aujourd’hui ? »",
+      "Écrivez vos propres réponses à ces deux questions dans « ✍️ Mon script », puis faites-les corriger par l’IA.",
+    ],
+  },
+  {
     title: "Dialogue 1 : Mme Lucienne, 76 ans, veuve, vit dans un village",
     list: [
       "Cliente : « Bonjour, j’ai vu votre annonce. Mais vous savez, à mon âge, je ne veux pas me faire avoir. »",
@@ -341,6 +356,15 @@ const QUIZ: Question[] = [
     variants: [
       { q: "Une travailleuse pressée fait 30 km par jour. Quels faits lui donner ?", options: ["Jusqu’à 70 km d’autonomie, recharge la nuit sur une prise normale en environ 6 heures, en stock et livrée en 1 à 4 semaines", "150 km d’autonomie et recharge en 30 minutes", "Livraison garantie demain", "Elle doit installer une borne"], answer: 0, why: "Des faits courts et vrais, pour un client pressé." },
       { q: "Combien de temps dure une recharge, commercialement ?", options: ["Environ 6 heures, sur une prise classique", "30 minutes", "24 heures", "On ne sait pas"], answer: 0, why: "On dit toujours « environ 6 heures » : le client branche le soir, c’est prêt le matin." },
+    ],
+  },
+  {
+    q: "Un client dit : « Votre annonce est à Rodez, la voiture est là-bas ? » Que répondez-vous ?",
+    options: ["Marque toulousaine qui livre partout en France : l’annonce est dans sa ville parce que nous livrons chez lui, sur une remorque jusqu’à sa porte ; puis je lui demande son département pour le total exact", "« Oui, venez la voir à Rodez »", "« Elle est dans notre entrepôt »", "« Tout se fait à distance, ne vous inquiétez pas »"],
+    answer: 0,
+    why: "Une annonce par ville parce que nous livrons à domicile ; jamais « entrepôt » ni « tout se fait à distance ».",
+    variants: [
+      { q: "« Pourquoi vous êtes moins chers que les autres ? » Quelle réponse est la bonne ?", options: ["Pas d’intermédiaire ni de concession entre la marque et lui, vente directe de la marque au particulier, tout est optimisé, le volume plutôt que la marge, dit avec assurance", "« Parce que c’est fabriqué en Chine »", "« Parce que c’est de l’occasion »", "« Parce que c’est du bas de gamme »"], answer: 0, why: "On explique la façon de vendre, avec fierté ; jamais d’origine, jamais « occasion »." },
     ],
   },
 ];

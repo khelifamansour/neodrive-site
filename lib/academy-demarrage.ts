@@ -3,7 +3,8 @@
  * déverrouillé en premier. But : un nouveau commercial lit ce module le matin du jour 1 (30 à 40 minutes) et passe ses premiers
  * appels l’après-midi, avec le script ouvert à côté de lui. Les autres modules approfondissent ensuite chaque point (Parcours 10 jours).
  * Aucun fait nouveau : tout vient des modules existants (gamme, fondateur, fondateur-valeur, commun-systeme, commun-marche,
- * atelier-closing, appel, outils) et des consignes du fondateur.
+ * atelier-closing, appel, outils) et des consignes du fondateur (dont, le 15/12 : « Vous êtes où ? » avec les annonces Leboncoin, et
+ * « Pourquoi vous êtes moins chers ? »).
  * Vocabulaire : « marque toulousaine » ; « vente directe de la marque au particulier, sans intermédiaire, première main » ;
  * jamais importation, entrepôt, « fabriquée en France », lieu d’usine, ni NeoDrive présentée comme fabricant ; jamais « occasion » ;
  * virement instantané à la livraison, aucun acompte, ni chèque, ni espèces, ni carte ; le client fait lui-même sa demande
@@ -20,6 +21,7 @@ const LESSONS: Lesson[] = [
       "Gardez la leçon « Le discours qui fait 70 % de vos appels » ouverte pendant vos appels : vous pouvez la lire mot pour mot. Les phrases entre guillemets sont à dire telles quelles.",
       "Vous ne savez pas répondre à une question ? Ne devinez jamais. Dites : « Je préfère vous donner une information exacte : je vérifie et je vous rappelle. » Puis demandez à Mansour.",
       "Les 10 choses à ne jamais dire sont dans l’encadré rouge, en bas du module : relisez-les avant votre premier appel.",
+      "Avant vos appels, écrivez avec vos propres mots votre accroche et votre réponse à « Vous êtes où ? » dans « ✍️ Mon script » (sur la page d’accueil de l’Academy). Vous les gardez, vous les améliorez après vos appels, et l’IA peut les corriger.",
       "Les jours suivants, le Parcours 10 jours approfondit chaque point de ce module, un thème par jour, le matin avant les appels.",
     ],
   },
@@ -86,6 +88,54 @@ const LESSONS: Lesson[] = [
     ],
   },
   {
+    title: "Les 2 questions du premier jour (1/3) : « Vous êtes où ? La voiture est à [ville] sur Leboncoin ? »",
+    text: [
+      "Nous publions une centaine d’annonces Leboncoin, dans des villes différentes. Beaucoup de clients pensent que la voiture se trouve dans la ville de l’annonce, ou se demandent pourquoi il y a autant d’annonces. C’est normal : on ne se vexe pas, on explique calmement. Et c’est même un argument : nous venons jusqu’à eux.",
+      "Ce que le client dit : « Vous êtes où ? », « La voiture est à Rodez, c’est ça ? », « Je peux passer la voir ? », « Pourquoi il y a la même annonce dans plein de villes ? »",
+    ],
+    list: [
+      "Votre réponse, à dire telle quelle : « Très bonne question. Nous sommes NeoDrive, une marque toulousaine, et nous livrons partout en France, directement chez vous. Si l’annonce indique votre ville, c’est justement parce que nous livrons chez vous : vous n’avez pas à vous déplacer. »",
+      "Puis : « La voiture arrive sur une remorque, jusqu’à votre porte. Vous la voyez, vous l’essayez, et vous ne payez qu’à ce moment-là, par virement instantané. En plus de la voiture, vous payez seulement la livraison jusqu’à chez vous, selon votre zone. »",
+      "« Pourquoi autant d’annonces ? » : « Parce que nous livrons dans toute la France : nous mettons une annonce dans chaque ville, pour que les gens nous trouvent près de chez eux. La voiture a le même prix partout ; seule la livraison dépend de votre zone. »",
+      "Relancez tout de suite : « Vous êtes dans quel département ? Je vous donne le total exact, livrée chez vous, carte grise comprise. »",
+      "Le client veut la voir avant : « Les vidéos du site la montrent en détail, et le jour de la livraison, vous l’essayez avant de payer. » On ne promet jamais un endroit où la voir.",
+    ],
+  },
+  {
+    title: "Les 2 questions du premier jour (2/3) : « Pourquoi vous êtes moins chers ? »",
+    text: [
+      "Un prix bas peut inquiéter : le client se demande où est le piège. On répond avec calme et assurance : notre prix est bas parce que notre façon de vendre est simple, pas parce que la voiture vaut moins. Jamais « pas cher », jamais « bas de gamme » : on parle du juste prix.",
+    ],
+    list: [
+      "« C’est une très bonne question. Chez nous, il n’y a pas d’intermédiaire : pas de concession, pas de garage entre la marque et vous. C’est de la vente directe de la marque au particulier : vous êtes le premier propriétaire. »",
+      "« Tout est optimisé, et nous travaillons sur le volume plutôt que sur la marge : nous préférons vendre beaucoup de voitures, au juste prix. »",
+      "« C’est pour ça qu’elle est neuve dès 3 990 €, et la Confort à 4 990 €, garantie 2 ans. Vous payez la voiture, pas la concession. »",
+      "Puis une question : « Si le prix est juste et que vous ne payez qu’à la livraison, après l’avoir essayée, qu’est-ce qui vous ferait encore hésiter ? »",
+      "Le ton : posé, sûr de vous, souriant. Vous n’avez rien à justifier : vous expliquez une façon de vendre intelligente.",
+    ],
+  },
+  {
+    title: "Les 2 questions du premier jour (3/3) : deux exemples de dialogue",
+    text: ["Dialogue 1 : un client qui a vu l’annonce dans sa ville (prénoms et villes fictifs)."],
+    list: [
+      "Client : « Bonjour, j’ai vu votre annonce à Rodez. Je peux passer voir la voiture ? »",
+      "Vous : « Bonjour Monsieur, merci de votre appel. Nous sommes NeoDrive, une marque toulousaine, et nous livrons partout en France. Si l’annonce est à Rodez, c’est parce que nous livrons chez vous : vous n’avez pas à vous déplacer. »",
+      "Client : « Ah, donc la voiture n’est pas à Rodez ? »",
+      "Vous : « Non, elle arrive chez vous sur une remorque, jusqu’à votre porte. Vous la voyez, vous l’essayez, et vous payez seulement à ce moment-là, par virement instantané. Aucun acompte. »",
+      "Client : « Et pourquoi il y a la même annonce dans plein de villes ? »",
+      "Vous : « Parce que nous livrons dans toute la France : une annonce par ville, pour que chacun nous trouve près de chez lui. La voiture a le même prix partout, seule la livraison dépend de votre zone. Vous êtes bien dans l’Aveyron ? »",
+      "Client : « Oui, le 12. »",
+      "Vous : « Parfait. Pour qui serait la voiture, et pour quels trajets ? » (Et vous enchaînez sur la découverte.)",
+      "Dialogue 2 : une cliente qui trouve le prix trop beau.",
+      "Cliente : « 4 990 € pour une voiture neuve ? Les autres sont bien plus chères. Où est le piège ? »",
+      "Vous : « Il n’y a pas de piège, Madame, et vous avez raison de poser la question. Chez nous, il n’y a pas d’intermédiaire : pas de concession, pas de garage entre la marque et vous. C’est de la vente directe de la marque au particulier. »",
+      "Cliente : « Elle est de moins bonne qualité, alors ? »",
+      "Vous : « Non : elle est neuve, garantie 2 ans, avec une structure et une carrosserie en acier. Simplement, tout est optimisé, et nous travaillons sur le volume plutôt que sur la marge. Vous payez la voiture, pas la concession. »",
+      "Cliente : « Et je paie quand ? »",
+      "Vous : « Le jour de la livraison, par virement instantané, après l’avoir vue et essayée chez vous. Aucun acompte. Elle est en stock, livrée en 1 à 4 semaines. Vous êtes dans quel département ? Je vous donne le total exact, livrée chez vous. »",
+    ],
+  },
+  {
     title: "Le discours qui fait 70 % de vos appels (4/4) : la conclusion",
     list: [
       "1. La question test : « À ce stade, qu’est-ce que vous en pensez ? »",
@@ -129,6 +179,8 @@ const SAY: string[] = [
   "« C’est de la vente directe de la marque au particulier, sans intermédiaire : vous êtes le premier propriétaire. »",
   "« Vous ne payez qu’à la livraison, quand vous avez le sourire. Aucun acompte. »",
   "« Qu’est-ce qui vous fait hésiter aujourd’hui ? Le prix, le paiement, le délai, ou la confiance ? »",
+  "« Si l’annonce indique votre ville, c’est parce que nous livrons chez vous, partout en France : la voiture arrive sur une remorque jusqu’à votre porte. »",
+  "« Il n’y a pas d’intermédiaire, pas de concession entre la marque et vous : nous travaillons sur le volume plutôt que sur la marge. »",
   "« On vous réserve la Confort ? »",
 ];
 
@@ -157,6 +209,12 @@ const QUIZ: Question[] = [
   { q: "Le client a peur d’acheter à distance. Quelle réponse ?", options: ["Aucun acompte, paiement à la livraison après l’avoir vue et essayée, garantie 2 ans, 14 jours de rétractation, et les vidéos du site", "« Nous avons un magasin près de chez vous »", "« Faites-nous confiance, c’est tout »", "« Un petit acompte vous rassurera »"], answer: 0, why: "On rassure avec des faits : le client ne prend aucun risque avant d’avoir la voiture devant lui." },
   { q: "Le client demande : « Mon crédit sera accepté ? »", options: ["« Je ne peux pas vous le promettre : vous faites votre demande à la Macif depuis notre page Financement, c’est elle qui décide. »", "« Oui, à coup sûr. »", "« Je fais la demande à votre place. »", "« Ça vous fera 59 € par mois. »"], answer: 0, why: "Le client fait lui-même sa demande ; jamais d’accord promis, jamais de taux ni de mensualité." },
   { q: "Le client compare avec une Citroën Ami. Que faites-vous ?", options: ["Je compare avec des faits, sans dénigrer : acier contre plastique, équipement de série, Confort à 4 990 €, puis je reviens au total livré", "Je dis que l’Ami est dangereuse", "J’invente le prix d’autres marques", "Je refuse d’en parler"], answer: 0, why: "Les faits de notre page comparative, et on reste honnête (l’Ami annonce 75 km d’autonomie)." },
+  { q: "Un client a vu notre annonce Leboncoin à Rodez et demande s’il peut passer voir la voiture. Que répondez-vous ?", options: ["Marque toulousaine qui livre partout en France : l’annonce est dans sa ville parce que nous livrons chez lui, sur une remorque jusqu’à sa porte ; il ne paie en plus que la livraison de sa zone", "« Oui, elle est dans notre entrepôt de Rodez »", "« Il faut venir la chercher à Toulouse »", "« C’est une erreur de l’annonce »"], answer: 0, why: "Nous publions une annonce par ville parce que nous livrons à domicile. Jamais « entrepôt », jamais de lieu où voir la voiture.", variants: [
+    { q: "« Pourquoi il y a la même annonce dans plein de villes ? » Quelle réponse ?", options: ["« Parce que nous livrons dans toute la France : une annonce par ville, pour que chacun nous trouve près de chez lui. Même prix partout, seule la livraison dépend de la zone. »", "« Nous avons un magasin dans chaque ville »", "« Ce sont des revendeurs différents »", "« Je ne sais pas »"], answer: 0, why: "Marque nationale, livraison à domicile partout en France." },
+  ] },
+  { q: "« Pourquoi vous êtes moins chers ? » Quelle réponse donnez-vous, et sur quel ton ?", options: ["Calme et sûr : pas d’intermédiaire, pas de concession ni de garage entre la marque et lui, vente directe de la marque au particulier, tout est optimisé, on travaille sur le volume plutôt que sur la marge", "« Parce que c’est du bas de gamme »", "« Parce que c’est importé en direct »", "« Parce que ce sont des voitures d’occasion »"], answer: 0, why: "Jamais « bas de gamme », jamais d’importation ni d’occasion : une façon de vendre simple, au juste prix.", variants: [
+    { q: "Une cliente demande « où est le piège » avec un prix aussi bas. Quelle phrase dites-vous ?", options: ["« Il n’y a pas de piège : vous payez la voiture, pas la concession. Elle est neuve, garantie 2 ans, et vous ne payez qu’à la livraison. »", "« C’est une promotion qui se termine ce soir »", "« C’est pas cher parce que c’est simple »", "« Nous sommes le fabricant »"], answer: 0, why: "On rassure avec des faits, sans fausse urgence et sans se présenter comme fabricant." },
+  ] },
 ];
 
 export const DEMARRAGE_MODULE: Module = {
@@ -165,7 +223,7 @@ export const DEMARRAGE_MODULE: Module = {
   part: "B",
   icon: "🚀",
   title: "Démarrage express : opérationnel dès aujourd’hui",
-  summary: "30 à 40 minutes pour appeler dès cet après-midi : l’entreprise en 5 phrases, le produit, le discours qui fait 70 % de vos appels (ouverture, découverte, 3 avantages, 3 objections, conclusion), la concurrence, les 10 choses à ne jamais dire.",
+  summary: "30 à 40 minutes pour appeler dès cet après-midi : l’entreprise en 5 phrases, le produit, le discours qui fait 70 % de vos appels (ouverture, découverte, 3 avantages, 3 objections, conclusion), les 2 questions du premier jour (« Vous êtes où ? » avec l’annonce Leboncoin, « Pourquoi vous êtes moins chers ? »), la concurrence, les 10 choses à ne jamais dire.",
   lessons: LESSONS,
   say: SAY,
   never: NEVER,
