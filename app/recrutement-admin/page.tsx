@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import s from "../planificateur/planif.module.css";
-import { COMMON, POSTES, type PosteKey } from "../../lib/hiring";
+import { COMMON, POSTES, POSTE_KEYS, type PosteKey } from "../../lib/hiring";
 import { supabase } from "../../lib/supabase";
 import { talentIndex } from "../../lib/excellence";
 import { PILLAR_LABEL, PILLAR_WEIGHTS, pillars, type PillarKey } from "../../lib/pillars";
 import { NOTE_LABEL, PASTE_EXCLUDE, SALARY_MAX, fmtK, noteNeoDrive, salaryRule, type NoteKey } from "../../lib/recruit-score";
 import AutoPanel from "./AutoPanel";
+import PostesPanel from "./PostesPanel";
 import { MARKET, TEMPLATES, fmtDA, money, freelanceCharges, monthly, salariedCost, warnings, type OfferParams } from "../../lib/offers";
 
 type Row = Record<string, any>;
@@ -22,7 +23,7 @@ const tail = (p: unknown) => String(p ?? "").replace(/\D/g, "").slice(-9);
 
 export default function RecrutementAdmin() {
   const [code, setCode] = useState(""); const [apps, setApps] = useState<Row[] | null>(null); const [invs, setInvs] = useState<Row[]>([]); const [msg, setMsg] = useState("");
-  const [poste, setPoste] = useState<PosteKey | "tous">("tous"); const [open, setOpen] = useState<string | null>(null); const [hideOut, setHideOut] = useState(true); const [waOnly, setWaOnly] = useState(false); const [view, setView] = useState<"tableau" | "jour" | "top" | "all" | "offres" | "elite" | "auto">("tableau"); const [lvl, setLvl] = useState<1 | 2 | 3>(2); const [offers, setOffers] = useState<Row[]>([]); const [offerFor, setOfferFor] = useState<Dossier | null>(null); const [op, setOp] = useState<OfferParams | null>(null); const [created, setCreated] = useState<Row | null>(null); const [logs, setLogs] = useState<Row[]>([]); const [exc, setExc] = useState<Row[]>([]); const [deep, setDeep] = useState<Row[]>([]); const [imp, setImp] = useState<{ poste: PosteKey; busy: boolean; text: string; rows: Row[] }>({ poste: "closer", busy: false, text: "", rows: [] });
+  const [poste, setPoste] = useState<PosteKey | "tous">("tous"); const [open, setOpen] = useState<string | null>(null); const [hideOut, setHideOut] = useState(true); const [waOnly, setWaOnly] = useState(false); const [view, setView] = useState<"postes" | "tableau" | "jour" | "top" | "all" | "offres" | "elite" | "auto">("postes"); const [lvl, setLvl] = useState<1 | 2 | 3>(2); const [offers, setOffers] = useState<Row[]>([]); const [offerFor, setOfferFor] = useState<Dossier | null>(null); const [op, setOp] = useState<OfferParams | null>(null); const [created, setCreated] = useState<Row | null>(null); const [logs, setLogs] = useState<Row[]>([]); const [exc, setExc] = useState<Row[]>([]); const [deep, setDeep] = useState<Row[]>([]); const [imp, setImp] = useState<{ poste: PosteKey; busy: boolean; text: string; rows: Row[] }>({ poste: "closer", busy: false, text: "", rows: [] });
   const call = async (url: string, method: string, body: object, pc = code) => { const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (!r.ok || !j.ok) throw new Error(j.error || "Erreur"); return j; };
   const load = async (pc = code) => { try { const [a, i] = await Promise.all([call("/api/candidatures", "PUT", { action: "list" }, pc), call("/api/candidatures/invite", "POST", { action: "list" }, pc)]); setApps(a.rows); setInvs(i.rows); call("/api/offres", "PUT", { action: "list" }, pc).then(o => setOffers(o.offers)).catch(() => null); call("/api/candidatures/log", "PUT", { action: "list" }, pc).then(o => setLogs(o.logs)).catch(() => null); call("/api/excellence", "PUT", { action: "list" }, pc).then(o => setExc(o.tests)).catch(() => null); call("/api/candidatures/deep", "PUT", { action: "list" }, pc).then(o => setDeep(o.rows)).catch(() => null); try { sessionStorage.setItem("nd_pc", pc) } catch { } } catch (e) { setMsg((e as Error).message) } };
   useEffect(() => { let pc = ""; try { pc = sessionStorage.getItem("nd_pc") || "" } catch { } setCode(pc); load(pc).then(() => { if (!pc) setMsg("") }); // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,7 +224,7 @@ export default function RecrutementAdmin() {
       <p className={s.muted}>Méthode en 2 temps, sans tenir compte de l'avis de l'IA. 1) Les portes : un candidat est éliminé s'il échoue à une seule d'entre elles (français et rédaction, fiabilité du CV et copier-coller, moyenne au bac). Une porte « ❔ » veut dire que l'information manque : elle n'élimine pas, mais il faut lancer l'analyse approfondie. 2) Le classement : les survivants sont triés par un score talent = français 35 % + intelligence (tests de logique, énigme, test d'excellence) 35 % + moyenne au bac 30 %, avec +3 pour un bon anglais. L'expérience ne compte pas ; la stabilité est affichée pour information et n'élimine plus. On garde les 10 meilleurs ; les 3 premiers sont à appeler en priorité.</p>
       <div className={s.seg}>{([1, 2, 3] as const).map(l => <button key={l} className={lvl === l ? s.on : ""} onClick={() => setLvl(l)}>{["", "Standard", "Strict", "Très strict"][l]}</button>)}</div>
       <p className={s.muted} style={{ margin: 0 }}>Niveau actuel : français ≥ {LV[lvl].fr} et rédaction ≥ {LV[lvl].wr}/20 · au moins {LV[lvl].ten} mois en moyenne par employeur (ou débutant stable) · CV fiable ≥ {LV[lvl].fia} · {LV[lvl].paste} copier-coller maximum · bac ≥ {LV[lvl].bac}/20.</p></section>
-    {(["closer", "coordinateur", "social"] as const).map(k => {
+    {POSTE_KEYS.map(k => {
       const pool = dossiers.filter(d => d.poste === k && d.app && !String(d.stage).startsWith("écarté") && d.stage !== "recruté").map(d => ({ d, sc: talentScore(d), fails: gates(d).filter(g => g.ok === false).length })).sort((x, y) => y.sc - x.sc);
       const best = pool.filter(x => !x.fails).slice(0, 10); const near = pool.filter(x => x.fails === 1).slice(0, 15);
       return <section key={k} className={s.card}><h2>{POSTES[k].short} : {best.length} talent(s) retenu(s) sur {pool.length} formulaire(s)</h2>
@@ -313,7 +314,7 @@ export default function RecrutementAdmin() {
     </div>; };
   const callView = () => {
     const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); const Today = today.charAt(0).toUpperCase() + today.slice(1);
-    const pools = (["closer", "coordinateur", "social"] as const).map(k => ({ k, list: dossiers.filter(d => d.poste === k && d.app && !String(d.stage).startsWith("écarté") && d.stage !== "recruté" && !isCalled(d) && !exclusion(d)).map(d => ({ d, sc: talentScore(d) })).sort((x, y) => y.sc - x.sc) }));
+    const pools = POSTE_KEYS.map(k => ({ k, list: dossiers.filter(d => d.poste === k && d.app && !String(d.stage).startsWith("écarté") && d.stage !== "recruté" && !isCalled(d) && !exclusion(d)).map(d => ({ d, sc: talentScore(d) })).sort((x, y) => y.sc - x.sc) }));
     const total = pools.reduce((n, p) => n + Math.min(p.list.length, more[p.k] ? 10 : 3), 0);
     const called = dossiers.filter(d => d.app && isCalled(d)).map(d => ({ d, l: lastLog(d) })).sort((x, y) => String(y.l?.created_at || "").localeCompare(String(x.l?.created_at || "")));
     return <>
@@ -355,7 +356,7 @@ export default function RecrutementAdmin() {
   const sendImported = async (all: boolean) => { const ids = imp.rows.filter(r => r.id && (all || !/^écart/i.test(r.verdict || ""))).map(r => r.id); if (!ids.length) return; if (!confirm(`Envoyer le test par SMS + e-mail à ${ids.length} candidat(s) ?`)) return; setImp(x => ({ ...x, busy: true, text: "Envoi des tests…" })); let ok = 0; for (let i = 0; i < ids.length; i += 25) { const j = await call("/api/candidatures/invite", "POST", { action: "send", ids: ids.slice(i, i + 25) }).catch(() => null); ok += (j?.results || []).filter((r: Row) => r.sms === "envoyé" || r.email === "envoyé").length; } setImp(x => ({ ...x, busy: false, text: `✅ Test envoyé à ${ok} candidat(s).` })); load(); };
   const rescoreAll = async () => { setImp(x => ({ ...x, busy: true, text: "Analyse des CV non notés…" })); let n = 0; for (let g = 0; g < 80; g++) { const j = await call("/api/candidatures/import-zip", "PUT", { action: "rescore" }).catch(() => null); if (!j) break; n += j.results.length; setImp(x => ({ ...x, text: `Analyse… ${n} traités, ${j.remaining} restants` })); if (!j.remaining || !j.results.length) break; } setImp(x => ({ ...x, busy: false, text: `✅ Analyse terminée (${n} CV traités).` })); load(); };
   const importBox = () => <section className={s.card}><h2>📥 Importer un ZIP de CV (Emploitic)</h2><p className={s.muted}>Déposez le ZIP tel quel, même avec 100 CV : chaque CV est lu, noté par l'IA et rangé automatiquement. Les CV déjà présents sont ignorés.</p>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}><select value={imp.poste} onChange={e => setImp(x => ({ ...x, poste: e.target.value as PosteKey }))} style={{ width: "auto" }}>{(["closer", "coordinateur", "social"] as const).map(k => <option key={k} value={k}>{POSTES[k].short}</option>)}</select>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}><select value={imp.poste} onChange={e => setImp(x => ({ ...x, poste: e.target.value as PosteKey }))} style={{ width: "auto" }}>{POSTE_KEYS.map(k => <option key={k} value={k}>{POSTES[k].short}</option>)}</select>
       <label className={s.primary} style={{ cursor: imp.busy ? "wait" : "pointer", opacity: imp.busy ? 0.6 : 1 }}>{imp.busy ? "En cours…" : "Choisir le fichier ZIP"}<input type="file" accept=".zip,application/zip" hidden disabled={imp.busy} onChange={e => importZip(e.target.files?.[0] || null)} /></label><button className={s.ghost} disabled={imp.busy} onClick={rescoreAll}>🔄 Analyser les CV non notés</button><button className={s.ghost} onClick={() => runDeep()}>🔬 Analyse approfondie des formulaires reçus</button></div>
     <p className={s.muted} style={{ margin: 0 }}>Le poste choisi n'est qu'indicatif : l'IA note chaque CV pour les 3 postes et le range dans celui où il est le meilleur.</p>
     {imp.text ? <p><b>{imp.text}</b></p> : null}
@@ -433,10 +434,10 @@ export default function RecrutementAdmin() {
   const tableView = () => {
     const td: React.CSSProperties = { padding: "6px 6px", borderBottom: "1px solid #eef0f3", fontSize: 13, whiteSpace: "nowrap", textAlign: "center" };
     const sticky: React.CSSProperties = { position: "sticky", left: 0, background: "#fff", zIndex: 1, textAlign: "left", minWidth: 150, whiteSpace: "normal" };
-    const LABEL: Record<PosteKey, string> = { closer: "🟠 Commercial", coordinateur: "🔵 Manager / coordinateur", social: "🟣 Marketing" } as Record<PosteKey, string>;
+    const LABEL: Record<PosteKey, string> = { closer: "🟠 Commercial", coordinateur: "🔵 Manager / coordinateur", social: "🟣 Social media / vidéo", marketing: "🟢 Marketing digital & publicité" };
     return <>
       <section className={s.card}><h2>📊 Tableau de recrutement</h2><p className={s.muted} style={{ margin: 0 }}>Une ligne par candidat, classée par <b>Note NeoDrive</b>. Changez le statut d’appel en un clic : il est partagé avec « À appeler aujourd’hui ». L’avis de l’IA n’est qu’une information, il ne compte pas dans la note.</p>{msg ? <p style={{ margin: "6px 0 0" }}><b>{msg}</b></p> : null}</section>
-      {(["closer", "coordinateur", "social"] as PosteKey[]).map(k => {
+      {POSTE_KEYS.map(k => {
         const all = dossiers.filter(d => d.poste === k && d.app).map(d => ({ d, n: noteOf(d), ex: exclusion(d) }));
         const kept = all.filter(x => !x.ex && !["écarté (IA)"].includes(String(x.d.stage))).sort((a, b) => b.n.note - a.n.note);
         const out = all.filter(x => x.ex || String(x.d.stage) === "écarté (IA)").sort((a, b) => b.n.note - a.n.note);
@@ -463,21 +464,22 @@ export default function RecrutementAdmin() {
 
   return <main className={s.page}>
     <div className={s.top}><div><h1>👥 Recrutement</h1><p>Une seule note : la <b>Note NeoDrive</b> /100 (français 25, intelligence 25, expérience 25, stabilité 15, bac 10, −5 par copier-coller). Prétention au-dessus de {SALARY_MAX / 1000} k DA : écarté, sauf profil exceptionnel (note ≥ 75) jusqu’à 150 k DA, « à négocier ».</p></div><button className={s.ghost} onClick={() => load()}>↻ Actualiser</button></div>
-    <div className={s.seg} style={{ marginTop: 12 }}><button className={view === "tableau" ? s.on : ""} onClick={() => setView("tableau")}>📊 Tableau</button><button className={view === "jour" ? s.on : ""} onClick={() => setView("jour")}>📞 À appeler aujourd'hui</button><button className={view === "top" ? s.on : ""} onClick={() => setView("top")}>🏆 Classement par poste</button><button className={view === "elite" ? s.on : ""} onClick={() => setView("elite")}>🏅 Talents (top 10)</button><button className={view === "all" ? s.on : ""} onClick={() => setView("all")}>📂 Tous les dossiers</button><button className={view === "offres" ? s.on : ""} onClick={() => setView("offres")}>📝 Offres ({offers.length})</button><button className={view === "auto" ? s.on : ""} onClick={() => setView("auto")}>🤖 Automatique</button></div>
+    <div className={s.seg} style={{ marginTop: 12 }}><button className={view === "postes" ? s.on : ""} onClick={() => setView("postes")}>📋 Postes</button><button className={view === "tableau" ? s.on : ""} onClick={() => setView("tableau")}>📊 Tableau</button><button className={view === "jour" ? s.on : ""} onClick={() => setView("jour")}>📞 À appeler aujourd'hui</button><button className={view === "top" ? s.on : ""} onClick={() => setView("top")}>🏆 Classement par poste</button><button className={view === "elite" ? s.on : ""} onClick={() => setView("elite")}>🏅 Talents (top 10)</button><button className={view === "all" ? s.on : ""} onClick={() => setView("all")}>📂 Tous les dossiers</button><button className={view === "offres" ? s.on : ""} onClick={() => setView("offres")}>📝 Offres ({offers.length})</button><button className={view === "auto" ? s.on : ""} onClick={() => setView("auto")}>🤖 Automatique</button></div>
     {offerPanel()}
-    {view !== "offres" && view !== "jour" && view !== "tableau" ? importBox() : null}
+    {view !== "offres" && view !== "jour" && view !== "tableau" && view !== "postes" ? importBox() : null}
     {dossierPanel()}
     {view === "auto" ? <AutoPanel call={(u, m, b) => call(u, m, b)} logs={logs} onChange={() => load()} /> : null}
+    {view === "postes" ? <PostesPanel call={(u, m, b) => call(u, m, b)} /> : null}
     {view === "tableau" ? tableView() : null}
     {view === "jour" ? callView() : null}
     {view === "elite" ? eliteView() : null}
     {view === "offres" ? <section className={s.card}><h2>📝 Offres envoyées</h2>{offers.length ? <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr style={{ background: "#f4f6f9" }}>{["Candidat", "Poste", "Fixe", "Commission", "Statut", "Envoyée", "Vue", "Signée", ""].map(h => <th key={h} style={{ ...th, fontWeight: 700 }}>{h}</th>)}</tr></thead><tbody>{offers.map(o => <tr key={o.id}><td style={{ ...th, textAlign: "left" }}><b>{o.full_name}</b></td><td style={th}>{POSTES[o.poste as PosteKey]?.short}</td><td style={th}>{fmtDA(o.params?.fixe || 0)}</td><td style={th}>{o.params?.commission ? fmtDA(o.params.commission) : "—"}</td><td style={th}><b>{o.status}</b>{o.refuse_reason ? <><br /><small>{o.refuse_reason}</small></> : null}</td><td style={th}>{o.sent_at ? `${new Date(o.sent_at).toLocaleDateString("fr-FR")} (${o.sent_via})` : "—"}</td><td style={th}>{o.viewed_at ? new Date(o.viewed_at).toLocaleDateString("fr-FR") : "—"}</td><td style={th}>{o.signed_at ? `${new Date(o.signed_at).toLocaleDateString("fr-FR")} · ${o.signature_name}` : "—"}</td><td style={th}><a href={`https://www.easydrive-auto.fr/offre/${o.token}`} target="_blank" rel="noreferrer">👁</a>{!["signée", "annulée"].includes(o.status) ? <> <button className={s.ghost} style={{ padding: "2px 8px" }} onClick={() => sendOffer(o)}>📨</button> <button className={s.ghost} style={{ padding: "2px 8px" }} onClick={() => window.open(waOffer(o), "_blank")}>💬</button> <button className={s.ghost} style={{ padding: "2px 8px" }} onClick={async () => { if (confirm("Annuler cette offre ?")) { await call("/api/offres", "PUT", { action: "cancel", id: o.id }); load(); } }}>✕</button></> : null}</td></tr>)}</tbody></table></div> : <p className={s.muted}>Aucune offre pour l'instant. Cliquez sur « 📝 Offre » à côté d'un candidat.</p>}</section> : null}
     {view === "top" ? <>
       <p className={s.muted}>Classement mis à jour automatiquement à chaque formulaire reçu. Note finale = 30 % CV + 70 % tests et réponses. Les 3 premiers (en vert) sont à rappeler en priorité. Les écartés ne sont pas affichés.</p>
-      {(["closer", "coordinateur", "social"] as const).map(board)}
+      {POSTE_KEYS.map(board)}
     </> : null}
     {view === "all" ? <>
-    <div className={s.seg} style={{ marginTop: 12 }}>{(["tous", "closer", "coordinateur", "social"] as const).map(k => <button key={k} className={poste === k ? s.on : ""} onClick={() => setPoste(k)}>{k === "tous" ? "Tous" : POSTES[k].short} ({count(k)})</button>)}
+    <div className={s.seg} style={{ marginTop: 12 }}>{(["tous", ...POSTE_KEYS] as const).map(k => <button key={k} className={poste === k ? s.on : ""} onClick={() => setPoste(k)}>{k === "tous" ? "Tous" : POSTES[k].short} ({count(k)})</button>)}
       <button className={waOnly ? s.on : ""} onClick={() => setWaOnly(!waOnly)}>💬 WhatsApp du jour ({Math.min(30, dossiers.filter(d => (poste === "tous" || d.poste === poste) && waTodo(d)).length)} sur {dossiers.filter(d => (poste === "tous" || d.poste === poste) && waTodo(d)).length})</button>
       <button onClick={() => setHideOut(!hideOut)}>{hideOut ? "Afficher les écartés" : "Masquer les écartés"}</button></div>
     <section className={s.card} style={{ borderColor: "#86efac" }}>

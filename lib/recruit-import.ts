@@ -6,7 +6,7 @@
  */
 import { unzipSync, strFromU8 } from "fflate";
 import { crmDatabase } from "./crm-agent";
-import { POSTES, type PosteKey } from "./hiring";
+import { POSTES, POSTE_KEYS, type PosteKey } from "./hiring";
 
 export const CV_BUCKET = "job-applications";
 const BATCH = 10;
@@ -17,6 +17,7 @@ const GRIDS: Record<PosteKey, string> = {
   closer: "vente par téléphone à des clients français (30) · niveau de français visible dans le CV (20) · administratif / back-office / CRM (10) · STABILITÉ (25 : durée moyenne par poste ≥ 18 mois = 25 ; 12-18 mois = 12 ; < 12 mois = 0) · habite Alger (10) · bonus pertinent : automobile, centre d'appels (5). RÈGLE ÉLIMINATOIRE : si la plupart des postes (hors stages) ont duré moins d'un an, la note de ce poste ne dépasse pas 40",
   coordinateur: "poste administratif et relation client (suivi des clients, rappels, messages ; l'import n'est PAS demandé) : expérience service client / relation client / centre d'appels / secrétariat / assistanat (30) · français écrit et oral (20) · rigueur administrative, Excel, CRM (10) · STABILITÉ (25 : durée moyenne par poste ≥ 18 mois = 25 ; 12-18 mois = 12 ; < 12 mois = 0) · habite Alger (10). RÈGLE ÉLIMINATOIRE : si la plupart des postes (hors stages) ont duré moins d'un an, la note de ce poste ne dépasse pas 40",
   social: "résultats prouvés en vidéo courte / réseaux sociaux, avec chiffres ou liens (30) · montage vidéo et outils (15) · esprit marketing et acquisition (10) · français écrit (10) · STABILITÉ (25 : durée moyenne par poste ≥ 18 mois = 25 ; 12-18 mois = 12 ; < 12 mois = 0) · habite Alger (10). RÈGLE ÉLIMINATOIRE : si la plupart des postes (hors stages) ont duré moins d'un an, la note de ce poste ne dépasse pas 40",
+  marketing: "publicité payante gérée soi-même (Meta Ads / Facebook-Instagram, TikTok Ads, Google Ads) avec résultats chiffrés : budgets, coût par contact, ventes (30) · français écrit excellent visible dans le CV (20) · mesure et outils (GA4, pixel, tableaux de suivi, Canva / CapCut) (10) · STABILITÉ (25 : durée moyenne par poste ≥ 18 mois = 25 ; 12-18 mois = 12 ; < 12 mois = 0) · habite Alger (10) · bonus pertinent : e-commerce, automobile, vente aux particuliers français (5). RÈGLE ÉLIMINATOIRE : si la plupart des postes (hors stages) ont duré moins d'un an, la note de ce poste ne dépasse pas 40",
 };
 
 /** Texte d'un .docx (word/document.xml), pour que l'IA puisse lire les CV Word. null si illisible. */
@@ -39,20 +40,20 @@ export function cvInput(name: string, buf: Uint8Array): Record<string, string> |
   return null;
 }
 
-/** Note un CV avec l'IA pour les 3 postes, garde le meilleur, et extrait les coordonnées. */
+/** Note un CV avec l'IA pour chaque poste, garde le meilleur, et extrait les coordonnées. */
 export async function scoreCv(_poste: PosteKey, name: string, buf: Uint8Array) {
   const key = process.env.OPENAI_API_KEY; if (!key) return null;
   const file = cvInput(name, buf);
   if (!file) return null;
   const postes = (Object.keys(POSTES) as PosteKey[]).map(k => `- "${k}" : ${POSTES[k].title}. Mission : ${POSTES[k].summary}. Grille sur 100 : ${GRIDS[k]}.`).join("\n");
-  const instructions = `Tu présélectionnes des CV (candidats algériens) pour NeoDrive, marque française de voitures sans permis électriques. Trois postes freelance à distance depuis l'Algérie (télétravail), aux horaires français :\n${postes}\nNote le CV sur 100 pour CHACUN des 3 postes avec sa grille, puis choisis le poste le plus adapté. Sois exigeant et discriminant ; un CV vague sans détail obtient une note basse ; note uniquement sur ce qui est écrit. Réponds uniquement en json : {"full_name": "Prénom Nom" avec majuscules et accents, "city": ville ou commune (ajoute « (Alger) » pour une commune d'Alger), "phone": chiffres uniquement au format international commençant par 213 (0555123456 → 213555123456) ou null, "email": ou null, "scores": {"closer": entier, "coordinateur": entier, "social": entier}, "best": "closer" | "coordinateur" | "social", "cv_summary": une ligne en français, "cv_strengths": 2 à 3 phrases pour le meilleur poste, "cv_risks": 1 à 2 phrases, "cv_questions": 1 à 2 questions d'entretien entre « »}.`;
+  const instructions = `Tu présélectionnes des CV (candidats algériens) pour NeoDrive, marque française de voitures sans permis électriques. ${POSTE_KEYS.length} postes freelance à distance depuis l'Algérie (télétravail), aux horaires français :\n${postes}\nNote le CV sur 100 pour CHACUN des ${POSTE_KEYS.length} postes avec sa grille, puis choisis le poste le plus adapté. Sois exigeant et discriminant ; un CV vague sans détail obtient une note basse ; note uniquement sur ce qui est écrit. Réponds uniquement en json : {"full_name": "Prénom Nom" avec majuscules et accents, "city": ville ou commune (ajoute « (Alger) » pour une commune d'Alger), "phone": chiffres uniquement au format international commençant par 213 (0555123456 → 213555123456) ou null, "email": ou null, "scores": {${POSTE_KEYS.map(k => `"${k}": entier`).join(", ")}}, "best": ${POSTE_KEYS.map(k => `"${k}"`).join(" | ")}, "cv_summary": une ligne en français, "cv_strengths": 2 à 3 phrases pour le meilleur poste, "cv_risks": 1 à 2 phrases, "cv_questions": 1 à 2 questions d'entretien entre « »}.`;
   const r = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: process.env.OPENAI_HIRING_MODEL || "gpt-4.1-mini", instructions, input: [{ role: "user", content: [{ type: "input_text", text: `CV : ${name}. Réponds en json.` }, file] }], text: { format: { type: "json_object" } }, max_output_tokens: 700 }) });
   const j = await r.json().catch(() => null); if (!r.ok) { console.error("[import-cv] IA", r.status, JSON.stringify(j).slice(0, 200)); return null; }
   const txt = (j?.output || []).flatMap((x: any) => x.content || []).filter((x: any) => x.type === "output_text").map((x: any) => x.text).join("");
-  try { const o = JSON.parse(txt); const sc = o.scores || {}; const best = (["closer", "coordinateur", "social"] as PosteKey[]).includes(o.best) ? o.best as PosteKey : (Object.keys(sc) as PosteKey[]).sort((a, c) => (sc[c] || 0) - (sc[a] || 0))[0] || _poste; return { ...o, best, cv_score: Number(sc[best]) || 0, scores: sc }; } catch { return null; }
+  try { const o = JSON.parse(txt); const sc = o.scores || {}; const best = POSTE_KEYS.includes(o.best) ? o.best as PosteKey : (Object.keys(sc) as PosteKey[]).sort((a, c) => (sc[c] || 0) - (sc[a] || 0))[0] || _poste; return { ...o, best, cv_score: Number(sc[best]) || 0, scores: sc }; } catch { return null; }
 }
 export const cvVerdict = (sc: number) => sc >= 60 ? "À appeler" : sc >= 45 ? "À revoir" : "Écarter";
-const scoresLine = (sc: Record<string, number>) => `Notes : closer ${sc.closer ?? "?"} · coordinateur ${sc.coordinateur ?? "?"} · social ${sc.social ?? "?"}`;
+const scoresLine = (sc: Record<string, number>) => `Notes : ${POSTE_KEYS.map(k => `${k} ${sc[k] ?? "?"}`).join(" · ")}`;
 export const mimeOf = (name: string) => { const e = name.toLowerCase().split(".").pop() || ""; return e === "pdf" ? "application/pdf" : e === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : e === "doc" ? "application/msword" : /^(jpe?g)$/.test(e) ? "image/jpeg" : e === "png" ? "image/png" : e === "webp" ? "image/webp" : "application/octet-stream"; };
 
 /** Analyse les CV importés sans note (lot) : poste le plus adapté, note, coordonnées ; supprime les doublons d'une personne déjà connue. */

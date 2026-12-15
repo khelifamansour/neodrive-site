@@ -24,6 +24,7 @@ export const MARKET: Record<PosteKey, { low: number; high: number; label: string
   closer: { low: 50000, high: 60000, label: "téléconseiller / commercial sédentaire à Alger (fixe + primes)" },
   coordinateur: { low: 50000, high: 70000, label: "assistant(e) logistique / ADV / transit à Alger" },
   social: { low: 40000, high: 60000, label: "community manager / monteur vidéo junior à Alger" },
+  marketing: { low: 60000, high: 90000, label: "responsable marketing digital / media buyer (Meta, TikTok Ads) à Alger" },
 };
 
 const base = { charges: 3000, assiduite: 3000, reposJours: 15, essaiJours: 30, debut: "", horaires: "Du lundi au samedi, aux horaires de bureau français (9 h – 18 h heure de Paris), ponctuellement le dimanche selon les besoins", tauxEur: 277, devise: "EUR" as const };
@@ -31,12 +32,14 @@ export const TEMPLATES: Record<PosteKey, OfferParams> = {
   closer: { ...base, fixe: 50000, commission: 2500, palierVentes: 20, palierBonus: 10000, objectifLabel: "", objectifMontant: 0, ventesType: 10 },
   coordinateur: { ...base, fixe: 55000, commission: 0, palierVentes: 0, palierBonus: 0, objectifLabel: "Conteneurs du mois dédouanés et livrés sans retard ni erreur de document", objectifMontant: 7000, ventesType: 0 },
   social: { ...base, fixe: 45000, commission: 0, palierVentes: 0, palierBonus: 0, objectifLabel: "Objectif mensuel de vidéos publiées et de contacts générés atteint", objectifMontant: 7000, ventesType: 0 },
+  marketing: { ...base, fixe: 70000, commission: 0, palierVentes: 0, palierBonus: 0, objectifLabel: "Objectif mensuel de coût par contact et de ventes issues de la publicité atteint", objectifMontant: 10000, ventesType: 0 },
 };
 
 export const MISSIONS: Record<PosteKey, string[]> = {
   closer: ["Rappeler les clients français (prospects Leboncoin, WhatsApp, publicité) dans la journée", "Conseiller, traiter les objections et conclure les réservations", "Gérer l'administratif client : devis, dossier de carte grise, planification des livraisons", "Assurer le premier niveau du service après-vente et le suivi dans le CRM"],
   coordinateur: ["Suivre les commandes usine et les conteneurs jusqu'à l'arrivée", "Préparer et vérifier les documents d'import (factures, listes de colisage, COC, B/L) avec le transitaire", "Organiser le stockage, le dépotage et le planning des livraisons", "Suivre le chauffeur à distance et tenir les tableaux de bord à jour"],
   social: ["Construire la stratégie vidéo et écrire les scénarios", "Monter et publier des vidéos courtes (TikTok, Reels) selon le planning", "Gérer les commentaires et les messages", "Analyser les statistiques et proposer des améliorations pour générer des contacts"],
+  marketing: ["Lancer et piloter les campagnes publicitaires Facebook, Instagram et TikTok avec le budget fixé", "Écrire les accroches et les textes des publicités, préparer les visuels avec l'équipe", "Suivre chaque semaine le coût par contact et le coût par vente, couper ce qui ne marche pas", "Rendre compte des résultats chiffrés et proposer les prochains tests"],
 };
 
 /** Charges d'auto-entrepreneur algérien sur un revenu mensuel : IFU 0,5 % (minimum 10 000 DA/an) + CASNOS forfaitaire 24 000 DA/an. */

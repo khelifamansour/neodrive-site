@@ -451,7 +451,8 @@ export const ROLE: Record<"closer" | "coordinateur" | "social", ExQ[]> = {
   }
  ]
 };
-export const questionsFor = (poste: string): ExQ[] => [...GENERAL, ...(ROLE[poste as keyof typeof ROLE] || ROLE.closer)];
+/** Le poste « marketing » (publicité payante) reprend les questions chiffrées du poste « social ». */
+export const questionsFor = (poste: string): ExQ[] => [...GENERAL, ...(ROLE[(poste === "marketing" ? "social" : poste) as keyof typeof ROLE] || ROLE.closer)];
 export const EXCELLENCE_MINUTES = Math.ceil(questionsFor("closer").length * EXCELLENCE_SECONDS / 60);
 
 /** Indice de talent /100 à partir du formulaire (bac, tests, énigmes, rédaction) et, si disponible, du test d'excellence. */
