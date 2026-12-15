@@ -15,7 +15,7 @@ const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
 const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Mauvais numéro": "Perdu" };
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
-const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160) });
+const card = (l: Record<string, any>) => ({ id: l.id, nom: firstName(l.nom), ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null });
 
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({})) as Record<string, any>;
@@ -123,7 +123,10 @@ export async function POST(req: Request) {
 
   if (b.action === "list") {
     const page = Math.max(0, Number(b.page) || 0); const per = 15;
-    let q = mine().order("next_followup_at", { ascending: true, nullsFirst: false }).order("id", { ascending: true }).range(page * per, page * per + per - 1);
+    // Tri : « anciens » (ordre d'arrivée, du plus ancien au plus récent, pour s'entraîner) ou « recents » ; « À rappeler » reste trié par heure de rappel.
+    const order = b.order === "recents" ? "recents" : "anciens";
+    let q = b.filter === "a_rappeler" ? mine().order("next_followup_at", { ascending: true, nullsFirst: false }) : mine().order("created_at", { ascending: order === "anciens" }).order("id", { ascending: order === "anciens" });
+    q = q.range(page * per, page * per + per - 1);
     if (b.filter === "a_rappeler") q = q.lte("next_followup_at", new Date(Date.now() + 12 * 3600e3).toISOString());
     else if (b.filter === "nouveaux") q = q.eq("statut", "Nouveau");
     else if (b.filter === "chauds") q = q.eq("statut", "Chaud");
@@ -183,6 +186,8 @@ export async function POST(req: Request) {
   if (b.action === "call_result") {
     const result = String(b.result || ""); if (!(CALL_RESULTS as readonly string[]).includes(result)) return NextResponse.json({ ok: false, error: "Choisissez un résultat." }, { status: 400 });
     const note = clean(b.note, 1500);
+    // Un commentaire à chaque appel : court si le client n'a pas répondu, détaillé sinon.
+    if (["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 5) return NextResponse.json({ ok: false, error: "Ajoutez un commentaire, même court (ex. : « sonne dans le vide », « messagerie, message laissé »)." }, { status: 400 });
     if (!["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 30) return NextResponse.json({ ok: false, error: "Écrivez un compte rendu de l'appel (au moins 30 caractères) : ce que le client a dit, son besoin, la suite prévue." }, { status: 400 });
     const next = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
     const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });

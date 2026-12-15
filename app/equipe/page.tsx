@@ -5,7 +5,7 @@ import Dossier from "./Dossier";
 import Factures from "./Factures";
 import { MaJournee, Messages } from "./Journee";
 
-type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string };
+type Card = { last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -40,7 +40,7 @@ export default function Equipe() {
   const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; today: { calls: number; messages: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
-  const [filter, setFilter] = useState("tous"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
+  const [filter, setFilter] = useState("tous"); const [order, setOrder] = useState<"anciens" | "recents">("anciens"); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [canWa, setCanWa] = useState(false); const [tel, setTel] = useState<string | null>(null);
   const [res, setRes] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [busy, setBusy] = useState("");
   const clock = useRef<string>("");
@@ -51,15 +51,15 @@ export default function Equipe() {
 
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); }, []);
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
-  const loadList = useCallback(async (f = filter, p = page) => { try { const j = await api({ action: "list", filter: f, page: p }); setList(j.leads); setMore(j.more); } catch (e) { fail(e); } }, [filter, page, fail]);
+  const loadList = useCallback(async (f = filter, p = page) => { try { const j = await api({ action: "list", filter: f, page: p, order }); setList(j.leads); setMore(j.more); } catch (e) { fail(e); } }, [filter, page, order, fail]);
 
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
   const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
 
-  useEffect(() => { loadMe(); }, [loadMe]);
+  useEffect(() => { loadMe(); try { if (localStorage.getItem("equipe_order") === "recents") setOrder("recents"); } catch {} }, [loadMe]);
   // Alertes : nouveaux messages client / échanges Hana depuis la dernière consultation (toutes les 2 minutes).
   useEffect(() => { if (state !== "in" || !me?.crm) return; loadAlerts(); const it = setInterval(loadAlerts, 120000); return () => clearInterval(it); }, [state, me?.crm, loadAlerts]);
-  useEffect(() => { if (state === "in") loadList(); }, [state, filter, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (state === "in") loadList(); }, [state, filter, page, order]); // eslint-disable-line react-hooks/exhaustive-deps
   // Temps de travail : un signal par minute quand l'onglet est visible.
   useEffect(() => {
     if (state !== "in") return;
@@ -150,10 +150,10 @@ export default function Equipe() {
         <div style={box}>
           <b>Compte-rendu de l'appel</b>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "8px 0" }}>{me?.results.map(r => <button key={r} onClick={() => setRes(r)} style={{ ...btn(res === r ? C.brand : "#eee"), color: res === r ? "#fff" : C.ink, fontWeight: 600 }}>{r}</button>)}</div>
-          <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Compte rendu obligatoire (30 caractères minimum) : ce que le client a dit, ses questions, son budget, sa ville, la suite prévue…" style={input} />
+          <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Commentaire obligatoire à chaque appel. Pas de réponse : une ligne suffit (« sonne dans le vide », « messagerie, message laissé »). Client joint (30 caractères min.) : ce qui s'est passé, ses questions, son budget, sa ville, s'il a déjà acheté ailleurs, la suite prévue…" style={input} />
           <label style={{ display: "block", margin: "8px 0 4px", color: C.mute, fontSize: 13 }}>Prochain rappel (facultatif)</label>
           <input type="datetime-local" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, maxWidth: 260 }} />
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><button onClick={saveCall} disabled={busy === "res"} style={btn(C.brand)}>Enregistrer et fiche suivante →</button><button onClick={openNext} disabled={busy === "lead"} style={btn("#777")}>Passer sans compte-rendu</button></div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><button onClick={saveCall} disabled={busy === "res"} style={btn(C.brand)}>Enregistrer et fiche suivante →</button></div>
         </div>
 
         <div style={box}>
@@ -202,11 +202,12 @@ export default function Equipe() {
           {alertTotal > alerts.length ? <p style={{ color: C.mute, fontSize: 12, margin: 0 }}>… et {alertTotal - alerts.length} autre(s).</p> : null}
         </div> : null}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>{[["tous", "Tous"], ["a_rappeler", "⏰ À rappeler"], ["nouveaux", "🆕 Nouveaux"], ["chauds", "🔥 Chauds"]].map(([k, l]) => <button key={k} onClick={() => { setFilter(k); setPage(0); }} style={{ ...btn(filter === k ? C.ink : "#e9e5df"), color: filter === k ? "#fff" : C.ink }}>{l}</button>)}</div>
+        {filter !== "a_rappeler" ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 12px" }}><span style={{ color: C.mute, fontSize: 13 }}>Ordre d'arrivée :</span>{([["anciens", "⬆️ Les plus anciens d'abord (entraînement)"], ["recents", "⬇️ Les plus récents d'abord"]] as const).map(([k, l]) => <button key={k} onClick={() => { setOrder(k); setPage(0); try { localStorage.setItem("equipe_order", k); } catch {} }} style={{ ...btn(order === k ? C.brand : "#e9e5df"), color: order === k ? "#fff" : C.ink, padding: "8px 12px", fontSize: 13 }}>{l}</button>)}</div> : null}
         <div {...noCopy}>
           {list.length ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 4px" }}>Copiez le numéro pour appeler sur QuickTalk, puis ouvrez la fiche pour noter le résultat, un commentaire ou un rappel.</p> : null}
           {list.length ? list.map(l => <div key={l.id} style={{ ...box }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{l.nom}</b><span style={{ fontSize: 12, color: C.mute }}>{l.statut}{l.phase ? ` · ${l.phase}` : ""}</span></div>
-            <div style={{ color: C.mute, fontSize: 13 }}>{[l.ville, l.modele].filter(Boolean).join(" · ") || "—"}{l.rappel ? ` · ⏰ ${dt(l.rappel)}` : ""}{l.dernier ? ` · dernier contact ${dt(l.dernier)}` : ""}</div>
+            <div style={{ color: C.mute, fontSize: 13 }}>{[l.ville, l.modele].filter(Boolean).join(" · ") || "—"}{l.arrive ? ` · arrivé le ${new Date(l.arrive).toLocaleDateString("fr-FR")}` : ""}{l.rappel ? ` · ⏰ ${dt(l.rappel)}` : ""}{l.dernier ? ` · dernier contact ${dt(l.dernier)}` : ""}</div>
             {l.last_note ? <div style={{ fontSize: 12, color: "#444", background: "#f7f7f5", borderRadius: 8, padding: "4px 8px", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🕘 {l.last_note}</div> : null}
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               {/^[\d ]{10,}$/.test(l.tel) ? <><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: 0.5, userSelect: "text", WebkitUserSelect: "text" }}>{l.tel}</span><button onClick={() => copyNum(l.id, l.tel)} style={{ ...btn(copied === l.id ? C.ok : C.brand), padding: "8px 12px" }}>{copied === l.id ? "✅ Copié" : "📋 Copier"}</button></> : null}
