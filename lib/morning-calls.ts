@@ -54,14 +54,18 @@ export function scoreLead(l: Row, res: Row | undefined, now = Date.now()): Signa
 export async function buildCallList(db: Db = crmDatabase(), now = new Date()) {
   const since = new Date(now.getTime() - 60 * DAY).toISOString();
   const [{ data: leads, error }, { data: resv }] = await Promise.all([
-    db.from("leads").select("id,nom,telephone,ville,departement,annonce,source,statut,phase,rappel,history,created_at,updated_at,last_contact_at,last_inbound_at,modele_interesse,opted_out_at")
+    db.from("leads").select("id,nom,telephone,ville,departement,annonce,source,statut,phase,rappel,history,created_at,updated_at,last_contact_at,last_inbound_at,modele_interesse,opted_out_at,assigned_to")
       .is("opted_out_at", null).not("telephone", "is", null).or("statut.is.null,statut.not.in.(Client,Perdu)").gte("updated_at", since).order("updated_at", { ascending: false }).limit(3000),
     db.from("reservations").select("id,telephone,lead_id,statut,modele,ville,created_at,paiement_confirme_at,acompte,source").gte("created_at", new Date(now.getTime() - 45 * DAY).toISOString()).limit(1000),
   ]);
   if (error) throw new Error(error.message);
   // Numéros déjà livrés / payés / annulés : jamais dans la liste.
   const { data: done } = await db.from("reservations").select("telephone").or("statut.in.(Livrée,Annulée),paiement_confirme_at.not.is.null").limit(5000);
-  return rankLeads(leads || [], resv || [], done || [], now);
+  // Règle fondateur 15/12 : les clients confiés à un conseiller actif (Adam…) sont appelés par lui, plus par le fondateur.
+  const { data: closers } = await db.from("team_members").select("id").eq("active", true).in("role", ["closer"]).limit(50);
+  const mine = new Set((closers || []).map(m => String(m.id)));
+  const forFounder = (leads || []).filter(l => !mine.has(String(l.assigned_to ?? "")));
+  return rankLeads(forFounder, resv || [], done || [], now);
 }
 
 /** Classement pur (sans base) : utilisé par la tâche planifiée et par les simulations. */
