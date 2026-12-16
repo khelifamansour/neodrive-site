@@ -35,7 +35,8 @@ export async function waAdmin(action: "health" | "subscribe") {
 export const PACKAGE_TEMPLATE = process.env.WHATSAPP_PACKAGE_TEMPLATE || "neodrive_bienvenue_video";
 export const PACKAGE_VIDEO = `${"https://www.easydrive-auto.fr"}/presentation.mp4`;
 
-const BODY = [
+/** Corps du modèle Meta du package de bienvenue ({{1}} = prénom) : aussi montré dans « 💬 Conversation WhatsApp » de l'espace équipe. */
+export const PACKAGE_BODY = [
   "Bonjour {{1}} 👋",
   "",
   "Merci pour votre message sur Leboncoin ! Voici la NeoDrive SWITCH en vidéo 🎬",
@@ -68,7 +69,7 @@ async function packageOnlyStatus(create: boolean) {
     if (!up.ok || !up.j?.h) throw new Error(up.j?.error?.message || up.j?.error || "Téléversement de la vidéo refusé");
     return [
       { type: "HEADER", format: "VIDEO", example: { header_handle: [up.j.h] } },
-      { type: "BODY", text: BODY, example: { body_text: [["Marie"]] } },
+      { type: "BODY", text: PACKAGE_BODY, example: { body_text: [["Marie"]] } },
       { type: "FOOTER", text: "Répondez STOP pour ne plus être contacté" },
       { type: "BUTTONS", buttons: [
         { type: "URL", text: "Voir toutes les vidéos", url: `${SITE}/videos` },
@@ -115,7 +116,7 @@ export async function sendDailyPackages(limit = Number(process.env.PACKAGE_PER_R
       const params = [packageParams(lead)[0]];
       const id = await sendTemplate(lead.telephone, params);
       const now = new Date().toISOString();
-      const body = "🎬 [vidéo de présentation]\n" + BODY.replace("{{1}}", params[0]);
+      const body = "🎬 [vidéo de présentation]\n" + PACKAGE_BODY.replace("{{1}}", params[0]);
       await db.from("crm_messages").insert({ lead_id: lead.id, direction: "outbound", channel: "whatsapp", body, provider_message_id: id, status: "sent", ai_generated: false });
       await db.from("leads").update({ statut: "Contacté", phase: "Attente réponse", last_contact_at: now, derniere_relance: now, next_followup_at: null, history: [...(Array.isArray(lead.history) ? lead.history : []), { type: "package", template: PACKAGE_TEMPLATE, sent_at: now, basis: "réponse à la demande Leboncoin" }].slice(-60), updated_at: now }).eq("id", lead.id);
       results.push({ id: lead.id, sent: true, nom: lead.nom || "", tel: lead.telephone, type: "package" });

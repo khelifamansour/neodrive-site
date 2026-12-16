@@ -43,6 +43,8 @@ export async function leadThread(db: SupabaseClient, lead: Row): Promise<{ items
     items.push({ at: m.created_at, channel, from, who, body: String(m.body || ""), status: m.status === "failed" ? "échec d'envoi" : undefined });
   }
   for (const h of hanaRows) {
+    // Message écrit par un membre (« 💬 Conversation WhatsApp ») : déjà affiché depuis crm_messages, avec son prénom.
+    if (!h.user_text && /^envoi équipe/.test(String(h.skip_reason || ""))) continue;
     if (h.user_text) items.push({ at: h.created_at, channel: "whatsapp", from: "client", who: "Client", body: String(h.user_text) });
     if (h.assistant_text) items.push({ at: new Date(new Date(h.created_at).getTime() + 1000).toISOString(), channel: "whatsapp", from: "hana", who: "Hana (IA)", body: String(h.assistant_text), status: h.status === "sent" ? undefined : h.status === "failed" ? "échec d'envoi" : h.status });
     else if (h.status !== "sent") items.push({ at: new Date(new Date(h.created_at).getTime() + 1000).toISOString(), channel: "whatsapp", from: "info", who: "Hana", body: h.status === "skipped" ? `Pas de réponse de Hana${h.skip_reason ? ` (${SKIP_FR[h.skip_reason] || h.skip_reason})` : ""}` : `Réponse de Hana non envoyée${h.status ? ` (${h.status})` : ""}` });
@@ -71,7 +73,7 @@ export async function leadAlerts(db: SupabaseClient, memberId: number, leads: Ro
   const [seenR, crmR, hanaR, relR] = await Promise.all([
     db.from("team_lead_seen").select("lead_id,seen_at").eq("member_id", memberId).limit(5000),
     Promise.all(chunks(ids, 200).map(k => db.from("crm_messages").select("lead_id,body,created_at,ai_generated,direction,channel").in("lead_id", k).gte("created_at", since).or("direction.eq.inbound,ai_generated.eq.true").limit(2000))),
-    Promise.all(chunks(keys).map(k => db.from("whatsapp_ai_processed").select("phone,user_text,assistant_text,created_at").in("phone", k).gte("created_at", since).limit(2000))),
+    Promise.all(chunks(keys).map(k => db.from("whatsapp_ai_processed").select("phone,user_text,assistant_text,created_at,skip_reason").in("phone", k).gte("created_at", since).limit(2000))),
     Promise.all(chunks(keys).map(k => db.from("hana_relances").select("phone,sent_at").in("phone", k).gte("sent_at", since).limit(500))),
   ]);
   const seen = new Map(((seenR.data || []) as Row[]).map(s => [Number(s.lead_id), new Date(s.seen_at).getTime()]));
@@ -87,7 +89,7 @@ export async function leadAlerts(db: SupabaseClient, memberId: number, leads: Ro
   for (const r of hanaR.flatMap(x => (x.data || []) as Row[])) {
     const id = byKey.get(r.phone);
     if (r.user_text) { add(id, r.created_at, "client", String(r.user_text)); archived.add(`${id}|${String(r.user_text).trim().slice(0, 200)}`); }
-    if (r.assistant_text) add(id, new Date(new Date(r.created_at).getTime() + 1000).toISOString(), "hana", String(r.assistant_text));
+    if (r.assistant_text && !/^envoi équipe/.test(String(r.skip_reason || ""))) add(id, new Date(new Date(r.created_at).getTime() + 1000).toISOString(), "hana", String(r.assistant_text));
   }
   for (const m of crmR.flatMap(x => (x.data || []) as Row[])) {
     if (m.direction === "inbound" && (m.channel === "telephone" || archived.has(`${m.lead_id}|${String(m.body || "").trim().slice(0, 200)}`))) continue;

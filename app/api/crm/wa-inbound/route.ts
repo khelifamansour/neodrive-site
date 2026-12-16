@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const text = String(b?.text || "").slice(0, 500);
   const now = new Date().toISOString();
   const db = crmDatabase();
-  const { data: lead } = await db.from("leads").select("id,nom,source,phase,history,commentaire").eq("telephone", phone).maybeSingle();
+  const { data: lead } = await db.from("leads").select("id,nom,source,phase,history,commentaire,assigned_to").eq("telephone", phone).maybeSingle();
   let id = lead?.id as number | undefined;
   if (!lead) {
     const ins = await db.from("leads").insert({
@@ -35,6 +35,22 @@ export async function POST(req: Request) {
     const patch: Record<string, unknown> = { last_inbound_at: now, updated_at: now };
     if (b?.fromAd && lead.source !== "pub_meta") patch.source = "pub_meta";
     await db.from("leads").update(patch).eq("id", lead.id);
+    await teamChatAlert(db, lead, text).catch(e => console.error("[WA-INBOUND] alerte équipe", e));
   }
   return NextResponse.json({ ok: true, id, created: !lead });
+}
+
+/**
+ * « 💬 Conversation WhatsApp » de l'espace équipe : si un membre a écrit à ce client depuis le CRM ces 7 derniers jours,
+ * le membre propriétaire de la fiche est prévenu dans « 📬 Messagerie » (une alerte non lue par client à la fois).
+ * La fiche passe aussi en tête de sa liste (clients qui ont écrit sur WhatsApp, app/api/equipe action list).
+ */
+async function teamChatAlert(db: ReturnType<typeof crmDatabase>, lead: Record<string, unknown>, text: string) {
+  const owner = Number(lead.assigned_to) || 0; if (!owner) return;
+  const { data: sent } = await db.from("crm_messages").select("sent_by").eq("lead_id", lead.id).eq("direction", "outbound").eq("channel", "whatsapp").not("sent_by", "is", null).gte("created_at", new Date(Date.now() - 7 * 86400e3).toISOString()).limit(1);
+  if (!sent?.length) return;
+  const { data: open } = await db.from("team_messages").select("id").eq("member_id", owner).eq("lead_id", lead.id).like("title", "💬%").is("read_at", null).limit(1);
+  if (open?.length) return;
+  const nom = String(lead.nom || "").trim().split(/\s+/)[0] || "Un client";
+  await db.from("team_messages").insert({ member_id: owner, direction: "fondateur", kind: "message", source: "systeme", lead_id: lead.id, title: `💬 ${nom} vous a répondu sur WhatsApp`, body: `${text.slice(0, 1500) || "(message sans texte)"}\n\nOuvrez la fiche : la conversation est dans « 💬 Conversation WhatsApp ». Vous pouvez lui répondre librement pendant 24 h.` });
 }
