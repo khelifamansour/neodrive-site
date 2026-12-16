@@ -160,7 +160,7 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
   };
 
   if (role === "logistique") return {
-    title: "Coordination logistique et sourcing des pros",
+    title: "Logistique & support des professionnels",
     mission: [
       "Matin : optimiser la logistique par flux (port → hub → client) et organiser les livraisons du jour (meilleur transport pour chaque client).",
       "Trouver de nouveaux partenaires logistiques selon les flux et comparer les tarifs (onglet 🚚 Logistique, carte).",

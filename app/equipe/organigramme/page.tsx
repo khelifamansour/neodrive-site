@@ -20,43 +20,37 @@ const ROLES: Role[] = [
     key: "coord", who: "Sandra", title: "Coordinatrice générale & relation client", color: "#e8592a", icon: "🎯",
     resume: "Gère chaque client de A à Z une fois la vente conclue, et coordonne toute l'équipe.",
     missions: [
-      "Relation client : reprend chaque client juste après la vente, confirme son adresse et lui explique la livraison (contrôle de sécurité)",
-      "Lui envoie le lien carte grise (pièce d'identité, justificatif de domicile), vérifie qu'il a le RIB pour le virement à la livraison",
-      "Dossier complet : confie la livraison à Djina et suit jusqu'à la remise des clés",
-      "Cartes grises : suit chaque dossier, relance ; lancement uniquement après validation du paiement",
-      "Service après-vente : seule personne qui parle au client, de la première alerte jusqu'à la solution",
-      "Litiges : rappelle le client, apaise la situation et trouve une solution",
-      "Appelle les clients livrés (satisfaction) et leur envoie le lien d'avis Google",
-      "Équipe et RH : objectifs de chacun, suivi de ce qui a été fait, recrutements, intégration, plannings",
-      "Gère les imprévus et les problèmes du quotidien",
-      "Annonces Leboncoin, réponses rapides sur TikTok, Facebook et Instagram, analyse marketing",
-      "Maîtrise des coûts ; stratégie de développement et point chaque semaine avec Mansour",
+      "Reprend chaque client juste après la vente : adresse confirmée, livraison expliquée (contrôle de sécurité), lien carte grise, RIB pour le virement à la livraison",
+      "Dossier complet : confie la livraison à Djina et suit jusqu'à la remise des clés ; carte grise lancée uniquement après validation du paiement",
+      "Service après-vente et litiges : seule personne qui parle au client, jusqu'à la solution",
+      "Appelle les clients livrés (satisfaction) et leur demande un avis Google",
+      "Coordination : suit les ventes et l'activité de l'équipe, propose les objectifs, gère les imprévus, point chaque semaine avec Mansour",
     ],
-    plus: ["Parcours : 1er mois surtout relation client, ensuite relation avec l'équipe et RH", "Quand elle a du temps : relance des anciens contacts et proposition de devenir ambassadeur"],
+    plus: ["Annonces Leboncoin", "Réponses TikTok, Facebook, Instagram", "Analyse marketing", "Relance des anciens contacts et ambassadeurs", "Recrutement et RH après le premier mois"],
   },
   {
     key: "adam", who: "Adam", title: "Ventes particuliers", color: "#15803d", icon: "📞",
     resume: "Son rôle : vendre. Il répond aux demandes et accompagne chaque prospect jusqu'à la vente.",
     missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main à Sandra", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
+    plus: ["Relance des anciens contacts", "Clients qui ont réservé seuls sur le site", "Réponses Leboncoin et réseaux quand on les lui transmet"],
   },
   {
-    key: "chakib", who: "Leonardo", title: "Développement professionnels", color: "#2563eb", icon: "🤝",
-    resume: "Son rôle : vendre aux professionnels et ouvrir de nouveaux réseaux.",
-    missions: ["Recherche et démarchage de professionnels (garages, agences, revendeurs, collectivités)", "Rendez-vous, présentations et devis pro", "Conclut la commande puis passe la main à Sandra", "Développe le réseau de partenaires revendeurs"],
+    key: "chakib", who: "Leonardo", title: "Ventes professionnels", color: "#2563eb", icon: "🤝",
+    resume: "Son rôle : vendre aux professionnels.",
+    missions: ["Recherche et démarchage de revendeurs (garages, magasins de mobilité)", "Rendez-vous, présentations et devis pro, offre par lots", "Ouverture et suivi des comptes pour qu'ils recommandent", "Commande conclue : passe la main à la coordination et à la logistique"],
+    plus: ["Nouveaux réseaux : agences, collectivités, partenaires", "Ventes à des particuliers"],
   },
   {
-    key: "djina", who: "Djina", title: "Logistique, support commercial & coordination", color: "#7c3aed", icon: "🚚",
-    resume: "En coulisses : trouve le meilleur plan logistique pour chaque voiture et règle ce que Sandra lui confie.",
+    key: "djina", who: "Djina", title: "Logistique & support des professionnels", color: "#7c3aed", icon: "🚚",
+    resume: "Trouve le meilleur plan logistique pour chaque voiture et appuie les ventes aux professionnels.",
     missions: [
       "Planning de chaque livraison et des arrivages",
-      "Trouve les meilleurs transporteurs : contact, prix, devis, comparaison",
-      "Choisit où stocker les voitures et chez quel partenaire dépôt",
-      "SAV en coulisses : pièces avec la marque, solution technique, tout écrit dans le système pour Sandra",
-      "Propose des optimisations (regrouper les livraisons, nouveaux dépôts)",
-      "Support commercial : prospection de professionnels, préparation des rendez-vous de Leonardo",
-      "Prend les tâches que Sandra lui confie quand elle est surchargée ou absente",
+      "Meilleurs transporteurs : contact, prix, devis, comparaison",
+      "Stockage : chez quel partenaire dépôt",
+      "SAV en coulisses : pièces avec la marque, solution technique écrite dans le système pour Sandra",
+      "Support des professionnels : enlèvement et livraison des lots, préparation des rendez-vous de Leonardo",
     ],
-    plus: ["À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
+    plus: ["Prospection de professionnels", "Annonces Leboncoin si Sandra est chargée", "Tâches que Sandra lui confie quand elle est surchargée ou absente", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
   },
   {
     key: "ia", who: "Agent IA", title: "Agent commercial IA — WhatsApp 7j/7", color: "#0891b2", icon: "🤖",
@@ -123,12 +117,13 @@ export default function Page() {
           <section key={r.key} style={{ ...card, borderLeft: `6px solid ${r.color}` }}>
             <h3 style={{ margin: 0, fontSize: 18 }}>{r.icon} {r.who} <span style={{ color: C.mute, fontWeight: 600, fontSize: 15 }}>· {r.title}</span></h3>
             <p style={{ margin: "6px 0 8px", color: C.mute }}>{r.resume}</p>
+            <div style={{ fontWeight: 800, fontSize: 13, color: r.color, margin: "2px 0 4px", textTransform: "uppercase", letterSpacing: 0.4 }}>Mission principale</div>
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.65 }}>{r.missions.map((m) => <li key={m}>{m}</li>)}</ul>
-            {r.plus && <p style={{ margin: "8px 0 0", fontSize: 14 }}><b>En plus :</b> {r.plus.join(" · ")}</p>}
+            {r.plus && <><div style={{ fontWeight: 800, fontSize: 13, color: C.mute, margin: "10px 0 4px", textTransform: "uppercase", letterSpacing: 0.4 }}>Missions secondaires · selon la charge</div><ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, color: "#3d3a36", fontSize: 15 }}>{r.plus.map((m) => <li key={m}>{m}</li>)}</ul></>}
           </section>
         ))}
         <section style={{ ...card, background: "#f3f1ee" }}>
-          <p style={{ margin: 0 }}><b>À savoir :</b> ces listes ne sont pas limitatives. Chaque membre prend aussi en charge toute tâche utile au bon fonctionnement de NeoDrive dans son domaine, à la demande de la coordination ou de la direction. Personne ne laisse un client ou un problème sans réponse : on traite, ou on transmet tout de suite à la bonne personne.</p>
+          <p style={{ margin: 0 }}><b>À savoir :</b> les missions secondaires sont ajustées selon les semaines et la charge. Ces listes ne sont pas limitatives. Chaque membre prend aussi en charge toute tâche utile au bon fonctionnement de NeoDrive dans son domaine, à la demande de la coordination ou de la direction. Personne ne laisse un client ou un problème sans réponse : on traite, ou on transmet tout de suite à la bonne personne.</p>
         </section>
         <p style={{ color: C.mute, fontSize: 12, marginTop: 20 }}>NeoDrive — vente directe de la marque au particulier, sans intermédiaire.</p>
       </div>
