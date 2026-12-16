@@ -21,7 +21,7 @@ export function phoneKeys(tel: unknown): string[] {
 export async function leadThread(db: SupabaseClient, lead: Row): Promise<{ items: ThreadItem[]; resume: string; mode: string }> {
   const keys = phoneKeys(lead.telephone);
   const [crm, hana, relances, sms, conv] = await Promise.all([
-    db.from("crm_messages").select("direction,channel,body,status,ai_generated,created_at").eq("lead_id", lead.id).neq("direction", "draft").order("created_at", { ascending: false }).limit(200),
+    db.from("crm_messages").select("direction,channel,body,status,ai_generated,created_at,sent_by,template").eq("lead_id", lead.id).neq("direction", "draft").order("created_at", { ascending: false }).limit(200),
     keys.length ? db.from("whatsapp_ai_processed").select("user_text,assistant_text,status,skip_reason,created_at").in("phone", keys).order("created_at", { ascending: false }).limit(200) : Promise.resolve({ data: [] as Row[] }),
     keys.length ? db.from("hana_relances").select("step,kind,template,sent_at").in("phone", keys).order("sent_at", { ascending: false }).limit(30) : Promise.resolve({ data: [] as Row[] }),
     keys.length ? db.from("sms_log").select("preview,sent_at").in("phone", keys).order("sent_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as Row[] }),
@@ -36,8 +36,10 @@ export async function leadThread(db: SupabaseClient, lead: Row): Promise<{ items
     const channel = CH(m.channel); const inbound = m.direction === "inbound";
     // Le message entrant WhatsApp est aussi archivé par Hana : on ne le garde qu'une fois.
     if (inbound && channel === "whatsapp" && hanaRows.some(h => same(h.user_text, m.body) && near(h.created_at, m.created_at, 600))) continue;
+    // Message envoyé par un membre depuis « ✉️ Contacter » (lib/crm-contact.ts) : qui et quel modèle.
+    if (!inbound && m.sent_by) { items.push({ at: m.created_at, channel, from: "equipe", who: `${m.sent_by} (équipe)${m.template ? ` · « ${m.template} »` : ""}${m.status === "opened" ? " · ouvert dans WhatsApp" : ""}`, body: String(m.body || ""), status: m.status === "failed" ? "échec d'envoi" : undefined }); continue; }
     const from: ThreadItem["from"] = inbound ? (channel === "telephone" ? "info" : "client") : m.ai_generated ? "hana" : channel === "whatsapp" ? "equipe" : "neodrive";
-    const who = inbound ? (channel === "telephone" ? "Appel (compte rendu automatique)" : "Client") : m.ai_generated ? "Hana (IA)" : channel === "whatsapp" ? "Équipe NeoDrive" : `NeoDrive (${channel === "sms" ? "SMS automatique" : channel === "email" ? "e-mail automatique" : "envoi"})`;
+    const who = inbound && channel === "email" ? "Client (réponse par mail)" : inbound ? (channel === "telephone" ? "Appel (compte rendu automatique)" : "Client") : m.ai_generated ? "Hana (IA)" : channel === "whatsapp" ? "Équipe NeoDrive" : `NeoDrive (${channel === "sms" ? "SMS automatique" : channel === "email" ? "e-mail automatique" : "envoi"})`;
     items.push({ at: m.created_at, channel, from, who, body: String(m.body || ""), status: m.status === "failed" ? "échec d'envoi" : undefined });
   }
   for (const h of hanaRows) {

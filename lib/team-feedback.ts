@@ -15,6 +15,9 @@ export const AVIS_QUESTIONS = [
   { key: "idee", q: "Une idée pour vendre plus" },
 ] as const;
 export const FEEDBACK_CAT: Record<string, string> = { plateforme: "Plateforme / CRM", entreprise: "Entreprise / organisation", avis_entreprise: "Avis sur l'entreprise" };
+/** Fichier joint à une remarque : types acceptés (extension → type) et taille maximale. */
+export const FILE_TYPES: Record<string, string> = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", txt: "text/plain" };
+export const FILE_MAX = 4 * 1024 * 1024;
 const UNLOCK_DAYS = 30; const AVIS_EVERY_DAYS = 90; const REMIND_DAYS = 7;
 const clean = (v: unknown, n: number) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
 
@@ -40,7 +43,7 @@ export async function feedbackStatus(db: Db, m: M) {
   const lastAvis = last?.[0]?.created_at || null;
   const due = unlocked && (!lastAvis || Date.now() - new Date(lastAvis).getTime() > AVIS_EVERY_DAYS * 86400e3);
   const postponed = later?.[0]?.day ? Date.now() - new Date(`${later[0].day}T12:00:00Z`).getTime() < REMIND_DAYS * 86400e3 : false;
-  const { data: mine } = await db.from("team_feedback").select("id,category,body,created_at,read_at").eq("member_id", m.id).neq("category", "avis_entreprise").order("created_at", { ascending: false }).limit(10);
+  const { data: mine } = await db.from("team_feedback").select("id,category,body,created_at,read_at,file_name,file_size").eq("member_id", m.id).neq("category", "avis_entreprise").order("created_at", { ascending: false }).limit(10);
   return { categories: unlocked ? ["plateforme", "entreprise"] : ["plateforme"], labels: FEEDBACK_CAT, unlock_in: unlocked ? 0 : UNLOCK_DAYS - days, survey: { due, show: due && !postponed && !test, questions: AVIS_QUESTIONS, last: lastAvis }, mine: mine || [] };
 }
 
@@ -51,10 +54,23 @@ export async function feedbackAction(db: Db, m: M, b: Record<string, unknown>): 
     const st = await feedbackStatus(db, m);
     const category = String(b.category || "plateforme");
     if (!st.categories.includes(category)) return { status: 400, body: { ok: false, error: "Catégorie indisponible pour l'instant." } };
-    const body = clean(b.body, 3000); if (body.length < 5) return { status: 400, body: { ok: false, error: "Écrivez votre retour (quelques mots au moins)." } };
-    const { error } = await db.from("team_feedback").insert({ member_id: m.id, category, body });
+    // Fichier joint facultatif (formulaire multipart, voir app/api/equipe) : texte OU fichier OU les deux.
+    const f = b.file as { name?: string; type?: string; size?: number; b64?: string } | undefined;
+    if (f && (f as { tooBig?: boolean }).tooBig) return { status: 413, body: { ok: false, error: "Fichier trop lourd : 4 Mo au maximum." } };
+    let file: { file_name: string; file_type: string; file_b64: string; file_size: number } | null = null;
+    if (f && f.b64) {
+      const name = String(f.name || "fichier").replace(/[^\p{L}\p{N} ._()-]/gu, "_").slice(0, 120);
+      const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
+      if (!FILE_TYPES[ext]) return { status: 400, body: { ok: false, error: "Fichier refusé : PDF, Word (.docx), image (jpg, png) ou texte (.txt) seulement." } };
+      const size = Math.round(String(f.b64).length * 3 / 4);
+      if (size > FILE_MAX) return { status: 413, body: { ok: false, error: "Fichier trop lourd : 4 Mo au maximum." } };
+      file = { file_name: name, file_type: FILE_TYPES[ext], file_b64: String(f.b64), file_size: Number(f.size) || size };
+    }
+    const body = clean(b.body, 3000);
+    if (!file && body.length < 5) return { status: 400, body: { ok: false, error: "Écrivez votre retour (quelques mots au moins) ou joignez un fichier." } };
+    const { error } = await db.from("team_feedback").insert({ member_id: m.id, category, body: body || `📎 ${file!.file_name}`, ...(file || {}) });
     if (error) return { status: 500, body: { ok: false, error: error.message } };
-    await logActivity(m.id, "feedback", null, { category });
+    await logActivity(m.id, "feedback", null, { category, ...(file ? { file: file.file_name } : {}) });
     return { status: 200, body: { ok: true } };
   }
   if (b.action === "fb_survey") {

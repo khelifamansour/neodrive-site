@@ -10,6 +10,7 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
+import { contactSend, contactState } from "../../../lib/crm-contact";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
 const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Déjà acheté ailleurs": "Perdu", "Mauvais numéro": "Perdu" };
 
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
-const card = (l: Record<string, any>) => ({ id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "" });
+const card = (l: Record<string, any>) => ({ id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "", optout: Boolean(l.opted_out_at) });
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -38,8 +39,20 @@ const LIST_PHASES = ["À contacter", "Attente réponse", "Rappel demandé", "Ré
 const LIST_SOURCES: Record<string, string> = { leboncoin: "source.ilike.%leboncoin%", whatsapp: "source.eq.whatsapp", pub: "source.eq.pub_meta,source.ilike.%tiktok%,source.ilike.%facebook%,source.ilike.%instagram%", appel: "source.ilike.%appel%,source.eq.telephone,source.eq.sms", revendeur: "source.eq.revendeur" };
 const LIST_SORTS = new Set(["recents", "anciens", "rappel", "contact", "contact_old", "nom", "chaleur", "melange"]);
 
+/** Formulaire avec fichier (remarque sur le CRM + pièce jointe) : champs texte + fichier { name, type, size, b64 } (4 Mo au plus). */
+async function formBody(req: Request) {
+  const fd = await req.formData().catch(() => null); const out: Record<string, unknown> = {};
+  if (!fd) return out;
+  for (const [k, v] of fd.entries()) {
+    if (typeof v === "string") out[k] = v;
+    else if (v.size > 0 && v.size <= 4 * 1024 * 1024) out[k] = { name: v.name, type: v.type, size: v.size, b64: Buffer.from(await v.arrayBuffer()).toString("base64") };
+    else if (v.size > 0) out[k] = { name: v.name, type: v.type, size: v.size, b64: "", tooBig: true };
+  }
+  return out;
+}
+
 export async function POST(req: Request) {
-  const b = await req.json().catch(() => ({})) as Record<string, any>;
+  const b = (String(req.headers.get("content-type") || "").includes("multipart/form-data") ? await formBody(req) : await req.json().catch(() => ({}))) as Record<string, any>;
   const db = crmDatabase();
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 60); const ua = (req.headers.get("user-agent") || "").slice(0, 200);
 
@@ -382,8 +395,21 @@ export async function POST(req: Request) {
       for (const l of todo) hana.set(Number(l.id), hw.first.get(Number(l.id)) || "");
       if (todo.length) data = [...todo, ...data.filter(l => !hana.has(Number(l.id)))];
     }
+    // Clients qui ont répondu à un mail (3 derniers jours, lib/crm-replies.ts) : tout en haut, tant qu'aucun appel n'est noté depuis leur réponse.
+    const mailAt = new Map<number, string>();
+    if (page === 0 && !sort && !extra && !["perdus", "recues"].includes(filter)) {
+      const { data: rp } = await db.from("crm_messages").select("lead_id,created_at").eq("direction", "inbound").eq("channel", "email").gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: true }).limit(500);
+      const last = new Map<number, string>(); for (const r of rp || []) last.set(Number(r.lead_id), r.created_at);
+      const rids = [...last.keys()];
+      const inView = rids.length ? (((await viewWhere(mine().is("opted_out_at", null).in("id", rids) as Q, filter, ids).limit(200)).data || []) as Record<string, any>[]) : [];
+      const calls = inView.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).eq("action", "call_result").in("lead_id", inView.map(l => Number(l.id)))).data || [] : [];
+      const lastCall = new Map<number, string>(); for (const c of calls) if ((lastCall.get(Number(c.lead_id)) || "") < c.at) lastCall.set(Number(c.lead_id), c.at);
+      const todo = inView.filter(l => (lastCall.get(Number(l.id)) || "") < (last.get(Number(l.id)) || "")).sort((a, x) => (last.get(Number(x.id)) || "").localeCompare(last.get(Number(a.id)) || ""));
+      for (const l of todo) mailAt.set(Number(l.id), last.get(Number(l.id)) || "");
+      if (todo.length) data = [...todo, ...data.filter(l => !mailAt.has(Number(l.id)))];
+    }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
+    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
   }
 
   // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
@@ -393,9 +419,9 @@ export async function POST(req: Request) {
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
     const lastNote = (l: Record<string, any>) => String(l.historique || "").trim().split("\n").pop()?.slice(0, 200) || "";
     /** Infos client montrées dans l'agenda : mêmes règles que la liste (numéro en clair seulement si can_see_numbers). */
-    const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", tel: member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "" });
+    const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", tel: member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "", optout: Boolean(l.opted_out_at), rappel: l.next_followup_at || null });
     const cb = (l: Record<string, any>) => ({ id: Number(l.id), at: l.next_followup_at, ...who(l) });
-    const CB_COLS = "id,nom,ville,telephone,next_followup_at,historique,statut,phase,temperature,source";
+    const CB_COLS = "id,nom,ville,telephone,next_followup_at,historique,statut,phase,temperature,source,opted_out_at";
     // Mêmes conditions que l'onglet « À rappeler aujourd'hui » : ni désinscrit, ni perdu.
     const activeCb = <T extends { is: (c: string, v: null) => T; or: (f: string) => T }>(x: T) => x.is("opted_out_at", null).or("statut.is.null,statut.neq.Perdu");
     const none = Promise.resolve({ data: [] as Record<string, any>[] });
@@ -457,7 +483,14 @@ export async function POST(req: Request) {
         await db.from("leads").update({ historique: `${lead.historique ? lead.historique + "\n" : ""}${line}`, operateur: member.name, updated_at: now.toISOString() }).eq("id", lid);
       }
       await logActivity(member.id, "agenda_save", lead ? lid : null, { title, at: row.starts_at, id: newId || undefined });
-      return NextResponse.json({ ok: true, id: newId, line });
+      // « Envoyer la confirmation au client par SMS » (case cochée) : modèle « Confirmation de rendez-vous », mêmes garde-fous que « ✉️ Contacter ».
+      let sms: { ok: boolean; error?: string; line?: string } | undefined;
+      if (b.confirm_sms === true && lead) {
+        if (line) lead.historique = `${lead.historique ? lead.historique + "\n" : ""}${line}`;
+        const r = await contactSend(db, member as Parameters<typeof contactSend>[1], lead, { channel: "sms", template: "rdv", at: row.starts_at });
+        sms = r.body.simulated ? { ok: false, error: "compte de test, rien n'est envoyé au client" } : r.body.ok ? { ok: true, line: r.body.line } : { ok: false, error: r.body.error };
+      }
+      return NextResponse.json({ ok: true, id: newId, line, ...(sms ? { sms } : {}) });
     }
     if (b.action === "agenda_delete" || b.action === "agenda_done") {
       const eid = Number(b.id); if (!Number.isInteger(eid) || eid <= 0) return NextResponse.json({ ok: false, error: "Rendez-vous introuvable." }, { status: 404 });
@@ -521,6 +554,15 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     await logActivity(member.id, "lead_transfer", id, { to, to_name: t.name, reason, note: note || undefined });
     return NextResponse.json({ ok: true, to: t.name });
+  }
+
+  // « ✉️ Contacter » : mail / SMS / WhatsApp à partir d'un modèle (lib/crm-templates.ts), garde-fous dans lib/crm-contact.ts.
+  if (b.action === "contact_templates" || b.action === "contact_send") {
+    if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
+    const m = member as Parameters<typeof contactSend>[1];
+    if (b.action === "contact_templates") return NextResponse.json({ ok: true, ...(await contactState(db, m, lead)) });
+    const r = await contactSend(db, m, lead, { channel: b.channel, template: b.template, at: b.at });
+    return NextResponse.json(r.body, { status: r.status });
   }
 
   // Numéro copié (pour appeler depuis QuickTalk) : tracé.
@@ -646,7 +688,7 @@ export async function POST(req: Request) {
 /** Rapport de fin de journée (texte libre) : PUT { body }. Ancienne voie, gardée ; l'écran utilise l'action « send_message ». */
 export async function PUT(req: Request) {
   const ctx = await teamSession(req); if (!ctx) return deny();
-  const b = await req.json().catch(() => ({})) as Record<string, any>;
+  const b = (String(req.headers.get("content-type") || "").includes("multipart/form-data") ? await formBody(req) : await req.json().catch(() => ({}))) as Record<string, any>;
   const body = clean(b.body, 4000); if (body.length < 10) return NextResponse.json({ ok: false, error: "Écrivez quelques lignes sur votre journée." }, { status: 400 });
   await ctx.db.from("team_reports").insert({ member_id: ctx.member.id, body });
   await ctx.db.from("team_messages").insert({ member_id: Number((ctx.member as { view_as?: number | null }).view_as || ctx.member.id), direction: "membre", kind: "rapport", body });
