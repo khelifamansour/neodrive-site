@@ -40,7 +40,7 @@ const ROLES: Role[] = [
   {
     key: "adam", who: "Adam", title: "Ventes particuliers", color: "#15803d", icon: "📞",
     resume: "Répond aux appels et aux demandes, puis accompagne chaque client jusqu'à l'achat.",
-    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis, réservation et suivi jusqu'au paiement", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
+    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main à Djina pour la suite", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
   },
   {
     key: "chakib", who: "Leonardo", title: "Développement professionnels", color: "#2563eb", icon: "🤝",
@@ -56,8 +56,9 @@ const ROLES: Role[] = [
       "Choisit où stocker les voitures et chez quel partenaire dépôt",
       "Lien avec la marque pour les pièces détachées (en appui de Sandra sur le SAV)",
       "Propose des optimisations (regrouper les livraisons, nouveaux dépôts)",
-      "Après chaque vente d'Adam : appelle le client pour organiser la livraison et vérifie que tout est en ordre (contrôle de sécurité avant tout départ de voiture)",
-      "Collecte les documents du client",
+      "Juste après chaque vente d'Adam : appelle le client, confirme son adresse et lui explique la livraison (contrôle de sécurité)",
+      "Lui envoie le lien carte grise (pièce d'identité, justificatif de domicile) et s'assure qu'il a le RIB pour le virement à la livraison",
+      "Dès que le dossier est complet : lance la livraison",
       "Cartes grises : suit chaque dossier, relance et récupère ce qui manque ; lancement uniquement après validation du paiement",
       "Support commercial : prospection, relances, préparation des rendez-vous",
       "Appuie Sandra sur la coordination de l'équipe",
