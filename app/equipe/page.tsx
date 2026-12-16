@@ -4,6 +4,7 @@ import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
 import Factures from "./Factures";
 import Logistique from "./Logistique";
+import Suivi from "./Suivi";
 import { MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
 import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
@@ -255,7 +256,7 @@ const CSS = `
 `;
 
 export default function Equipe() {
-  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; today: { calls: number; messages: number }; cr?: CrStatus | null; transfer?: { targets: Target[]; later: (Target & { from: string })[]; received: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
+  const [me, setMe] = useState<{ member: { name: string; role: string; expires_at: string | null }; crm?: boolean; total: number; results: string[]; has_pay?: boolean; academy?: boolean; logistique?: boolean; suivi?: boolean; today: { calls: number; messages: number }; cr?: CrStatus | null; transfer?: { targets: Target[]; later: (Target & { from: string })[]; received: number }; tools?: { id: number; label: string; url: string; login: string | null; password: string | null }[] } | null>(null);
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   // Onglet affiché ("" = pas encore choisi : « Transmis par Mansour » s'il y en a, sinon « À rappeler aujourd'hui »).
@@ -271,7 +272,7 @@ export default function Equipe() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null); const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clock = useRef<string>(""); const panel = useRef<HTMLDivElement | null>(null); const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0); const [alertsAll, setAlertsAll] = useState(false);
-  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique">("crm");
+  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique" | "suivi">("crm");
   // 📅 Agenda : clé de rafraîchissement (après un compte rendu ou un rappel), fenêtre « Ajouter à l'agenda » (carte / fiche), bandeau des rappels à venir.
   const [agKey, setAgKey] = useState(0); const [ag, setAg] = useState<{ id: number; nom: string; ville: string; rappel: string | null } | null>(null); const resSel = useRef<HTMLSelectElement | null>(null);
   const [due, setDue] = useState<{ key: string; kind: string; id: number; lead_id: number | null; label: string; at: string }[]>([]); const [dueOff, setDueOff] = useState<string[]>([]);
@@ -524,8 +525,8 @@ export default function Equipe() {
       </div> : null}
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["suivi", "📋 Suivi des réservations"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
         {me?.crm ? <Remarques api={jApi} /> : null}
 
         {/* Barre d'outils : recherche, vue (boutons), puis statut / dernier appel / source / tri (menus). Tout est filtré et trié par le serveur. */}

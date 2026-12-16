@@ -9,6 +9,7 @@ import { CR_MIN, coaching, crBody, crStatus, isTestMember, isWorkdayFor, prevWor
 import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
+import { suiviAllowed } from "../../../lib/reservation-suivi";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
@@ -117,7 +118,7 @@ export async function POST(req: Request) {
     const cr = await crStatus(db, member as Parameters<typeof crStatus>[1], now).catch(() => null);
     const tt = hasCrm ? await transferTargets(db, Number(owner)) : { targets: [], later: [] };
     const { count: received } = hasCrm ? await db.from("lead_transfers").select("id", { count: "exact", head: true }).eq("to_member", Number(owner)).is("seen_at", null).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()) : { count: 0 };
-    return NextResponse.json({ ok: true, tools, cr, transfer: { ...tt, received: received || 0 }, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+    return NextResponse.json({ ok: true, tools, cr, transfer: { ...tt, received: received || 0 }, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), suivi: suiviAllowed({ role: member.role, sections: secs, view_as: (member as { view_as?: number | null }).view_as }), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
