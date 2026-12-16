@@ -13,12 +13,13 @@ import type { QueueKind } from "../../lib/lead-temperature";
 import Inbox from "./Inbox";
 import Agenda, { AddToAgenda } from "./Agenda";
 import Contacter from "./Contacter";
+import WaChat from "./WaChat";
 import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
-type Lead = Card & { historique: string; commentaire: string };
+type Card = { msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
+type Lead = Card & { historique: string; commentaire: string; msg_full?: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
 type Thread = { items: TItem[]; resume: string; mode: string };
@@ -162,7 +163,7 @@ const SOURCES: [string, string][] = [["leboncoin", "Leboncoin"], ["whatsapp", "W
 const SORTS: [string, string][] = [["", "✨ Ordre conseillé"], ["recents", "🆕 Arrivée : plus récents d'abord"], ["anciens", "📜 Arrivée : plus anciens d'abord"], ["rappel", "⏰ Prochain rappel"], ["contact", "📞 Dernier contact : récent d'abord"], ["contact_old", "🕰 Dernier contact : le plus ancien d'abord"], ["nom", "🔤 Nom A → Z"], ["chaleur", "🔥 Plus chaud d'abord"], ["melange", "🔀 Mélange récents + anciens"]];
 /** Onglets : un seul affiché à la fois, avec son nombre de clients (action counts). */
 const TABS: [string, string][] = [["transmis", "🔥 Transmis par Mansour"], ["rappel", "⏰ À rappeler aujourd'hui"], ["hana", "🤖 A écrit à l'agent IA"], ["jamais", "🆕 Jamais contactés"], ["contactes", "📞 Déjà contactés"], ["perdus", "❌ Perdus"], ["tous", "📋 Tous"]];
-const VIEW_HINT: Record<string, string> = { transmis: "Clients qui ont appelé Mansour, et fiches qu'un collègue vous a passées (14 derniers jours). Les plus récents en haut.", rappel: "Rappel prévu aujourd'hui ou en retard (le plus en retard d'abord), et rappels demandés.", hana: "Ont écrit à l'agent commercial IA (intelligence artificielle) ces 3 derniers jours, le premier arrivé d'abord.", jamais: "Jamais appelés (statut Nouveau), les plus récents en haut.", contactes: "Déjà appelés, toujours en cours : du plus chaud au moins chaud.", perdus: "Perdus ou désinscrits : ils n'apparaissent plus dans les autres onglets.", file: "🎯 File du plus urgent au moins urgent." };
+const VIEW_HINT: Record<string, string> = { transmis: "Clients qui ont appelé Mansour, et fiches qu'un collègue vous a passées (14 derniers jours).", rappel: "Rappel prévu aujourd'hui ou en retard (le plus en retard d'abord), et rappels demandés.", hana: "Ont écrit à l'agent commercial IA (intelligence artificielle) ces 3 derniers jours.", jamais: "Jamais appelés (statut Nouveau).", contactes: "Déjà appelés, toujours en cours.", perdus: "Perdus ou désinscrits : ils n'apparaissent plus dans les autres onglets.", file: "🎯 File du plus urgent au moins urgent." };
 const VIEW_NAME: Record<string, string> = { file: "🎯 À appeler maintenant", chauds: "🔥 Chauds", tiedes: "🌤 Tièdes", froids: "❄️ Froids", arrives: "🆕 Arrivés (3 j)", a_rappeler: "⏰ À rappeler", nouveaux: "📭 Jamais contactés", recues: "📥 Reçues" };
 const srcLabel = (s: string) => { const x = String(s || "").toLowerCase(); return !x ? "" : x === "appel_fondateur" ? "Appel à Mansour" : x.includes("appel") || x === "telephone" ? "Appel" : x.includes("leboncoin") ? "Leboncoin" : x === "whatsapp" ? "WhatsApp" : x === "pub_meta" ? "Pub Facebook" : x === "revendeur" ? "Revendeur" : x === "tiktok" ? "TikTok" : x === "sms" ? "SMS" : ""; };
 const selStyle = (on: boolean): React.CSSProperties => ({ ...input, padding: "9px 10px", fontSize: 15, fontWeight: on ? 800 : 500, borderColor: on ? C.brand : C.line, background: on ? C.soft : "#fff", cursor: "pointer", marginTop: 4 });
@@ -195,7 +196,7 @@ const CSS = `
 .cc-call:hover{background:#d24a1d}
 .cc-call.ok{background:${C.ok};box-shadow:none}
 .cc-call.off{background:#f1ece5;color:${C.mute};box-shadow:none;font-size:15px}
-.cc-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cc-acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .cc-acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;border:1px solid ${C.line};border-radius:12px;background:#fff;color:${C.ink};font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .cc-acts button i{font-style:normal;font-size:20px;line-height:1}
 .cc-acts button:hover{border-color:${C.brand};background:${C.resa}}
@@ -203,6 +204,13 @@ const CSS = `
 .crm-act:hover{border-color:${C.brand};background:${C.resa}}
 .crm-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .crm-ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-sortbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.crm-sortk{font-size:13px;font-weight:800;color:${C.mute};text-transform:uppercase;letter-spacing:.03em}
+.crm-sortbar button{display:inline-flex;align-items:center;gap:5px;padding:9px 14px;border-radius:999px;border:2px solid ${C.line};background:#fff;color:${C.ink};font:inherit;font-size:15px;font-weight:800;cursor:pointer;white-space:nowrap;min-height:42px}
+.crm-sortbar button:hover{border-color:${C.brand2}}
+.crm-sortbar button.on{background:${C.ink};border-color:${C.ink};color:#fff}
+.cc-msg{font-size:15px;line-height:1.35;background:#fff;border-left:3px solid #f4a259;border-radius:8px;padding:6px 9px}
+.cc-msg b{color:#9a3412}
 .crm-panel{position:fixed;z-index:40;background:${C.bg};box-shadow:-12px 0 40px rgba(60,30,10,.22);overflow-y:auto;overscroll-behavior:contain;top:0;right:0;bottom:0;width:min(640px,56vw)}
 .crm-backdrop{position:fixed;inset:0;z-index:39;background:rgba(30,20,10,.18)}
 .crm-wrap{max-width:1180px;margin:0 auto}
@@ -237,6 +245,11 @@ const CSS = `
  .cc-name{font-size:19px}
  .crm-fh-acts .crm-act{flex:1 1 0;padding:8px 6px;font-size:14px}
  .crm-selects select{font-size:14px !important;padding:8px !important}
+ .crm-sortbar{margin-left:0;width:100%}
+ .crm-sortbar button{flex:1 1 0;justify-content:center;padding:9px 8px;font-size:14px}
+ .crm-sortk{display:none}
+ .cc-acts{gap:4px}
+ .cc-acts button{font-size:11.5px;padding:6px 1px;hyphens:manual;text-align:center;line-height:1.15}
 }
 `;
 
@@ -247,11 +260,12 @@ export default function Equipe() {
   // Onglet affiché ("" = pas encore choisi : « Transmis par Mansour » s'il y en a, sinon « À rappeler aujourd'hui »).
   const [filter, setFilter] = useState(""); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   // Tri (vide = ordre conseillé de la vue) et filtres en plus : statut, dernier appel, source. Total = nombre de clients de la liste.
-  const [sort, setSort] = useState(""); const [fTemp, setFTemp] = useState(""); const [showF, setShowF] = useState(false); const [counts, setCounts] = useState<Record<string, number> | null>(null); const [moreOpen, setMoreOpen] = useState(false); const [fStatut, setFStatut] = useState(""); const [fPhase, setFPhase] = useState(""); const [fSource, setFSource] = useState(""); const [total, setTotal] = useState<number | null>(null);
+  // Tri choisi par le membre : `sort` pour tous les onglets, `sortR` pour « ⏰ À rappeler » (qui garde « le plus en retard d'abord » tant qu'on n'y touche pas).
+  const [sortR, setSortR] = useState(""); const [sort, setSort] = useState(""); const [fTemp, setFTemp] = useState(""); const [showF, setShowF] = useState(false); const [counts, setCounts] = useState<Record<string, number> | null>(null); const [moreOpen, setMoreOpen] = useState(false); const [fStatut, setFStatut] = useState(""); const [fPhase, setFPhase] = useState(""); const [fSource, setFSource] = useState(""); const [total, setTotal] = useState<number | null>(null);
   const [qc, setQc] = useState<{ id: number; text: string } | null>(null); const [qcBusy, setQcBusy] = useState(false);
   const [search, setSearch] = useState(""); const [listBusy, setListBusy] = useState(false); const listSeq = useRef(0);
-  const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [canWa, setCanWa] = useState(false); const [tel, setTel] = useState<string | null>(null);
-  const [opt, setOpt] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [wa, setWa] = useState(""); const [busy, setBusy] = useState("");
+  const [lead, setLead] = useState<Lead | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [tel, setTel] = useState<string | null>(null);
+  const [opt, setOpt] = useState(""); const [note, setNote] = useState(""); const [next, setNext] = useState(""); const [busy, setBusy] = useState("");
   const [formErr, setFormErr] = useState(""); const [saved, setSaved] = useState<{ id: number; text: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null); const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clock = useRef<string>(""); const panel = useRef<HTMLDivElement | null>(null); const noteRef = useRef<HTMLTextAreaElement | null>(null);
@@ -263,7 +277,7 @@ export default function Equipe() {
   const [resas, setResas] = useState<Resa[]>([]); const [conf, setConf] = useState<{ id: number; answers: Record<string, boolean>; note: string } | null>(null);
   const [copied, setCopied] = useState<number | null>(null); const [cnote, setCnote] = useState("");
   const [crOk, setCrOk] = useState(false);
-  const [hanaOpen, setHanaOpen] = useState(true);
+  const [hanaOpen, setHanaOpen] = useState(false);
   const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<MtState | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
   const [unread, setUnread] = useState(0);
@@ -274,15 +288,17 @@ export default function Equipe() {
   const fail = useCallback((e: unknown) => { const x = e as Error & { logout?: boolean }; if (x.logout) { setState("login"); setMe(null); setLead(null); } setErr(x.message); say(`⚠️ ${x.message}`, true); }, [say]);
   const loadMe = useCallback(async () => { try { const j = await api({ action: "me" }); setMe(j); if (j.logistique && !j.crm) setTab(t => t === "crm" ? "logistique" : t); setState("in"); } catch (e) { setState("login"); if ((e as { logout?: boolean }).logout) setErr(""); } }, []);
   const q = search.trim().length >= 2 ? search.trim() : "";
+  const effSort = filter === "rappel" ? sortR : sort;
   const loadList = useCallback(async () => {
     if (!filter && !q) return;
     setListBusy(true); const seq = ++listSeq.current;
     try {
-      const j = await api({ action: "list", filter, page, ...(sort ? { sort } : {}), ...(fTemp ? { temp: fTemp } : {}), ...(fStatut ? { statut: fStatut } : {}), ...(fPhase ? { phase: fPhase } : {}), ...(fSource ? { source: fSource } : {}), ...(q ? { q } : {}) });
+      const s0 = filter === "rappel" ? sortR : sort;
+      const j = await api({ action: "list", filter, page, ...(s0 ? { sort: s0 } : {}), ...(fTemp ? { temp: fTemp } : {}), ...(fStatut ? { statut: fStatut } : {}), ...(fPhase ? { phase: fPhase } : {}), ...(fSource ? { source: fSource } : {}), ...(q ? { q } : {}) });
       if (seq !== listSeq.current) return; // réponse d'un ancien onglet arrivée en retard : ignorée
       setList(j.leads); setMore(j.more); setTotal(typeof j.total === "number" ? j.total : null);
     } catch (e) { if (seq === listSeq.current) fail(e); } finally { if (seq === listSeq.current) setListBusy(false); }
-  }, [filter, page, sort, fTemp, fStatut, fPhase, fSource, q, fail]);
+  }, [filter, page, sort, sortR, fTemp, fStatut, fPhase, fSource, q, fail]);
 
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
   /** Nombre de clients de chaque onglet ; au premier chargement, choisit l'onglet par défaut. */
@@ -293,7 +309,7 @@ export default function Equipe() {
   const loadDash = useCallback(async () => { try { const j = await api({ action: "dashboard" }); setDash(j); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); } }, [fail]);
   const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
 
-  useEffect(() => { loadMe(); try { const o = localStorage.getItem("equipe_sort"); if (o && SORTS.some(([k]) => k === o)) setSort(o); } catch {} }, [loadMe]);
+  useEffect(() => { loadMe(); try { const o = localStorage.getItem("equipe_sort"); if (o && SORTS.some(([k]) => k === o)) setSort(o); const r = localStorage.getItem("equipe_sort_rappel"); if (r && SORTS.some(([k]) => k === r)) setSortR(r); } catch {} }, [loadMe]);
   // Alertes : nouveaux messages client / échanges Hana depuis la dernière consultation (toutes les 2 minutes).
   useEffect(() => { if (state !== "in" || !me?.crm) return; loadAlerts(); const it = setInterval(loadAlerts, 120000); return () => clearInterval(it); }, [state, me?.crm, loadAlerts]);
   // Liste : à chaque changement de filtre / page / ordre ; la recherche attend 300 ms après la dernière touche.
@@ -322,8 +338,8 @@ export default function Equipe() {
     setErr(""); setMsg(""); setBusy("lead");
     try {
       const j = await api({ action: "lead", id });
-      setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setCanWa(j.canWhatsapp); setTel(j.tel); setResas(j.reservations || []); setRecu(j.recu || null);
-      setTf(null); setConf(null); setOpt(""); setNote(""); setNext(""); setWa(""); setCnote(""); setMt(null); setFormErr(""); setSaved(null);
+      setLead(j.lead); setMsgs(j.messages); setThread(j.thread || null); setAlerts(a => a.filter(x => x.id !== id)); setTel(j.tel); setResas(j.reservations || []); setRecu(j.recu || null);
+      setTf(null); setConf(null); setOpt(""); setNote(""); setNext(""); setCnote(""); setMt(null); setFormErr(""); setSaved(null);
       requestAnimationFrame(() => panel.current?.scrollTo({ top: 0 }));
       api({ action: "message_type_state", id }).then(setMt).catch(() => null);
       return j as { tel?: string | null };
@@ -389,8 +405,6 @@ export default function Equipe() {
       if (f?.tel) await copyNum(n.id, String(f.tel));
     } catch (e) { fail(e); } finally { setBusy(b => b === "next" ? "" : b); }
   };
-  const draft = async () => { if (!lead) return; setBusy("draft"); try { const j = await api({ action: "draft", id: lead.id }); setWa(j.text || ""); } catch (e) { fail(e); } finally { setBusy(""); } };
-  const sendWa = async () => { if (!lead) return; setBusy("wa"); try { await api({ action: "whatsapp", id: lead.id, text: wa }); say("✅ Message WhatsApp envoyé."); setMsgs(m => [...m, { direction: "outbound", body: wa, created_at: new Date().toISOString() }]); setWa(""); loadMe(); } catch (e) { fail(e); } finally { setBusy(""); } };
   const saveConf = async () => {
     if (!lead || !conf) return;
     if (CONFIRM_QUESTIONS.some(q => conf.answers[q.key] === undefined)) { say("Répondez aux 3 questions.", true); return; }
@@ -451,9 +465,17 @@ export default function Equipe() {
   const openNext = () => { if (!lead) return; const i = list.findIndex(x => x.id === lead.id); const n = list[i + 1]; if (n) open(n.id); else { close(); if (more) setPage(page + 1); } };
   const setF = (f: string) => { setSearch(""); setFilter(f); setPage(0); };
   const setSel = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => { set(e.target.value); setPage(0); };
-  const extraOn = !!(fStatut || fPhase || fSource || fTemp || sort);
+  // « Plus récents » est l'ordre par défaut (sauf « À rappeler ») : il ne compte pas comme un filtre en plus.
+  const sortExtra = filter === "rappel" ? !!sortR : !!sort && sort !== "recents";
+  const extraOn = !!(fStatut || fPhase || fSource || fTemp || sortExtra);
   const nExtra = [fStatut, fPhase, fSource, fTemp].filter(Boolean).length;
-  const resetSel = () => { setFStatut(""); setFPhase(""); setFSource(""); setFTemp(""); setSort(""); setPage(0); try { localStorage.removeItem("equipe_sort"); } catch {} };
+  const resetSel = () => { setFStatut(""); setFPhase(""); setFSource(""); setFTemp(""); setSort(""); setSortR(""); setPage(0); try { localStorage.removeItem("equipe_sort"); localStorage.removeItem("equipe_sort_rappel"); } catch {} };
+  /** Tri choisi (bouton ou menu) : retenu sur cet appareil ; dans « À rappeler », retenu à part. */
+  const pickSort = (v: string) => { const r = filter === "rappel"; (r ? setSortR : setSort)(v); setPage(0); try { const k = r ? "equipe_sort_rappel" : "equipe_sort"; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch {} };
+  const recentOn = effSort === "recents" || (!effSort && filter !== "rappel"); const oldOn = effSort === "anciens";
+  /** Fiche ouverte sur « 💬 Conversation WhatsApp » (bouton de la carte) : défilement jusqu'au fil et curseur dans la zone de texte. */
+  const [waFocus, setWaFocus] = useState(0);
+  const openChat = async (id: number) => { const r = await open(id); if (!r) return; setTimeout(() => { document.getElementById("wa-chat")?.scrollIntoView({ behavior: "smooth", block: "start" }); setWaFocus(Date.now()); }, 150); };
 
   const phoneTool = (me?.tools || []).find(t => /t[ée]l[ée]phone|quicktalk/i.test(t.label))?.label.replace(/^Téléphone\s+/i, "") || "votre téléphone pro";
   const noCopy = { onCopy: (e: React.ClipboardEvent) => e.preventDefault(), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), style: { userSelect: "none" as const, WebkitUserSelect: "none" as const } };
@@ -517,7 +539,7 @@ export default function Equipe() {
           {!q && filter && !TABS.some(([f]) => f === filter) ? <div style={{ marginTop: 8, fontSize: 14 }}>Vue du tableau de bord : <b>{VIEW_NAME[filter] || filter}</b> <button onClick={() => setF(counts?.transmis ? "transmis" : "rappel")} style={{ ...ghost, padding: "3px 9px", fontSize: 13 }}>✕ Revenir aux onglets</button></div> : null}
           {filter === "file" ? <div style={{ color: C.mute, fontSize: 14, marginTop: 10 }}>🎯 La file « À appeler » a son propre ordre (du plus urgent au moins urgent).</div>
           : <><div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10, opacity: q ? 0.45 : 1 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: C.mute, flex: "1 1 240px", maxWidth: 380 }}>Trier :<select value={sort} onChange={e => { setSort(e.target.value); setPage(0); try { if (e.target.value) localStorage.setItem("equipe_sort", e.target.value); else localStorage.removeItem("equipe_sort"); } catch {} }} style={{ ...selStyle(!!sort), marginTop: 0, flex: 1, minWidth: 0 }}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: C.mute, flex: "1 1 240px", maxWidth: 380 }}>Trier :<select value={effSort} onChange={e => pickSort(e.target.value)} style={{ ...selStyle(sortExtra), marginTop: 0, flex: 1, minWidth: 0 }}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <button onClick={() => setShowF(!showF)} style={{ ...ghost, padding: "8px 12px", fontSize: 14, ...(nExtra ? { background: C.soft, borderColor: C.brand } : {}) }}>⚙️ Filtres{nExtra ? ` · ${nExtra}` : ""} {showF ? "▴" : "▾"}</button>
             {extraOn ? <button onClick={resetSel} style={{ border: 0, background: "none", color: C.brand, fontWeight: 700, cursor: "pointer", font: "inherit", fontSize: 14, padding: 0 }}>✕ Tout effacer</button> : null}
           </div>
@@ -544,7 +566,12 @@ export default function Equipe() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "4px 0 10px" }}>
             {q ? <span style={{ fontSize: 15 }}>🔎 {listBusy ? "Recherche…" : <><b>{list.length} résultat{list.length > 1 ? "s" : ""}</b> pour « {q} »</>} · <button onClick={() => setSearch("")} style={{ border: 0, background: "none", color: C.brand, fontWeight: 700, cursor: "pointer", font: "inherit", padding: 0 }}>Effacer</button></span>
             : <span style={{ fontSize: 15 }}>{total !== null ? <b style={{ fontSize: 17 }}>{total} client{total > 1 ? "s" : ""}</b> : null}<span style={{ color: C.mute }}>{total !== null ? " dans cette liste" : ""}{total !== null && total > PER ? ` · page ${page + 1} sur ${Math.ceil(total / PER)}` : ""}{listBusy ? " · chargement…" : ""}</span></span>}
-            <span className="eq-hide-sm" style={{ color: C.mute, fontSize: 13, marginLeft: "auto" }}>Clic sur la carte = fiche · « Appeler » copie le numéro</span>
+            {!q && filter !== "file" ? <div className="crm-sortbar" role="group" aria-label="Ordre d'arrivée">
+              <span className="crm-sortk">Arrivée :</span>
+              <button onClick={() => pickSort("recents")} aria-pressed={recentOn} className={recentOn ? "on" : ""}>🆕 Plus récents</button>
+              <button onClick={() => pickSort("anciens")} aria-pressed={oldOn} className={oldOn ? "on" : ""}>📜 Plus anciens</button>
+              {filter === "rappel" ? <button onClick={() => pickSort("")} aria-pressed={!sortR} className={!sortR ? "on" : ""}>⏰ En retard d&apos;abord</button> : null}
+            </div> : null}
           </div>
           {!q && VIEW_HINT[filter] && !extraOn ? <div style={{ color: C.mute, fontSize: 13, margin: "-4px 0 10px" }}>{VIEW_HINT[filter]}</div> : null}
           <div className="crm-legend" aria-label="Légende des couleurs">{LEGEND.map(k => <span key={k} title={VISUALS[k].hint}>{VISUALS[k].emoji} <b style={{ color: VISUALS[k].color }}>{VISUALS[k].label}</b></span>)}</div>
@@ -553,7 +580,7 @@ export default function Equipe() {
             const rp = l.rappel ? new Date(l.rappel) : null; const late = !!rp && rp.getTime() < Date.now(); const rToday = !!rp && rp.toDateString() === new Date().toDateString();
             const ln = (l.last_note || "").match(/^\[([^\]]*)\]\s*([\s\S]*)$/); const open1 = qc?.id === l.id;
             // Un seul signal par carte (le plus important), pour ne pas multiplier les bandeaux.
-            const sig = l.mail_at ? `📩 A répondu par mail le ${dt(l.mail_at)} – à rappeler vite` : l.hana_at ? `🤖 A écrit à l'agent IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : l.notes ? `📞 Mansour : ${l.notes}` : l.file ? `${l.file.emoji} ${l.file.label}` : "";
+            const sig = l.mail_at ? `📩 A répondu par mail le ${dt(l.mail_at)} – à rappeler vite` : l.hana_at && l.wa_reply ? `💬 Vous a répondu sur WhatsApp le ${dt(l.hana_at)} – répondez-lui vite` : l.hana_at ? `🤖 A écrit à l'agent IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : l.notes ? `📞 Mansour : ${l.notes}` : l.file ? `${l.file.emoji} ${l.file.label}` : "";
             const stop = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
             return <div key={l.id} role="button" tabIndex={0} className={`crm-card${lead?.id === l.id ? " on" : ""}`} style={{ "--acc": vis.color } as React.CSSProperties} onClick={() => open(l.id)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) open(l.id); }}>
               <div className="cc-head">
@@ -565,6 +592,7 @@ export default function Equipe() {
               </div>
               {sig ? <div className="cc-sig crm-clamp" style={l.mail_at ? { background: "#e0ebff", border: "1px solid #93b4f5" } : undefined}>{sig}</div> : null}
               <div className="cc-info">
+                {l.msg ? <div className="cc-msg" title="Message écrit par le client"><div className="crm-clamp"><b>💬 Son message :</b> {l.msg}</div></div> : null}
                 <div><div className="cc-k">Dernier commentaire{ln ? ` · ${ln[1]}` : ""}</div><div className="cc-note crm-clamp">{ln ? ln[2].replace(/^[^–\n]{2,40} – /, "") : l.last_note || <span style={{ color: C.mute }}>Pas encore de commentaire.</span>}</div></div>
                 {rp ? <div className="cc-rap" style={{ color: late ? C.bad : rToday ? C.brand : C.ink }}>⏰ Rappel : {late ? "en retard, " : ""}{sday(l.rappel, true)}</div> : null}
               </div>
@@ -577,7 +605,8 @@ export default function Equipe() {
               </div> : <div className="cc-acts">
                 <button onClick={stop(() => { setQc(null); setCt({ id: l.id, nom: l.nom }); })}><i>✉️</i>Contacter</button>
                 <button onClick={stop(() => { setQc(null); setAg({ id: l.id, nom: l.nom, ville: l.ville, rappel: l.rappel }); })}><i>📅</i>Agenda</button>
-                <button onClick={stop(() => setQc({ id: l.id, text: "" }))}><i>💬</i>Commentaire</button>
+                <button onClick={stop(() => openChat(l.id))} title="Conversation WhatsApp avec le client (numéro NeoDrive)"><i>💬</i>WhatsApp</button>
+                <button onClick={stop(() => setQc({ id: l.id, text: "" }))}><i>📝</i>Comment&shy;aire</button>
                 <button onClick={stop(() => open(l.id))}><i>📋</i>Fiche</button>
               </div>}
             </div>; })}</div> : <p style={{ color: C.mute, background: "#fff", border: `1px dashed ${C.line}`, borderRadius: 14, padding: 14 }}>{listBusy ? "Chargement…" : q ? "Aucun client trouvé. Essayez une autre partie du nom ou du numéro." : extraOn ? "Aucun client avec ces filtres. Essayez « ✕ Tout effacer »." : "Aucun client dans cette liste."}</p>}
@@ -629,6 +658,10 @@ export default function Equipe() {
             {lead.phase ? <span>Dernier appel : <b style={{ color: C.ink }}>{lead.phase}</b></span> : null}
             {lead.arrive ? <span>Arrivé le {dt(lead.arrive)}</span> : null}
           </div>
+          {lead.msg_full ? <div style={{ background: "#fff", border: "1px solid #f4c79b", borderLeft: "5px solid #f4a259", borderRadius: 14, padding: "10px 12px", margin: "8px 0" }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: "#9a3412", marginBottom: 4 }}>💬 Son message{/leboncoin/i.test(lead.source) ? " (Leboncoin)" : ""} · écrit par le client</div>
+            <div style={{ whiteSpace: "pre-wrap", fontSize: 16, lineHeight: 1.4, userSelect: "text", WebkitUserSelect: "text" }}>{lead.msg_full}</div>
+          </div> : null}
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 6px" }}>Origine : {lead.source} – {lead.annonce}</p> : null}
           {recu ? <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "8px 0", fontSize: 14 }}>📥 <b>Reçue de {recu.from}</b> le {dt(recu.at)} : {recu.reason}{recu.note ? <> – <i>{recu.note}</i></> : null}</p> : null}
           {lead.temp_reason || thread?.items.length ? <div style={{ background: `linear-gradient(135deg,#fffaf6,${WARM.soft})`, border: `1px solid ${C.resaLine}`, borderRadius: 14, padding: "10px 12px", margin: "8px 0" }}>
@@ -636,7 +669,7 @@ export default function Equipe() {
             {thread?.items.length ? <div style={{ marginTop: lead.temp_reason ? 6 : 0 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: WARM.mute, marginBottom: 4 }}>💬 Derniers échanges</div>
               {thread.items.filter(m => m.from === "client" || m.from === "hana" || m.from === "equipe").slice(-3).map((m, i) => <div key={i} className="crm-ell" style={{ fontSize: 13, margin: "3px 0" }}><b style={{ color: m.from === "client" ? WARM.ink : m.from === "hana" ? "#1d4ed8" : "#15803d" }}>{m.from === "client" ? "👤 Client" : m.from === "hana" ? "🤖 Agent IA" : "🧑 Équipe"}</b> <span style={{ color: WARM.mute }}>· {dt(m.at)}</span> : {m.body.replace(/\s+/g, " ")}</div>)}
-              <button onClick={() => { setHanaOpen(true); document.getElementById("historique-hana")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ border: 0, background: "none", padding: 0, fontSize: 13, color: WARM.orange, fontWeight: 700, cursor: "pointer", font: "inherit" }}>Voir tout l'historique des échanges ↓</button>
+              <button onClick={() => document.getElementById("wa-chat")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ border: 0, background: "none", padding: 0, fontSize: 13, color: WARM.orange, fontWeight: 700, cursor: "pointer", font: "inherit" }}>Ouvrir la conversation WhatsApp ↓</button>
             </div> : null}
           </div> : null}
 
@@ -694,9 +727,11 @@ export default function Equipe() {
             </div> : <button onClick={() => setConf({ id: r.id, answers: {}, note: "" })} style={btn(C.brand)}>✅ Confirmation ferme</button>}
           </div>)}
 
+          {me?.crm ? <WaChat key={lead.id} api={jApi} leadId={lead.id} say={say} focusKey={waFocus} onLine={line => { const id = lead.id; setLead(l => l && l.id === id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}` } : l); setList(ls => ls.map(x => x.id === id ? { ...x, last_note: line, dernier: new Date().toISOString() } : x)); }} /> : null}
+
           <div style={box}>
             {thread ? <details id="historique-hana" open={hanaOpen} onToggle={e => setHanaOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ scrollMarginTop: 120 }}>
-              <summary style={{ cursor: "pointer", listStyle: "none" }}><b>🤖 Historique avec l'agent commercial IA</b> <span style={{ display: "inline-block", background: WARM.soft, color: "#b4461b", borderRadius: 999, padding: "1px 9px", fontSize: 12, fontWeight: 700 }}>{thread.items.filter(m => m.from !== "info").length} message{thread.items.filter(m => m.from !== "info").length > 1 ? "s" : ""}</span> <span style={{ color: C.mute, fontSize: 12 }}>· client / agent IA / équipe, le plus récent en bas · {hanaOpen ? "▾ replier" : "▸ déplier"}</span></summary>
+              <summary style={{ cursor: "pointer", listStyle: "none" }}><b>🕘 Tous les échanges (WhatsApp, SMS, mails)</b> <span style={{ display: "inline-block", background: WARM.soft, color: "#b4461b", borderRadius: 999, padding: "1px 9px", fontSize: 12, fontWeight: 700 }}>{thread.items.filter(m => m.from !== "info").length} message{thread.items.filter(m => m.from !== "info").length > 1 ? "s" : ""}</span> <span style={{ color: C.mute, fontSize: 12 }}>· client / agent IA / équipe, le plus récent en bas · {hanaOpen ? "▾ replier" : "▸ déplier"}</span></summary>
               {thread.mode || thread.resume ? <div style={{ background: "#f7f5f1", borderRadius: 10, padding: "8px 10px", margin: "8px 0", fontSize: 13 }}>{thread.mode ? <div><b>État :</b> {thread.mode}</div> : null}{thread.resume ? <div style={{ whiteSpace: "pre-wrap" }}><b>Résumé de l'agent IA :</b> {thread.resume}</div> : null}</div> : null}
               <div style={{ fontSize: 11, color: C.mute, display: "flex", gap: 10, flexWrap: "wrap", margin: "6px 0" }}><span><span style={{ background: BUBBLE.client, padding: "0 6px", borderRadius: 4 }}>Client</span></span><span><span style={{ background: BUBBLE.hana, padding: "0 6px", borderRadius: 4 }}>Agent commercial IA</span></span><span><span style={{ background: BUBBLE.neodrive, padding: "0 6px", borderRadius: 4 }}>Envoi automatique NeoDrive</span></span><span><span style={{ background: BUBBLE.equipe, padding: "0 6px", borderRadius: 4 }}>Équipe</span></span></div>
               <div ref={el => { if (el) el.scrollTop = el.scrollHeight; }} style={{ maxHeight: 420, overflow: "auto", margin: "8px 0", padding: "0 2px" }}>{thread.items.length ? thread.items.map((m, i) => m.from === "info" ? <div key={i} style={{ textAlign: "center", fontSize: 12, color: C.mute, margin: "6px 0" }}>{m.body} · {dt(m.at)}</div> : <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.from === "client" ? "flex-start" : "flex-end" }}><div style={{ maxWidth: "82%", background: BUBBLE[m.from], borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: 15 }}><div style={{ fontSize: 11, fontWeight: 700, color: m.from === "hana" ? "#1d4ed8" : C.mute, marginBottom: 2 }}>{m.who} · {CH_ICON[m.channel] || m.channel}</div>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.at)}{m.status ? <span style={{ color: C.bad }}> · {m.status}</span> : null}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange enregistré avec ce client.</p>}</div>
@@ -704,11 +739,6 @@ export default function Equipe() {
             <b>WhatsApp</b>
             <div style={{ maxHeight: 280, overflow: "auto", margin: "8px 0" }}>{msgs.length ? msgs.map((m, i) => <div key={i} style={{ margin: "6px 0", display: "flex", justifyContent: m.direction === "outbound" ? "flex-end" : "flex-start" }}><div style={{ maxWidth: "80%", background: m.direction === "outbound" ? "#dcf8c6" : "#f1f1f1", borderRadius: 10, padding: "6px 10px", whiteSpace: "pre-wrap" }}>{m.body}<div style={{ fontSize: 11, color: C.mute }}>{dt(m.created_at)}</div></div></div>) : <p style={{ color: C.mute }}>Aucun échange WhatsApp.</p>}</div>
             </>}
-            {canWa ? <>
-              <div style={{ fontWeight: 700, fontSize: 14, margin: "6px 0" }}>💬 Répondre au client sur WhatsApp <span style={{ fontWeight: 400, color: C.mute }}>(envoyé par NeoDrive)</span></div>
-              <textarea value={wa} onChange={e => setWa(e.target.value)} rows={3} placeholder="Votre réponse au client (vouvoiement, poli, précis)…" style={input} onCopy={e => e.stopPropagation()} />
-              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}><button onClick={draft} disabled={busy === "draft"} style={ghost}>✨ Proposer une réponse</button><button onClick={sendWa} disabled={busy === "wa" || wa.trim().length < 2} style={btn(C.ok)}>Envoyer sur WhatsApp</button></div>
-            </> : null}
           </div>
 
 

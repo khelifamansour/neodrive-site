@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyStoredSecrets } from "../../../lib/integrations";
-import { crmDatabase, generateCommercialReply, normalizePhone, sendWhatsApp } from "../../../lib/crm-agent";
+import { crmDatabase, generateCommercialReply, normalizePhone } from "../../../lib/crm-agent";
 import { CONFIRM_QUESTIONS } from "../../../lib/team-pay";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { leadAlerts, leadThread, markSeen } from "../../../lib/team-conversations";
@@ -11,6 +11,7 @@ import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 import { contactSend, contactState } from "../../../lib/crm-contact";
+import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +21,10 @@ const deny = (error = "Session expirée : reconnectez-vous.") => { const r = Nex
 const OPEN_RES = ["Nouvelle", "Confirmée", "Planifiée"];
 const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé": "Chaud", "Réservation": "Client", "Pas intéressé": "Perdu", "Déjà acheté ailleurs": "Perdu", "Mauvais numéro": "Perdu" };
 
+/** Message d'origine écrit par le client (Leboncoin, import de fichier) : rangé dans leads.commentaire par l'import / la réception des demandes. */
+const clientMsg = (l: Record<string, any>) => { const c = String(l.commentaire || "").trim(); if (!c) return ""; const imported = /leboncoin|import/i.test(String(l.source || "")) || (Array.isArray(l.history) && l.history.some((h: { type?: string }) => h?.type === "import")); return imported ? c : ""; };
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
-const card = (l: Record<string, any>) => ({ id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "", optout: Boolean(l.opted_out_at) });
+const card = (l: Record<string, any>) => ({ msg: clientMsg(l).replace(/\s+/g, " ").slice(0, 240), id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "", optout: Boolean(l.opted_out_at) });
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -355,7 +358,10 @@ export async function POST(req: Request) {
       return x;
     };
     // Ordre conseillé de chaque onglet quand le membre n'a pas choisi de tri.
-    const eff = sort || ({ rappel: "rappel", a_rappeler: "rappel", contactes: "chaleur", chauds: "chaleur", tiedes: "chaleur", froids: "chaleur", recues: "ids", hana: "ids", perdus: "contact" } as Record<string, string>)[filter] || "recents";
+    // Règle du fondateur (16/12) : « 🆕 Plus récents » par défaut partout, sauf « ⏰ À rappeler » (le plus en retard d'abord).
+    const eff = sort || ({ rappel: "rappel", a_rappeler: "rappel", chauds: "chaleur", tiedes: "chaleur", froids: "chaleur", recues: "ids" } as Record<string, string>)[filter] || "recents";
+    // Clients qui ont écrit (agent IA, WhatsApp, mail) remontés en tête : ordre conseillé ou « Plus récents », sans filtre en plus.
+    const promote = page === 0 && (!sort || sort === "recents") && !extra;
     let data: Record<string, any>[] = []; let total = 0;
     if (eff === "ids") {
       // Reçues : ordre des passations ; Hana : premier message d'abord. Pagination sur la liste d'ids filtrée.
@@ -385,19 +391,23 @@ export async function POST(req: Request) {
     // Règle du fondateur (15/12) : les clients qui ont écrit à Hana (3 derniers jours) passent en tête, le premier arrivé d'abord,
     // tant que ce membre n'a pas noté d'appel sur la fiche depuis leur dernier message. Page 1, ordre conseillé, sans filtre en plus ;
     // seulement ceux qui appartiennent à l'onglet affiché (« Ont écrit à Hana » les montre déjà tous ; jamais dans « Perdus »).
-    if (page === 0 && !sort && !extra && !["hana", "perdus", "recues"].includes(filter)) {
+    const waReply = new Set<number>();
+    if (promote && !["hana", "perdus", "recues"].includes(filter)) {
       const hw = await hanaIds();
       const hids = [...hw.first.keys()];
       const inView = hids.length ? (((await viewWhere(mine().is("opted_out_at", null).in("id", hids) as Q, filter, ids).limit(200)).data || []) as Record<string, any>[]) : [];
-      const calls = inView.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).eq("action", "call_result").in("lead_id", inView.map(l => Number(l.id)))).data || [] : [];
+      // Traité = appel noté OU réponse du membre dans « 💬 Conversation WhatsApp » après le dernier message du client.
+      const calls = inView.length ? (await db.from("team_activity").select("lead_id,at").eq("member_id", member.id).in("action", ["call_result", "wa_chat"]).in("lead_id", inView.map(l => Number(l.id)))).data || [] : [];
       const lastCall = new Map<number, string>(); for (const c of calls) if ((lastCall.get(Number(c.lead_id)) || "") < c.at) lastCall.set(Number(c.lead_id), c.at);
       const todo = inView.filter(l => (lastCall.get(Number(l.id)) || "") < (hw.last.get(Number(l.id)) || "")).sort((a, x) => (hw.first.get(Number(a.id)) || "").localeCompare(hw.first.get(Number(x.id)) || ""));
-      for (const l of todo) hana.set(Number(l.id), hw.first.get(Number(l.id)) || "");
+      for (const l of todo) hana.set(Number(l.id), hw.last.get(Number(l.id)) || hw.first.get(Number(l.id)) || "");
+      // Ceux à qui un membre a écrit depuis le CRM (7 jours) : « 💬 A répondu sur WhatsApp » plutôt que « A écrit à l'agent IA ».
+      if (todo.length) { const { data: tm } = await db.from("crm_messages").select("lead_id").in("lead_id", todo.map(l => Number(l.id))).eq("direction", "outbound").eq("channel", "whatsapp").not("sent_by", "is", null).gte("created_at", new Date(Date.now() - 7 * 86400e3).toISOString()).limit(500); for (const m of tm || []) waReply.add(Number(m.lead_id)); }
       if (todo.length) data = [...todo, ...data.filter(l => !hana.has(Number(l.id)))];
     }
     // Clients qui ont répondu à un mail (3 derniers jours, lib/crm-replies.ts) : tout en haut, tant qu'aucun appel n'est noté depuis leur réponse.
     const mailAt = new Map<number, string>();
-    if (page === 0 && !sort && !extra && !["perdus", "recues"].includes(filter)) {
+    if (promote && !["perdus", "recues"].includes(filter)) {
       const { data: rp } = await db.from("crm_messages").select("lead_id,created_at").eq("direction", "inbound").eq("channel", "email").gte("created_at", new Date(Date.now() - 3 * 86400e3).toISOString()).order("created_at", { ascending: true }).limit(500);
       const last = new Map<number, string>(); for (const r of rp || []) last.set(Number(r.lead_id), r.created_at);
       const rids = [...last.keys()];
@@ -409,7 +419,7 @@ export async function POST(req: Request) {
       if (todo.length) data = [...todo, ...data.filter(l => !mailAt.has(Number(l.id)))];
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
+    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
   }
 
   // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
@@ -531,7 +541,7 @@ export async function POST(req: Request) {
       recu = { from: String(fm?.name || "Mansour").split(/\s+/)[0], reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
       if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
     }
-    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.
@@ -562,6 +572,15 @@ export async function POST(req: Request) {
     const m = member as Parameters<typeof contactSend>[1];
     if (b.action === "contact_templates") return NextResponse.json({ ok: true, ...(await contactState(db, m, lead)) });
     const r = await contactSend(db, m, lead, { channel: b.channel, template: b.template, at: b.at });
+    return NextResponse.json(r.body, { status: r.status });
+  }
+
+  // « 💬 Conversation WhatsApp (numéro NeoDrive) » : fil, message libre (24 h), message d'ouverture, rendre la main à l'agent IA (lib/crm-wa-chat.ts).
+  if (b.action === "wa_chat" || b.action === "wa_chat_send" || b.action === "wa_chat_resume") {
+    if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
+    const m = member as Parameters<typeof waChatSend>[1];
+    if (b.action === "wa_chat") return NextResponse.json({ ok: true, ...(await waChatState(db, m, lead)) });
+    const r = b.action === "wa_chat_send" ? await waChatSend(db, m, lead, { kind: b.kind, text: b.text }) : await waChatResume(db, m, lead);
     return NextResponse.json(r.body, { status: r.status });
   }
 
@@ -667,19 +686,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, text });
   }
 
+  // Ancienne réponse WhatsApp de la fiche : passe désormais par les mêmes règles que « 💬 Conversation WhatsApp » (numéro NeoDrive, 24 h, mots interdits).
   if (b.action === "whatsapp") {
-    await applyStoredSecrets();
-    const text = clean(b.text, 1200); if (text.length < 2) return NextResponse.json({ ok: false, error: "Message vide." }, { status: 400 });
-    if (lead.opted_out_at) return NextResponse.json({ ok: false, error: "Ce client a refusé les messages." }, { status: 409 });
-    const within = lead.last_inbound_at && Date.now() - new Date(lead.last_inbound_at).getTime() < 24 * 3600e3;
-    if (!within) return NextResponse.json({ ok: false, error: "Le client n'a pas écrit depuis plus de 24 h : WhatsApp n'autorise pas de message libre. Appelez-le plutôt." }, { status: 409 });
-    try {
-      const pid = await sendWhatsApp(lead.telephone, text);
-      await db.from("crm_messages").insert({ lead_id: id, direction: "outbound", channel: "whatsapp", body: text, provider_message_id: pid, status: "sent", ai_generated: false });
-      await db.from("leads").update({ last_contact_at: now.toISOString(), operateur: member.name, updated_at: now.toISOString() }).eq("id", id);
-      await logActivity(member.id, "whatsapp", id, { text: text.slice(0, 500) });
-      return NextResponse.json({ ok: true });
-    } catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message || "Envoi impossible" }, { status: 502 }); }
+    const r = await waChatSend(db, member as Parameters<typeof waChatSend>[1], lead, { kind: "text", text: b.text });
+    return NextResponse.json(r.body, { status: r.status });
   }
 
   return NextResponse.json({ ok: false, error: "Action inconnue" }, { status: 400 });
