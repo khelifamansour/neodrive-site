@@ -7,15 +7,17 @@ import Logistique from "./Logistique";
 import { MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
 import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
-import CrmDashboard, { TempBadge, W as WARM, warmBtn, type Dash } from "./CrmDashboard";
+import CrmDashboard, { W as WARM, warmBtn, type Dash } from "./CrmDashboard";
 import { MESSAGE_TYPES, MSG_TYPE_LIMITS, type MessageTypeKey } from "../../lib/team-message-types";
 import type { QueueKind } from "../../lib/lead-temperature";
 import Inbox from "./Inbox";
 import Agenda, { AddToAgenda } from "./Agenda";
+import Contacter from "./Contacter";
+import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
+type Card = { optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
 type Lead = Card & { historique: string; commentaire: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -54,6 +56,13 @@ const RESULT_OPTIONS: { key: string; label: string; result: string; note: string
   { key: "messagerie", label: "📭 Messagerie, message vocal laissé", result: "Messagerie", note: "Messagerie : message vocal laissé." },
 ];
 const NO_ANSWER = ["Injoignable", "Messagerie", "Mauvais numéro"];
+/** Classement en un geste après l'appel (même enregistrement que le formulaire « Résultat de l'appel »). */
+const QUICK: { key: string; label: string; result: string; note: string; color: string; bg: string }[] = [
+  { key: "q_int", label: "🟢 Intéressé", result: "Intéressé", note: "Client joint, intéressé : à relancer rapidement.", color: VISUALS.interesse.color, bg: VISUALS.interesse.bg },
+  { key: "q_ref", label: "🟡 Réfléchit", result: "À rappeler", note: "Client joint, il réfléchit : à rappeler.", color: VISUALS.reflechit.color, bg: VISUALS.reflechit.bg },
+  { key: "q_nr", label: "📵 Pas répondu", result: "Injoignable", note: "Pas de réponse : sonne dans le vide ou messagerie.", color: VISUALS.injoignable.color, bg: VISUALS.injoignable.bg },
+  { key: "q_no", label: "❌ Pas intéressé", result: "Pas intéressé", note: "Client joint, n'est pas intéressé pour le moment.", color: VISUALS.perdu.color, bg: VISUALS.perdu.bg },
+];
 const PAY_NOTE = 30; // échange compté dans la paie à partir de 30 caractères (lib/team-pay-server.ts)
 /** Message type adapté au résultat (null : pas de message pour ce résultat). */
 const mtFor = (result: string): MessageTypeKey | null => (Object.keys(MESSAGE_TYPES) as MessageTypeKey[]).find(k => (MESSAGE_TYPES[k].afterResults as readonly string[]).includes(result)) || null;
@@ -77,19 +86,67 @@ async function dossierApi<T = Record<string, unknown>>(body: object): Promise<T>
   return j as T;
 }
 
-/** « 💬 Mes remarques sur le CRM » : toujours en haut, enregistré dans team_feedback (catégorie Plateforme / CRM). */
+/** « 🧰 Mes outils » : téléphone pro (QuickTalk) et liens utiles. Le mot de passe reste masqué tant qu'on n'appuie pas sur « Afficher ». */
+type Tool = { id: number; label: string; url: string; login: string | null; password: string | null };
+function Outils({ tools, say }: { tools: Tool[]; say: (t: string, bad?: boolean) => void }) {
+  const [shown, setShown] = useState<number | null>(null);
+  const copy = (lb: string, v: string) => navigator.clipboard.writeText(v).then(() => say(`✅ ${lb} copié.`)).catch(() => say("Copie impossible : sélectionnez le texte.", true));
+  return <div style={{ ...box, padding: "12px 14px" }}>
+    <b style={{ fontSize: 17 }}>🧰 Mes outils</b>
+    {tools.map(t => <div key={t.id} style={{ borderTop: `1px solid ${C.line}`, marginTop: 10, paddingTop: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <b style={{ flex: "1 1 220px", minWidth: 0 }}>{/t[ée]l[ée]phone|quicktalk/i.test(t.label) ? "📞 " : "🔗 "}{t.label}</b>
+        <a href={t.url} target="_blank" rel="noreferrer" style={{ ...ghost, textDecoration: "none", fontSize: 14, padding: "9px 12px" }}>Ouvrir ↗</a>
+      </div>
+      {t.login ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8, fontSize: 15 }}>
+        <span style={{ color: C.mute, minWidth: 92 }}>Identifiant</span><span style={{ fontWeight: 700, userSelect: "text", WebkitUserSelect: "text", wordBreak: "break-all" }}>{t.login}</span>
+        <button onClick={() => copy("Identifiant", String(t.login))} style={{ ...ghost, padding: "6px 10px", fontSize: 13 }}>📋 Copier</button>
+      </div> : null}
+      {t.password ? <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8, fontSize: 15 }}>
+        <span style={{ color: C.mute, minWidth: 92 }}>Mot de passe</span>
+        <span style={{ fontWeight: 700, userSelect: shown === t.id ? "text" : "none", wordBreak: "break-all", letterSpacing: shown === t.id ? 0 : 2 }}>{shown === t.id ? t.password : "••••••••"}</span>
+        <button onClick={() => setShown(shown === t.id ? null : t.id)} style={{ ...ghost, padding: "6px 10px", fontSize: 13 }}>{shown === t.id ? "🙈 Masquer" : "👁 Afficher"}</button>
+        <button onClick={() => copy("Mot de passe", String(t.password))} style={{ ...ghost, padding: "6px 10px", fontSize: 13 }}>📋 Copier</button>
+      </div> : null}
+    </div>)}
+  </div>;
+}
+
+/** « 💬 Mes remarques sur le CRM » : toujours en haut, enregistré dans team_feedback (catégorie Plateforme / CRM). Texte, fichier joint, ou les deux. */
+const FB_EXT = ["pdf", "docx", "jpg", "jpeg", "png", "txt"]; const FB_MAX = 4 * 1024 * 1024;
 function Remarques({ api: call }: { api: (b: object) => Promise<{ ok: boolean }> }) {
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [ok, setOk] = useState(""); const [err, setErr] = useState("");
+  const [file, setFile] = useState<File | null>(null); const fileRef = useRef<HTMLInputElement | null>(null);
+  const pickFile = (f: File | null) => {
+    setOk(""); setErr(""); if (fileRef.current) fileRef.current.value = "";
+    if (!f) { setFile(null); return; }
+    const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
+    if (!FB_EXT.includes(ext)) { setErr("Fichier refusé : PDF, Word (.docx), image (jpg, png) ou texte (.txt) seulement."); return; }
+    if (f.size > FB_MAX) { setErr(`Fichier trop lourd (${(f.size / 1048576).toFixed(1)} Mo) : 4 Mo au maximum.`); return; }
+    setFile(f);
+  };
   const send = async () => {
-    if (text.trim().length < 5) { setErr("Écrivez quelques mots (5 caractères au moins)."); return; }
+    if (!file && text.trim().length < 5) { setErr("Écrivez quelques mots (5 caractères au moins) ou joignez un fichier."); return; }
     setBusy(true); setErr(""); setOk("");
-    try { await call({ action: "fb_send", category: "plateforme", body: text }); setText(""); setOk(`✅ Remarque enregistrée à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, merci ! Mansour la lit.`); }
+    try {
+      if (file) {
+        const fd = new FormData(); fd.append("action", "fb_send"); fd.append("category", "plateforme"); fd.append("body", text); fd.append("file", file);
+        const r = await fetch("/api/equipe", { method: "POST", body: fd }).catch(() => null);
+        if (!r) throw new Error("Pas de connexion internet : vérifiez le réseau et réessayez.");
+        const j = await r.json().catch(() => ({ ok: false, error: r.status === 413 ? "Fichier trop lourd : 4 Mo au maximum." : `Erreur du serveur (${r.status}).` }));
+        if (!j.ok) throw new Error(j.error || "Erreur");
+      } else await call({ action: "fb_send", category: "plateforme", body: text });
+      setText(""); setFile(null); setOk("✅ Remarque enregistrée, merci ! Mansour la lit.");
+    }
     catch (e) { setErr(`⚠️ Non enregistrée : ${(e as Error).message}`); } finally { setBusy(false); }
   };
   return <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 16, padding: "8px 10px", margin: "10px 0" }}>
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <b className="eq-hide-sm" style={{ whiteSpace: "nowrap", fontSize: 15 }}>💬 Mes remarques sur le CRM</b>
-      <input value={text} onChange={e => { setText(e.target.value); setOk(""); }} onKeyDown={e => { if (e.key === "Enter") send(); }} placeholder="💬 Une remarque sur le CRM ? Ce qui gêne, ce qui manque…" style={{ ...input, flex: "1 1 180px", minWidth: 0, width: "auto", padding: "9px 11px", fontSize: 15 }} />
+      <input value={text} onChange={e => { setText(e.target.value); setOk(""); }} onKeyDown={e => { if (e.key === "Enter") send(); }} placeholder={file ? "Un mot sur le fichier (facultatif)" : "💬 Une remarque sur le CRM ? Ce qui gêne, ce qui manque…"} style={{ ...input, flex: "1 1 180px", minWidth: 0, width: "auto", padding: "9px 11px", fontSize: 15 }} />
+      <input ref={fileRef} type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,.txt,application/pdf,image/jpeg,image/png,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => pickFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
+      {file ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: C.soft, border: `1px solid ${C.resaLine}`, borderRadius: 12, padding: "6px 6px 6px 10px", fontSize: 14, fontWeight: 700, maxWidth: "100%", minWidth: 0 }}><span className="crm-ell" style={{ maxWidth: 220 }}>📎 {file.name}</span><span style={{ color: C.mute, fontWeight: 500, whiteSpace: "nowrap" }}>{file.size >= 1048576 ? `${(file.size / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(file.size / 1024))} Ko`}</span><button onClick={() => pickFile(null)} aria-label="Retirer le fichier" style={{ border: 0, background: "#fff", borderRadius: 999, width: 30, height: 30, cursor: "pointer", fontSize: 14, flex: "0 0 auto" }}>✕</button></span>
+      : <button onClick={() => fileRef.current?.click()} style={{ ...ghost, padding: "9px 12px", whiteSpace: "nowrap" }}>📎 Joindre un fichier</button>}
       <button onClick={send} disabled={busy} style={{ ...btn(C.brand), padding: "9px 14px", opacity: busy ? 0.6 : 1 }}>{busy ? "Envoi…" : "Envoyer"}</button>
     </div>
     {ok ? <div style={{ color: C.ok, fontWeight: 700, marginTop: 6 }}>{ok}</div> : null}
@@ -107,13 +164,11 @@ const SORTS: [string, string][] = [["", "✨ Ordre conseillé"], ["recents", "�
 const TABS: [string, string][] = [["transmis", "🔥 Transmis par Mansour"], ["rappel", "⏰ À rappeler aujourd'hui"], ["hana", "🤖 A écrit à l'agent IA"], ["jamais", "🆕 Jamais contactés"], ["contactes", "📞 Déjà contactés"], ["perdus", "❌ Perdus"], ["tous", "📋 Tous"]];
 const VIEW_HINT: Record<string, string> = { transmis: "Clients qui ont appelé Mansour, et fiches qu'un collègue vous a passées (14 derniers jours). Les plus récents en haut.", rappel: "Rappel prévu aujourd'hui ou en retard (le plus en retard d'abord), et rappels demandés.", hana: "Ont écrit à l'agent commercial IA (intelligence artificielle) ces 3 derniers jours, le premier arrivé d'abord.", jamais: "Jamais appelés (statut Nouveau), les plus récents en haut.", contactes: "Déjà appelés, toujours en cours : du plus chaud au moins chaud.", perdus: "Perdus ou désinscrits : ils n'apparaissent plus dans les autres onglets.", file: "🎯 File du plus urgent au moins urgent." };
 const VIEW_NAME: Record<string, string> = { file: "🎯 À appeler maintenant", chauds: "🔥 Chauds", tiedes: "🌤 Tièdes", froids: "❄️ Froids", arrives: "🆕 Arrivés (3 j)", a_rappeler: "⏰ À rappeler", nouveaux: "📭 Jamais contactés", recues: "📥 Reçues" };
-const ST_COLOR: Record<string, { bg: string; ink: string; line: string }> = { Nouveau: { bg: "#eaf2ff", ink: "#1d4ed8", line: "#c9dafb" }, Contacté: { bg: "#f3f1ee", ink: "#57534e", line: "#e2ddd6" }, Chaud: { bg: "#ffe9df", ink: "#c2410c", line: "#f8c8b0" }, Réfléchit: { bg: "#fff7e0", ink: "#a16207", line: "#f3dd9b" }, Perdu: { bg: "#fdecec", ink: "#b91c1c", line: "#f5c2c2" }, Client: { bg: "#e9f8ee", ink: "#15803d", line: "#c7e9d2" } };
-const ST_DOT: Record<string, string> = { Nouveau: "🆕", Contacté: "📞", Chaud: "🔥", Réfléchit: "🤔", Perdu: "✖", Client: "✅" };
 const srcLabel = (s: string) => { const x = String(s || "").toLowerCase(); return !x ? "" : x === "appel_fondateur" ? "Appel à Mansour" : x.includes("appel") || x === "telephone" ? "Appel" : x.includes("leboncoin") ? "Leboncoin" : x === "whatsapp" ? "WhatsApp" : x === "pub_meta" ? "Pub Facebook" : x === "revendeur" ? "Revendeur" : x === "tiktok" ? "TikTok" : x === "sms" ? "SMS" : ""; };
 const selStyle = (on: boolean): React.CSSProperties => ({ ...input, padding: "9px 10px", fontSize: 15, fontWeight: on ? 800 : 500, borderColor: on ? C.brand : C.line, background: on ? C.soft : "#fff", cursor: "pointer", marginTop: 4 });
 
 const CSS = `
-.crm-filters{background:#fff;border:1px solid ${C.resaLine};border-radius:20px;padding:14px;margin:12px 0 12px;scroll-margin-top:12px;box-shadow:0 6px 18px rgba(232,89,42,.08)}
+.crm-filters{background:#fff;border:1px solid ${C.line};border-radius:18px;padding:14px;margin:12px 0 12px;scroll-margin-top:12px}
 .crm-views{display:flex;gap:6px;flex-wrap:wrap}
 .crm-tab{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:12px;border:1px solid ${C.line};background:#fff;color:${C.ink};font:inherit;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
 .crm-tab:hover{border-color:${C.resaLine};background:${C.resa}}
@@ -122,16 +177,30 @@ const CSS = `
 .crm-tab.on .crm-n{background:rgba(255,255,255,.25);color:#fff}
 .crm-selects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .crm-selects label{font-size:12px;font-weight:800;color:${C.mute};text-transform:uppercase;letter-spacing:.04em;min-width:0}
-.crm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
-.crm-card{background:#fff;border:1px solid ${C.line};border-left:6px solid var(--acc,${C.line});border-radius:20px;padding:18px 18px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;box-shadow:0 4px 14px rgba(60,30,10,.07);min-width:0;color:${C.ink};display:flex;flex-direction:column}
-.crm-card:hover{box-shadow:0 10px 26px rgba(232,89,42,.16);transform:translateY(-1px)}
-.crm-card.hana{border-left-color:#3b82f6}
-.crm-card.on{background:${C.soft};border-color:${C.brand};box-shadow:0 0 0 2px rgba(232,89,42,.25)}
-.crm-go{color:${C.brand};font-weight:900;font-size:24px;line-height:1}
-.crm-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;background:${C.bg};border-radius:12px;padding:8px 10px}
-.crm-dates span{display:block;font-size:11px;font-weight:800;color:${C.mute};text-transform:uppercase;letter-spacing:.03em}
-.crm-dates b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crm-note{margin-top:8px;font-size:14px;border-left:3px solid ${C.line};padding:2px 0 2px 9px;min-height:20px;flex:1}
+.crm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.crm-card{background:#fff;border:1px solid ${C.line};border-left:6px solid var(--acc,${C.line});border-radius:18px;padding:16px 16px 14px;cursor:pointer;transition:box-shadow .15s;box-shadow:0 2px 8px rgba(60,30,10,.05);min-width:0;color:${C.ink};display:flex;flex-direction:column;gap:12px}
+.crm-card:hover{box-shadow:0 8px 22px rgba(60,30,10,.10)}
+.crm-card.on{border-color:${C.brand};border-left-color:var(--acc,${C.brand});box-shadow:0 0 0 2px rgba(232,89,42,.28)}
+.cc-head{display:flex;align-items:center;gap:12px;min-width:0}
+.cc-name{font-weight:900;font-size:20px;line-height:1.2;letter-spacing:-.2px}
+.cc-sub{font-size:15px;color:${C.ink};margin-top:2px}
+.cc-sub .st{font-weight:800}
+.cc-sig{font-size:14px;font-weight:700;border-radius:10px;padding:7px 10px;background:#eef4ff;color:#1e3a8a}
+.cc-info{background:${C.bg};border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cc-k{font-size:12px;font-weight:800;color:${C.mute};text-transform:uppercase;letter-spacing:.03em}
+.cc-note{font-size:15px;line-height:1.35}
+.cc-rap{font-size:15px;font-weight:800}
+.cc-meta{font-size:13px;color:${C.mute}}
+.cc-call{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;background:${C.brand};color:#fff;font:inherit;font-size:18px;font-weight:900;cursor:pointer;letter-spacing:.3px;box-shadow:0 4px 12px rgba(232,89,42,.25)}
+.cc-call:hover{background:#d24a1d}
+.cc-call.ok{background:${C.ok};box-shadow:none}
+.cc-call.off{background:#f1ece5;color:${C.mute};box-shadow:none;font-size:15px}
+.cc-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cc-acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;border:1px solid ${C.line};border-radius:12px;background:#fff;color:${C.ink};font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cc-acts button i{font-style:normal;font-size:20px;line-height:1}
+.cc-acts button:hover{border-color:${C.brand};background:${C.resa}}
+.crm-act{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 14px;border:1px solid ${C.line};border-radius:12px;background:#fff;color:${C.ink};font:inherit;font-size:15px;font-weight:800;cursor:pointer;white-space:nowrap}
+.crm-act:hover{border-color:${C.brand};background:${C.resa}}
 .crm-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .crm-ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crm-panel{position:fixed;z-index:40;background:${C.bg};box-shadow:-12px 0 40px rgba(60,30,10,.22);overflow-y:auto;overscroll-behavior:contain;top:0;right:0;bottom:0;width:min(640px,56vw)}
@@ -142,6 +211,18 @@ const CSS = `
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
 .crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
 .crm-ag:hover{background:${C.brand};color:#fff}
+.crm-ct{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid #1d4ed8;background:#eef4ff;color:#1e3a8a;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
+.crm-ct:hover{background:#1d4ed8;color:#fff}
+.crm-vis{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 8px;font-size:14px;font-weight:900;border:1px solid}
+.crm-vis i{font-style:normal;font-size:18px;line-height:1}
+.crm-sym{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:27px;border:2px solid}
+.crm-legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;color:${C.mute};margin:0 0 12px;padding:2px 2px}
+.crm-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.crm-legend b{color:${C.ink};font-weight:800}
+.crm-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.crm-quick button{border:2px solid var(--c);background:var(--b);color:var(--c);border-radius:14px;padding:12px 6px;font:inherit;font-size:15px;font-weight:900;cursor:pointer;min-height:52px}
+.crm-quick button:hover{background:var(--c);color:#fff}
+@media (max-width:760px){.crm-quick{grid-template-columns:1fr 1fr}.crm-legend{font-size:12px;gap:4px 10px;padding:7px 10px}}
 @media (max-width:760px){
  .eq-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
  .eq-tabs>*{flex:0 0 auto}
@@ -152,7 +233,9 @@ const CSS = `
  .crm-tab{white-space:normal;justify-content:space-between;text-align:left;font-size:14px;padding:8px 10px;line-height:1.2}
  .crm-selects{grid-template-columns:repeat(2,minmax(0,1fr))}
  .crm-filters{padding:10px}
- .crm-card{padding:15px 14px 14px}
+ .crm-card{padding:14px 12px 12px}
+ .cc-name{font-size:19px}
+ .crm-fh-acts .crm-act{flex:1 1 0;padding:8px 6px;font-size:14px}
  .crm-selects select{font-size:14px !important;padding:8px !important}
 }
 `;
@@ -184,6 +267,7 @@ export default function Equipe() {
   const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<MtState | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
   const [unread, setUnread] = useState(0);
+  const [ct, setCt] = useState<{ id: number; nom: string } | null>(null);
   const res = RESULT_OPTIONS.find(o => o.key === opt)?.result || "";
 
   const say = useCallback((text: string, bad = false) => { setToast({ text, bad }); if (toastT.current) clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), bad ? 6000 : 3500); }, []);
@@ -250,19 +334,22 @@ export default function Equipe() {
   const minNote = res === "Réservation" ? 15 : NO_ANSWER.includes(res) ? 3 : 10;
 
   /** Enregistre le compte rendu ; erreurs affichées juste sous le bouton. Renvoie true si c'est enregistré. */
-  const saveCall = async (): Promise<boolean> => {
+  const saveCall = async (over?: { result: string; note: string; label: string }): Promise<boolean> => {
     if (!lead) return false;
-    if (!res) { setFormErr("1️⃣ Choisissez d'abord le résultat de l'appel dans le menu déroulant."); return false; }
-    if (note.trim().length < minNote) { setFormErr(res === "Réservation" ? "2️⃣ Réservation / confirmation : écrivez ce qui s'est dit (modèle, couleur, date, paiement…). C'est ce qui vous attribue la vente." : `2️⃣ Écrivez un commentaire, même court (${minNote} caractères au moins).`); noteRef.current?.focus(); return false; }
+    const r0 = over?.result || res; const n0 = over ? over.note : note;
+    const m0 = r0 === "Réservation" ? 15 : NO_ANSWER.includes(r0) ? 3 : 10;
+    if (!r0) { setFormErr("1️⃣ Choisissez d'abord le résultat de l'appel dans le menu déroulant."); return false; }
+    if (n0.trim().length < m0) { setFormErr(r0 === "Réservation" ? "2️⃣ Réservation / confirmation : écrivez ce qui s'est dit (modèle, couleur, date, paiement…). C'est ce qui vous attribue la vente." : `2️⃣ Écrivez un commentaire, même court (${m0} caractères au moins).`); noteRef.current?.focus(); return false; }
     setBusy("res"); setFormErr(""); setSaved(null);
     try {
-      const j = await api({ action: "call_result", id: lead.id, result: res, note, next: next ? new Date(next).toISOString() : "" });
+      const j = await api({ action: "call_result", id: lead.id, result: r0, note: n0, next: next ? new Date(next).toISOString() : "" });
+      if (over) { setOpt(""); setNote(""); }
       const at = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
       const line = j.line || "";
-      setLead(l => l && l.id === lead.id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}`, phase: j.phase || res, statut: j.statut || l.statut, rappel: j.rappel ?? l.rappel } : l);
-      setList(ls => ls.map(x => x.id === lead.id ? { ...x, phase: j.phase || res, statut: j.statut || x.statut, last_note: line || x.last_note, rappel: j.rappel ?? x.rappel } : x));
-      setMt(m => m ? { ...m, called: true, last_result: res } : m);
-      setSaved({ id: lead.id, text: `✅ Enregistré à ${at} : ${RESULT_OPTIONS.find(o => o.key === opt)?.label || res}` });
+      setLead(l => l && l.id === lead.id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}`, phase: j.phase || r0, statut: j.statut || l.statut, rappel: j.rappel ?? l.rappel } : l);
+      setList(ls => ls.map(x => x.id === lead.id ? { ...x, phase: j.phase || r0, statut: j.statut || x.statut, last_note: line || x.last_note, rappel: j.rappel ?? x.rappel } : x));
+      setMt(m => m ? { ...m, called: true, last_result: r0 } : m);
+      setSaved({ id: lead.id, text: `✅ Enregistré à ${at} : ${over?.label || RESULT_OPTIONS.find(o => o.key === opt)?.label || r0}` });
       say("✅ Compte rendu enregistré");
       loadMe(); loadDash(); loadCounts(); setAgKey(k => k + 1);
       return true;
@@ -316,8 +403,8 @@ export default function Equipe() {
   const jApi = useCallback(async (body: object) => { try { return await api(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
   const done = useCallback((m: string) => { setErr(""); setMsg(m); }, []);
 
-  /** Clic sur le numéro : copié dans le presse-papiers (tracé « copy_number »), à coller dans Hangouts. */
-  const copyNum = async (id: number, t: string) => { try { await navigator.clipboard.writeText(t.replace(/\s/g, "")); setCopied(id); setTimeout(() => setCopied(c => c === id ? null : c), 2500); say("📋 Numéro copié — collez-le dans Hangouts"); api({ action: "copy_number", id }).catch(() => null); } catch { say("Copie impossible : sélectionnez le numéro à la souris puis Ctrl+C.", true); } };
+  /** « 📞 Appeler » : numéro copié dans le presse-papiers (tracé « copy_number »), à coller dans le téléphone pro (QuickTalk). */
+  const copyNum = async (id: number, t: string) => { try { await navigator.clipboard.writeText(t.replace(/\s/g, "")); setCopied(id); setTimeout(() => setCopied(c => c === id ? null : c), 2500); say(`📋 Numéro copié : collez-le dans ${phoneTool}`); api({ action: "copy_number", id }).catch(() => null); } catch { say("Copie impossible : sélectionnez le numéro à la souris puis Ctrl+C.", true); } };
   /** « 💬 Ajouter un commentaire » depuis la carte : même enregistrement que « Ajouter une info sans appel » (action note), sans ouvrir la fiche. */
   const quickNote = async () => {
     if (!qc) return; const text = qc.text.trim();
@@ -334,14 +421,16 @@ export default function Equipe() {
    * « 📅 Ajouter à l'agenda » (carte ou fiche) : Rappel = prochain rappel de la fiche (visible aussi dans « À rappeler aujourd'hui ») ;
    * Rendez-vous = entrée d'agenda rattachée au client. Les deux ajoutent une ligne à l'historique.
    */
-  const addToAgenda = async (id: number, nom: string, kind: "rappel" | "rdv", iso: string | null, n: string): Promise<boolean> => {
+  const addToAgenda = async (id: number, nom: string, kind: "rappel" | "rdv", iso: string | null, n: string, sms = false): Promise<boolean> => {
     try {
-      const j = kind === "rappel" ? await api({ action: "rappel", id, at: iso || "", note: n }) : await api({ action: "agenda_save", lead_id: id, title: `Rendez-vous avec ${nom}`, starts_at: iso, ends_at: iso ? new Date(new Date(iso).getTime() + 30 * 60e3).toISOString() : null, note: n, reminder: true });
+      const j = kind === "rappel" ? await api({ action: "rappel", id, at: iso || "", note: n }) : await api({ action: "agenda_save", lead_id: id, title: `Rendez-vous avec ${nom}`, starts_at: iso, ends_at: iso ? new Date(new Date(iso).getTime() + 30 * 60e3).toISOString() : null, note: n, reminder: true, ...(sms ? { confirm_sms: true } : {}) });
+      if (j.sms?.ok && j.sms.line) j.line = `${j.line ? j.line + "\n" : ""}${j.sms.line}`;
       setList(ls => ls.map(x => x.id === id ? { ...x, ...(kind === "rappel" ? { rappel: j.rappel } : {}), last_note: j.line || x.last_note } : x));
       setLead(l => l && l.id === id ? { ...l, ...(kind === "rappel" ? { rappel: j.rappel } : {}), historique: j.line ? `${l.historique ? l.historique + "\n" : ""}${j.line}` : l.historique } : l);
       setAgKey(k => k + 1); loadCounts(); loadDue();
       const when = iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
-      say(!iso ? "Rappel retiré." : kind === "rappel" ? `✅ Rappel ajouté à votre agenda : ${when}.` : `✅ Rendez-vous ajouté à votre agenda : ${when}.`);
+      if (j.sms && !j.sms.ok) say(`✅ Rendez-vous ajouté, mais SMS non envoyé : ${j.sms.error}`, true);
+      else say(!iso ? "Rappel retiré." : kind === "rappel" ? `✅ Rappel ajouté à votre agenda : ${when}.` : `✅ Rendez-vous ajouté à votre agenda : ${when}${j.sms?.ok ? " · 📱 SMS de confirmation envoyé" : ""}.`);
       return true;
     } catch (e) { fail(e); return false; }
   };
@@ -366,6 +455,7 @@ export default function Equipe() {
   const nExtra = [fStatut, fPhase, fSource, fTemp].filter(Boolean).length;
   const resetSel = () => { setFStatut(""); setFPhase(""); setFSource(""); setFTemp(""); setSort(""); setPage(0); try { localStorage.removeItem("equipe_sort"); } catch {} };
 
+  const phoneTool = (me?.tools || []).find(t => /t[ée]l[ée]phone|quicktalk/i.test(t.label))?.label.replace(/^Téléphone\s+/i, "") || "votre téléphone pro";
   const noCopy = { onCopy: (e: React.ClipboardEvent) => e.preventDefault(), onContextMenu: (e: React.MouseEvent) => e.preventDefault(), style: { userSelect: "none" as const, WebkitUserSelect: "none" as const } };
 
   if (state === "load") return <main style={{ background: C.bg, minHeight: "100vh" }} />;
@@ -401,6 +491,7 @@ export default function Equipe() {
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
+      <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
       {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
         {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>
           <b style={{ color: C.brand, fontSize: 16 }}>⏰ {new Date(d.at).getTime() <= Date.now() ? "Maintenant" : `À ${new Date(d.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}</b><span style={{ fontWeight: 700, fontSize: 16, flex: "1 1 160px" }}>{d.label}</span>
@@ -408,7 +499,6 @@ export default function Equipe() {
           <button onClick={() => setDueOff(o => [...o, d.key])} aria-label="Masquer ce rappel" style={{ ...ghost, padding: "5px 10px", fontSize: 13 }}>✕</button>
         </div>)}
       </div> : null}
-      <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
         <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
@@ -444,7 +534,7 @@ export default function Equipe() {
         {me?.crm && alerts.length ? <div {...noCopy} style={{ ...box, borderColor: C.resaLine, background: C.resa, padding: "10px 12px", ...noCopy.style }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><b>💬 Du nouveau dans {alertTotal} conversation{alertTotal > 1 ? "s" : ""} avec l'agent commercial IA</b><span style={{ display: "flex", gap: 6 }}><button onClick={() => setAlertsAll(!alertsAll)} style={{ ...ghost, padding: "5px 10px", fontSize: 13 }}>{alertsAll ? "Réduire" : "Voir"}</button><button onClick={seenAll} disabled={busy === "seen"} style={{ ...ghost, padding: "5px 10px", fontSize: 13 }}>Tout marquer comme vu</button></span></div>
           {(alertsAll ? alerts : []).map(a => <button key={a.id} onClick={() => open(a.id)} disabled={busy === "lead"} style={{ display: "block", width: "100%", textAlign: "left", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 10, padding: "7px 10px", margin: "6px 0 0", cursor: "pointer", font: "inherit", color: C.ink }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{a.nom}{a.ville ? <span style={{ fontWeight: 400, color: C.mute }}> · {a.ville}</span> : null}</b><span style={{ fontSize: 12 }}>{a.client ? <span style={{ background: C.brand, color: "#fff", borderRadius: 999, padding: "1px 8px", marginRight: 4 }}>{a.client} message{a.client > 1 ? "s" : ""} client</span> : null}{a.hana ? <span style={{ background: "#dbe7ff", color: "#1d4ed8", borderRadius: 999, padding: "1px 8px" }}>{a.hana} Hana</span> : null}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{a.nom}{a.ville ? <span style={{ fontWeight: 400, color: C.mute }}> · {a.ville}</span> : null}</b><span style={{ fontSize: 12 }}>{a.client ? <span style={{ background: C.brand, color: "#fff", borderRadius: 999, padding: "1px 8px", marginRight: 4 }}>{a.client} message{a.client > 1 ? "s" : ""} client</span> : null}{a.hana ? <span style={{ background: "#dbe7ff", color: "#1d4ed8", borderRadius: 999, padding: "1px 8px" }}>{a.hana} agent IA</span> : null}</span></div>
             <div className="crm-ell" style={{ color: C.mute, fontSize: 13 }}>{a.last_from === "client" ? "Client" : "Agent IA"} · {dt(a.last_at)} : {a.preview}</div>
           </button>)}
         </div> : null}
@@ -454,57 +544,48 @@ export default function Equipe() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "4px 0 10px" }}>
             {q ? <span style={{ fontSize: 15 }}>🔎 {listBusy ? "Recherche…" : <><b>{list.length} résultat{list.length > 1 ? "s" : ""}</b> pour « {q} »</>} · <button onClick={() => setSearch("")} style={{ border: 0, background: "none", color: C.brand, fontWeight: 700, cursor: "pointer", font: "inherit", padding: 0 }}>Effacer</button></span>
             : <span style={{ fontSize: 15 }}>{total !== null ? <b style={{ fontSize: 17 }}>{total} client{total > 1 ? "s" : ""}</b> : null}<span style={{ color: C.mute }}>{total !== null ? " dans cette liste" : ""}{total !== null && total > PER ? ` · page ${page + 1} sur ${Math.ceil(total / PER)}` : ""}{listBusy ? " · chargement…" : ""}</span></span>}
-            <span className="eq-hide-sm" style={{ color: C.mute, fontSize: 13, marginLeft: "auto" }}>Clic sur la carte = fiche · clic sur le numéro = copié</span>
+            <span className="eq-hide-sm" style={{ color: C.mute, fontSize: 13, marginLeft: "auto" }}>Clic sur la carte = fiche · « Appeler » copie le numéro</span>
           </div>
           {!q && VIEW_HINT[filter] && !extraOn ? <div style={{ color: C.mute, fontSize: 13, margin: "-4px 0 10px" }}>{VIEW_HINT[filter]}</div> : null}
+          <div className="crm-legend" aria-label="Légende des couleurs">{LEGEND.map(k => <span key={k} title={VISUALS[k].hint}>{VISUALS[k].emoji} <b style={{ color: VISUALS[k].color }}>{VISUALS[k].label}</b></span>)}</div>
           {list.length ? <div className="crm-grid">{list.map(l => {
-            const num = /^[\d ]{10,}$/.test(l.tel); const st = l.statut || ""; const sc = ST_COLOR[st] || ST_COLOR.Contacté;
+            const num = /^[\d ]{10,}$/.test(l.tel); const vis = leadVisual(l);
             const rp = l.rappel ? new Date(l.rappel) : null; const late = !!rp && rp.getTime() < Date.now(); const rToday = !!rp && rp.toDateString() === new Date().toDateString();
             const ln = (l.last_note || "").match(/^\[([^\]]*)\]\s*([\s\S]*)$/); const open1 = qc?.id === l.id;
-            return <div key={l.id} role="button" tabIndex={0} className={`crm-card${lead?.id === l.id ? " on" : ""}${l.hana_at ? " hana" : ""}`} style={{ "--acc": sc.ink } as React.CSSProperties} onClick={() => open(l.id)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) open(l.id); }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+            // Un seul signal par carte (le plus important), pour ne pas multiplier les bandeaux.
+            const sig = l.mail_at ? `📩 A répondu par mail le ${dt(l.mail_at)} – à rappeler vite` : l.hana_at ? `🤖 A écrit à l'agent IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : l.notes ? `📞 Mansour : ${l.notes}` : l.file ? `${l.file.emoji} ${l.file.label}` : "";
+            const stop = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
+            return <div key={l.id} role="button" tabIndex={0} className={`crm-card${lead?.id === l.id ? " on" : ""}`} style={{ "--acc": vis.color } as React.CSSProperties} onClick={() => open(l.id)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) open(l.id); }}>
+              <div className="cc-head">
+                <span className="crm-sym" title={`${vis.label} : ${vis.hint}`} style={{ background: vis.bg, borderColor: vis.line }}>{vis.emoji}</span>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="crm-ell" style={{ fontWeight: 900, fontSize: 21, lineHeight: 1.2, letterSpacing: -0.2 }}>{l.nom}</div>
-                  <div className="crm-ell" style={{ fontSize: 14, color: C.mute, marginTop: 2 }}>{[l.ville ? `📍 ${l.ville}` : "", l.modele ? `🚗 ${l.modele}` : "", srcLabel(l.source)].filter(Boolean).join(" · ") || "Ville et modèle non renseignés"}</div>
+                  <div className="cc-name crm-ell">{l.nom}</div>
+                  <div className="cc-sub crm-ell"><span className="st" style={{ color: vis.color }}>{vis.label}</span>{l.ville ? ` · 📍 ${l.ville}` : ""}{l.modele ? ` · 🚗 ${l.modele}` : ""}</div>
                 </div>
-                <span className="crm-go" aria-hidden>›</span>
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
-                {st ? <span style={{ background: sc.bg, color: sc.ink, border: `1px solid ${sc.line}`, borderRadius: 999, padding: "3px 11px", fontSize: 13, fontWeight: 800 }}>{ST_DOT[st] || "•"} {st}</span> : null}
-                {l.temp && !(l.temp === "chaud" && st === "Chaud") ? <TempBadge t={l.temp} /> : null}
-                {l.phase && l.phase !== st ? <span style={{ fontSize: 13, color: C.ink, fontWeight: 600 }}>· {l.phase}</span> : null}
+              {sig ? <div className="cc-sig crm-clamp" style={l.mail_at ? { background: "#e0ebff", border: "1px solid #93b4f5" } : undefined}>{sig}</div> : null}
+              <div className="cc-info">
+                <div><div className="cc-k">Dernier commentaire{ln ? ` · ${ln[1]}` : ""}</div><div className="cc-note crm-clamp">{ln ? ln[2].replace(/^[^–\n]{2,40} – /, "") : l.last_note || <span style={{ color: C.mute }}>Pas encore de commentaire.</span>}</div></div>
+                {rp ? <div className="cc-rap" style={{ color: late ? C.bad : rToday ? C.brand : C.ink }}>⏰ Rappel : {late ? "en retard, " : ""}{sday(l.rappel, true)}</div> : null}
               </div>
-              {l.hana_at || l.file || l.recu ? <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, borderRadius: 10, padding: "6px 9px", background: l.hana_at || l.recu ? "#eef4ff" : C.soft, color: l.hana_at || l.recu ? "#1e3a8a" : "#9a3412" }}>{l.hana_at ? `🤖 A écrit à l'agent commercial IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : `${l.file!.emoji} ${l.file!.label}`}</div> : null}
-              {l.notes ? <div style={{ marginTop: 8, fontSize: 14, background: C.resa, border: `1px solid ${C.resaLine}`, borderRadius: 10, padding: "6px 9px" }}><div className="crm-clamp">📞 <b>Mansour :</b> {l.notes}</div></div> : null}
-              <div style={{ marginTop: 10 }}>{num ? <button onClick={e => { e.stopPropagation(); copyNum(l.id, l.tel); }} title="Copier le numéro" style={{ border: `2px solid ${copied === l.id ? C.ok : C.resaLine}`, background: copied === l.id ? "#effaf2" : C.resa, color: copied === l.id ? C.ok : C.ink, borderRadius: 12, padding: "7px 12px", fontWeight: 900, fontSize: 18, letterSpacing: 0.4, cursor: "copy", font: "inherit", whiteSpace: "nowrap" }}>{copied === l.id ? "✅ Numéro copié" : `📋 ${l.tel}`}</button> : <span style={{ color: C.mute, fontSize: 15 }}>📞 {l.tel}</span>}</div>
-              <div className="crm-dates">
-                <div title={l.arrive ? `Arrivé le ${dt(l.arrive)}` : ""}><span>Arrivé</span><b>{sday(l.arrive)}</b></div>
-                <div title={l.dernier ? `Dernier contact le ${dt(l.dernier)}` : "Jamais contacté"}><span>Contacté</span><b>{l.dernier ? sday(l.dernier) : "Jamais"}</b></div>
-                <div title={rp ? `Prochain rappel le ${dt(l.rappel)}${late ? " (en retard)" : ""}` : "Pas de rappel prévu"}><span>Rappel</span><b style={{ color: late ? C.bad : rToday ? C.brand : C.ink }}>{rp ? `${late ? "⚠️ " : ""}${sday(l.rappel, true)}` : "—"}</b></div>
-              </div>
-              <div className="crm-note">{ln ? <><span style={{ color: C.mute, fontSize: 12 }}>🕘 {ln[1]}</span><div className="crm-clamp">{ln[2]}</div></> : l.last_note ? <div className="crm-clamp">{l.last_note}</div> : <span style={{ color: C.mute }}>Pas encore de commentaire.</span>}</div>
-              {open1 ? <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()} style={{ marginTop: 8 }}>
-                <textarea autoFocus value={qc.text} onChange={e => setQc({ id: l.id, text: e.target.value })} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); quickNote(); } if (e.key === "Escape") setQc(null); }} rows={2} maxLength={1500} placeholder="Ex. : rappeler après 18 h ; attend la réponse de sa banque…" style={{ ...input, fontSize: 15, padding: 9, userSelect: "text", WebkitUserSelect: "text" }} />
-                <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button onClick={quickNote} disabled={qcBusy || qc.text.trim().length < 3} style={{ ...btn(C.brand), padding: "8px 14px", fontSize: 14, opacity: qcBusy || qc.text.trim().length < 3 ? 0.55 : 1 }}>{qcBusy ? "Enregistrement…" : "💾 Enregistrer"}</button><button onClick={() => setQc(null)} style={{ ...ghost, padding: "7px 12px", fontSize: 14 }}>Annuler</button></div>
-              </div> : <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <button onClick={e => { e.stopPropagation(); setQc(null); setAg({ id: l.id, nom: l.nom, ville: l.ville, rappel: l.rappel }); }} className="crm-ag">📅 Ajouter à l&apos;agenda</button>
-                <button onClick={e => { e.stopPropagation(); setQc({ id: l.id, text: "" }); }} style={{ ...ghost, padding: "7px 11px", fontSize: 14 }}>💬 Commenter</button>
-                <span style={{ marginLeft: "auto", color: C.brand, fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>Fiche ›</span>
+              <div className="cc-meta">{[`Arrivé ${sday(l.arrive).toLowerCase()}`, l.dernier ? `contacté ${sday(l.dernier).toLowerCase()}` : "jamais contacté", srcLabel(l.source)].filter(Boolean).join(" · ")}</div>
+              {num ? <button onClick={stop(() => copyNum(l.id, l.tel))} title="Copie le numéro, à coller dans votre téléphone pro" className={`cc-call${copied === l.id ? " ok" : ""}`}>{copied === l.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ fontWeight: 700, opacity: 0.95 }}>{l.tel}</span></>}</button>
+              : <button onClick={stop(() => open(l.id))} className="cc-call off">📞 {l.tel === "—" ? "Pas de numéro" : `${l.tel} (masqué)`}</button>}
+              {open1 ? <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                <textarea autoFocus value={qc.text} onChange={e => setQc({ id: l.id, text: e.target.value })} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); quickNote(); } if (e.key === "Escape") setQc(null); }} rows={2} maxLength={1500} placeholder="Ex. : rappeler après 18 h ; attend la réponse de sa banque…" style={{ ...input, fontSize: 16, padding: 10, userSelect: "text", WebkitUserSelect: "text" }} />
+                <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button onClick={quickNote} disabled={qcBusy || qc.text.trim().length < 3} style={{ ...btn(C.brand), padding: "11px 16px", opacity: qcBusy || qc.text.trim().length < 3 ? 0.55 : 1 }}>{qcBusy ? "Enregistrement…" : "💾 Enregistrer"}</button><button onClick={() => setQc(null)} style={{ ...ghost, padding: "10px 14px" }}>Annuler</button></div>
+              </div> : <div className="cc-acts">
+                <button onClick={stop(() => { setQc(null); setCt({ id: l.id, nom: l.nom }); })}><i>✉️</i>Contacter</button>
+                <button onClick={stop(() => { setQc(null); setAg({ id: l.id, nom: l.nom, ville: l.ville, rappel: l.rappel }); })}><i>📅</i>Agenda</button>
+                <button onClick={stop(() => setQc({ id: l.id, text: "" }))}><i>💬</i>Commentaire</button>
+                <button onClick={stop(() => open(l.id))}><i>📋</i>Fiche</button>
               </div>}
             </div>; })}</div> : <p style={{ color: C.mute, background: "#fff", border: `1px dashed ${C.line}`, borderRadius: 14, padding: 14 }}>{listBusy ? "Chargement…" : q ? "Aucun client trouvé. Essayez une autre partie du nom ou du numéro." : extraOn ? "Aucun client avec ces filtres. Essayez « ✕ Tout effacer »." : "Aucun client dans cette liste."}</p>}
         </div>
         {!q && (page > 0 || more) ? <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>{page > 0 ? <button onClick={() => { setPage(page - 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>← Précédents</button> : null}<span style={{ color: C.mute, fontSize: 14 }}>Page {page + 1}{total ? ` sur ${Math.max(1, Math.ceil(total / PER))}` : ""}</span>{more ? <button onClick={() => { setPage(page + 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>Suivants →</button> : null}</div> : null}
 
         <div id="ma-journee" style={{ scrollMarginTop: 12, marginTop: 22 }}>
-          {(me?.tools || []).map(t => <div key={t.id} style={{ ...box, borderColor: "#bcd3f5", background: "#f3f8ff" }}>
-            <b>📞 {t.label}</b> <span style={{ color: C.mute, fontSize: 12 }}>· pour appeler les clients</span>
-            {([["Lien", t.url], ["Identifiant", t.login], ["Mot de passe", t.password]] as [string, string | null][]).filter(([, v]) => v).map(([lb, v]) => <div key={lb} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              <span style={{ color: C.mute, fontSize: 13, minWidth: 92 }}>{lb}</span>
-              <span style={{ fontWeight: 700, userSelect: "text", WebkitUserSelect: "text", wordBreak: "break-all" }}>{v}</span>
-              <button onClick={() => navigator.clipboard.writeText(String(v)).then(() => say(`✅ ${lb} copié.`)).catch(() => say("Copie impossible : sélectionnez le texte.", true))} style={{ ...btn(C.brand), padding: "6px 10px", fontSize: 13 }}>📋 Copier</button>
-            </div>)}
-            <a href={t.url} target="_blank" rel="noreferrer" style={{ ...btn(C.ink), display: "inline-block", marginTop: 10, textDecoration: "none" }}>Ouvrir {t.label.replace(/^Téléphone /, "")} ↗</a>
-          </div>)}
+          {me?.tools?.length ? <Outils tools={me.tools} say={say} /> : null}
           {/* Tableau de bord, ma journée et messages : repliés pour que la page ne soit pas un long défilement. */}
           <details open={moreOpen} onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ ...box, padding: "12px 14px" }}>
             <summary style={{ cursor: "pointer", fontWeight: 900, fontSize: 17 }}>📊 Mon tableau de bord, ma journée et mes messages <span style={{ fontWeight: 400, color: C.mute, fontSize: 13 }}>{moreOpen ? "▾ replier" : "▸ ouvrir"}</span></summary>
@@ -524,36 +605,47 @@ export default function Equipe() {
       <div className="crm-backdrop" onClick={close} />
       <aside ref={panel} className="crm-panel" aria-label={`Fiche de ${lead.nom}`}>
         <section {...noCopy} style={{ ...noCopy.style, padding: "0 14px 40px" }}>
-          <div style={{ position: "sticky", top: 0, zIndex: 2, background: C.bg, padding: "12px 0 8px", borderBottom: `1px solid ${C.line}` }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span style={{ fontWeight: 900, fontSize: 22 }}>{lead.nom}</span><TempBadge t={lead.temp} big /></div>
-                <div style={{ color: C.mute, fontSize: 14 }}>{[lead.ville, lead.departement].filter(Boolean).join(" · ") || "Ville inconnue"} · <b style={{ color: C.ink }}>{lead.phase || lead.statut}</b>{lead.arrive ? ` · arrivé le ${dt(lead.arrive)}` : ""}</div>
+          {(() => { const v = leadVisual(lead); return <div style={{ position: "sticky", top: 0, zIndex: 2, background: C.bg, padding: "12px 0 10px", borderBottom: `1px solid ${C.line}` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <span className="crm-sym" title={`${v.label} : ${v.hint}`} style={{ background: v.bg, borderColor: v.line, width: 52, height: 52, fontSize: 30 }}>{v.emoji}</span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className="crm-ell" style={{ fontWeight: 900, fontSize: 23, lineHeight: 1.2 }}>{lead.nom}</div>
+                <div className="crm-ell" style={{ fontSize: 15, marginTop: 2 }}><b style={{ color: v.color }}>{v.label}</b>{lead.ville ? ` · 📍 ${[lead.ville, lead.departement].filter(Boolean).join(" ")}` : ""}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}</div>
               </div>
-              <button onClick={close} style={{ ...ghost, padding: "8px 12px", whiteSpace: "nowrap" }} aria-label="Fermer la fiche">✕ Fermer</button>
+              <button onClick={close} style={{ ...ghost, padding: "10px 12px", whiteSpace: "nowrap", minHeight: 44 }} aria-label="Fermer la fiche">✕<span className="eq-hide-sm"> Fermer</span></button>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              {tel ? <button onClick={() => copyNum(lead.id, tel)} style={{ border: `2px solid ${copied === lead.id ? C.ok : C.brand}`, background: copied === lead.id ? "#effaf2" : "#fff", color: copied === lead.id ? C.ok : C.ink, borderRadius: 12, padding: "8px 14px", fontWeight: 900, fontSize: 21, letterSpacing: 1, cursor: "copy", font: "inherit" }}>{copied === lead.id ? "✅ Numéro copié" : `📋 ${fmtTel(tel)}`}</button> : <span style={{ fontWeight: 700, color: C.mute }}>📞 {lead.tel === "—" ? "Numéro non disponible" : lead.tel}</span>}
-              <button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-ag" style={{ fontSize: 16, padding: "9px 14px" }}>📅 Ajouter à l&apos;agenda</button>
-              {tel ? <span className="eq-hide-sm" style={{ fontSize: 13, color: C.mute }}>Clic sur le numéro = copié, à coller dans Hangouts</span> : null}
+            <div className="crm-fh-acts" style={{ display: "flex", alignItems: "stretch", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {tel ? <button onClick={() => copyNum(lead.id, tel)} className={`cc-call${copied === lead.id ? " ok" : ""}`} style={{ flex: "1 1 100%", fontSize: 20 }}>{copied === lead.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ letterSpacing: 1 }}>{fmtTel(tel)}</span></>}</button>
+              : <div className="cc-call off" style={{ flex: "1 1 100%" }}>📞 {lead.tel === "—" ? "Numéro non disponible" : `${lead.tel} (masqué)`}</div>}
+              <button onClick={() => setCt({ id: lead.id, nom: lead.nom })} className="crm-act">✉️ Contacter</button>
+              <button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-act">📅 Agenda</button>
+              <button onClick={() => { const el = document.getElementById("fiche-note"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => (el?.querySelector("textarea") as HTMLTextAreaElement | null)?.focus({ preventScroll: true }), 350); }} className="crm-act">💬 Commentaire</button>
             </div>
             {err ? <div style={{ color: C.bad, fontWeight: 700, marginTop: 6 }}>{err}</div> : null}
+          </div>; })()}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", margin: "10px 0 4px", fontSize: 14, color: C.mute }}>
+            <span>{lead.rappel ? <b style={{ color: new Date(lead.rappel).getTime() < Date.now() ? C.bad : C.ink }}>⏰ Rappel {dt(lead.rappel)}</b> : "⏰ Pas de rappel prévu"}</span>
+            <span>✉️ {lead.email}</span>
+            {lead.phase ? <span>Dernier appel : <b style={{ color: C.ink }}>{lead.phase}</b></span> : null}
+            {lead.arrive ? <span>Arrivé le {dt(lead.arrive)}</span> : null}
           </div>
-          <p style={{ margin: "10px 0 4px", fontSize: 14 }}>✉️ {lead.email}{lead.modele ? ` · 🚗 ${lead.modele}` : ""}{lead.rappel ? ` · ⏰ rappel ${dt(lead.rappel)}` : ""}</p>
           {lead.annonce ? <p style={{ color: C.mute, fontSize: 13, margin: "0 0 6px" }}>Origine : {lead.source} – {lead.annonce}</p> : null}
           {recu ? <p style={{ background: "#eef6ff", borderRadius: 10, padding: "8px 10px", margin: "8px 0", fontSize: 14 }}>📥 <b>Reçue de {recu.from}</b> le {dt(recu.at)} : {recu.reason}{recu.note ? <> – <i>{recu.note}</i></> : null}</p> : null}
           {lead.temp_reason || thread?.items.length ? <div style={{ background: `linear-gradient(135deg,#fffaf6,${WARM.soft})`, border: `1px solid ${C.resaLine}`, borderRadius: 14, padding: "10px 12px", margin: "8px 0" }}>
-            {lead.temp_reason ? <div style={{ fontSize: 13, color: "#7c4a2d" }}>🌡️ {lead.temp_reason}</div> : null}
+            {lead.temp_reason ? <div style={{ fontSize: 13, color: "#7c4a2d" }}>🌡️ {lead.temp_reason.replace(/\bHana\b/g, "agent IA")}</div> : null}
             {thread?.items.length ? <div style={{ marginTop: lead.temp_reason ? 6 : 0 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: WARM.mute, marginBottom: 4 }}>💬 Derniers échanges</div>
               {thread.items.filter(m => m.from === "client" || m.from === "hana" || m.from === "equipe").slice(-3).map((m, i) => <div key={i} className="crm-ell" style={{ fontSize: 13, margin: "3px 0" }}><b style={{ color: m.from === "client" ? WARM.ink : m.from === "hana" ? "#1d4ed8" : "#15803d" }}>{m.from === "client" ? "👤 Client" : m.from === "hana" ? "🤖 Agent IA" : "🧑 Équipe"}</b> <span style={{ color: WARM.mute }}>· {dt(m.at)}</span> : {m.body.replace(/\s+/g, " ")}</div>)}
-              <button onClick={() => { setHanaOpen(true); document.getElementById("historique-hana")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ border: 0, background: "none", padding: 0, fontSize: 13, color: WARM.orange, fontWeight: 700, cursor: "pointer", font: "inherit" }}>🤖 Voir tout l'historique Hana ↓</button>
+              <button onClick={() => { setHanaOpen(true); document.getElementById("historique-hana")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ border: 0, background: "none", padding: 0, fontSize: 13, color: WARM.orange, fontWeight: 700, cursor: "pointer", font: "inherit" }}>Voir tout l'historique des échanges ↓</button>
             </div> : null}
           </div> : null}
 
           {/* 📝 Résultat de l'appel : menu déroulant + commentaire pré-rempli + enregistrer / envoyer */}
           <div id="resultat-appel" style={{ ...box, background: C.resa, borderColor: C.resaLine, boxShadow: "0 8px 22px rgba(232,89,42,.10)", scrollMarginTop: 150 }}>
             <div style={{ fontWeight: 900, fontSize: 18 }}>📝 Résultat de l'appel</div>
+            <div style={{ fontWeight: 700, fontSize: 14, margin: "8px 0 6px" }}>⚡ En un geste <span style={{ fontWeight: 400, color: C.mute }}>(enregistré tout de suite, avec un commentaire court)</span></div>
+            <div className="crm-quick">{QUICK.map(x => <button key={x.key} disabled={busy === "res"} onClick={() => saveCall({ result: x.result, note: x.note, label: x.label })} style={{ "--c": x.color, "--b": x.bg } as React.CSSProperties}>{x.label}</button>)}</div>
+            <div style={{ fontSize: 13, color: C.mute, margin: "10px 0 0", borderTop: `1px dashed ${C.resaLine}`, paddingTop: 8 }}>… ou en détail :</div>
             <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>1. Comment s'est passé l'appel ?</label>
             <select ref={resSel} value={opt} onChange={e => pick(e.target.value)} style={{ ...input, fontSize: 17, fontWeight: 700, padding: "12px", borderColor: opt ? C.brand : C.resaLine, cursor: "pointer" }}>
               <option value="">— Choisir le résultat —</option>
@@ -619,13 +711,9 @@ export default function Equipe() {
             </> : null}
           </div>
 
-          <div style={box}>
-            <b>📅 Prochain rappel</b> <span style={{ color: C.mute, fontSize: 13 }}>· {lead.rappel ? new Date(lead.rappel).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "aucun"}</span>
-            <div><button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-ag" style={{ marginTop: 8 }}>📅 Ajouter à l&apos;agenda (rappel ou rendez-vous)</button></div>
-          </div>
 
-          <div style={box}>
-            <b>🗒 Ajouter une info sans appel</b> <span style={{ color: C.mute, fontSize: 12 }}>· à savoir pour la prochaine fois</span>
+          <div id="fiche-note" style={{ ...box, scrollMarginTop: 160 }}>
+            <b>💬 Ajouter un commentaire (sans appel)</b> <span style={{ color: C.mute, fontSize: 12 }}>· à savoir pour la prochaine fois</span>
             <textarea value={cnote} onChange={e => setCnote(e.target.value)} rows={2} placeholder="Ex. : préfère être appelé après 18 h ; attend la réponse de sa banque…" style={{ ...input, marginTop: 8 }} />
             <button onClick={addNote} disabled={busy === "note" || cnote.trim().length < 3} style={{ ...btn(C.ink), marginTop: 8, opacity: cnote.trim().length < 3 ? 0.5 : 1 }}>Ajouter à l'historique</button>
           </div>
@@ -650,6 +738,7 @@ export default function Equipe() {
         </section>
       </aside>
     </> : null}
-    {ag ? <AddToAgenda client={ag} current={ag.rappel} onClose={() => setAg(null)} onSave={(kind, iso, n) => addToAgenda(ag.id, ag.nom, kind, iso, n)} /> : null}
+    {ag ? <AddToAgenda client={ag} current={ag.rappel} onClose={() => setAg(null)} onSave={(kind, iso, n, sms) => addToAgenda(ag.id, ag.nom, kind, iso, n, sms)} /> : null}
+    {ct ? <Contacter api={jApi} lead={ct} onClose={() => setCt(null)} onSent={line => { const id = ct.id; if (!line) return; setList(ls => ls.map(x => x.id === id ? { ...x, last_note: line, dernier: new Date().toISOString() } : x)); setLead(l => l && l.id === id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}` } : l); }} /> : null}
   </main>;
 }

@@ -67,7 +67,23 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
   const unread = items.filter(m => !m.read_at).length;
   const unreadItems = items.filter(m => !m.read_at || m.id === openId);
   const shown = all ? items : (unreadItems.length ? unreadItems : items).slice(0, 4);
-  return <section id="messagerie" style={{ background: "#fff", border: `1px solid ${unread ? K.resaLine : K.line}`, borderRadius: 18, margin: "10px 0", boxShadow: flash ? "0 0 0 4px rgba(232,89,42,.25)" : "0 4px 14px rgba(120,80,40,.06)", transition: "box-shadow .3s", scrollMarginTop: 12 }}>
+  // Message de Mansour non lu : épinglé tout en haut, texte complet, jusqu'à ce que le membre appuie sur « J'ai lu ».
+  const pinned = items.filter(m => m.source === "fondateur" && !m.read_at);
+  const pin = pinned.length ? <div role="alert" style={{ margin: "10px 0" }}>{pinned.slice(0, 3).map(m => <div key={m.id} style={{ background: "linear-gradient(135deg,#fff7f1,#ffeadb)", border: `2px solid ${K.brand}`, borderRadius: 18, padding: "14px 16px", marginBottom: 8, boxShadow: "0 8px 22px rgba(232,89,42,.16)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <span style={{ background: K.brand, color: "#fff", borderRadius: 999, padding: "3px 11px", fontWeight: 900, fontSize: 13, whiteSpace: "nowrap" }}>✉️ Message de Mansour</span>
+      <span style={{ color: K.mute, fontSize: 13 }}>{when(m.created_at)}</span>
+    </div>
+    <div style={{ fontWeight: 900, fontSize: 19, marginTop: 8, color: K.ink }}>{m.title}</div>
+    <div style={{ whiteSpace: "pre-wrap", fontSize: 16, lineHeight: 1.5, marginTop: 6, color: K.ink, ...(openId === m.id || m.body.length <= 380 ? {} : { maxHeight: 220, overflow: "hidden", WebkitMaskImage: "linear-gradient(#000 75%,transparent)", maskImage: "linear-gradient(#000 75%,transparent)" }) }}>{m.body}</div>
+    <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+      {m.body.length > 380 ? <button onClick={() => setOpenId(openId === m.id ? null : m.id)} style={{ border: `1px solid ${K.resaLine}`, background: "#fff", borderRadius: 12, padding: "10px 14px", cursor: "pointer", font: "inherit", fontWeight: 700, fontSize: 15, color: K.ink }}>{openId === m.id ? "Réduire" : "Lire tout le message"}</button> : null}
+      {m.mine ? <button onClick={() => markRead(m.id)} style={{ border: 0, background: K.brand, color: "#fff", borderRadius: 12, padding: "11px 16px", cursor: "pointer", font: "inherit", fontWeight: 900, fontSize: 15 }}>✓ J&apos;ai lu</button>
+      : <span style={{ color: K.mute, fontSize: 13 }}>Compte de test : vous voyez le message du membre, il reste « non lu » pour lui.</span>}
+      {m.lead_id && onOpenLead ? <button onClick={() => onOpenLead(m.lead_id!)} style={{ border: `1px solid ${K.resaLine}`, background: "#fff", borderRadius: 12, padding: "10px 14px", cursor: "pointer", font: "inherit", fontWeight: 700, fontSize: 15, color: K.ink }}>📝 Ouvrir la fiche du client</button> : null}
+    </div>
+  </div>)}</div> : null;
+  return <>{pin}<section id="messagerie" style={{ background: "#fff", border: `1px solid ${unread ? K.resaLine : K.line}`, borderRadius: 18, margin: "10px 0", boxShadow: flash ? "0 0 0 4px rgba(232,89,42,.25)" : "0 4px 14px rgba(120,80,40,.06)", transition: "box-shadow .3s", scrollMarginTop: 12 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px" }}>
       <button onClick={() => setExpanded(!expanded)} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: K.ink, flex: "1 1 auto", textAlign: "left" }}>
         <span style={{ fontSize: 20, fontWeight: 900, whiteSpace: "nowrap" }}>📬 Messagerie</span>
@@ -96,5 +112,5 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
         {err ? <span style={{ color: "#b91c1c", fontSize: 14 }}>{err}</span> : null}
       </div>
     </div> : null}
-  </section>;
+  </section></>;
 }

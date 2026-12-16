@@ -3,15 +3,17 @@
  * 📅 Agenda de l'espace équipe (façon Google Agenda), le même pour chaque membre.
  * - Ordinateur : semaine (ou jour) en grille 8 h – 20 h, mini-calendrier du mois à gauche, clic sur une case vide = nouvelle entrée.
  * - Téléphone : un jour à la fois en liste verticale, avec une barre de jours pour changer de date.
+ * - Mois (façon Google Agenda) et Liste complète (44 jours), sur ordinateur et téléphone : tout d'un coup d'œil, même code couleur et symboles.
  * Couleurs : 📞 rappels clients (orange, leads.next_followup_at), 🤝 rendez-vous clients (vert, team_agenda + lead_id),
  * 📝 mes notes / rendez-vous perso (bleu, team_agenda sans client). Les parties « client » n'existent qu'avec « Mes clients ».
  * Dates en heure locale du navigateur.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TempBadge } from "./CrmDashboard";
+import { leadVisual } from "../../lib/lead-visual";
 
 type Api = (b: object) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Client = { nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string };
+type Client = { nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string; optout?: boolean; rappel?: string | null };
 type Callback = Client & { id: number; at: string };
 type Entry = { id: number; title: string; starts_at: string; ends_at: string | null; note: string | null; lead_id: number | null; client: Client | null; reminder: boolean; done_at: string | null };
 type Item = { k: string; s: number; e: number; cb: Callback | null; en: Entry | null };
@@ -63,15 +65,15 @@ function When({ date, time, set }: { date: string; time: string; set: (date: str
  * « 📅 Ajouter à l'agenda » depuis une carte client ou la fiche : Rappel (leads.next_followup_at, visible aussi dans
  * « À rappeler aujourd'hui ») ou Rendez-vous (team_agenda rattaché au client). Petite fenêtre au-dessus de la page.
  */
-export function AddToAgenda({ client, current, onSave, onClose }: { client: { id: number; nom: string; ville?: string }; current?: string | null; onSave: (kind: "rappel" | "rdv", iso: string | null, note: string) => Promise<boolean>; onClose: () => void }) {
+export function AddToAgenda({ client, current, onSave, onClose }: { client: { id: number; nom: string; ville?: string }; current?: string | null; onSave: (kind: "rappel" | "rdv", iso: string | null, note: string, sms?: boolean) => Promise<boolean>; onClose: () => void }) {
   const [kind, setKind] = useState<"rappel" | "rdv">("rappel");
-  const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [sms, setSms] = useState(false);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const save = async (clear = false) => {
     const d = new Date(`${date}T${time}`);
     if (!clear && (!date || !time || isNaN(d.getTime()))) { setErr("Choisissez quand : un bouton rapide, ou la date et l'heure."); return; }
     setBusy(true); setErr("");
-    const ok = await onSave(kind, clear ? null : d.toISOString(), note.trim());
+    const ok = await onSave(kind, clear ? null : d.toISOString(), note.trim(), kind === "rdv" && sms);
     setBusy(false); if (ok) onClose();
   };
   return <div className="ag-dlg-bg" onClick={onClose} onCopy={e => e.stopPropagation()}>
@@ -88,6 +90,7 @@ export function AddToAgenda({ client, current, onSave, onClose }: { client: { id
       <div className="ag-lb">Quand ?</div>
       <When date={date} time={time} set={(d, t) => { setDate(d); setTime(t); setErr(""); }} />
       <label className="ag-lb">Note <span style={{ fontWeight: 400 }}>(facultatif)</span><input value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === "Enter") save(); }} maxLength={500} placeholder={kind === "rappel" ? "Ex. : attend la réponse de sa banque" : "Ex. : essai du Tiggo 4, vient avec sa femme"} style={inp} /></label>
+      {kind === "rdv" ? <SmsBox on={sms} set={setSms} /> : null}
       {kind === "rappel" && current ? <div style={{ fontSize: 13, color: K.mute, marginTop: 8 }}>Rappel déjà prévu : <b style={{ color: K.ink }}>{longDay(new Date(current))} à {hm(current)}</b>, il sera remplacé.</div> : null}
       {err ? <div role="alert" style={{ color: K.bad, fontWeight: 700, marginTop: 8 }}>{err}</div> : null}
       <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", alignItems: "center" }}>
@@ -99,24 +102,37 @@ export function AddToAgenda({ client, current, onSave, onClose }: { client: { id
   </div>;
 }
 
+/** Case « Envoyer la confirmation au client par SMS » (décochée par défaut) : modèle « Confirmation de rendez-vous ». */
+function SmsBox({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 12, padding: "11px 12px", borderRadius: 14, border: `2px solid ${on ? K.brand : K.line}`, background: on ? K.soft : "#fff", cursor: "pointer", fontSize: 15 }}>
+    <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 22, height: 22, marginTop: 1, accentColor: K.brand, flex: "0 0 auto" }} />
+    <span><b>📱 Envoyer la confirmation au client par SMS</b><br /><small style={{ color: K.mute }}>« Je vous rappelle le … à … », signé de votre prénom. Texte validé par NeoDrive.</small></span>
+  </label>;
+}
+
 type Dlg =
   | { kind: "view"; it: Item }
   | { kind: "list"; its: Item[] }
   | { kind: "move"; cb: Callback; date: string; time: string; note: string }
-  | { kind: "entry"; id?: number; title: string; date: string; start: string; end: string; note: string; lead_id: number | null; lead_name: string | null; as: "rdv" | "rappel"; reminder: boolean; done: boolean };
+  | { kind: "entry"; id?: number; title: string; date: string; start: string; end: string; note: string; lead_id: number | null; lead_name: string | null; as: "rdv" | "rappel"; reminder: boolean; done: boolean; sms?: boolean };
 
 export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, say, refreshKey, onChanged }: { api: Api; crm: boolean; onOpenLead: (id: number) => void; onFait: (id: number) => void; onCopy: (id: number, tel: string) => void; copied: number | null; say: (t: string, bad?: boolean) => void; refreshKey: number; onChanged: () => void }) {
-  const [view, setView] = useState<"day" | "week">("week"); const [anchor, setAnchor] = useState(() => dayStart(new Date()));
+  const [view, setView] = useState<"day" | "week" | "month" | "list">("week"); const [anchor, setAnchor] = useState(() => dayStart(new Date()));
   const [phone, setPhone] = useState(false); const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [data, setData] = useState<{ entries: Entry[]; callbacks: Callback[]; late: Callback[] } | null>(null); const [busy, setBusy] = useState(false);
   const [dlg, setDlg] = useState<Dlg | null>(null); const [saving, setSaving] = useState(false);
   const [cq, setCq] = useState(""); const [cres, setCres] = useState<{ id: number; nom: string; ville: string }[]>([]);
   const [lateOpen, setLateOpen] = useState(false); const [nowT, setNowT] = useState(() => Date.now());
   useEffect(() => { const m = window.matchMedia("(max-width: 760px)"); const f = () => setPhone(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
-  const eff = phone ? "day" : view;
+  // Téléphone : Jour (avec la barre de la semaine), Mois ou Liste ; ordinateur : Jour, Semaine, Mois ou Liste.
+  const eff = phone && view === "week" ? "day" : view;
   const from = eff === "day" ? anchor : monday(anchor); const days = eff === "day" ? [from] : Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  // Chargement : toujours la semaine entière (la barre de jours du téléphone et le mini-calendrier montrent les jours occupés).
-  const wFrom = monday(anchor); const fromIso = wFrom.toISOString(), toIso = addDays(wFrom, 7).toISOString();
+  // Mois : grille de 6 semaines (lundi → dimanche) autour du mois affiché. Liste : 44 jours à partir du jour choisi.
+  const mFirst = new Date(anchor.getFullYear(), anchor.getMonth(), 1); const mGridStart = monday(mFirst);
+  const mGrid = Array.from({ length: addDays(mGridStart, 35).getMonth() === mFirst.getMonth() ? 42 : 35 }, (_, i) => addDays(mGridStart, i));
+  // Chargement : la semaine entière (jour / semaine), la grille du mois, ou la période de la liste (45 jours au plus côté serveur).
+  const range = eff === "month" ? [mGridStart, addDays(mGridStart, 42)] : eff === "list" ? [anchor, addDays(anchor, 44)] : [monday(anchor), addDays(monday(anchor), 7)];
+  const fromIso = range[0].toISOString(), toIso = range[1].toISOString();
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -132,7 +148,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
   useEffect(() => { if (!crm || !entryOpen || cq.trim().length < 2) { setCres([]); return; } const t = setTimeout(() => api({ action: "list", q: cq.trim() }).then(j => setCres((j.leads || []).slice(0, 5))).catch(() => setCres([])), 300); return () => clearTimeout(t); }, [cq, entryOpen, api, crm]);
 
   const today = new Date(nowT);
-  const shift = (n: number) => setAnchor(a => addDays(a, n * (eff === "day" ? 1 : 7)));
+  const shift = (n: number) => setAnchor(a => eff === "month" ? new Date(a.getFullYear(), a.getMonth() + n, 1) : addDays(a, n * (eff === "day" ? 1 : eff === "list" ? 30 : 7)));
   const changed = () => { load(); onChanged(); };
   const err = (x: unknown) => say(`⚠️ ${(x as Error).message}`, true);
 
@@ -159,9 +175,10 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
     if (e && e <= s) { say("L'heure de fin doit être après l'heure de début.", true); return; }
     setSaving(true);
     try {
-      await api({ action: "agenda_save", id: dlg.id, title, starts_at: s.toISOString(), ends_at: e ? e.toISOString() : null, note: dlg.note, lead_id: dlg.lead_id, reminder: dlg.reminder });
+      const j = await api({ action: "agenda_save", id: dlg.id, title, starts_at: s.toISOString(), ends_at: e ? e.toISOString() : null, note: dlg.note, lead_id: dlg.lead_id, reminder: dlg.reminder, ...(dlg.sms && dlg.lead_id && !dlg.id ? { confirm_sms: true } : {}) });
       if (dlg.id) { const was = data?.entries.find(x => x.id === dlg.id); if (!!was?.done_at !== dlg.done) await api({ action: "agenda_done", id: dlg.id, done: dlg.done }); }
-      say(dlg.id ? "✅ Modifié." : "✅ Ajouté à l'agenda."); setDlg(null); setAnchor(dayStart(s)); changed();
+      if (j.sms && !j.sms.ok) say(`✅ Ajouté à l'agenda, mais SMS non envoyé : ${j.sms.error}`, true);
+      else say(dlg.id ? "✅ Modifié." : `✅ Ajouté à l'agenda.${j.sms?.ok ? " 📱 SMS de confirmation envoyé." : ""}`); setDlg(null); setAnchor(dayStart(s)); changed();
     } catch (x) { err(x); } finally { setSaving(false); }
   };
   const delEntry = async (id: number) => { if (!window.confirm("Supprimer de l'agenda ?")) return; setSaving(true); try { await api({ action: "agenda_delete", id }); say("🗑 Supprimé de l'agenda."); setDlg(null); changed(); } catch (x) { err(x); } finally { setSaving(false); } };
@@ -210,6 +227,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
       <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
         <b className={`ag-t ${k}`} style={{ color: late ? K.bad : undefined }}>{hm(it.s)}{e?.ends_at ? `–${hm(e.ends_at)}` : ""}{late ? " ⚠️" : ""}</b>
         {c && lid ? <button onClick={() => onOpenLead(lid)} className="ag-name" style={{ fontSize: big ? 21 : 18 }}>{c.nom}</button> : <span className="ag-name" style={{ fontSize: big ? 21 : 18, textDecoration: e?.done_at ? "line-through" : "none" }}>{e?.title}</span>}
+        {c ? (() => { const v = leadVisual({ ...c, rappel: it.cb ? it.cb.at : c.rappel }); return <span title={v.hint} style={{ background: v.bg, color: v.color, border: `1px solid ${v.line}`, borderRadius: 999, padding: "2px 10px 2px 6px", fontSize: 13, fontWeight: 900 }}>{v.emoji} {v.label}</span>; })() : null}
         {c?.ville ? <span style={{ color: K.mute, fontSize: 14 }}>📍 {c.ville}</span> : null}
         {c?.temp ? <TempBadge t={c.temp} /> : null}
         {e?.reminder && !e.done_at ? <span title="Bandeau d'alerte 15 min avant" style={{ fontSize: 13 }}>🔔</span> : null}
@@ -231,7 +249,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
   const Row = ({ it }: { it: Item }) => <div className={`ag-row ${kindOf(it)}`} style={{ opacity: it.en?.done_at ? 0.6 : 1 }}><Detail it={it} /></div>;
 
   const late = (data?.late || []).filter(c => new Date(c.at).getTime() < dayStart(today).getTime());
-  const title = eff === "day" ? longDay(anchor) : (() => { const z = addDays(from, 6); return from.getMonth() === z.getMonth() ? `${from.getDate()} – ${z.getDate()} ${z.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : `${from.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${z.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}`; })();
+  const title = eff === "month" ? mFirst.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : eff === "list" ? `Du ${anchor.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} au ${addDays(anchor, 43).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : eff === "day" ? longDay(anchor) : (() => { const z = addDays(from, 6); return from.getMonth() === z.getMonth() ? `${from.getDate()} – ${z.getDate()} ${z.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : `${from.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${z.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}`; })();
   const nowY = H0 <= today.getHours() && today.getHours() < H1 ? yOf(today.getTime(), today) : null;
   const gridCols = `46px repeat(${days.length}, minmax(0,1fr))`;
   const mStart = monday(month); const mDays = Array.from({ length: 42 }, (_, i) => addDays(mStart, i)).filter((d, i) => i < 35 || d.getMonth() === month.getMonth());
@@ -251,12 +269,41 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
       </div>
       <div className="ag-title"><span>{title}</span>{busy ? <span className="ag-busy">chargement…</span> : null}</div>
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        {!phone ? <div className="ag-seg">{([["day", "Jour"], ["week", "Semaine"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} className={view === k ? "on" : ""}>{l}</button>)}</div> : null}
+        <div className="ag-seg">{(phone ? [["day", "Jour"], ["month", "Mois"], ["list", "Liste"]] as const : [["day", "Jour"], ["week", "Semaine"], ["month", "Mois"], ["list", "Liste"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} className={eff === k ? "on" : ""}>{l}</button>)}</div>
         <button onClick={() => newEntry()} style={bt(K.brand)}>＋ {phone ? "Ajouter" : "Nouveau"}</button>
       </div>
     </div>
 
-    {phone ? <>
+    {eff === "month" ? <>
+      {/* Mois (façon Google Agenda) : tout d'un coup d'œil. Ordinateur : jusqu'à 3 éléments par case ; téléphone : point + nombre, la liste du jour s'affiche dessous. */}
+      {lateBox}
+      <div className={`ag-month${phone ? " ph" : ""}`}>
+        {["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map(x => <span key={x} className="mh">{phone ? x.slice(0, 1).toUpperCase() : x}</span>)}
+        {mGrid.map(d => { const its = items(d); const out = d.getMonth() !== mFirst.getMonth(); const sel = sameDay(d, anchor); const max = 3;
+          return <div key={d.toISOString()} className={`mc${out ? " out" : ""}${sameDay(d, today) ? " today" : ""}${sel ? " sel" : ""}`} title={phone ? "" : "Cliquer pour ajouter ce jour-là"} onClick={e => { if (phone) { setAnchor(dayStart(d)); return; } if (e.target === e.currentTarget) newEntry(at(d, sameDay(d, today) ? Math.min(19, Math.max(9, today.getHours() + 1)) : 10)); }}>
+            <button className="md" onClick={ev => { ev.stopPropagation(); setAnchor(dayStart(d)); if (!phone) setView("day"); }} title={phone ? "" : "Voir ce jour"}>{d.getDate()}</button>
+            {phone ? (its.length ? <span className="mn"><i className={its.some(x => x.cb) ? "cb" : its.some(x => x.en?.lead_id) ? "rv" : "en"} />{its.length}</span> : null)
+            : <>{its.slice(0, max).map(it => { const k = kindOf(it); const c = it.cb || it.en?.client || null; return <button key={it.k} onClick={ev => { ev.stopPropagation(); setDlg({ kind: "view", it }); }} className={`mev ${k}${it.en?.done_at ? " done" : ""}${it.cb && it.s < Date.now() ? " late" : ""}`} title={`${hm(it.s)} · ${c ? c.nom : it.en?.title || ""}`}><i />{hm(it.s)} {c ? `${leadVisual({ ...c, rappel: it.cb ? it.cb.at : c.rappel }).emoji} ${c.nom}` : it.en?.title}</button>; })}
+              {its.length > max ? <button className="mmore" onClick={ev => { ev.stopPropagation(); setDlg({ kind: "list", its }); }}>+ {its.length - max} autre{its.length - max > 1 ? "s" : ""}</button> : null}</>}
+          </div>; })}
+      </div>
+      {phone ? <div style={{ marginTop: 12 }}>
+        <div className={`ag-dayt${sameDay(anchor, today) ? " today" : ""}`}>{longDay(anchor)}</div>
+        {(() => { const its = items(anchor); return its.length ? its.map(it => <Row key={it.k} it={it} />) : <div className="ag-empty">Rien de prévu ce jour-là.</div>; })()}
+        <button onClick={() => newEntry(sameDay(anchor, today) ? undefined : at(anchor, 10))} style={{ ...bt(K.brand), width: "100%", marginTop: 8, padding: 13 }}>＋ Ajouter le {anchor.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}</button>
+      </div> : <div className="ag-legend" style={{ flexDirection: "row", flexWrap: "wrap", gap: "4px 16px", marginTop: 10 }}>
+        {crm ? <div><span className="ag-key cb" /> Rappel client</div> : null}{crm ? <div><span className="ag-key rv" /> Rendez-vous client</div> : null}<div><span className="ag-key en" /> Mes rendez-vous / notes</div>
+        <div style={{ color: K.mute, fontSize: 13 }}>Clic sur une case vide = ajouter ce jour-là · clic sur un élément = voir, déplacer, modifier · clic sur le numéro du jour = vue Jour.</div>
+      </div>}
+    </> : eff === "list" ? <>
+      {/* Liste complète : tout ce qui est prévu, jour par jour (44 jours à partir du jour choisi). */}
+      {lateBox}
+      {(() => { const ds = Array.from({ length: 44 }, (_, i) => addDays(anchor, i)).map(d => ({ d, its: items(d) })).filter(x => x.its.length);
+        return ds.length ? ds.map(({ d, its }) => <div key={d.toISOString()} style={{ marginTop: 14 }}>
+          <div className={`ag-dayt${sameDay(d, today) ? " today" : ""}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span>{sameDay(d, today) ? "Aujourd'hui · " : ""}{longDay(d)} <span style={{ fontWeight: 400, color: K.mute, fontSize: 14 }}>· {its.length}</span></span><button onClick={() => newEntry(at(d, 10))} style={{ ...gh, padding: "6px 10px" }} aria-label="Ajouter ce jour-là">＋</button></div>
+          {its.map(it => <Row key={it.k} it={it} />)}
+        </div>) : <div className="ag-empty" style={{ marginTop: 12 }}>Rien de prévu sur cette période.<br /><button onClick={() => newEntry()} style={{ ...gh, marginTop: 10 }}>＋ Ajouter quelque chose</button></div>; })()}
+    </> : phone ? <>
       {/* Téléphone : barre des 7 jours de la semaine, puis la liste du jour choisi. */}
       <div className="ag-strip">{Array.from({ length: 7 }, (_, i) => addDays(monday(anchor), i)).map(d => <button key={d.toISOString()} onClick={() => setAnchor(d)} className={`${sameDay(d, anchor) ? "on" : ""}${sameDay(d, today) ? " today" : ""}`}><small>{d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</small><b>{d.getDate()}</b><i className={busyDays.has(dKey(d)) ? "dot" : ""} /></button>)}</div>
       {sameDay(anchor, today) ? lateBox : null}
@@ -303,7 +350,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
                     </button>; }
                   const k = kindOf(it); const c = it.cb || it.en?.client || null;
                   return <button key={it.k} onClick={ev => { ev.stopPropagation(); setDlg({ kind: "view", it }); }} className={`ag-ev ${k}${it.en?.done_at ? " done" : ""}${it.cb && it.s < Date.now() ? " late" : ""}`} style={{ top: y, height: h, left: `calc(${(it.col / it.n) * 100}% + 2px)`, width: `calc(${100 / it.n}% - 4px)` }} title={`${hm(it.s)} · ${c ? `${c.nom}${c.ville ? ` · ${c.ville}` : ""}` : it.en?.title || ""}`}>
-                    <span className="l1"><b>{out ? "⚠️ " : ""}{hm(it.s)}</b> {k === "cb" ? "📞" : k === "rv" ? "🤝" : ""} <b>{c ? c.nom : it.en?.title}</b></span>
+                    <span className="l1"><b>{out ? "⚠️ " : ""}{hm(it.s)}</b> {k === "cb" ? "📞" : k === "rv" ? "🤝" : ""} {c ? leadVisual({ ...c, rappel: it.cb ? it.cb.at : c.rappel }).emoji : ""} <b>{c ? c.nom : it.en?.title}</b></span>
                     {h >= 40 ? <span className="l2">{c ? [c.ville, k === "rv" ? it.en?.title : ""].filter(Boolean).join(" · ") || c.tel : it.en?.note || ""}</span> : null}
                   </button>; })}
               </div>)}
@@ -367,6 +414,7 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
         </div>
         <label className="ag-lb">Note<textarea value={dlg.note} onChange={e => setDlg({ ...dlg, note: e.target.value })} rows={2} maxLength={1000} style={inp} /></label>
         {dlg.as === "rdv" || !dlg.lead_id ? <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 15 }}><input type="checkbox" checked={dlg.reminder} onChange={e => setDlg({ ...dlg, reminder: e.target.checked })} style={{ width: 18, height: 18 }} /> 🔔 M&apos;avertir 15 minutes avant (bandeau en haut de la page)</label> : null}
+        {crm && dlg.lead_id && !dlg.id && dlg.as === "rdv" ? <SmsBox on={!!dlg.sms} set={v => setDlg({ ...dlg, sms: v })} /> : null}
         {dlg.id ? <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, fontSize: 15 }}><input type="checkbox" checked={dlg.done} onChange={e => setDlg({ ...dlg, done: e.target.checked })} style={{ width: 18, height: 18 }} /> ✅ Fait</label> : null}
         <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
           <button onClick={saveEntry} disabled={saving} style={{ ...bt(dlg.lead_id ? (dlg.as === "rappel" ? K.brand : K.green) : K.blue), padding: "11px 16px", opacity: saving ? 0.6 : 1 }}>{saving ? "Enregistrement…" : "💾 Enregistrer"}</button>
@@ -460,6 +508,30 @@ button.ag-name:hover{color:${K.brand};text-decoration:underline}
 .ag-strip button.on{background:${K.brand}}
 .ag-strip button.on small,.ag-strip button.on b{color:#fff}
 .ag-strip button.on i.dot{background:#fff}
+.ag-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:12px;background:#fff;border:1px solid ${K.line};border-radius:18px;overflow:hidden}
+.ag-month .mh{font-size:12px;font-weight:800;color:${K.mute};text-transform:uppercase;text-align:center;padding:8px 0;border-bottom:1px solid ${K.line}}
+.ag-month .mc{min-height:118px;border-right:1px solid #f1ece5;border-bottom:1px solid #f1ece5;padding:4px;display:flex;flex-direction:column;gap:2px;cursor:copy;min-width:0}
+.ag-month .mc:nth-child(7n){border-right:0}
+.ag-month .mc:hover{background:#fffdfb}
+.ag-month .mc.out{background:#faf8f5}
+.ag-month .mc.out .md{color:#b9b3ab}
+.ag-month .md{align-self:center;border:0;background:none;font:inherit;font-size:13px;font-weight:800;width:28px;height:28px;border-radius:50%;cursor:pointer;color:${K.ink};flex:0 0 auto}
+.ag-month .md:hover{background:${K.soft}}
+.ag-month .mc.today .md{background:${K.brand};color:#fff}
+.ag-month .mev{display:flex;align-items:center;gap:4px;border:0;background:none;font:inherit;font-size:12.5px;line-height:1.25;text-align:left;padding:2px 4px;border-radius:6px;cursor:pointer;color:${K.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;width:100%}
+.ag-month .mev i{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:${K.blue}}
+.ag-month .mev.cb i{background:${K.brand}}.ag-month .mev.rv i{background:${K.green}}
+.ag-month .mev.late{color:${K.bad}}
+.ag-month .mev.done{opacity:.5;text-decoration:line-through}
+.ag-month .mev:hover{background:${K.soft}}
+.ag-month .mmore{border:0;background:none;font:inherit;font-size:12.5px;font-weight:800;color:${K.brand};text-align:left;padding:2px 4px;cursor:pointer}
+.ag-month.ph .mc{min-height:58px;align-items:center;cursor:pointer;padding:3px 1px}
+.ag-month.ph .mc.sel{background:${K.soft}}
+.ag-month.ph .mc.sel .md{outline:2px solid ${K.brand}}
+.ag-month.ph .md{width:32px;height:32px;font-size:15px;pointer-events:none}
+.ag-month .mn{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:900;color:${K.ink}}
+.ag-month .mn i{width:7px;height:7px;border-radius:50%;background:${K.blue}}
+.ag-month .mn i.cb{background:${K.brand}}.ag-month .mn i.rv{background:${K.green}}
 .ag-dlg-bg{position:fixed;inset:0;z-index:70;background:rgba(30,20,10,.38);display:flex;align-items:flex-start;justify-content:center;padding:7vh 12px;overflow-y:auto}
 .ag-dlg{background:${K.bg};border-radius:20px;padding:16px;width:min(520px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25);color:${K.ink};box-sizing:border-box}
 .ag-dlg.v{background:#fff;border-top:8px solid ${K.blue}}
