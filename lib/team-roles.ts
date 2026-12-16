@@ -135,9 +135,12 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
   };
 
   if (role === "support") return {
-    title: "Suivi client jusqu'à la livraison et publicité",
+    title: "Coordinatrice générale RH — relation client de A à Z",
+    note: "Votre parcours (décision du fondateur, 16/12) : le premier mois, votre travail est surtout la relation client, de la vente jusqu'à l'après-livraison. Ensuite viennent la relation avec l'équipe et les RH : objectifs de chacun, suivi de ce qui a été fait, recrutements, imprévus. Point chaque semaine avec Mansour.",
     mission: [
-      "Suivre chaque client passé par Adam jusqu'à la livraison : confirmation, page de livraison, RIB, rappel la veille (pour éviter les annulations).",
+      "Reprendre chaque client dès qu'Adam ou Chakib a conclu la vente : appel pour confirmer l'adresse et expliquer la livraison (contrôle de sécurité), lien carte grise (pièce d'identité, justificatif de domicile), RIB pour le virement à la livraison.",
+      "Dossier complet : confier la livraison à Djina et suivre jusqu'à la remise des clés (rappel la veille pour éviter les annulations). Carte grise lancée uniquement après validation du paiement par Mansour.",
+      "SAV et litiges : vous êtes la seule à parler au client ; Djina cherche la solution en coulisses et l'écrit dans le système.",
       "Après la livraison : demander un avis Google et présenter le programme ambassadeurs.",
       "Publicité : publier les annonces Leboncoin (modèle fixe : seules la ville, les communes voisines et le département changent) et répondre aux clients Leboncoin.",
       "Relations presse et analyse hebdomadaire des publicités Meta.",
@@ -163,6 +166,8 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
       "Trouver de nouveaux partenaires logistiques selon les flux et comparer les tarifs (onglet 🚚 Logistique, carte).",
       "Après-midi : chercher et qualifier de nouveaux professionnels dans /prospection (avis Google, ancienneté, décideur, intérêt), puis ➡️ les passer à Chakib.",
       "Organiser l'enlèvement ou la livraison des lots revendeurs commandés par Chakib.",
+      "SAV en coulisses : pièces avec la marque et solution technique, écrites dans le système pour Sandra (c'est elle qui parle au client).",
+      "Quand Sandra est surchargée ou absente : les tâches qu'elle vous confie.",
       ...(before ? [`${arrive} : d'ici là, vous publiez les annonces Leboncoin (modèle fixe) et répondez aux clients Leboncoin ; ceux qui veulent acheter → ➡️ à Adam.`] : []),
     ],
     receive: [before ? "Adam : ses réservations à livrer (jusqu'à l'arrivée de Sandra), puis Sandra." : "Sandra : chaque livraison particulier à organiser.", "Chakib : les lots revendeurs commandés (acompte reçu) à enlever ou livrer."],

@@ -32,7 +32,7 @@ const ROLES: Role[] = [
       "Annonces Leboncoin, réponses rapides sur TikTok, Facebook et Instagram, analyse marketing",
       "Maîtrise des coûts ; stratégie de développement et point chaque semaine avec Mansour",
     ],
-    plus: ["Quand elle a du temps : relance des anciens contacts de la base", "Propose aux clients déjà équipés de devenir ambassadeurs"],
+    plus: ["Parcours : 1er mois surtout relation client, ensuite relation avec l'équipe et RH", "Quand elle a du temps : relance des anciens contacts et proposition de devenir ambassadeur"],
   },
   {
     key: "adam", who: "Adam", title: "Ventes particuliers", color: "#15803d", icon: "📞",
@@ -54,7 +54,7 @@ const ROLES: Role[] = [
       "SAV en coulisses : pièces avec la marque, solution technique, tout écrit dans le système pour Sandra",
       "Propose des optimisations (regrouper les livraisons, nouveaux dépôts)",
       "Support commercial : prospection de professionnels, préparation des rendez-vous de Leonardo",
-      "Remplace Sandra sur la coordination quand elle est absente",
+      "Prend les tâches que Sandra lui confie quand elle est surchargée ou absente",
     ],
     plus: ["À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
   },
