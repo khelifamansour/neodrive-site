@@ -17,7 +17,7 @@ const ROLES: Role[] = [
     missions: ["Stratégie, prix et nouveaux modèles", "Validation des grosses décisions (achats, partenaires, recrutements)", "Livraisons et relation avec les partenaires clés"],
   },
   {
-    key: "coord", who: "Sandra", title: "Coordinatrice générale RH & relation client", color: "#e8592a", icon: "🎯",
+    key: "coord", who: "Sandra", title: "Coordinatrice générale & relation client", color: "#e8592a", icon: "🎯",
     resume: "Gère chaque client de A à Z une fois la vente conclue, et coordonne toute l'équipe.",
     missions: [
       "Relation client : reprend chaque client juste après la vente, confirme son adresse et lui explique la livraison (contrôle de sécurité)",

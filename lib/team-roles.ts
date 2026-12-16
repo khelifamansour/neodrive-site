@@ -135,7 +135,7 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
   };
 
   if (role === "support") return {
-    title: "Coordinatrice générale RH — relation client de A à Z",
+    title: "Coordinatrice générale — relation client de A à Z",
     note: "Votre parcours (décision du fondateur, 16/12) : le premier mois, votre travail est surtout la relation client, de la vente jusqu'à l'après-livraison. Ensuite viennent la relation avec l'équipe et les RH : objectifs de chacun, suivi de ce qui a été fait, recrutements, imprévus. Point chaque semaine avec Mansour.",
     mission: [
       "Reprendre chaque client dès qu'Adam ou Chakib a conclu la vente : appel pour confirmer l'adresse et expliquer la livraison (contrôle de sécurité), lien carte grise (pièce d'identité, justificatif de domicile), RIB pour le virement à la livraison.",
