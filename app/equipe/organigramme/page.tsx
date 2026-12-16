@@ -17,10 +17,11 @@ const ROLES: Role[] = [
     missions: ["Stratégie, prix et nouveaux modèles", "Validation des grosses décisions (achats, partenaires, recrutements)", "Livraisons et relation avec les partenaires clés"],
   },
   {
-    key: "coord", who: "Sandra", title: "Coordinatrice générale & service client", color: "#e8592a", icon: "🎯",
+    key: "coord", who: "Sandra", title: "Coordinatrice générale RH & service client", color: "#e8592a", icon: "🎯",
     resume: "Fait tourner la machine : elle suit tout ce qui se passe chaque jour et c'est l'interlocutrice unique du client après la livraison.",
     missions: [
       "Suit chaque jour les ventes (particuliers et professionnels) et donne les consignes à l'équipe",
+      "Ressources humaines : intégration des nouveaux, plannings, point régulier avec chaque membre",
       "Service après-vente : seule personne qui rappelle le client, de la première alerte jusqu'à la solution",
       "Ouvre et suit les tickets SAV dans le système ; s'appuie sur Djina pour les pièces",
       "Appelle les clients livrés pour vérifier qu'ils sont satisfaits et leur envoie le lien d'avis Google",
