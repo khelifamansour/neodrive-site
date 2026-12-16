@@ -21,7 +21,9 @@ const ROLES: Role[] = [
     resume: "Fait tourner la machine : elle coordonne l'équipe au quotidien, suit tout ce qui se passe et c'est l'interlocutrice unique du client après la livraison.",
     missions: [
       "Suit chaque jour les ventes (particuliers et professionnels) et donne les consignes à l'équipe",
-      "Ressources humaines : recrutements, intégration des nouveaux, plannings",
+      "Ressources humaines : recrutements pour le développement de l'entreprise, intégration des nouveaux, plannings",
+      "Participe à la stratégie de développement avec Mansour",
+      "Litiges : rappelle le client, apaise la situation et trouve une solution",
       "Fixe les objectifs de chaque membre, vérifie ce qui a été fait et communique avec toute l'équipe",
       "Gère les imprévus et les problèmes du quotidien",
       "Fait le point chaque semaine avec Mansour",
