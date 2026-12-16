@@ -46,16 +46,18 @@ const ROLES: Role[] = [
     missions: ["Recherche et démarchage de professionnels", "Rendez-vous, présentations et devis pro", "Suivi des comptes professionnels jusqu'à la commande", "Développe le réseau de partenaires revendeurs"],
   },
   {
-    key: "djina", who: "Djina", title: "Logistique & partenaires", color: "#7c3aed", icon: "🚚",
-    resume: "Organise le trajet de chaque voiture, du dépôt jusqu'au client, au meilleur coût.",
+    key: "djina", who: "Djina", title: "Logistique, support commercial & coordination", color: "#7c3aed", icon: "🚚",
+    resume: "Organise le trajet de chaque voiture au meilleur coût, appuie les ventes et aide Sandra à coordonner.",
     missions: [
       "Planning de chaque livraison et des arrivages",
       "Trouve les meilleurs transporteurs : contact, prix, devis, comparaison",
       "Choisit où stocker les voitures et chez quel partenaire dépôt",
       "Lien avec la marque pour les pièces détachées (en appui de Sandra sur le SAV)",
       "Propose des optimisations (regrouper les livraisons, nouveaux dépôts)",
+      "Support commercial : prospection, relances, préparation des rendez-vous",
+      "Appuie Sandra sur la coordination de l'équipe",
     ],
-    plus: ["En parallèle : recherche de professionnels et préparation des rendez-vous de Leonardo", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
+    plus: ["À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
   },
   {
     key: "ia", who: "Agent IA", title: "Agent commercial IA — WhatsApp 7j/7", color: "#0891b2", icon: "🤖",
@@ -126,6 +128,9 @@ export default function Page() {
             {r.plus && <p style={{ margin: "8px 0 0", fontSize: 14 }}><b>En plus :</b> {r.plus.join(" · ")}</p>}
           </section>
         ))}
+        <section style={{ ...card, background: "#f3f1ee" }}>
+          <p style={{ margin: 0 }}><b>À savoir :</b> ces listes ne sont pas limitatives. Chaque membre prend aussi en charge toute tâche utile au bon fonctionnement de NeoDrive dans son domaine, à la demande de la coordination ou de la direction. Personne ne laisse un client ou un problème sans réponse : on traite, ou on transmet tout de suite à la bonne personne.</p>
+        </section>
         <p style={{ color: C.mute, fontSize: 12, marginTop: 20 }}>NeoDrive — vente directe de la marque au particulier, sans intermédiaire.</p>
       </div>
     </main>
