@@ -18,7 +18,7 @@ import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
+type Card = { urgent_at?: string; urgent_note?: string; msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
 type Lead = Card & { historique: string; commentaire: string; msg_full?: string };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -186,6 +186,7 @@ const CSS = `
 .cc-name{font-weight:900;font-size:20px;line-height:1.2;letter-spacing:-.2px}
 .cc-sub{font-size:15px;color:${C.ink};margin-top:2px}
 .cc-sub .st{font-weight:800}
+.crm-card.urg{border:2px solid #dc2626!important;box-shadow:0 0 0 3px #fecaca}.cc-sig.cc-urg{background:#dc2626;color:#fff;animation:ccurg 1.2s ease-in-out infinite}@keyframes ccurg{0%,100%{background:#dc2626}50%{background:#f97316}}@media (prefers-reduced-motion:reduce){.cc-sig.cc-urg{animation:none}}
 .cc-sig{font-size:14px;font-weight:700;border-radius:10px;padding:7px 10px;background:#eef4ff;color:#1e3a8a}
 .cc-info{background:${C.bg};border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .cc-k{font-size:12px;font-weight:800;color:${C.mute};text-transform:uppercase;letter-spacing:.03em}
@@ -580,9 +581,9 @@ export default function Equipe() {
             const rp = l.rappel ? new Date(l.rappel) : null; const late = !!rp && rp.getTime() < Date.now(); const rToday = !!rp && rp.toDateString() === new Date().toDateString();
             const ln = (l.last_note || "").match(/^\[([^\]]*)\]\s*([\s\S]*)$/); const open1 = qc?.id === l.id;
             // Un seul signal par carte (le plus important), pour ne pas multiplier les bandeaux.
-            const sig = l.mail_at ? `📩 A répondu par mail le ${dt(l.mail_at)} – à rappeler vite` : l.hana_at && l.wa_reply ? `💬 Vous a répondu sur WhatsApp le ${dt(l.hana_at)} – répondez-lui vite` : l.hana_at ? `🤖 A écrit à l'agent IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : l.notes ? `📞 Mansour : ${l.notes}` : l.file ? `${l.file.emoji} ${l.file.label}` : "";
+            const sig = l.urgent_at ? `🚨 URGENT – Mansour vient de l'avoir au téléphone : rappelez-le tout de suite${l.urgent_note ? ` · ${l.urgent_note}` : ""}` : l.mail_at ? `📩 A répondu par mail le ${dt(l.mail_at)} – à rappeler vite` : l.hana_at && l.wa_reply ? `💬 Vous a répondu sur WhatsApp le ${dt(l.hana_at)} – répondez-lui vite` : l.hana_at ? `🤖 A écrit à l'agent IA le ${dt(l.hana_at)} – à rappeler vite` : l.recu ? `📥 Reçue de ${l.recu.from} : ${l.recu.reason}` : l.notes ? `📞 Mansour : ${l.notes}` : l.file ? `${l.file.emoji} ${l.file.label}` : "";
             const stop = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
-            return <div key={l.id} role="button" tabIndex={0} className={`crm-card${lead?.id === l.id ? " on" : ""}`} style={{ "--acc": vis.color } as React.CSSProperties} onClick={() => open(l.id)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) open(l.id); }}>
+            return <div key={l.id} role="button" tabIndex={0} className={`crm-card${lead?.id === l.id ? " on" : ""}${l.urgent_at ? " urg" : ""}`} style={{ "--acc": vis.color } as React.CSSProperties} onClick={() => open(l.id)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) open(l.id); }}>
               <div className="cc-head">
                 <span className="crm-sym" title={`${vis.label} : ${vis.hint}`} style={{ background: vis.bg, borderColor: vis.line }}>{vis.emoji}</span>
                 <div style={{ minWidth: 0, flex: 1 }}>
@@ -590,7 +591,7 @@ export default function Equipe() {
                   <div className="cc-sub crm-ell"><span className="st" style={{ color: vis.color }}>{vis.label}</span>{l.ville ? ` · 📍 ${l.ville}` : ""}{l.modele ? ` · 🚗 ${l.modele}` : ""}</div>
                 </div>
               </div>
-              {sig ? <div className="cc-sig crm-clamp" style={l.mail_at ? { background: "#e0ebff", border: "1px solid #93b4f5" } : undefined}>{sig}</div> : null}
+              {sig ? <div className={`cc-sig crm-clamp${l.urgent_at ? " cc-urg" : ""}`} style={l.urgent_at ? undefined : l.mail_at ? { background: "#e0ebff", border: "1px solid #93b4f5" } : undefined}>{sig}</div> : null}
               <div className="cc-info">
                 {l.msg ? <div className="cc-msg" title="Message écrit par le client"><div className="crm-clamp"><b>💬 Son message :</b> {l.msg}</div></div> : null}
                 <div><div className="cc-k">Dernier commentaire{ln ? ` · ${ln[1]}` : ""}</div><div className="cc-note crm-clamp">{ln ? ln[2].replace(/^[^–\n]{2,40} – /, "") : l.last_note || <span style={{ color: C.mute }}>Pas encore de commentaire.</span>}</div></div>

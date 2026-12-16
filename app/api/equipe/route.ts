@@ -388,6 +388,11 @@ export async function POST(req: Request) {
       const r = await x.range(page * per, page * per + per - 1);
       data = (r.data || []) as Record<string, any>[]; total = r.count || 0;
     }
+    // Règle du fondateur (16/12) : fiches marquées « 🚨 URGENT » par Mansour tout en haut (page 1, tous onglets sauf Perdus), jusqu'au compte rendu d'appel.
+    if (page === 0 && filter !== "perdus") {
+      const { data: urg } = await mine().not("urgent_at", "is", null).is("opted_out_at", null).order("urgent_at", { ascending: false }).limit(20);
+      if (urg?.length) { const uid = new Set(urg.map(l => Number(l.id))); data = [...urg, ...data.filter(l => !uid.has(Number(l.id)))]; }
+    }
     // Règle du fondateur (15/12) : les clients qui ont écrit à Hana (3 derniers jours) passent en tête, le premier arrivé d'abord,
     // tant que ce membre n'a pas noté d'appel sur la fiche depuis leur dernier message. Page 1, ordre conseillé, sans filtre en plus ;
     // seulement ceux qui appartiennent à l'onglet affiché (« Ont écrit à Hana » les montre déjà tous ; jamais dans « Perdus »).
@@ -419,7 +424,7 @@ export async function POST(req: Request) {
       if (todo.length) data = [...todo, ...data.filter(l => !mailAt.has(Number(l.id)))];
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}) })), page, total, more: total > page * per + per });
+    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}), ...(l.urgent_at ? { urgent_at: l.urgent_at, urgent_note: String(l.urgent_note || "").slice(0, 300) } : {}) })), page, total, more: total > page * per + per });
   }
 
   // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
@@ -647,7 +652,7 @@ export async function POST(req: Request) {
     const historique = `${lead.historique ? lead.historique + "\n" : ""}${line}`;
     // Le compte rendu est aussi ajouté aux notes de la fiche (visibles dans la gestion du fondateur).
     const notes = `${lead.notes ? String(lead.notes) + "\n" : ""}${line}`.slice(-8000);
-    const { error: ue } = await db.from("leads").update({ historique, notes, statut, phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, updated_at: now.toISOString() }).eq("id", id);
+    const { error: ue } = await db.from("leads").update({ historique, notes, statut, phase: result, operateur: member.name, last_contact_at: now.toISOString(), next_followup_at: next, urgent_at: null, updated_at: now.toISOString() }).eq("id", id);
     if (ue) return NextResponse.json({ ok: false, error: `Enregistrement impossible : ${ue.message}. Réessayez.` }, { status: 500 });
     const { error: ae } = await db.from("team_activity").insert({ member_id: member.id, action: "call_result", lead_id: id, detail: { result, note, next, temp: lead.temperature || null } });
     if (ae) return NextResponse.json({ ok: false, error: `Compte rendu noté sur la fiche, mais pas dans le suivi : ${ae.message}.` }, { status: 500 });
