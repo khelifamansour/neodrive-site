@@ -36,7 +36,7 @@ function csvRecord(headers: string[], values: string[]) {
   headers.forEach((header, index) => { record[header.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")] = values[index] || ""; });
   const pick = (...keys: string[]) => keys.map(key => record[key]).find(Boolean) || "";
   const consent = pick("consentementwhatsapp", "whatsappoptin", "optin", "consentement");
-  return { nom: pick("nom", "name", "prenom", "contact", "acheteur", "fullname"), telephone: pick("telephone", "phone", "tel", "mobile", "numero", "phonenumber"), email: pick("email", "mail", "courriel"), ville: pick("ville", "city", "localite"), annonce: pick("annonce", "ad", "titre", "title", "objet"), commentaire: pick("message", "commentaire", "notes", "demande", "description"), modele_interesse: pick("modele", "vehicule", "produit"), source: "leboncoin", whatsapp_opt_in: Boolean(consent && /^(oui|yes|true|1|ok)$/i.test(consent)) };
+  return { nom: pick("nom", "name", "prenom", "contact", "acheteur", "fullname"), telephone: pick("telephone", "phone", "tel", "mobile", "numero", "phonenumber"), email: pick("email", "mail", "courriel"), ville: pick("ville", "city", "localite"), annonce: pick("annonce", "ad", "titre", "title", "objet"), commentaire: pick("message", "messages", "contenu", "contenudumessage", "textedumessage", "texte", "messageduclient", "messageacheteur", "votremessage", "commentaire", "notes", "demande", "description"), modele_interesse: pick("modele", "vehicule", "produit"), source: "leboncoin", whatsapp_opt_in: Boolean(consent && /^(oui|yes|true|1|ok)$/i.test(consent)) };
 }
 
 export async function POST(request: Request) {
