@@ -37,7 +37,7 @@ const ROLES: Role[] = [
     missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis, réservation et suivi jusqu'au paiement", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
   },
   {
-    key: "chakib", who: "Chakib", title: "Développement professionnels", color: "#2563eb", icon: "🤝",
+    key: "chakib", who: "Leonardo", title: "Développement professionnels", color: "#2563eb", icon: "🤝",
     resume: "Ouvre de nouveaux réseaux : garages, agences, revendeurs, collectivités.",
     missions: ["Recherche et démarchage de professionnels", "Rendez-vous, présentations et devis pro", "Suivi des comptes professionnels jusqu'à la commande", "Développe le réseau de partenaires revendeurs"],
   },
@@ -51,7 +51,7 @@ const ROLES: Role[] = [
       "Lien avec la marque pour les pièces détachées (en appui de Sandra sur le SAV)",
       "Propose des optimisations (regrouper les livraisons, nouveaux dépôts)",
     ],
-    plus: ["En parallèle : recherche de professionnels et préparation des rendez-vous de Chakib", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
+    plus: ["En parallèle : recherche de professionnels et préparation des rendez-vous de Leonardo", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
   },
   {
     key: "ia", who: "Agent IA", title: "Agent commercial IA — WhatsApp 7j/7", color: "#0891b2", icon: "🤖",
