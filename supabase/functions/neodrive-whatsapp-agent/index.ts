@@ -339,7 +339,19 @@ async function handle(m: Row, v: Row) {
     const answer = out.reponse;
     const codes = [...answer.matchAll(/\[(CATALOGUE|VIDEO_INTERIEUR|VIDEO_ROUTE|VIDEO_LIVRAISON|VIDEO_PRESENTATION)\]/g)].map(x => x[1]).filter((c, i, a) => a.indexOf(c) === i).slice(0, 2);
     const flagAvis = /\[AVIS_ENVOYE\]/.test(answer), flagSav = /\[SAV_SIGNALE\]/.test(answer);
-    const clean = sanitize(answer.replace(/\[(CATALOGUE|VIDEO_[A-Z]+|AVIS_ENVOYE|SAV_SIGNALE)\]/g, "")) || "Voici 👇";
+    let clean = sanitize(answer.replace(/\[(CATALOGUE|VIDEO_[A-Z]+|AVIS_ENVOYE|SAV_SIGNALE)\]/g, "")) || "Voici 👇";
+    // Filet de sécurité « closing » (demande du fondateur, 17/12) : le modèle oublie souvent le lien de réservation.
+    // Pour un prospect particulier, on l'ajoute nous-mêmes dès qu'il montre un intérêt, puis au moins une fois toutes les 4 réponses ;
+    // et s'il veut appeler ou parler à quelqu'un, on donne la ligne directe.
+    if (!logi && !isClient) {
+      const RES = "https://www.easydrive-auto.fr/reservation-devis";
+      const hasRes = (t: string) => t.includes("reservation-devis");
+      const interested = /(int[ée]ress|r[ée]serv|command|achet|je la veux|je (la |le )?prends|comment (faire|[çc]a se passe|proc[ée]der)|je veux|je souhaite)/i.test(text);
+      const lastBots = prevBots.slice(-3);
+      const overdue = lastBots.length >= 3 && !lastBots.some(hasRes);
+      if (!hasRes(clean) && (interested || overdue)) clean += "\n\nPour réserver la vôtre, c'est ici, en 2 minutes : " + RES + " . Pour la Confort, aucun acompte : vous réglez à la livraison.";
+      if (/(appel|t[ée]l[ée]phone|num[ée]ro|parler [àa] quelqu|joindre|conseiller)/i.test(text) && !clean.includes("06 89 78 17 10")) clean += "\n\nVous pouvez aussi appeler directement Mansour, le responsable, au 06 89 78 17 10.";
+    }
     await sendText(m.from, clean);
     for (const c of codes) await waSend(m.from, MEDIA[c]).catch(err => console.error("Media failed", c, String(err)));
     await patchProcessed(m.id, { status: "sent", assistant_text: clean + (codes.length ? " [" + codes.join(",") + "]" : "") });
