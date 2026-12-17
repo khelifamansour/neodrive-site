@@ -1,3 +1,4 @@
+import { PDFDocument } from "pdf-lib";
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import { INVOICE_BUCKET, storeInvoicePdf, type SalesInvoice } from "../../../../lib/stock";
@@ -16,7 +17,7 @@ async function run(req: Request) {
   if (credits !== null && credits <= 0) return NextResponse.json({ ok: false, sent: false, credits, error: "Quota Brevo du jour épuisé (0 e-mail restant) : e-mail NON envoyé. Le lien reste valable, réessayez après la remise à zéro du quota." }, { status: 503 });
   const db = crmDatabase();
   const { data } = await db.from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "email-docs").is("used_at", null).gt("expires_at", new Date().toISOString()).select("payload");
-  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string }[]; invoice_id?: number } | undefined;
+  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string; pages?: number[] }[]; invoice_id?: number } | undefined;
   if (!p?.to || !p.subject || !p.html) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     // Pièces stockées sur la plateforme (ex. télex release du transitaire), jointes à leur place dans la liste.
@@ -25,7 +26,16 @@ async function run(req: Request) {
       if (!["shipment-docs"].includes(f.bucket)) continue;
       const { data: blob, error } = await db.storage.from(f.bucket).download(f.path);
       if (error || !blob) throw new Error(`Pièce introuvable : ${f.path}`);
-      stored.push({ name: f.name, content: Buffer.from(await blob.arrayBuffer()).toString("base64") });
+      let buf = Buffer.from(await blob.arrayBuffer());
+      // « pages » (numéros à partir de 1) : ne joindre que ces pages du PDF, sans les modifier (ex. les COC de deux voitures dans le fichier d'un conteneur).
+      if (f.pages?.length) {
+        const src = await PDFDocument.load(buf, { ignoreEncryption: true }); const n = src.getPageCount();
+        const idx = f.pages.map(x => Number(x) - 1).filter(x => Number.isInteger(x) && x >= 0 && x < n);
+        if (!idx.length) throw new Error(`Pages introuvables dans ${f.path} (${n} pages)`);
+        const out = await PDFDocument.create(); (await out.copyPages(src, idx)).forEach(pg => out.addPage(pg));
+        buf = Buffer.from(await out.save());
+      }
+      stored.push({ name: f.name, content: buf.toString("base64") });
     }
     // Facture de vente validée (sales_invoices) : PDF (re)généré depuis la base, rangé dans le stockage privé et joint.
     if (p.invoice_id) {
