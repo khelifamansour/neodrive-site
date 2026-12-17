@@ -138,8 +138,10 @@ export function invoicePdf(inv: SalesInvoice, paid: string): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(9).fillColor(ink).text("CLIENT", 310, cy + 8);
     doc.font("Helvetica").fontSize(9).text([inv.client_name, inv.client_address, inv.client_phone ? `Tél. ${inv.client_phone}` : "", inv.client_email].filter(Boolean).join("\n"), 310, cy + 21, { width: 235, height: 64, ellipsis: true });
     doc.font("Helvetica-Bold").fontSize(9).text("VÉHICULE", 40, cy + 8);
-    const vins = String(inv.vin || "").split(/[,;\s]+/).filter(Boolean); // plusieurs véhicules sur une même facture : numéros séparés par une virgule
-    doc.font("Helvetica").fontSize(9).text(exo && !inv.vin ? "Voiturettes électriques neuves NeoDrive (catégorie L6e), livrées avec leur certificat de conformité européen (COC)" : vins.length > 1 ? `Voiturettes électriques neuves NeoDrive (catégorie L6e), livrées avec leur certificat de conformité européen (COC)\nN° de série (VIN) :\n${vins.join("\n")}` : `Voiturette électrique neuve NeoDrive (catégorie L6e)\nN° de série (VIN) : ${inv.vin || "—"}`, 40, cy + 21, { width: 240 });
+    // Plusieurs véhicules sur une même facture : numéros séparés par une virgule. Facture déjà validée sans numéro : ils peuvent être complétés après coup par une ligne « VIN facture : … » dans les notes.
+    const vinTxt = String(inv.vin || "") || (String(inv.notes || "").match(/VIN facture\s*:\s*([A-Z0-9 ,;]+)/)?.[1] || "");
+    const vins = vinTxt.split(/[,;\s]+/).filter(Boolean);
+    doc.font("Helvetica").fontSize(9).text(exo && !vins.length ? "Voiturettes électriques neuves NeoDrive (catégorie L6e), livrées avec leur certificat de conformité européen (COC)" : vins.length > 1 ? `Voiturettes électriques neuves NeoDrive (catégorie L6e), livrées avec leur certificat de conformité européen (COC)\nN° de série (VIN) :\n${vins.join("\n")}` : `Voiturette électrique neuve NeoDrive (catégorie L6e)\nN° de série (VIN) : ${vins[0] || "—"}`, 40, cy + 21, { width: 240 });
 
     const cols = [{ h: "Désignation", w: 265 }, { h: "Total HT", w: 85, a: "right" }, { h: exo ? "TVA" : "TVA 20 %", w: 75, a: "right" }, { h: exo ? "Total" : "Total TTC", w: 90, a: "right" }];
     let y = cy + 110;
