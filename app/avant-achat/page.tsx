@@ -20,7 +20,7 @@ const sections = [
   ["garantie", "Que couvre la garantie de 2 ans ?"],
   ["panne", "En cas de panne, comment ça se passe ?"],
   ["engagement", "Devis, paiement et rétractation"],
-  ["avis", "Avis clients et contact"],
+  ["avis", "Témoignages et contact"],
 ] as const;
 
 /** Réponses aux questions posées avant l'achat (information précontractuelle, en clair). Les montants viennent du barème central. */
@@ -157,9 +157,10 @@ export default function AvantAchatPage() {
         </li>
       </ul>
 
-      <h2 id="avis">7. Avis clients et contact</h2>
+      <h2 id="avis">7. Témoignages et contact</h2>
       <p>
-        Vous pouvez lire les <a href="/avis">avis de nos clients</a> déjà livrés. Pour toute question, appelez-nous au{" "}
+        Vous pouvez regarder le <a href="/temoignage">témoignage d’une cliente</a> livrée chez elle et nos{" "}
+        <a href="/videos">vidéos réelles</a> de la voiture. Pour toute question, appelez-nous au{" "}
         <a href={COMPANY.phoneHref}>{COMPANY.phone}</a> ou écrivez à{" "}
         <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>.
       </p>
