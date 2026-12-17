@@ -15,10 +15,11 @@
 .field input:focus { outline: none; border-color: #e8592a; box-shadow: 0 0 0 3px rgba(232, 89, 42, .15); }
 .wide { grid-column: 1 / -1; }
 .pickBox { margin: 0 0 10px; }
-.pick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 14px 16px; border: 2px dashed #c9cbd0; border-radius: 16px; background: #fafafa; cursor: pointer; }
+.pick { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 14px 16px; border: 2px dashed #c9cbd0; border-radius: 16px; background: #fafafa; cursor: pointer; }
 .pick b { display: block; font-size: 17px; }
 .pick small { display: block; font-size: 14px; color: #666; margin-top: 2px; overflow-wrap: anywhere; }
-.pick input { display: none; }
+/* Champ fichier invisible mais posé sur tout le bouton : le doigt touche directement le champ (certains téléphones n'ouvrent pas un champ en display:none). */
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
 .pickIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #fff; border: 1px solid #e3e4e6; font-size: 22px; flex: none; }
 .pickDone .pick { border-style: solid; border-color: #86cfa2; background: #ecf8f0; }
 .pickDone .pickIcon { background: #15803d; color: #fff; border-color: #15803d; font-weight: 900; }
