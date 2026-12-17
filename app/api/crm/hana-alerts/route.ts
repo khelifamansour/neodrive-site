@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import { applyStoredSecrets, isAuthorized } from "../../../../lib/integrations";
 import { flushHanaAlerts, sendHanaDigest } from "../../../../lib/hana-alerts";
+import { hanaClosingNet } from "../../../../lib/hana-closing";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -28,6 +29,8 @@ export async function GET(req: Request) {
   try {
     const alerts = await flushHanaAlerts(db, now, dry);
     const digest = await sendHanaDigest(db, now, { force: url.searchParams.get("digest") === "1", dry });
-    return NextResponse.json({ ok: true, alerts, ...digest });
+    // Filet de sécurité : lien de réservation envoyé aux prospects intéressés qui ne l'ont pas reçu de Hana.
+    const closing = await hanaClosingNet(db, now, dry).catch(e => ({ error: e instanceof Error ? e.message : "erreur" }));
+    return NextResponse.json({ ok: true, alerts, closing, ...digest });
   } catch (e) { console.error("[HANA-ALERTS]", e); return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erreur" }, { status: 500 }); }
 }
