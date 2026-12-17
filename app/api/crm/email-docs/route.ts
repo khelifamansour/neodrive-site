@@ -1,4 +1,6 @@
 import { PDFDocument } from "pdf-lib";
+import { companyLetterPdf, type CompanyLetter } from "../../../../lib/company-letter";
+import { CACHET_FILE, getCompanyDoc } from "../../../../lib/company-docs";
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import { INVOICE_BUCKET, storeInvoicePdf, type SalesInvoice } from "../../../../lib/stock";
@@ -17,7 +19,7 @@ async function run(req: Request) {
   if (credits !== null && credits <= 0) return NextResponse.json({ ok: false, sent: false, credits, error: "Quota Brevo du jour épuisé (0 e-mail restant) : e-mail NON envoyé. Le lien reste valable, réessayez après la remise à zéro du quota." }, { status: 503 });
   const db = crmDatabase();
   const { data } = await db.from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "email-docs").is("used_at", null).gt("expires_at", new Date().toISOString()).select("payload");
-  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string; pages?: number[] }[]; invoice_id?: number } | undefined;
+  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string; pages?: number[] }[]; invoice_id?: number; letter?: CompanyLetter } | undefined;
   if (!p?.to || !p.subject || !p.html) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     // Pièces stockées sur la plateforme (ex. télex release du transitaire), jointes à leur place dans la liste.
@@ -46,9 +48,16 @@ async function run(req: Request) {
       if (error || !blob) throw new Error("PDF de la facture introuvable");
       stored.push({ name: `Facture-NeoDrive-${inv.number}.pdf`, content: Buffer.from(await blob.arrayBuffer()).toString("base64") });
     }
+    // Attestation ou courrier officiel de la société, généré ici avec le cachet et la signature conservés dans le stockage privé.
+    let stamped: boolean | undefined;
+    if (p.letter?.title && p.letter.paragraphs?.length) {
+      const stamp = await getCompanyDoc(db, CACHET_FILE); stamped = !!stamp;
+      const pdf = await companyLetterPdf(p.letter, stamp);
+      stored.push({ name: (p.letter.filename || "Attestation-MK-HOLDING").replace(/[^a-zA-Z0-9._-]/g, "-") + ".pdf", content: pdf.toString("base64") });
+    }
     const all = [...(p.files || []), ...stored].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
     const id = await sendEmail(p.to, p.toName || "", p.subject, p.html, all, { priority: true, label: "email-docs", cc: p.cc, replyTo: p.replyTo });
-    return NextResponse.json({ ok: true, id, files: all.map(f => f.name), cc: p.cc || [] });
+    return NextResponse.json({ ok: true, id, files: all.map(f => f.name), cc: p.cc || [], stamped });
   } catch (e: any) {
     if (isEmailQuotaError(e)) await db.from("admin_once_tokens").update({ used_at: null }).eq("token", token).eq("purpose", "email-docs");
     return NextResponse.json({ ok: false, sent: false, error: e?.message || "erreur" }, { status: isEmailQuotaError(e) ? 503 : 500 });
