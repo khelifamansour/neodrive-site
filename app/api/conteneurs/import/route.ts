@@ -24,12 +24,18 @@ export async function GET(req: Request) {
   }
   // Jeton « ship-ask » : relit un document déposé (payload { doc_id, prompt }) et renvoie la réponse de la lecture automatique en JSON. Aucun fichier n'est renvoyé ni modifié.
   if (tk[0].purpose === "ship-ask") {
-    const p = (tk[0].payload || {}) as { doc_id?: number; prompt?: string };
+    const p = (tk[0].payload || {}) as { doc_id?: number; prompt?: string; page?: number };
     const { data: d } = await db.from("shipment_docs").select("file_path,file_name").eq("id", Number(p.doc_id)).maybeSingle();
     if (!d || !p.prompt) return NextResponse.json({ ok: false, error: "document ou question manquant" }, { status: 400 });
     const { data: blob } = await db.storage.from("shipment-docs").download(d.file_path);
     if (!blob) return NextResponse.json({ ok: false, error: "fichier introuvable" }, { status: 404 });
-    const buf = Buffer.from(await blob.arrayBuffer()); const name = String(d.file_name || d.file_path); const low = name.toLowerCase();
+    let buf = Buffer.from(await blob.arrayBuffer()); const name = String(d.file_name || d.file_path); const low = name.toLowerCase();
+    // « page » (à partir de 1) : ne faire lire qu'une seule page du PDF, plus fiable sur les liasses de certificats.
+    if (p.page && low.endsWith(".pdf")) {
+      const src = await PDFDocument.load(buf, { ignoreEncryption: true });
+      if (p.page < 1 || p.page > src.getPageCount()) return NextResponse.json({ ok: false, error: "page introuvable", pages: src.getPageCount() }, { status: 400 });
+      const out = await PDFDocument.create(); (await out.copyPages(src, [p.page - 1])).forEach(pg => out.addPage(pg)); buf = Buffer.from(await out.save());
+    }
     if (buf.length > 25 * 1024 * 1024) return NextResponse.json({ ok: false, error: "fichier trop lourd" }, { status: 400 });
     const mime = low.endsWith(".pdf") ? "application/pdf" : /\.(jpe?g)$/.test(low) ? "image/jpeg" : low.endsWith(".png") ? "image/png" : "";
     const answer = await aiJson(String(p.prompt).slice(0, 4000), buf, mime, name, 6000);
