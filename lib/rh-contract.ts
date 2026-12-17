@@ -107,6 +107,8 @@ ARTICLE 11 – CONFIDENTIALITÉ
 
 La Prestataire garde strictement confidentielles toutes les informations auxquelles elle a accès pour la mission : prix, conditions, fournisseurs, méthodes, chiffres, données des clients, des prospects et des revendeurs.
 
+La rémunération de la Prestataire et les conditions financières du présent contrat sont également confidentielles. La Prestataire ne les communique à personne, et notamment pas aux autres personnes qui travaillent avec ou pour NeoDrive, sauf obligation légale ou pour ses propres démarches administratives et fiscales.
+
 Cette obligation s'applique pendant toute la durée du contrat et pendant 2 ans après sa fin.
 
 ARTICLE 12 – PROTECTION DES DONNÉES (RGPD)
