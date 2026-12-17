@@ -1,4 +1,4 @@
-MODÈLE OFFICIEL D'ANNONCE LEBONCOIN – NeoDrive (validé par Mansour le 05/12/2026)
+MODÈLE OFFICIEL D'ANNONCE LEBONCOIN – NeoDrive (validé par Mansour le 05/12/2026 ; bloc « prix tout compris » ajouté à sa demande le 17/12/2026)
 =====================================================================
 RÈGLE : ce modèle ne se réécrit pas. Pour une nouvelle ville, on remplace UNIQUEMENT :
   {VILLE}     ex. Nancy
@@ -40,7 +40,10 @@ Vente directe, sans intermédiaire : pas de concessionnaire, pas de revendeur. V
 • CONFORT – 4 990 € : la plus demandée, tout équipée, disponible rapidement
 • CONFORT PLUS – 5 990 € : la version la plus complète
 
-Livraison en supplément selon votre ville.
+💶 LE PRIX TOUT COMPRIS, SANS SURPRISE :
+• Livraison chez vous : de 450 € à 890 € selon votre ville
+• Carte grise et préparation de la voiture par un technicien : 349 €
+• Exemple : la CONFORT livrée chez vous, carte grise comprise, entre 5 789 € et 6 229 €
 
 ⭐ ÉQUIPEMENT DE LA CONFORT :
 • Vrais sièges rembourrés

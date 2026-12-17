@@ -18,3 +18,5 @@ Tout document ou information donné par le fondateur (facture, devis, photo, cap
 Ensuite, dire en une ligne ce qui a été rangé et signaler l'écart avec les tarifs connus (facture plus chère que le tarif enregistré).
 # Fiche partenaire (règle du fondateur, 13/12)
 Chaque contact (nom, rôle, e-mail, téléphone, périmètre, absences) va dans `partner_contacts`, jamais seulement dans `logistics_partners.note`. Toute livraison confiée à un partenaire : `reservations.livraison_partner_id` (+ `livraison_cout_ht`). Chaque échange ou mail envoyé : `logistics_journal` avec `partner_id`. Avoirs / crédits chez un partenaire : `logistics_partners.avoir_note`. Vue tout-en-un : `v_partner_fiche` (contacts, tarifs, livraisons, factures, historique).
+# Compter les réservations (règle du fondateur, 17/12)
+Dans toute statistique, une « réservation » = une vraie commande d'achat encore en vie (statut autre que « Annulée »). Ne jamais compter les annulées, les demandes de crédit, les tests ni les clients jugés non fiables. Donner le nombre réel d'abord, avec les noms si la période est courte.

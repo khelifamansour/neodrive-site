@@ -43,7 +43,12 @@ export const REGISTRATION_SENTENCE = `${REGISTRATION_LABEL} : ${REGISTRATION_PRI
 /** Taxes d'immatriculation reversées à l'État (débours, sans TVA), incluses dans le montant carte grise. */
 export const REGISTRATION_STATE_TAX = 100;
 /** Mention de la part reversée à l'État (à afficher sous le détail de la ligne 349 €). */
-export const REGISTRATION_TAX_NOTE = `Dont ${REGISTRATION_STATE_TAX} € de taxes d'immatriculation reversées à l'État ; le reste rémunère le travail de NeoDrive.`;
+/** Démarches et saisie du dossier carte grise (part administrative, hors taxes de l'État). */
+export const REGISTRATION_ADMIN_FEE = 50;
+/** Préparation, contrôles et essai routier par un technicien : le reste de la ligne. */
+export const REGISTRATION_PREP_FEE = REGISTRATION_PRICE - REGISTRATION_STATE_TAX - REGISTRATION_ADMIN_FEE;
+/** Détail des 349 € en trois parts (demande du fondateur, 17/12) : le client doit voir que ce n'est pas « une carte grise à 349 € ». */
+export const REGISTRATION_TAX_NOTE = `Détail des ${REGISTRATION_PRICE} € : ${REGISTRATION_STATE_TAX} € de taxes d'immatriculation reversées à l'État, ${REGISTRATION_ADMIN_FEE} € de démarches et saisie du dossier carte grise, ${REGISTRATION_PREP_FEE} € de préparation de votre voiture par un technicien (environ 2 heures : serrages, freins, charge, essai routier).`;
 const toDate = (d: Date | string | null | undefined) => d == null || d === "" ? new Date() : typeof d === "string" ? new Date(d) : d;
 /** true si une commande passée à cette date relève du tarif « Carte grise et mise à la route » (349 €). */
 export function isNewRegistrationTariff(orderDate: Date | string | null = new Date()): boolean {
