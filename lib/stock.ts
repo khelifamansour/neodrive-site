@@ -122,9 +122,11 @@ export function invoicePdf(inv: SalesInvoice, paid: string): Promise<Buffer> {
     const chunks: Buffer[] = [];
     doc.on("data", (b: Buffer) => chunks.push(b)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject);
     const ink = "#111", grey = "#666", accent = "#ff5a1f";
+    // Vente à l'export (DOM, hors UE) : facture hors taxes, sans TVA française (total HT = total TTC, TVA à 0).
+    const exo = Number(inv.tva) === 0 && Number(inv.total_ht) > 0 && Number(inv.total_ht) === Number(inv.total_ttc) && !inv.lines.some(l => l.debours);
     doc.font("Helvetica-Bold").fontSize(18).fillColor(ink).text(SELLER_INVOICE.brand, 40, 40);
     doc.font("Helvetica-Bold").fontSize(9).text(SELLER_INVOICE.name, 40, 64);
-    doc.font("Helvetica").fontSize(9).fillColor(grey).text([...SELLER_INVOICE.address, `SIREN ${SELLER_INVOICE.siren} · RCS ${SELLER_INVOICE.rcs}`, `Capital ${SELLER_INVOICE.capital} · TVA ${SELLER_INVOICE.tva_intra}`, ...SELLER_INVOICE.contact].join("\n"), 40, 76, { width: 250 });
+    doc.font("Helvetica").fontSize(9).fillColor(grey).text([...SELLER_INVOICE.address, `SIREN ${SELLER_INVOICE.siren} · RCS ${SELLER_INVOICE.rcs}`, [SELLER_INVOICE.capital ? `Capital ${SELLER_INVOICE.capital}` : "", `TVA ${SELLER_INVOICE.tva_intra}`, exo ? `EORI ${SELLER_INVOICE.eori}` : ""].filter(Boolean).join(" · "), ...SELLER_INVOICE.contact].join("\n"), 40, 76, { width: 250 });
     doc.font("Helvetica-Bold").fontSize(20).fillColor(accent).text("FACTURE", 300, 40, { width: 255, align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor(ink)
       .text(`N° ${inv.number}`, 300, 66, { width: 255, align: "right" })
@@ -136,9 +138,9 @@ export function invoicePdf(inv: SalesInvoice, paid: string): Promise<Buffer> {
     doc.font("Helvetica-Bold").fontSize(9).fillColor(ink).text("CLIENT", 310, cy + 8);
     doc.font("Helvetica").fontSize(9).text([inv.client_name, inv.client_address, inv.client_phone ? `Tél. ${inv.client_phone}` : "", inv.client_email].filter(Boolean).join("\n"), 310, cy + 21, { width: 235, height: 64, ellipsis: true });
     doc.font("Helvetica-Bold").fontSize(9).text("VÉHICULE", 40, cy + 8);
-    doc.font("Helvetica").fontSize(9).text(`Voiturette électrique neuve NeoDrive (catégorie L6e)\nN° de série (VIN) : ${inv.vin || "—"}`, 40, cy + 21, { width: 240 });
+    doc.font("Helvetica").fontSize(9).text(exo && !inv.vin ? "Voiturettes électriques neuves NeoDrive (catégorie L6e), livrées avec leur certificat de conformité européen (COC)" : `Voiturette électrique neuve NeoDrive (catégorie L6e)\nN° de série (VIN) : ${inv.vin || "—"}`, 40, cy + 21, { width: 240 });
 
-    const cols = [{ h: "Désignation", w: 265 }, { h: "Total HT", w: 85, a: "right" }, { h: "TVA 20 %", w: 75, a: "right" }, { h: "Total TTC", w: 90, a: "right" }];
+    const cols = [{ h: "Désignation", w: 265 }, { h: "Total HT", w: 85, a: "right" }, { h: exo ? "TVA" : "TVA 20 %", w: 75, a: "right" }, { h: exo ? "Total" : "Total TTC", w: 90, a: "right" }];
     let y = cy + 110;
     const row = (cells: string[], bold = false, bg?: string) => {
       doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(9);
@@ -150,20 +152,20 @@ export function invoicePdf(inv: SalesInvoice, paid: string): Promise<Buffer> {
       y += h;
     };
     row(cols.map(c => c.h), true, "#f1f1f1");
-    for (const l of inv.lines.filter(l => Number(l.ttc))) { const ht = lineHt(l); row([l.debours && !l.label.includes(DEBOURS_MENTION) ? `${l.label} (${DEBOURS_MENTION})` : l.label, eurFr(ht), l.debours ? "—" : eurFr(Number(l.ttc) - ht), eurFr(l.ttc)]); }
+    for (const l of inv.lines.filter(l => Number(l.ttc))) { if (exo) { row([l.label, eurFr(l.ttc), "exonérée", eurFr(l.ttc)]); continue; } const ht = lineHt(l); row([l.debours && !l.label.includes(DEBOURS_MENTION) ? `${l.label} (${DEBOURS_MENTION})` : l.label, eurFr(ht), l.debours ? "—" : eurFr(Number(l.ttc) - ht), eurFr(l.ttc)]); }
     const deb = inv.lines.filter(l => l.debours).reduce((a, l) => a + (Number(l.ttc) || 0), 0);
     y += 10;
     const tot = (k: string, v: string, b = false) => { doc.font(b ? "Helvetica-Bold" : "Helvetica").fontSize(b ? 11 : 9.5).fillColor(ink).text(k, 340, y, { width: 120 }).text(v, 460, y, { width: 95, align: "right" }); y += b ? 18 : 14; };
     tot("Total HT", eurFr(inv.total_ht));
     if (deb) tot("dont débours (sans TVA)", eurFr(deb));
-    tot("TVA 20 %", eurFr(inv.tva)); tot("Total TTC", eurFr(inv.total_ttc), true);
+    tot(exo ? "TVA (exonérée)" : "TVA 20 %", eurFr(inv.tva)); tot(exo ? "Total à régler" : "Total TTC", eurFr(inv.total_ttc), true);
     doc.font("Helvetica").fontSize(9).fillColor(grey).text(`Règlement : ${paid}`, 300, y + 2, { width: 255, align: "right" }); y += 26;
 
     doc.roundedRect(40, y, 515, 70, 6).lineWidth(0.6).stroke("#bbb");
     doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text("Paiement par virement bancaire", 52, y + 10);
     doc.font("Helvetica").fontSize(9).text(`Titulaire : ${BANK.holder}  ·  Banque : ${BANK.bank}\nIBAN : ${BANK.iban}  ·  BIC : ${BANK.bic}\nRéférence : ${inv.number}`, 52, y + 26, { width: 490 });
     y += 84;
-    doc.font("Helvetica").fontSize(7.5).fillColor(grey).text("Prix en euros, TVA 20 % incluse sauf débours. Débours : frais d'immatriculation payés au nom et pour le compte du client et refacturés à l'euro près, non soumis à TVA (article 267 II 2° du CGI). En cas de retard de paiement : pénalités au taux d'intérêt légal majoré de 10 points ; pour un client professionnel, indemnité forfaitaire pour frais de recouvrement de 40 €. Pas d'escompte pour paiement anticipé. Le véhicule reste la propriété de MK HOLDING SAS jusqu'au paiement intégral du prix.", 40, y, { width: 515 });
+    doc.font("Helvetica").fontSize(7.5).fillColor(grey).text(exo ? "Prix en euros, hors taxes. Exonération de TVA : exportation vers un département d'outre-mer (article 262 I du CGI) ; octroi de mer et TVA locale à la charge de l'acheteur à l'arrivée. Vente entre professionnels, sans garantie constructeur. Véhicules remis au dépôt du vendeur ; transport et formalités d'export à la charge de l'acheteur. En cas de retard de paiement : pénalités au taux d'intérêt légal majoré de 10 points et indemnité forfaitaire pour frais de recouvrement de 40 €. Pas d'escompte pour paiement anticipé. Les véhicules restent la propriété de MK HOLDING SAS jusqu'au paiement intégral du prix." : "Prix en euros, TVA 20 % incluse sauf débours. Débours : frais d'immatriculation payés au nom et pour le compte du client et refacturés à l'euro près, non soumis à TVA (article 267 II 2° du CGI). En cas de retard de paiement : pénalités au taux d'intérêt légal majoré de 10 points ; pour un client professionnel, indemnité forfaitaire pour frais de recouvrement de 40 €. Pas d'escompte pour paiement anticipé. Le véhicule reste la propriété de MK HOLDING SAS jusqu'au paiement intégral du prix.", 40, y, { width: 515 });
     doc.end();
   });
 }
@@ -181,7 +183,7 @@ export async function storeInvoicePdf(db: DB, inv: SalesInvoice) {
   if (!inv.number) throw new Error("Brouillon : pas de PDF avant validation.");
   const { data: r } = inv.reservation_id ? await db.from("reservations").select("paiement_confirme_at,paiement_en_attente,reserve_path,reserve_token,statut,montant_du").eq("id", inv.reservation_id).maybeSingle() : { data: null };
   const ps = payState(r);
-  const paid = ps === "payé" ? `payée${r?.paiement_confirme_at ? ` le ${fr(r.paiement_confirme_at)}` : ""}` : ps === "réserve de propriété" ? "en attente (réserve de propriété)" : "à régler à réception";
+  const paid = ps === "payé" ? `payée${r?.paiement_confirme_at ? ` le ${fr(r.paiement_confirme_at)}` : ""}` : ps === "réserve de propriété" ? "en attente (réserve de propriété)" : inv.reservation_id ? "à régler à réception" : "par virement, avant l'enlèvement des véhicules";
   const pdf = await invoicePdf({ ...inv, lines: (inv.lines || []) as InvoiceLine[] }, paid);
   const path = `${INVOICE_FOLDER}/${inv.year || new Date().getFullYear()}/${inv.number}.pdf`;
   const up = await db.storage.from(INVOICE_BUCKET).upload(path, pdf, { contentType: "application/pdf", upsert: true });

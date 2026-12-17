@@ -55,10 +55,11 @@ export const SELLER_INVOICE = {
   brand: "NeoDrive",
   address: ["31 rue Jean Nougaro", "31600 Muret, France"],
   siren: "908 645 393",
-  // À compléter (le fondateur les envoie) : RCS, capital social, n° de TVA intracommunautaire.
-  rcs: "Toulouse [à compléter]",
-  capital: "[à compléter] €",
-  tva_intra: "FR[à compléter]",
+  // Capital social : à compléter (le fondateur l'envoie) ; tant qu'il manque, la mention n'est pas imprimée.
+  rcs: "Toulouse 908 645 393",
+  capital: "",
+  tva_intra: "FR93 908 645 393",
+  eori: "FR90864539300012",
   contact: ["Tél. 06 89 78 17 10", "contact.neodrivefrance@gmail.com"],
 };
 export const TVA = 0.2;

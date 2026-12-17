@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
+import { INVOICE_BUCKET, storeInvoicePdf, type SalesInvoice } from "../../../../lib/stock";
 import { brevoReady, emailCreditsLeft, isEmailQuotaError, sendEmail, type EmailAttachment } from "../../../../lib/brevo";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ async function run(req: Request) {
   if (credits !== null && credits <= 0) return NextResponse.json({ ok: false, sent: false, credits, error: "Quota Brevo du jour épuisé (0 e-mail restant) : e-mail NON envoyé. Le lien reste valable, réessayez après la remise à zéro du quota." }, { status: 503 });
   const db = crmDatabase();
   const { data } = await db.from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "email-docs").is("used_at", null).gt("expires_at", new Date().toISOString()).select("payload");
-  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string }[] } | undefined;
+  const p = (data?.[0] as any)?.payload as { to?: string; toName?: string; cc?: string[]; replyTo?: string; subject?: string; html?: string; files?: EmailAttachment[]; storage?: { bucket: string; path: string; name: string }[]; invoice_id?: number } | undefined;
   if (!p?.to || !p.subject || !p.html) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     // Pièces stockées sur la plateforme (ex. télex release du transitaire), jointes à leur place dans la liste.
@@ -25,6 +26,15 @@ async function run(req: Request) {
       const { data: blob, error } = await db.storage.from(f.bucket).download(f.path);
       if (error || !blob) throw new Error(`Pièce introuvable : ${f.path}`);
       stored.push({ name: f.name, content: Buffer.from(await blob.arrayBuffer()).toString("base64") });
+    }
+    // Facture de vente validée (sales_invoices) : PDF (re)généré depuis la base, rangé dans le stockage privé et joint.
+    if (p.invoice_id) {
+      const { data: inv } = await db.from("sales_invoices").select("*").eq("id", Number(p.invoice_id)).maybeSingle();
+      if (!inv || inv.status !== "validée" || !inv.number) throw new Error("Facture introuvable ou non validée");
+      const path = await storeInvoicePdf(db, inv as SalesInvoice);
+      const { data: blob, error } = await db.storage.from(INVOICE_BUCKET).download(path);
+      if (error || !blob) throw new Error("PDF de la facture introuvable");
+      stored.push({ name: `Facture-NeoDrive-${inv.number}.pdf`, content: Buffer.from(await blob.arrayBuffer()).toString("base64") });
     }
     const all = [...(p.files || []), ...stored].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
     const id = await sendEmail(p.to, p.toName || "", p.subject, p.html, all, { priority: true, label: "email-docs", cc: p.cc, replyTo: p.replyTo });
