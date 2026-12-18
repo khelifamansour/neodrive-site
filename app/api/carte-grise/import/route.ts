@@ -6,7 +6,10 @@ import { CARTE_GRISE_COLUMNS, CARTE_GRISE_FILE_LABEL, type CarteGriseFile } from
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type ImportFile = { key: string; label?: string; name: string; type?: string; content: string };
+type ImportFile = { key: string; label?: string; name: string; type?: string; content?: string; url?: string; storage?: { bucket: string; path: string } };
+/** Sources autorisées quand la pièce n'est pas fournie en base64 : fichiers de l'ancien formulaire (Formspree) et pièces déjà rangées sur la réservation. */
+const URL_HOSTS = ["user-file-uploads.formspree.io"];
+const STORAGE_BUCKETS = ["erp-documents"];
 type Payload = { dossier: Record<string, unknown>; files: ImportFile[] };
 
 const safe = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 80);
@@ -30,11 +33,24 @@ async function run(req: Request) {
     const files: CarteGriseFile[] = [];
     for (const f of p.files.slice(0, 15)) {
       if (!CARTE_GRISE_FILE_LABEL[f.key]) throw new Error(`Pièce inconnue : ${f.key}`);
-      const buf = Buffer.from(f.content, "base64");
+      let buf: Buffer; let type = f.type;
+      if (f.content) buf = Buffer.from(f.content, "base64");
+      else if (f.url) {
+        const u = new URL(f.url);
+        if (u.protocol !== "https:" || !URL_HOSTS.includes(u.hostname)) throw new Error(`Adresse non autorisée pour ${f.name}`);
+        const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error(`Téléchargement de ${f.name} : ${r.status}`);
+        buf = Buffer.from(await r.arrayBuffer()); type = type || r.headers.get("content-type") || undefined;
+      } else if (f.storage && STORAGE_BUCKETS.includes(f.storage.bucket)) {
+        const { data: blob, error: e } = await db.storage.from(f.storage.bucket).download(f.storage.path);
+        if (e || !blob) throw new Error(`Pièce introuvable : ${f.name}`);
+        buf = Buffer.from(await blob.arrayBuffer()); type = type || blob.type || undefined;
+      } else throw new Error(`Pièce sans contenu : ${f.name}`);
+      if (!buf.length || buf.length > 25 * 1024 * 1024) throw new Error(`Taille de ${f.name} incorrecte`);
       const path = `carte-grise/${folder}/${f.key}-${crypto.randomUUID().slice(0, 8)}-${safe(f.name)}`;
-      const { error } = await db.storage.from(CARTE_GRISE_BUCKET).upload(path, buf, { contentType: f.type || "application/octet-stream", upsert: false });
+      const { error } = await db.storage.from(CARTE_GRISE_BUCKET).upload(path, buf, { contentType: type || "application/octet-stream", upsert: false });
       if (error) throw new Error(`Envoi de ${f.name} : ${error.message}`);
-      files.push({ key: f.key, label: f.label || CARTE_GRISE_FILE_LABEL[f.key], path, name: f.name, size: buf.length, type: f.type });
+      files.push({ key: f.key, label: f.label || CARTE_GRISE_FILE_LABEL[f.key], path, name: f.name, size: buf.length, type });
     }
     const cols: Record<string, unknown> = {};
     for (const k of CARTE_GRISE_COLUMNS) if (typeof d[k] === "string") cols[k] = d[k];
