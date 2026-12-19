@@ -130,6 +130,7 @@ function Reperes({ p }: { p: Chauffeur }) {
 
 export default function SimulateurCout() {
   const [pick, setPick] = useState<Pick | null>(null);
+  const [vue, setVue] = useState<"carte" | "reperes" | "calcul">("carte");
   const [nom, setNom] = useState("Nouveau client");
   const [km, setKm] = useState(300);
   const [forfait, setForfait] = useState(690);
@@ -162,13 +163,16 @@ export default function SimulateurCout() {
   return <>
     <div style={{ ...box, background: C.soft }}>
       <b>🧮 Simulateur de coût de livraison</b>
-      <p style={{ margin: "6px 0 0", fontSize: 14 }}>Le problème à résoudre : livrer chaque voiture au meilleur coût, dans un délai court, sans que le fondateur conduise. Le client paie un forfait de livraison selon sa zone. Si le transport réel coûte plus que ce forfait, l’entreprise perd de l’argent sur la livraison.</p>
-      <p style={{ margin: "6px 0 0", fontSize: 13, color: C.mute }}>Prix hors taxes, internes : jamais montrés à un client ni à un transporteur. Les montants Rabouin sont une estimation calée sur ses devis de novembre et décembre 2026 ; un devis réel remplace toujours l’estimation.</p>
+      <p style={{ margin: "6px 0 0", fontSize: 14 }}>Objectif : livrer chaque voiture au meilleur coût, vite, sans dépasser le forfait payé par le client.</p>
+      <details style={{ marginTop: 6 }}><summary style={{ cursor: "pointer", fontSize: 13, color: C.mute }}>À savoir avant de commencer</summary>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: C.mute }}>Prix hors taxes, internes : jamais montrés à un client ni à un transporteur. Les montants du transporteur sont une estimation calée sur les devis Rabouin de novembre et décembre 2026 ; un devis réel remplace toujours l’estimation. Si le transport réel coûte plus que le forfait du client, l’entreprise perd de l’argent sur la livraison.</p>
+      </details>
     </div>
+    <div style={{ display: "flex", gap: 6, margin: "8px 0", overflowX: "auto" }}>{([["carte", "🗺️ 1 · Carte"], ["reperes", "📏 2 · Repères"], ["calcul", "🧮 3 · Calcul et comparaison"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setVue(k)} style={{ padding: "9px 12px", borderRadius: 10, border: `1px solid ${vue === k ? C.ink : C.line}`, background: vue === k ? C.ink : "#fff", color: vue === k ? "#fff" : C.ink, fontWeight: 700, font: "inherit", whiteSpace: "nowrap", cursor: "pointer" }}>{l}</button>)}</div>
 
-    <Carte pick={pick} onPick={onPick} onDevis={onDevis} p={p} />
-    <Reperes p={p} />
-
+    {vue === "carte" ? <><Carte pick={pick} onPick={onPick} onDevis={onDevis} p={p} />{pick ? <button type="button" onClick={() => setVue("calcul")} style={{ width: "100%", padding: 12, borderRadius: 12, border: 0, background: C.ink, color: "#fff", fontWeight: 700, font: "inherit", cursor: "pointer" }}>Comparer en détail pour ce point →</button> : null}</> : null}
+    {vue === "reperes" ? <Reperes p={p} /> : null}
+    {vue === "calcul" ? <>
     <div style={box}>
       <b>1 · La livraison</b>
       <div style={{ margin: "8px 0" }}><label style={lab}>Partir d’un exemple réel<select style={input} defaultValue="" onChange={e => ex(Number(e.target.value))}><option value="" disabled>Choisir un exemple…</option>{EXEMPLES.map((e, i) => <option key={e.nom} value={i}>{e.nom} · {e.km} km</option>)}</select></label></div>
@@ -227,5 +231,6 @@ export default function SimulateurCout() {
       </table></div>
       <p style={{ margin: "8px 0 0", fontSize: 13, color: C.mute }}>Le moins cher n’est pas toujours le meilleur : regardez aussi le délai, et qui remet la voiture au client (essai, explications sur la batterie, attente du virement avant de laisser la voiture). Ces points sont à demander à chaque transporteur.</p>
     </div>
+    </> : null}
   </>;
 }
