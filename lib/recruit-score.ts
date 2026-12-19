@@ -67,7 +67,7 @@ export function parseSalaryDZD(raw: unknown): { dzd: number | null; ambiguous: b
   return { dzd: n, ambiguous: false };
 }
 
-export type SalaryVerdict = { keep: boolean; badge: "" | "à négocier" | "à clarifier" | "non précisé"; reason: string };
+export type SalaryVerdict = { keep: boolean; badge: "" | "à négocier" | "à clarifier" | "non précisé" | "fixe + variable à proposer"; reason: string };
 
 export function salaryRule(note: number, raw: unknown): SalaryVerdict {
   const { dzd, ambiguous } = parseSalaryDZD(raw);
