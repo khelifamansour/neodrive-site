@@ -136,6 +136,22 @@ export async function POST(req: Request) {
         if (vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return NextResponse.json({ ok: false, error: "Numéro de série invalide : 17 caractères, lettres et chiffres (sans I, O ni Q)." }, { status: 400 });
         patch.vin = vin || null;
       }
+      // Remise commerciale (case « Remise » de la fiche) : déduite du total ; l'ancienne remise est d'abord rendue au total.
+      if ("remise" in b) {
+        if (acc.who !== "owner") return NextResponse.json({ ok: false, error: "Seul le fondateur peut accorder une remise." }, { status: 403 });
+        const next = Math.max(0, Math.round(Number(String(b.remise ?? "").replace(",", ".")) || 0));
+        const { data: cur } = await sb.from("reservations").select("total,remise,notes").eq("id", id).maybeSingle();
+        const prev = Number(cur?.remise || 0);
+        const motif = String(b.remise_motif || "").trim().slice(0, 200) || null;
+        patch.remise = next || null; patch.remise_motif = next ? motif : null;
+        if (next !== prev && cur?.total != null) {
+          const base = Number("total" in b && patch.total != null ? patch.total : cur.total) + prev;
+          if (next > base) return NextResponse.json({ ok: false, error: "La remise dépasse le total de la commande." }, { status: 400 });
+          patch.total = base - next;
+          const line = `[${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}] Remise ${next ? `de ${next} € accordée${motif ? ` (${motif})` : ""}` : "supprimée"} : total ${base - next} € (avant remise : ${base} €).`;
+          patch.notes = [("notes" in b ? patch.notes : cur.notes) || "", line].filter(Boolean).join("\n").slice(-2000);
+        }
+      }
       if ("avis_google" in b) patch.avis_google = String(b.avis_google || "").trim().slice(0, 2000) || null;
       // Paiement confirmé par le fondateur : débloque la signature de l'accusé chez le livreur
       let paidAfterDelivery: Record<string, unknown> | null = null;

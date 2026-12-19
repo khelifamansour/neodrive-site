@@ -12,6 +12,7 @@ type R = {
   delivery_price: number | null; total: number | null; message: string; statut: string; date_promise: string | null;
   acompte: number | null; priorite: string; notes: string; plan_client_id: string | null; options: string;
   vin?: string | null; avis_google?: string | null; avis_at?: string | null;
+  remise?: number | null; remise_motif?: string | null;
   paiement_confirme_at?: string | null; livre_at?: string | null; accuse_token?: string | null;
   paiement_en_attente?: boolean | null; montant_du?: number | null; remote_confirm?: { name?: string; at?: string } | null; reserve_token?: string | null; reserve_due?: string | null;
   temperature?: Temperature | null; temperature_signals?: TempSignals | null; temperature_at?: string | null; last_client_reply_at?: string | null;
@@ -160,7 +161,7 @@ export default function ReservationsAdmin() {
               <b style={{ fontSize: 17 }}>{r.prenom} {r.nom}</b>
             </div>
             <div className={c.muted} style={{ marginTop: 4 }}>
-              📍 {r.ville || "—"} {r.departement ? `(${r.departement})` : ""} · 🚗 <b style={{ color: hs ? "#b42318" : undefined }}>{r.modele || "—"}</b>{r.quantite > 1 ? ` ×${r.quantite}` : ""} · 💶 {eur(r.total)}{r.acompte ? ` (acompte ${eur(r.acompte)})` : ""}
+              📍 {r.ville || "—"} {r.departement ? `(${r.departement})` : ""} · 🚗 <b style={{ color: hs ? "#b42318" : undefined }}>{r.modele || "—"}</b>{r.quantite > 1 ? ` ×${r.quantite}` : ""} · 💶 {eur(r.total)}{r.acompte ? ` (acompte ${eur(r.acompte)})` : ""}{r.remise ? <b style={{ color: "#067647" }}> · remise {eur(r.remise)} déduite{r.remise_motif ? ` (${r.remise_motif})` : ""}</b> : null}
             </div>
             {(() => { const last = (r.notes || "").split("\n").filter(l => l.startsWith("💬")).pop(); return last ? <div className={c.muted} style={{ fontSize: 13 }}>Dernier contact : {last.slice(2).trim()}</div> : null; })()}
             <div className={c.muted}>Réservé le {fmt(r.created_at)} · Date promise : <b style={{ color: late ? "#b42318" : undefined }}>{fmt(r.date_promise)}{late ? " (dépassée)" : ""}</b></div>
@@ -172,7 +173,7 @@ export default function ReservationsAdmin() {
               {r.reserve_token ? <a className={`${c.btn} ${c.btnGhost}`} href={`/api/accuse/${r.reserve_token}`} target="_blank" rel="noreferrer">🔒 Remise avec réserve (PDF)</a> : null}
               {!["Livrée", "Annulée"].includes(r.statut) || waitPay(r) ? <button className={`${c.btn} ${r.paiement_confirme_at ? c.btnGhost : c.btnBrand}`} title={r.livre_at && r.paiement_en_attente ? "Paiement reçu après livraison : lève la réserve de propriété et prévient le client" : undefined} style={r.paiement_confirme_at ? { background: "#e7f6ec" } : undefined} onClick={() => setPaid(r)}>{r.paiement_confirme_at ? "💶 Paiement confirmé ✅" : "💶 Confirmer le paiement"}</button> : null}
               {!["Livrée", "Annulée"].includes(r.statut) ? <button className={`${c.btn} ${c.btnGhost}`} onClick={() => setTempOpen(tempOpen === r.id ? null : r.id)}>{tempOpen === r.id ? "Fermer 🌡️" : "🌡️ Température"}</button> : null}
-              <button className={`${c.btn} ${c.btnGhost}`} onClick={() => { setOpen(isOpen ? null : r.id); setEdit({ statut: r.statut, priorite: r.priorite, date_promise: r.date_promise, acompte: r.acompte, notes: r.notes }); }}>{isOpen ? "Fermer" : "✏️ Modifier"}</button>
+              <button className={`${c.btn} ${c.btnGhost}`} onClick={() => { setOpen(isOpen ? null : r.id); setEdit({ statut: r.statut, priorite: r.priorite, date_promise: r.date_promise, acompte: r.acompte, notes: r.notes, remise: r.remise ?? null, remise_motif: r.remise_motif ?? "" }); }}>{isOpen ? "Fermer" : "✏️ Modifier"}</button>
             </div>
           </div>
         </div>
@@ -185,7 +186,10 @@ export default function ReservationsAdmin() {
             <label style={field}>Priorité<select className={c.input} value={edit.priorite || ""} onChange={e => setEdit({ ...edit, priorite: e.target.value })}>{PRIOS.map(s => <option key={s}>{s}</option>)}</select></label>
             <label style={field}>Date promise<input className={c.input} type="date" value={edit.date_promise || ""} onChange={e => setEdit({ ...edit, date_promise: e.target.value })} /></label>
             <label style={field}>Acompte (€)<input className={c.input} inputMode="numeric" value={edit.acompte ?? ""} onChange={e => setEdit({ ...edit, acompte: e.target.value as unknown as number })} /></label>
+            <label style={field}>Remise (€)<input className={c.input} inputMode="numeric" placeholder="0" value={edit.remise ?? ""} onChange={e => setEdit({ ...edit, remise: e.target.value as unknown as number })} /></label>
+            <label style={field}>Motif de la remise<input className={c.input} placeholder="ex. geste commercial" value={edit.remise_motif ?? ""} onChange={e => setEdit({ ...edit, remise_motif: e.target.value })} /></label>
           </div>
+          <div className={c.muted} style={{ fontSize: 13 }}>La remise est déduite du total ({eur(r.total)} actuellement{r.remise ? `, remise de ${eur(r.remise)} déjà déduite` : ""}) : bon de livraison, facture et montant à payer suivent.</div>
           <label style={field}>Notes<textarea className={c.input} rows={3} value={edit.notes || ""} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
           {r.message ? <div className={c.muted}>Message du client : {r.message}</div> : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
