@@ -372,7 +372,7 @@ const QUIZ: Question[] = [
 export const ATELIER_MODULE: Module = {
   key: "atelier-closing",
   part: "A",
-  audience: ["closer", "pros"],
+  audience: "both",
   icon: "🎯",
   title: "Atelier closing : la voiture sans permis",
   summary: "Les objections de nos clients (prix, Ami et grandes marques, voiture qui a déjà roulé, « je vais réfléchir », le conjoint), la décision en 5 temps, le client à crédit, la peur de l’arnaque, et 3 dialogues complets.",

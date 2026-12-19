@@ -18,6 +18,7 @@
 import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
 import { SUPPORT_CHECKLISTS, SUPPORT_MODULES } from "./academy-support";
 import { COMMUN_MODULES } from "./academy-commun";
+import { VENTE_INTENSIVE_MODULES } from "./academy-vente-intensive";
 import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
 import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
 import { ATELIER_MODULE } from "./academy-atelier";
@@ -87,7 +88,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A1
   {
     key: "bases",
-    audience: ["closer", "pros"],
+    audience: "both",
     part: "A",
     icon: "🧭",
     title: "Les bases de la vente",
@@ -208,6 +209,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A : psychologie du client
   {
     key: "psychologie",
+    audience: "both",
     part: "A",
     icon: "🧠",
     title: "Psychologie du client",
@@ -558,7 +560,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── A : mental du closer
   {
     key: "mental",
-    audience: ["closer", "pros"],
+    audience: "both",
     part: "A",
     icon: "💪",
     title: "Mental du closer",
@@ -1030,6 +1032,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── B5
   {
     key: "appel",
+    audience: "both",
     icon: "📞",
     title: "Le premier appel et la confirmation ferme",
     summary: "Se présenter, écouter, comprendre le besoin, puis confirmer fermement avant toute livraison.",
@@ -1297,6 +1300,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── B : sécuriser la vente
   {
     key: "securiser",
+    audience: "both",
     icon: "🔒",
     title: "Méthodologie : sécuriser la vente",
     summary: "Ne planifier une livraison qu’avec un client vraiment engagé : vérifier, confirmer, prendre la commande avec lui, lui faire signer lui-même.",
@@ -1379,6 +1383,7 @@ const ALL_MODULES: Module[] = [
   // ───────────────────────────── B : suivi des clients
   {
     key: "suivi",
+    audience: "both",
     icon: "📅",
     title: "Suivi des clients",
     summary: "Quand rappeler, combien de fois sans harceler, quoi noter dans le CRM, et comment écrire une relance courte et rassurante.",
@@ -2008,7 +2013,7 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours du commercial (closer) : ordre du Parcours 10 jours ; le tronc commun y est réparti (Démarrage express le jour 1). */
   closer: [
     { title: "Jour 1 · Démarrage express : opérationnel dès aujourd’hui", modules: ["demarrage"] },
-    { title: "Techniques de vente, psychologie et closing", modules: ["bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
+    { title: "Techniques de vente, psychologie et closing", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
     { title: "Présentation de NeoDrive, le client et le marché", modules: ["fondateur", "commun-systeme", "commun-site", "commun-confiance-droit", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "decouvrir", "parcours-client"] },
     { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
     { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
@@ -2020,6 +2025,8 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours de la chargée marketing et support commercial (support). */
   support: [
     ...TRONC_COMMUN,
+    /* Consigne du fondateur (19/12/2026) : toute l’équipe est formée à rappeler un client et à conclure. */
+    { title: "Vente intensive · Rappeler un client et conclure", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "atelier-closing", "mental", "appel", "securiser", "suivi"] },
     { title: "Votre rôle et la parole du fondateur", modules: ["support-role", "fondateur", "decouvrir", "parcours-client"] },
     { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "paiement", "loi"] },
     { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "objections", "ecrit"] },
@@ -2030,7 +2037,7 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours du commercial professionnels et revendeurs (pros) : la méthode pro arrive juste après le tronc commun (premiers jours). */
   pros: [
     /* Semaine 1 (consigne du fondateur, 15/12/2026) : la formation vente aux particuliers d’abord ; il s’entraîne sur des contacts particuliers pour connaître le produit et les objections. */
-    { title: "Semaine 1 · Vendre aux particuliers : démarrage, objections, closing", modules: ["demarrage", "commun-psychologie-vente", "closing", "atelier-closing", "commun-objections", "objections"] },
+    { title: "Semaine 1 · Vendre aux particuliers : démarrage, objections, closing", modules: ["demarrage", "vente-rappel", "savoir-hana", "commun-psychologie-vente", "closing", "atelier-closing", "commun-objections", "objections"] },
     { title: "Semaine 1 · Le produit, la gamme et l’entreprise", modules: ["commun-produit", "gamme", "commun-systeme", "commun-site", "fondateur"] },
     { title: "Semaine 1 · Le marché, la livraison, le client et le droit", modules: ["commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "commun-confiance-droit", "commun-client-mecontent", "commun-savoir-etre"] },
     /* Semaine 2 et suivantes : les professionnels. */
@@ -2041,6 +2048,8 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   /** Parcours de la coordinatrice logistique (logistique). */
   logistique: [
     ...TRONC_COMMUN,
+    /* Consigne du fondateur (19/12/2026) : toute l’équipe est formée à rappeler un client et à conclure. */
+    { title: "Vente intensive · Rappeler un client et conclure", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "atelier-closing", "mental", "appel", "securiser", "suivi"] },
     { title: "La parole du fondateur et le parcours du client", modules: ["fondateur", "parcours-client"] },
     { title: "Le réseau logistique, les arrivées et les transporteurs", modules: ["logistique-flux", "logistique-reseau", "conteneurs", "logistique-missions", "logistique-methode"] },
     { title: "Sécuriser chaque livraison et le paiement", modules: ["logistique-securite", "paiement"] },
@@ -2081,7 +2090,7 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   },
 };
 
-const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
+const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...VENTE_INTENSIVE_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
 /* Questions variantes des modules prioritaires : rattachées par le texte exact de la question (erreur au chargement si elle a changé). */
 for (const [key, byText] of Object.entries(QUESTION_VARIANTS)) {
   const m = ALL.find(x => x.key === key);
