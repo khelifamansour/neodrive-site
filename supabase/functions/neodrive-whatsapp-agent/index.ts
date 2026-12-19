@@ -142,7 +142,7 @@ async function deliveredPrice(allText: string): Promise<string> {
   if (!cp) return "";
   const d = cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2);
   if (d === "20" || d.startsWith("97")) return `Code postal ${cp} : Corse ou outre-mer, la livraison est sur devis (un conseiller rappelle).`;
-  const Z450 = ["31", "81", "82", "32", "09"], Z590 = ["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"], Z690 = ["75", "77", "78", "91", "92", "93", "94", "95", "13", "69", "63", "16", "17", "86"];
+  const Z450 = ["31", "81", "82", "32", "09"], Z590 = ["11", "12", "46", "47", "33", "64", "65", "66", "34", "30", "40", "24", "19", "87", "15"], Z690 = ["75", "77", "78", "91", "92", "93", "94", "95", "13", "69", "63", "16", "17", "86"];
   // Grille de lib/neodrive-pricing.ts (commandes à partir du 04/12/2026) : 450 / 690 / 790 / 890 €.
   const fee = Z450.includes(d) ? 450 : Z590.includes(d) ? 690 : Z690.includes(d) ? 790 : 890;
   const f = (n: number) => n.toLocaleString("fr-FR").replace(/ | /g, " ");
