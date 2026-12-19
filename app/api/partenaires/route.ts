@@ -23,6 +23,17 @@ export async function POST(req: Request) {
   await applyStoredSecrets().catch(() => undefined);
   const { data, error } = await crmDatabase().from("partner_applications").insert(row).select("id").single();
   if (error) return NextResponse.json({ ok: false, error: "Enregistrement impossible, réessayez." }, { status: 502 });
+  // Le candidat entre aussi dans le CRM (source « revendeur »), pour que l'équipe le voie et l'appelle.
+  try {
+    const db = crmDatabase();
+    const digits = row.phone.replace(/\D/g, "");
+    const tel = digits.startsWith("0") && digits.length === 10 ? "33" + digits.slice(1) : digits.replace(/^00/, "");
+    const jour = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+    const line = `[${jour}] Candidature partenaire n°${data?.id} (formulaire « Devenir partenaire ») : ${row.company}, ${row.activity || "activité ?"}, ${row.city} ${row.postal_code}. Formule : ${row.formula}. Showroom : ${row.has_showroom ? "oui" : "non"}.${row.message ? " Message : " + row.message : ""} À rappeler.`;
+    const { data: ex } = await db.from("leads").select("id,notes").eq("telephone", tel).maybeSingle();
+    if (ex) await db.from("leads").update({ source: "revendeur", statut: "Chaud", phase: "À rappeler", notes: [ex.notes, line].filter(Boolean).join("\n").slice(-4000), updated_at: new Date().toISOString() }).eq("id", ex.id);
+    else await db.from("leads").insert({ nom: `${row.contact_name} – ${row.company}`.slice(0, 160), telephone: tel, email: row.email || null, ville: row.city || null, departement: row.postal_code.slice(0, 2) || null, source: "revendeur", statut: "Chaud", phase: "À rappeler", whatsapp_opt_in: false, ai_enabled: true, lead_score: 70, notes: line });
+  } catch (e) { console.error("[PARTENAIRE] crm", e); }
   if (brevoReady()) {
     const resume = `${row.company} (${row.activity || "activité ?"}) à ${row.city || "?"} ${row.postal_code} — ${row.contact_name}, ${row.phone}${row.email ? ", " + row.email : ""}. Formule : ${row.formula}. Showroom : ${row.has_showroom ? "oui" : "non"}.`;
     try { await sendSms(process.env.OWNER_SMS_PHONE || "0689781710", `Nouvelle candidature partenaire NeoDrive : ${resume}`.slice(0, 300)); } catch (e) { console.error("[PARTENAIRE] sms", e); }
