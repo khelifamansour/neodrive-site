@@ -128,6 +128,51 @@ const COUT_LESSONS: Lesson[] = [
     ],
   },
   {
+    title: "Votre première semaine : le programme",
+    text: [
+      "Consigne du fondateur : votre priorité de départ, c’est la logistique. Votre première semaine sert à connaître le terrain, à démarcher des transporteurs et à obtenir de vrais prix. Un peu de prospection de professionnels est possible ensuite, mais seulement quand ce programme est fait.",
+    ],
+    list: [
+      "Jour 1 : terminer ce module, puis jouer avec le simulateur. Faire les douze trajets tests de la leçon suivante et noter pour chacun le prix estimé et le dépôt de départ.",
+      "Jour 2 : ouvrir « Prestataires & tarifs », repérer les transporteurs de véhicules, en choisir dix. Leur envoyer la même demande de prix pour trois trajets tests (un par dépôt). L’outil autorise dix e-mails par jour ; le fondateur est en copie.",
+      "Jour 3 : appeler ceux qui n’ont pas répondu. Un appel de cinq minutes obtient souvent plus qu’un e-mail. Poser les six questions de ce module et noter chaque échange dans l’historique du prestataire.",
+      "Jour 4 : ranger chaque prix reçu dans « Prestataires & tarifs », le comparer dans le simulateur à l’estimation, et lancer une deuxième vague vers de nouveaux transporteurs.",
+      "Jour 5 : remettre au fondateur un tableau d’une page : par dépôt et par distance, le meilleur transporteur, son prix par voiture, son délai, et s’il accepte d’attendre le virement du client. Ajouter vos trois recommandations.",
+    ],
+  },
+  {
+    title: "Les douze trajets tests",
+    text: [
+      "Ces trajets servent à vous entraîner et à demander des prix comparables. Distances approximatives par la route ; estimation pour une voiture seule, hors taxes, d’après les devis déjà reçus. Votre objectif : trouver moins cher, ou aussi cher mais plus rapide.",
+    ],
+    list: [
+      "Gennevilliers → Rouen (76), environ 130 km : estimation 290 €.",
+      "Gennevilliers → Reims (51), environ 150 km : estimation 300 €.",
+      "Gennevilliers → Lille (59), environ 220 km : estimation 335 €.",
+      "Gennevilliers → Nantes (44), environ 385 km : estimation 415 €.",
+      "Gennevilliers → Strasbourg (67), environ 490 km : estimation 465 €.",
+      "Muret → Pau (64), environ 180 km : estimation 315 €.",
+      "Muret → Bordeaux (33), environ 260 km : estimation 355 €.",
+      "Muret → Montpellier (34), environ 260 km : estimation 355 €.",
+      "Muret → Limoges (87), environ 310 km : estimation 380 €.",
+      "Fos-sur-Mer → Nice (06), environ 235 km : estimation 345 €.",
+      "Fos-sur-Mer → Grenoble (38), environ 290 km : estimation 370 €.",
+      "Fos-sur-Mer → Lyon (69), environ 300 km : estimation 375 €.",
+    ],
+  },
+  {
+    title: "Démarcher un transporteur : ce qu’on dit",
+    list: [
+      "On se présente : NeoDrive, marque toulousaine de voitures sans permis électriques, livrées chez des particuliers partout en France.",
+      "On dit la vérité sur le besoin : nous consultons plusieurs transporteurs pour un volume régulier, de l’ordre de 150 à 200 voitures par an, au départ de trois dépôts.",
+      "On décrit la voiture avec les caractéristiques enregistrées dans le système, sans rien inventer : petite voiture, roulante, neuve.",
+      "On demande un prix par voiture pour deux ou trois trajets précis, puis une grille par distance.",
+      "On ne donne jamais le nom ni l’adresse d’un client : la ville et le département suffisent.",
+      "On ne dit jamais le prix d’un concurrent. On peut dire : « nous comparons plusieurs offres ».",
+      "On termine par une date : « Pouvez-vous me répondre avant jeudi ? »",
+    ],
+  },
+  {
     title: "Exercice",
     text: [
       "Un client à 250 km du dépôt de Gennevilliers paie un forfait de 690 € TTC. Un deuxième client, dans la même direction, à 280 km, attend aussi sa voiture.",
