@@ -19,6 +19,7 @@ import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
 import { SUPPORT_CHECKLISTS, SUPPORT_MODULES } from "./academy-support";
 import { COMMUN_MODULES } from "./academy-commun";
 import { VENTE_INTENSIVE_MODULES } from "./academy-vente-intensive";
+import { LOGISTIQUE_COUT_MODULE } from "./academy-logistique-cout";
 import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
 import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
 import { ATELIER_MODULE } from "./academy-atelier";
@@ -2051,7 +2052,7 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
     /* Consigne du fondateur (19/12/2026) : toute l’équipe est formée à rappeler un client et à conclure. */
     { title: "Vente intensive · Rappeler un client et conclure", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "atelier-closing", "mental", "appel", "securiser", "suivi"] },
     { title: "La parole du fondateur et le parcours du client", modules: ["fondateur", "parcours-client"] },
-    { title: "Le réseau logistique, les arrivées et les transporteurs", modules: ["logistique-flux", "logistique-reseau", "conteneurs", "logistique-missions", "logistique-methode"] },
+    { title: "Le réseau logistique, les arrivées et les transporteurs", modules: ["logistique-flux", "logistique-reseau", "conteneurs", "logistique-missions", "logistique-methode", "logistique-cout"] },
     { title: "Sécuriser chaque livraison et le paiement", modules: ["logistique-securite", "paiement"] },
     { title: "Les pièces détachées et le service après-vente", modules: ["logistique-pieces", "sav"] },
     { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
@@ -2090,7 +2091,7 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   },
 };
 
-const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...VENTE_INTENSIVE_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES];
+const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...VENTE_INTENSIVE_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES, LOGISTIQUE_COUT_MODULE];
 /* Questions variantes des modules prioritaires : rattachées par le texte exact de la question (erreur au chargement si elle a changé). */
 for (const [key, byText] of Object.entries(QUESTION_VARIANTS)) {
   const m = ALL.find(x => x.key === key);
