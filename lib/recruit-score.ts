@@ -13,7 +13,7 @@ export type NoteKey = keyof typeof NOTE_WEIGHTS;
 export const NOTE_LABEL: Record<NoteKey, string> = { francais: "Fr", intelligence: "Int", experience: "Exp", stabilite: "Stab", bac: "Bac" };
 
 /** Règle de salaire (dinars algériens par mois). */
-export const SALARY_MAX = 120_000;          // au-delà : écarté, sauf profil exceptionnel
+export const SALARY_MAX = 120_000;          // au-delà : plus d'exclusion (règle du 19/12), badge « fixe + variable à proposer »
 export const SALARY_EXCEPTION_MAX = 150_000; // profil exceptionnel : jusqu'à ce montant, « à négocier »
 export const EXCEPTIONAL_NOTE = 75;          // note NeoDrive à partir de laquelle un profil est « exceptionnel »
 export const PASTE_EXCLUDE = 6;              // copier-coller à partir duquel le candidat est exclu des classements
@@ -75,7 +75,8 @@ export function salaryRule(note: number, raw: unknown): SalaryVerdict {
   if (ambiguous) return { keep: true, badge: "à clarifier", reason: "" };
   if (dzd <= SALARY_MAX) return { keep: true, badge: "", reason: "" };
   if (dzd <= SALARY_EXCEPTION_MAX && note >= EXCEPTIONAL_NOTE) return { keep: true, badge: "à négocier", reason: "" };
-  return { keep: false, badge: "", reason: `prétention ${Math.round(dzd / 1000)} k DA (au-dessus de ${SALARY_MAX / 1000} k${note >= EXCEPTIONAL_NOTE ? ` et de ${SALARY_EXCEPTION_MAX / 1000} k` : ""}, note ${note})` };
+  // Règle du fondateur (19/12) : on n'écarte plus un candidat pour sa prétention ; on lui propose un fixe plus un variable.
+  return { keep: true, badge: "fixe + variable à proposer", reason: "" };
 }
 
 export const fmtK = (raw: unknown) => { const { dzd } = parseSalaryDZD(raw); return dzd == null ? (String(raw ?? "").trim().slice(0, 16) || "—") : `${Math.round(dzd / 1000)} k DA`; };
