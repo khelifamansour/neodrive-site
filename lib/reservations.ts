@@ -131,7 +131,16 @@ export async function saveReservation(sb: SupabaseClient, b: Record<string, unkn
   if (parrain) r.notes = `${r.notes ? r.notes + "\n" : ""}[${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}] PARRAINAGE : recommandé par « ${parrain} » — 150 € à verser au parrain après livraison et paiement.`;
   let lead_id: number | null = null;
   try { lead_id = await linkLead(sb, r, source); } catch (e) { console.error("[RESERVATIONS] lead", e); }
-  const { data, error } = await sb.from("reservations").insert({ ...r, source, lead_id, plan_client_id: extra.plan_client_id ?? null }).select().single();
+  // Code de remise (promo_codes) saisi par le client : la remise, déjà déduite du total par le formulaire, est tracée sur la réservation.
+  const remise: { remise?: number; remise_motif?: string } = {};
+  try {
+    const code = String(r.raw.code_promo ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+    if (code.length >= 4) {
+      const { data: pc } = await sb.from("promo_codes").select("discount,label").eq("code", code).eq("active", true).maybeSingle();
+      if (pc && Number(pc.discount) > 0) { remise.remise = Number(pc.discount); remise.remise_motif = `code ${code}${pc.label ? ` – ${pc.label}` : ""}`.slice(0, 200); }
+    }
+  } catch (e) { console.error("[RESERVATIONS] code de remise", e); }
+  const { data, error } = await sb.from("reservations").insert({ ...r, ...remise, source, lead_id, plan_client_id: extra.plan_client_id ?? null }).select().single();
   if (error) throw new Error(error.message);
   if (extra.signed) { try { await storeSignedOrder(sb, data as Reservation, extra.signed); } catch (e) { console.error("[RESERVATIONS] pdf signé", e); } }
   if (extra.docs) { try { await storeClientDocs(sb, data as Reservation, extra.docs); } catch (e) { console.error("[RESERVATIONS] pièces client", e); } }

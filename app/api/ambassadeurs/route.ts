@@ -10,8 +10,13 @@ const clean = (v: unknown, max = 200) => String(v ?? "").replace(/[<>]/g, "").tr
 export async function GET(req: Request) {
   const code = normalizeCode(new URL(req.url).searchParams.get("code"));
   if (code.length < 4) return NextResponse.json({ ok: true, valid: false });
-  const { data } = await crmDatabase().from("ambassadors").select("code").eq("code", code).eq("status", "actif").maybeSingle();
-  return NextResponse.json({ ok: true, valid: !!data, code, discount: data ? AMBASSADOR.discount : 0 });
+  const db = crmDatabase();
+  const { data } = await db.from("ambassadors").select("code").eq("code", code).eq("status", "actif").maybeSingle();
+  if (data) return NextResponse.json({ ok: true, valid: true, code, discount: AMBASSADOR.discount });
+  // Code de remise créé par le fondateur pour un client (table promo_codes : montant libre, date de fin facultative).
+  const { data: pc } = await db.from("promo_codes").select("code,discount,expires_at").eq("code", code).eq("active", true).maybeSingle();
+  const ok = !!pc && (!pc.expires_at || new Date(pc.expires_at).getTime() > Date.now());
+  return NextResponse.json({ ok: true, valid: ok, code, discount: ok ? Number(pc!.discount) || 0 : 0 });
 }
 
 /** Inscription ambassadeur : code promo créé tout de suite, fondateur prévenu par e-mail et SMS. */
