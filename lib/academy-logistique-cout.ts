@@ -117,7 +117,10 @@ const COUT_LESSONS: Lesson[] = [
     title: "Utiliser le simulateur",
     list: [
       "Dans l’espace équipe : Logistique → « 🧮 Simulateur de coût ».",
-      "Vous indiquez la distance du dépôt au client et le forfait payé par le client.",
+      "La carte : touchez n’importe quel endroit en France. Le simulateur prend le dépôt le plus proche et affiche le coût par voiture pour chaque solution. Les points orange sont les devis réels déjà reçus : touchez-les pour voir le prix payé.",
+      "Les zones de couleur montrent où le chauffeur avec la remorque est intéressant : vert à moins de 150 km d’un dépôt, jaune entre 150 et 300 km.",
+      "Le tableau « Repères » donne le coût par voiture et par kilomètre de 50 à 600 km.",
+      "Pour un calcul précis, vous indiquez la distance du dépôt au client et le forfait payé par le client.",
       "Le simulateur calcule le coût par voiture du transporteur (estimation sur les devis Rabouin) et du chauffeur avec la remorque, et ce qui reste sur le forfait.",
       "Vous ajoutez les devis d’autres transporteurs pour le même trajet : le simulateur les classe et calcule leur prix au kilomètre.",
       "Vous pouvez modifier les hypothèses (paie du chauffeur, prix du gasoil) pour voir ce qui change.",

@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { groupage, RABOUIN, rabouinVoiture, REMORQUE_DEFAUT } from "../../lib/transport-sim";
+import { CORSICA_OUTLINE, FRANCE_OUTLINE } from "../../lib/geo-france";
 
 /* Espace équipe – Logistique – « 🧮 Simulateur de coût » (demande du fondateur, 19/12/2026) :
    pour une livraison donnée, comparer le coût par voiture de trois solutions (transporteur porte-à-porte estimé sur les devis
@@ -45,7 +46,90 @@ function coutChauffeur(km: number, voitures: number, p: Chauffeur) {
   return { kmAR, route, heures, demi, jours, nuits, temps, frais, total, parVoiture: total / voitures, parKm: kmAR ? total / kmAR : 0 };
 }
 
+/* ───────────── Carte : cliquer n'importe où pour voir le coût depuis le dépôt le plus proche ───────────── */
+const DEPOTS = [
+  { id: "muret", nom: "Muret (Toulouse)", lat: 43.46, lng: 1.33 },
+  { id: "genn", nom: "Gennevilliers (région parisienne)", lat: 48.93, lng: 2.3 },
+  { id: "fos", nom: "Fos-sur-Mer (Marseille)", lat: 43.44, lng: 4.94 },
+];
+/** Devis réels du transporteur (une voiture, départ Gennevilliers, HT) : points orange de la carte. */
+const DEVIS = [
+  { nom: "Compiègne (60)", lat: 49.42, lng: 2.83, km: 85, prix: 250, note: "livraison locale" },
+  { nom: "Carentan (50)", lat: 49.3, lng: -1.25, km: 310, prix: 667, note: "demande urgente avant Noël" },
+  { nom: "La Monnerie-le-Montel (63)", lat: 45.87, lng: 3.6, km: 430, prix: 420, note: "délai 10 à 15 jours" },
+  { nom: "La Coquille (24)", lat: 45.54, lng: 0.98, km: 440, prix: 545, note: "zone isolée" },
+  { nom: "Guingamp (22)", lat: 48.56, lng: -3.15, km: 490, prix: 467, note: "groupée avec Le Conquet" },
+  { nom: "Le Conquet (29)", lat: 48.36, lng: -4.77, km: 610, prix: 467, note: "groupée avec Guingamp" },
+];
+const VIEW = { lng: [-5.3, 9.9] as const, lat: [41.2, 51.3] as const };
+const COS = Math.cos((46.5 * Math.PI) / 180); const W = 600; const K = W / ((VIEW.lng[1] - VIEW.lng[0]) * COS); const H = Math.round((VIEW.lat[1] - VIEW.lat[0]) * K);
+const proj = (lat: number, lng: number) => [(lng - VIEW.lng[0]) * COS * K, (VIEW.lat[1] - lat) * K] as const;
+const outline = (pts: [number, number][]) => pts.map(([lng, lat], i) => { const [x, y] = proj(lat, lng); return `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`; }).join("") + "Z";
+/** Distance par la route estimée : distance à vol d'oiseau × 1,25 (comme la carte logistique). */
+const ROUTE = 1.25;
+function kmRoute(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * ROUTE);
+}
+/** Rayon en pixels d'un cercle de `km` par la route autour d'un dépôt. */
+const rayon = (km: number) => (km / ROUTE / 111) * K;
+type Pick = { lat: number; lng: number; depot: typeof DEPOTS[number]; km: number };
+
+function Carte({ pick, onPick, onDevis, p }: { pick: Pick | null; onPick: (x: Pick) => void; onDevis: (i: number) => void; p: Chauffeur }) {
+  const click = (e: React.MouseEvent<SVGSVGElement>) => {
+    const b = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - b.left) / b.width) * W, y = ((e.clientY - b.top) / b.height) * H;
+    const lat = VIEW.lat[1] - y / K, lng = VIEW.lng[0] + x / (COS * K);
+    const d = DEPOTS.map(dep => ({ dep, km: kmRoute(dep, { lat, lng }) })).sort((a, b2) => a.km - b2.km)[0];
+    onPick({ lat, lng, depot: d.dep, km: d.km });
+  };
+  const c1 = pick ? coutChauffeur(pick.km, 1, p).parVoiture : 0, c2 = pick ? coutChauffeur(pick.km, 2, p).parVoiture : 0, r1 = pick ? rabouinVoiture({ label: "", km: pick.km }) : 0;
+  return <div style={box}>
+    <b>🗺️ Cliquez sur la carte</b>
+    <p style={{ margin: "6px 0", fontSize: 13, color: C.mute }}>Touchez n’importe quel endroit en France : le simulateur prend le dépôt le plus proche et calcule le coût. Carrés noirs : nos trois dépôts. Points orange : devis réels reçus du transporteur. Zone verte : moins de 150 km d’un dépôt. Zone jaune : 150 à 300 km.</p>
+    <svg viewBox={`0 0 ${W} ${H}`} onClick={click} style={{ width: "100%", height: "auto", background: "#eaf2f8", borderRadius: 12, display: "block", cursor: "crosshair", touchAction: "manipulation" }} role="img" aria-label="Carte des coûts de livraison">
+      <defs><clipPath id="fr"><path d={outline(FRANCE_OUTLINE)} /></clipPath></defs>
+      <path d={outline(FRANCE_OUTLINE)} fill="#fbfaf7" stroke="#b9b2a6" strokeWidth={1.2} />
+      <path d={outline(CORSICA_OUTLINE)} fill="#fbfaf7" stroke="#b9b2a6" strokeWidth={1.2} />
+      <g clipPath="url(#fr)" style={{ pointerEvents: "none" }}>
+        {DEPOTS.map(d => { const [x, y] = proj(d.lat, d.lng); return <circle key={`y${d.id}`} cx={x} cy={y} r={rayon(300)} fill="#facc15" fillOpacity={0.22} />; })}
+        {DEPOTS.map(d => { const [x, y] = proj(d.lat, d.lng); return <circle key={`g${d.id}`} cx={x} cy={y} r={rayon(150)} fill="#22c55e" fillOpacity={0.3} />; })}
+      </g>
+      {pick ? (() => { const [x1, y1] = proj(pick.depot.lat, pick.depot.lng); const [x2, y2] = proj(pick.lat, pick.lng); return <g style={{ pointerEvents: "none" }}><line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f05a28" strokeWidth={2} strokeDasharray="6 4" /><circle cx={x2} cy={y2} r={7} fill="#f05a28" stroke="#fff" strokeWidth={2} /></g>; })() : null}
+      {DEVIS.map((d, i) => { const [x, y] = proj(d.lat, d.lng); return <g key={d.nom} style={{ cursor: "pointer" }} onClick={e => { e.stopPropagation(); onDevis(i); }}><circle cx={x} cy={y} r={7} fill="#f59e0b" stroke="#fff" strokeWidth={1.5} /><text x={x + 9} y={y + 4} fontSize={11} fontWeight={700} fill={C.ink} style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: 3 }}>{d.prix} €</text><title>{d.nom} : {d.prix} € HT</title></g>; })}
+      {DEPOTS.map(d => { const [x, y] = proj(d.lat, d.lng); return <g key={d.id} style={{ pointerEvents: "none" }}><rect x={x - 6} y={y - 6} width={12} height={12} rx={2} fill={C.ink} stroke="#fff" strokeWidth={1.5} /><text x={x + 9} y={y - 8} fontSize={12} fontWeight={800} fill={C.ink} style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: 3 }}>{d.nom.split(" (")[0]}</text></g>; })}
+    </svg>
+    {pick ? <div style={{ marginTop: 8, fontSize: 14 }}>
+      <b>Point choisi : environ {pick.km} km par la route depuis {pick.depot.nom}</b>
+      <div style={{ ...grid, marginTop: 6 }}>
+        {[["Transporteur, 1 voiture", r1], ["Chauffeur + remorque, 1 voiture", c1], ["Chauffeur + remorque, 2 voitures", c2]].map(([l, v]) => { const m = Math.min(r1, c1, c2); return <div key={l as string} style={{ border: `1px solid ${v === m ? C.ok : C.line}`, background: v === m ? "#f0fdf4" : "#fff", borderRadius: 10, padding: 8 }}><div style={{ fontSize: 12, color: C.mute }}>{l}</div><b style={{ fontSize: 18 }}>{eur(v as number)}</b><div style={{ fontSize: 12, color: C.mute }}>par voiture, HT</div></div>; })}
+      </div>
+      <p style={{ margin: "6px 0 0", fontSize: 12, color: C.mute }}>Distance estimée (ligne droite × 1,25) : vérifiez-la sur un itinéraire routier avant de demander un devis. Les réglages détaillés sont plus bas.</p>
+    </div> : null}
+  </div>;
+}
+
+/** Tableau de repères : le coût par voiture et par kilomètre selon la distance. */
+function Reperes({ p }: { p: Chauffeur }) {
+  const D = [50, 100, 150, 200, 300, 400, 500, 600];
+  return <div style={box}>
+    <b>📏 Repères : combien coûte un kilomètre ?</b>
+    <p style={{ margin: "6px 0", fontSize: 13, color: C.mute }}>Par voiture, hors taxes, distance du dépôt au client (aller simple). En vert, la solution la moins chère à cette distance.</p>
+    <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 520 }}>
+      <thead><tr>{["Distance", "Transporteur, 1 voiture", "Chauffeur, 1 voiture", "Chauffeur, 2 voitures"].map(x => <th key={x} style={th}>{x}</th>)}</tr></thead>
+      <tbody>{D.map(km => { const v = [rabouinVoiture({ label: "", km }), coutChauffeur(km, 1, p).parVoiture, coutChauffeur(km, 2, p).parVoiture]; const m = Math.min(...v); return <tr key={km}><td style={td}><b>{km} km</b></td>{v.map((x, i) => <td key={i} style={{ ...td, background: x === m ? "#f0fdf4" : undefined, fontWeight: x === m ? 700 : 400 }}>{eur(x)}<span style={{ color: C.mute, fontSize: 12 }}> · {(x / km).toFixed(2).replace(".", ",")} €/km</span></td>)}</tr>; })}</tbody>
+    </table></div>
+    <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
+      <li>Plus la distance est longue, plus le prix au kilomètre du transporteur baisse : sa prise en charge fixe ({RABOUIN.base} €) s’étale.</li>
+      <li>Le chauffeur paie l’aller et le retour : son coût monte par paliers (demi-journée, journée, puis nuit dehors).</li>
+      <li>Deux voitures sur le même trajet : presque moitié prix par voiture, tant que tout tient dans la journée.</li>
+      <li>Camion complet entre deux dépôts : environ 180 € par voiture pour 690 km, soit 0,26 €/km. C’est le prix à battre pour tout transfert.</li>
+    </ul>
+  </div>;
+}
+
 export default function SimulateurCout() {
+  const [pick, setPick] = useState<Pick | null>(null);
   const [nom, setNom] = useState("Nouveau client");
   const [km, setKm] = useState(300);
   const [forfait, setForfait] = useState(690);
@@ -70,6 +154,8 @@ export default function SimulateurCout() {
   }, [rab, ch, autres, km, isole, urgent, lot, voitures, transfert, forfaitHT]);
   const best = Math.min(...lignes.map(x => x.total));
   const setA = (i: number, patch: Partial<Autre>) => setAutres(l => l.map((x, k) => k === i ? { ...x, ...patch } : x));
+  const onPick = (x: Pick) => { setPick(x); setNom(`Point choisi, depuis ${x.depot.nom.split(" (")[0]}`); setKm(x.km); setIsole(false); setUrgent(false); setReel(null); };
+  const onDevis = (i: number) => { const d = DEVIS[i]; const e = EXEMPLES.findIndex(x => x.nom.startsWith(d.nom)); if (e >= 0) ex(e); else { setNom(d.nom); setKm(d.km); setIsole(false); setUrgent(false); setLot(2); setReel(d.prix); } setPick({ lat: d.lat, lng: d.lng, depot: DEPOTS[1], km: d.km }); };
   const ex = (i: number) => { const e = EXEMPLES[i]; if (!e) return; setNom(e.nom); setKm(e.km); setForfait(e.forfait); setIsole(!!e.isole); setUrgent(!!e.urgent); setLot(1); setVoitures(1); setTransfert(0); setReel(e.reel); };
   const N = (k: keyof Chauffeur, label: string) => <label style={lab}>{label}<input style={input} inputMode="decimal" value={p[k]} onChange={e => setP({ ...p, [k]: num(e.target.value) })} /></label>;
 
@@ -79,6 +165,9 @@ export default function SimulateurCout() {
       <p style={{ margin: "6px 0 0", fontSize: 14 }}>Le problème à résoudre : livrer chaque voiture au meilleur coût, dans un délai court, sans que le fondateur conduise. Le client paie un forfait de livraison selon sa zone. Si le transport réel coûte plus que ce forfait, l’entreprise perd de l’argent sur la livraison.</p>
       <p style={{ margin: "6px 0 0", fontSize: 13, color: C.mute }}>Prix hors taxes, internes : jamais montrés à un client ni à un transporteur. Les montants Rabouin sont une estimation calée sur ses devis de novembre et décembre 2026 ; un devis réel remplace toujours l’estimation.</p>
     </div>
+
+    <Carte pick={pick} onPick={onPick} onDevis={onDevis} p={p} />
+    <Reperes p={p} />
 
     <div style={box}>
       <b>1 · La livraison</b>
