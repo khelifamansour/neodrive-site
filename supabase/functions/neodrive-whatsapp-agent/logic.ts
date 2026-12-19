@@ -119,8 +119,9 @@ export function missing(q: Qualif): string[] {
   return m;
 }
 export const qualified = (q: Qualif) => missing(q).length <= 1 && (!empty(q.ville) || !empty(q.code_postal));
-/** Client chaud : budget OK, besoin sous un mois, ville connue. */
-export const isHot = (q: Qualif) => (q.budget_ok === true && q.delai_moins_1_mois === true && (!empty(q.ville) || !empty(q.code_postal))) || (q.temperature === "chaud" && (!empty(q.ville) || !empty(q.code_postal)) && q.budget_ok !== false);
+/** Client chaud : budget confirmé (budget_ok vrai), besoin sous un mois, ville connue. Budget inconnu ou insuffisant = jamais « chaud »
+ *  (règle du fondateur, 19/12 : mieux trier avant d'alerter). */
+export const isHot = (q: Qualif) => q.budget_ok === true && (q.delai_moins_1_mois === true || q.temperature === "chaud") && (!empty(q.ville) || !empty(q.code_postal));
 
 export function qualifLine(q: Qualif): string {
   const parts: string[] = [];

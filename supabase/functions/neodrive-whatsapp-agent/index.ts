@@ -375,7 +375,8 @@ async function handle(m: Row, v: Row) {
           if (!conv.rappel_alert_at && (slot || askedBefore)) {
             const hot = isHot(merged.q);
             patch.rappel_alert_at = nowIso; if (hot && !conv.chaud_alert_at) patch.chaud_alert_at = nowIso;
-            await queueAlert(from, "rappel", { ...alertBase(), creneau: slot || "non précisé", chaud: hot });
+            // Budget insuffisant : pas de SMS au fondateur, la demande figure seulement dans le résumé du soir (règle du 19/12).
+            await queueAlert(from, merged.q.budget_ok === false ? "transfert_info" : "rappel", { ...alertBase(), creneau: slot || "non précisé", chaud: hot, reason: merged.q.budget_ok === false ? "rappel demandé, budget insuffisant" : undefined });
             leadPatch.phase = "Rappel demandé"; leadPatch.statut = "Chaud"; leadPatch.rappel = "rappel demandé : " + (slot || "moment non précisé");
             leadEvents.push({ type: "callback_requested", at: nowIso, via: "Hana WhatsApp", moment: slot || "non précisé", pending: false, alerted_by: "hana_alerts" });
           }

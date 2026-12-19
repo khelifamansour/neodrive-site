@@ -78,7 +78,7 @@ export function alertSms(a: Row, name: string) {
     `${k.sms}${a.kind === "rappel" && p.chaud ? " - CLIENT CHAUD" : ""} : ${clean(name, 30) || "Client"} ${tel(a.phone)}`,
     d.ville ? `, ${clean(d.ville, 30)}` : "",
     a.kind === "rappel" ? `. Pref : ${clean(p.creneau, 30) || "non precise"}` : "",
-    d.budget ? `. Budget : ${clean(d.budget, 40)}` : "",
+    d.budget ? `. Budget : ${clean(d.budget, 40)}` : a.kind === "rappel" || a.kind === "chaud" ? ". Budget : NON CONNU" : "",
     d.modele ? `. Modele : ${clean(d.modele, 20)}` : "",
     d.delai ? `. Pour : ${clean(d.delai, 25)}` : "",
     p.resa ? `. Commande ${p.resa.id} (${clean(p.resa.statut, 15)})` : "",
