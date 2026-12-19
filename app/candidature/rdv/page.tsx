@@ -26,7 +26,7 @@ export default function RdvPage() {
   if (state === "done") return <main style={box}><h1>Merci {info.first} !</h1><p>Vos créneaux sont bien enregistrés : <b>{pick.join(" · ")}</b>.</p><p>Nous vous appellerons sur l'un d'eux (heure française). À très bientôt,<br />L'équipe NeoDrive</p></main>;
   return <main style={box}>
     <h1 style={{ fontSize: 24 }}>Bonjour {info.first} 👋</h1>
-    <p>Vos résultats pour la mission <b>{info.poste}</b> sont très bons : nous aimerions échanger <b>15 minutes</b> avec vous par téléphone.</p>
+    <p>Pour la mission <b>{info.poste}</b>, nous aimerions échanger <b>15 minutes</b> avec vous par téléphone.</p>
     <p>Choisissez <b>2 ou 3 créneaux</b> qui vous conviennent (<b>heure française</b>, soit la même heure qu'en Algérie en hiver, une heure de plus en été) :</p>
     <div style={{ display: "grid", gap: 10 }}>{days.map(d => <div key={d} style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 10 }}>
       <b style={{ textTransform: "capitalize" }}>{d}</b>

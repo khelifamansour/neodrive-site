@@ -115,9 +115,9 @@ export const MESSAGES = {
     html: wrap(`<p>${esc(hello(c.full_name))},</p><p>Dernier rappel : si la mission <b>${esc(short(c.poste))}</b> vous intéresse toujours, le formulaire reste ouvert. Ensuite, nous ne vous relancerons plus.</p>${btn(`https://www.${formLink(c.poste)}`, "Remplir le formulaire")}`),
   }),
   top: (c: Row, contactWa?: string | null): Msg => ({
-    sms: `${hello(c.full_name)}, merci pour votre candidature NeoDrive : vos résultats sont très bons et nous aimerions échanger 15 min avec vous. Choisissez vos créneaux ici : ${rdvLink(c.id)}${contactWa ? ` ou envoyez un vocal WhatsApp d'1 min pour vous présenter : wa.me/${contactWa}` : ""} L'équipe NeoDrive`,
+    sms: `${hello(c.full_name)}, merci pour votre candidature NeoDrive : nous aimerions échanger 15 min avec vous. Choisissez vos créneaux ici : ${rdvLink(c.id)}${contactWa ? ` ou envoyez un vocal WhatsApp d'1 min pour vous présenter : wa.me/${contactWa}` : ""} L'équipe NeoDrive`,
     subject: `NeoDrive – votre candidature (${short(c.poste)}) : échangeons 15 minutes`,
-    html: wrap(`<p>${esc(hello(c.full_name))},</p><p>Merci d'avoir rempli notre formulaire. Vos résultats sont très bons et nous aimerions échanger 15 minutes avec vous par téléphone.</p><p>Choisissez 2 ou 3 créneaux qui vous conviennent (heure française) :</p>${btn(`https://www.${rdvLink(c.id)}`, "Choisir mes créneaux")}${contactWa ? `<p>Vous pouvez aussi nous envoyer dès maintenant un message vocal WhatsApp d'une minute pour vous présenter : <a href="https://wa.me/${contactWa}">wa.me/${contactWa}</a></p>` : ""}`),
+    html: wrap(`<p>${esc(hello(c.full_name))},</p><p>Merci d'avoir rempli notre formulaire. Nous aimerions échanger 15 minutes avec vous par téléphone.</p><p>Choisissez 2 ou 3 créneaux qui vous conviennent (heure française) :</p>${btn(`https://www.${rdvLink(c.id)}`, "Choisir mes créneaux")}${contactWa ? `<p>Vous pouvez aussi nous envoyer dès maintenant un message vocal WhatsApp d'une minute pour vous présenter : <a href="https://wa.me/${contactWa}">wa.me/${contactWa}</a></p>` : ""}`),
   }),
   reject: (c: Row): Msg => ({
     sms: `${hello(c.full_name)}, merci pour votre candidature chez NeoDrive et pour le temps que vous y avez consacré. Après étude attentive, nous ne pouvons pas y donner suite pour le moment. Nous vous souhaitons pleine réussite. L'équipe NeoDrive`,
