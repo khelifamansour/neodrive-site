@@ -84,7 +84,7 @@ export default function Academy() {
   if ((kind === "module" || kind === "qcm") && mod && !open(idx)) return <Shell me={me}><Locked mod={mod} prev={MODULES[idx - 1]} go={go} /></Shell>;
   if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
   if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
-  if (kind === "monscript" && (track === "closer" || track === "pros")) return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} track={track} /></Shell>;
+  if (kind === "monscript") return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} track={track} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
@@ -142,6 +142,9 @@ export default function Academy() {
       </button> : null}
       {track === "pros" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Mon script (semaine 1)</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 1, entraînement particuliers : écrivez VOS phrases (accroche, Leboncoin, « pourquoi moins cher », closing). Correction par l’IA.</span>
+      </button> : null}
+      {track === "support" || track === "logistique" ? <button onClick={() => go("monscript")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
+        <b style={{ fontSize: 17 }}>✍️ Mon script de vente</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Exercices écrits : écrivez VOS phrases pour rappeler un client (accroche, Leboncoin, « pourquoi moins cher », « je vais réfléchir », closing). Enregistrées, corrigées par l’IA.</span>
       </button> : null}
       {track === "pros" ? <button onClick={() => go("monscript:strategie-pros")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 2 : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
