@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyStoredSecrets } from "../../../../lib/integrations";
-import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../../lib/brevo";
+import { brevoReady, isEmailQuotaError, sendEmail, OWNER_EMAIL } from "../../../../lib/brevo";
+import { QUOTE_KINDS, QUOTE_MUST_START, isCarrier, parseNeed, quoteEmail, quoteHtml, quoteReplyAddress, type QuoteNeed } from "../../../../lib/quote-requests";
 import { parisDayStart } from "../../../../lib/team-day";
 import { TEAM_COOKIE, logActivity, teamSession } from "../../../../lib/team";
 import { HUBS, deptCenter, deptFromCp, nearestHub, type LatLng } from "../../../../lib/geo-france";
@@ -20,11 +21,15 @@ type DB = SupabaseClient;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const VALIDATION = "à valider par Mansour";
 const EMAIL_DAILY_LIMIT = 10;
+/** Demandes de cotation groupées : prestataires par demande et lignes envoyées par jour et par membre (chaque envoi compte 2 crédits Brevo avec la copie). */
+const QUOTE_MAX_PARTNERS = 25;
+const QUOTE_DAILY_LIMIT = 60;
 const MUST_START = "MERCI DE RÉPONDRE À TOUS";
 /** Prestataires affichés par défaut (les autres sont des pistes « à contacter » ou des doublons). */
 const ACTIVE = ["partenaire", "retenu", "contacté", "a répondu", VALIDATION];
 /** Pas d'e-mail depuis l'espace logistique vers ces catégories (fournisseur véhicules, carte grise : réservés au fondateur). */
 const NO_EMAIL_CATEGORY = ["fournisseur", "carte grise"];
+const NO_QUOTE_CATEGORY = [...NO_EMAIL_CATEGORY, "financement"];
 const DEPOT_LABEL: Record<string, string> = { lamasquere: "Toulouse / Muret (Lamasquère)", boran: "Boran-sur-Oise", dls: "Gennevilliers (DLS)", gennevilliers: "Gennevilliers (Ansquer)", fos: "Fos-sur-Mer (CMS)" };
 
 const clean = (v: unknown, n = 500) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
@@ -341,6 +346,163 @@ export async function POST(req: Request) {
     await db.from("logistics_journal").insert({ partner_id: pid, partner: p.name, kind: "mail", event_at: at, title: `E-mail envoyé par ${who} : ${subject}`.slice(0, 250), summary: body.slice(0, 3000), note: `À : ${to} · cc ${cc.join(", ")}${messageId ? ` · Brevo ${messageId}` : ""}` });
     await db.from("logistics_partners").update({ email_sent_at: at, ...(p.status === "à contacter" ? { status: "contacté" } : {}) }).eq("id", pid);
     return NextResponse.json({ ok: true, message: "✅ E-mail envoyé (copie à Mansour). Il est noté dans l'historique du prestataire." });
+  }
+
+  /* ───────────── Cotations groupées : une demande, plusieurs prestataires, réponses lues automatiquement ───────────── */
+
+  const readNeed = (v: unknown): QuoteNeed => {
+    const r = (v && typeof v === "object" ? v : {}) as Row;
+    return { kind: QUOTE_KINDS[String(r.kind)] ? String(r.kind) : "livraison", from_hub: HUBS.some(h => h.id === String(r.from_hub)) ? String(r.from_hub) : "gennevilliers", destination: clean(r.destination, 200), vehicles: Math.min(60, Math.max(1, Math.round(Number(r.vehicles) || 1))), period: clean(r.period, 120), details: clean(r.details, 1200) };
+  };
+  const partnerEmail = (p: Row, cs: Row[]) => [...String(p.email || "").split(/[\s,;]+/), ...cs.filter(c => Number(c.partner_id) === Number(p.id) && c.active !== false).map(c => String(c.email || ""))].map(e => e.trim().toLowerCase()).find(validEmail) || "";
+  const quotesSentToday = async () => {
+    const { data: rs } = await db.from("quote_requests").select("id").eq("member_id", member.id).gte("created_at", parisDayStart().toISOString());
+    if (!rs?.length) return 0;
+    const { count } = await db.from("quote_items").select("id", { count: "exact", head: true }).in("request_id", rs.map(r => r.id)).not("sent_at", "is", null);
+    return count || 0;
+  };
+
+  if (b.action === "quotes") {
+    const [{ data: reqs }, { data: res }, { data: parts }, { data: cs }] = await Promise.all([
+      db.from("quote_requests").select("*").order("id", { ascending: false }).limit(40),
+      db.from("reservations").select("id,prenom,nom,ville,code_postal,departement,statut,modele,couleur,date_promise,livre_at,livraison_partner_id").in("statut", ["Planifiée", "Confirmée", "Nouvelle"]).is("livre_at", null).order("id", { ascending: false }).limit(200),
+      db.from("logistics_partners").select("id,name,status,city,zone,category,services,email").neq("status", "doublon").order("name").limit(1000),
+      db.from("partner_contacts").select("partner_id,email,active").limit(2000),
+    ]);
+    const ids = (reqs || []).map(r => r.id);
+    const { data: items } = ids.length ? await db.from("quote_items").select("id,request_id,partner_id,partner_name,to_email,status,sent_at,relance_at,error,reply_at,reply_from,reply_text,reply_attachments,price_ht,price_unit,delay,conditions,ai_summary,price_source,refused,read_at").in("request_id", ids).order("id") : { data: [] as Row[] };
+    const asked = new Set<number>((reqs || []).filter(r => r.status !== "annulée").flatMap(r => (r.reservation_ids || []).map(Number)));
+    const todo = (res || []).map(r => ({ id: r.id, prenom: firstNameOnly(r.prenom, r.nom), ville: String(r.ville || "").trim(), cp: String(r.code_postal || "").trim(), dep: deptFromCp(r.code_postal, r.departement), statut: r.statut, modele: [r.modele, r.couleur].filter(Boolean).join(" "), date: r.date_promise || null, partner: Boolean(r.livraison_partner_id), asked: asked.has(Number(r.id)) }));
+    const replied = new Map<number, number>(); for (const i of items || []) if (i.partner_id && i.reply_at) replied.set(Number(i.partner_id), (replied.get(Number(i.partner_id)) || 0) + 1);
+    const partners = (parts || []).filter(p => !NO_QUOTE_CATEGORY.includes(String(p.category || ""))).map(p => ({ id: p.id, name: p.name, status: p.status, zone: p.zone || "", city: String(p.city || "").slice(0, 60), email: partnerEmail(p, cs || []), carrier: isCarrier(p), active: ACTIVE.includes(String(p.status)), replies: replied.get(Number(p.id)) || 0 })).filter(p => p.email);
+    return NextResponse.json({ ok: true, requests: (reqs || []).map(r => ({ ...r, items: (items || []).filter(i => Number(i.request_id) === Number(r.id)) })), todo, partners, hubs: HUBS.filter(h => h.dispatch || h.id === "le_havre").map(h => ({ id: h.id, name: h.name.replace(" (port)", "") })), kinds: QUOTE_KINDS, sent_today: await quotesSentToday(), daily_limit: QUOTE_DAILY_LIMIT, max_partners: QUOTE_MAX_PARTNERS });
+  }
+
+  if (b.action === "quote_parse") {
+    const text = clean(b.text, 1500); if (text.length < 8) return fail("Décrivez le besoin en une phrase.");
+    const j = await parseNeed(text);
+    if (!j) return fail("La lecture automatique n'est pas disponible : remplissez les cases à la main.", 503);
+    return NextResponse.json({ ok: true, need: readNeed(j) });
+  }
+
+  if (b.action === "quote_draft") {
+    const n = readNeed(b.need);
+    return NextResponse.json({ ok: true, need: n, ...quoteEmail(n, who.split(/\s+/)[0] || who) });
+  }
+
+  if (b.action === "quote_send") {
+    const n = readNeed(b.need);
+    if (!n.destination) return fail("Indiquez la destination (code postal et ville).");
+    const pids = [...new Set((Array.isArray(b.partner_ids) ? b.partner_ids : []).map(Number).filter(Boolean))] as number[];
+    if (!pids.length) return fail("Cochez au moins un prestataire.");
+    if (pids.length > QUOTE_MAX_PARTNERS) return fail(`Maximum ${QUOTE_MAX_PARTNERS} prestataires par demande.`);
+    const base = quoteEmail(n, who.split(/\s+/)[0] || who);
+    const subject = clean(b.subject, 160) || base.subject; let body = String(b.body || base.body).replace(/\r/g, "").replace(/[<>]/g, "").trim().slice(0, 6000);
+    if (subject.length < 5 || body.length < 40) return fail("Objet ou message trop court.");
+    if (!body.startsWith(QUOTE_MUST_START)) body = `${QUOTE_MUST_START}\n\n${body}`;
+    const sent = await quotesSentToday();
+    if (sent + pids.length > QUOTE_DAILY_LIMIT) return fail(`Limite du jour : ${QUOTE_DAILY_LIMIT} envois. Il en reste ${Math.max(0, QUOTE_DAILY_LIMIT - sent)} aujourd'hui.`, 429);
+    await applyStoredSecrets();
+    if (!brevoReady()) return fail("L'envoi d'e-mails n'est pas disponible pour le moment.", 503);
+    const [{ data: parts }, { data: cs }] = await Promise.all([
+      db.from("logistics_partners").select("id,name,status,category,email").in("id", pids),
+      db.from("partner_contacts").select("partner_id,email,active").in("partner_id", pids),
+    ]);
+    const targets = (parts || []).filter(p => p.status !== "doublon" && !NO_QUOTE_CATEGORY.includes(String(p.category || ""))).map(p => ({ p, to: partnerEmail(p, cs || []) })).filter(t => t.to);
+    if (!targets.length) return fail("Aucun de ces prestataires n'a d'adresse e-mail.");
+    const rids = [...new Set((Array.isArray(b.reservation_ids) ? b.reservation_ids : []).map(Number).filter(Boolean))].slice(0, 60) as number[];
+    const hub = HUBS.find(h => h.id === n.from_hub);
+    const { data: rq, error } = await db.from("quote_requests").insert({ member_id: member.id, created_by: who, kind: n.kind, from_hub: n.from_hub, from_label: hub ? hub.name.replace(" (port)", "") : null, destination: n.destination, vehicles: n.vehicles, period: n.period || null, details: n.details || null, reservation_ids: rids, subject, body }).select("id").single();
+    if (error || !rq) return fail(error?.message || "Demande non enregistrée.", 500);
+    const html = quoteHtml(body); const at = new Date().toISOString();
+    let ok = 0, ko = 0, quota = false;
+    await pool(targets, 4, async ({ p, to }) => {
+      const { data: it } = await db.from("quote_items").insert({ request_id: rq.id, partner_id: p.id, partner_name: p.name, to_email: to, status: "en cours" }).select("id").single();
+      if (!it) { ko++; return; }
+      if (quota) { ko++; await db.from("quote_items").update({ status: "erreur", error: "Crédit d'envoi épuisé aujourd'hui" }).eq("id", it.id); return; }
+      try {
+        const reply = quoteReplyAddress(Number(it.id));
+        const mid = await sendEmail(to, p.name, subject, html, undefined, { cc: [OWNER_EMAIL], ...(reply ? { replyTo: reply } : {}), label: "logistique-cotation" });
+        await db.from("quote_items").update({ status: "envoyé", sent_at: at, message_id: mid }).eq("id", it.id);
+        await db.from("logistics_journal").insert({ partner_id: p.id, partner: p.name, kind: "mail", event_at: at, title: `Demande de cotation n° ${rq.id} envoyée par ${who} : ${subject}`.slice(0, 250), summary: body.slice(0, 3000), note: `À : ${to} · cc ${OWNER_EMAIL}` });
+        await db.from("logistics_partners").update({ email_sent_at: at, ...(p.status === "à contacter" ? { status: "contacté" } : {}) }).eq("id", p.id);
+        ok++;
+      } catch (e) {
+        ko++; if (isEmailQuotaError(e)) quota = true;
+        await db.from("quote_items").update({ status: "erreur", error: String((e as Error).message || "Envoi impossible").slice(0, 300) }).eq("id", it.id);
+      }
+    });
+    await logActivity(member.id, "logi_quote", null, { request_id: rq.id, sent: ok, failed: ko, destination: n.destination, vehicles: n.vehicles });
+    if (!ok) { await db.from("quote_requests").update({ status: "annulée", note: "Aucun envoi réussi" }).eq("id", rq.id); return fail(quota ? "Plus assez de crédit d'envoi de mails aujourd'hui : réessayez demain matin." : "Aucun e-mail n'est parti. Réessayez dans quelques minutes.", 502); }
+    return NextResponse.json({ ok: true, id: rq.id, sent: ok, failed: ko, message: `✅ Demande n° ${rq.id} envoyée à ${ok} prestataire${ok > 1 ? "s" : ""}${ko ? ` (${ko} en échec)` : ""}. Les réponses arriveront ici, avec le prix lu automatiquement.` });
+  }
+
+  if (b.action === "quote_relance") {
+    const { data: rq } = await db.from("quote_requests").select("*").eq("id", Number(b.request_id) || 0).maybeSingle();
+    if (!rq || rq.status !== "envoyée") return fail("Demande introuvable ou déjà close.");
+    const { data: items } = await db.from("quote_items").select("id,partner_id,partner_name,to_email,sent_at,relance_at,reply_at,status").eq("request_id", rq.id);
+    const limit = Date.now() - 36 * 3600e3;
+    const todo = (items || []).filter(i => i.status === "envoyé" && !i.reply_at && !i.relance_at && new Date(i.sent_at).getTime() < limit);
+    if (!todo.length) return fail("Personne à relancer : attendez 36 heures après l'envoi (une seule relance par prestataire).");
+    await applyStoredSecrets();
+    if (!brevoReady()) return fail("L'envoi d'e-mails n'est pas disponible pour le moment.", 503);
+    const body = `${QUOTE_MUST_START} (notre responsable est en copie).\n\nBonjour,\n\nNous nous permettons de vous relancer au sujet de notre demande de prix ci-dessous. Même un prix indicatif nous aide à avancer. Si vous ne faites pas ce type de transport, un simple « non » nous suffit.\n\nMerci d'avance.\n\n${(who.split(/\s+/)[0] || who)}\nCoordination logistique – NeoDrive\n06 89 78 17 10\n\n———— Demande du ${new Date(rq.created_at).toLocaleDateString("fr-FR")} ————\n\n${String(rq.body || "").replace(new RegExp(`^${QUOTE_MUST_START}[^\\n]*\\n+`), "")}`;
+    const at = new Date().toISOString(); let ok = 0;
+    await pool(todo, 4, async i => {
+      try {
+        const reply = quoteReplyAddress(Number(i.id));
+        await sendEmail(String(i.to_email), String(i.partner_name || ""), `Relance : ${rq.subject}`.slice(0, 160), quoteHtml(body), undefined, { cc: [OWNER_EMAIL], ...(reply ? { replyTo: reply } : {}), label: "logistique-cotation" });
+        await db.from("quote_items").update({ relance_at: at }).eq("id", i.id);
+        if (i.partner_id) await db.from("logistics_journal").insert({ partner_id: i.partner_id, partner: i.partner_name, kind: "relance", event_at: at, title: `Relance de la demande de cotation n° ${rq.id} par ${who}`.slice(0, 250), note: `À : ${i.to_email} · cc ${OWNER_EMAIL}` });
+        ok++;
+      } catch { /* crédit épuisé ou adresse refusée : la ligne reste à relancer */ }
+    });
+    await logActivity(member.id, "logi_quote", null, { request_id: rq.id, relance: ok });
+    return ok ? NextResponse.json({ ok: true, message: `✅ Relance envoyée à ${ok} prestataire${ok > 1 ? "s" : ""}.` }) : fail("La relance n'est pas partie (crédit d'envoi du jour épuisé ?). Réessayez demain.", 502);
+  }
+
+  /* Prix saisi ou corrigé à la main (réponse par téléphone, prix mal lu), ou réponse marquée comme lue. */
+  if (b.action === "quote_item") {
+    const { data: it } = await db.from("quote_items").select("id,request_id,partner_id,partner_name").eq("id", Number(b.item_id) || 0).maybeSingle();
+    if (!it) return fail("Ligne introuvable.");
+    const patch: Row = {};
+    if (b.read) patch.read_at = new Date().toISOString();
+    if (b.price_ht !== undefined) {
+      const raw = String(b.price_ht ?? "").replace(/\s/g, "").replace(",", ".");
+      if (raw === "") { patch.price_ht = null; patch.price_source = null; }
+      else { const p = Number(raw); if (!Number.isFinite(p) || p <= 0 || p > 200000) return fail("Prix invalide (nombre en euros HT)."); patch.price_ht = Math.round(p * 100) / 100; patch.price_source = "manuel"; patch.price_unit = b.price_unit === "par voiture" ? "par voiture" : "total"; }
+    }
+    if (b.delay !== undefined) patch.delay = clean(b.delay, 200) || null;
+    if (b.conditions !== undefined) patch.conditions = clean(b.conditions, 500) || null;
+    if (b.refused !== undefined) patch.refused = Boolean(b.refused);
+    if (!Object.keys(patch).length) return fail("Rien à enregistrer.");
+    const { error } = await db.from("quote_items").update(patch).eq("id", it.id);
+    if (error) return fail(error.message, 500);
+    if (patch.price_source === "manuel") await logActivity(member.id, "logi_quote", null, { request_id: it.request_id, item_id: it.id, price_ht: patch.price_ht, manual: true });
+    return NextResponse.json({ ok: true, message: b.read && Object.keys(patch).length === 1 ? "" : "✅ Enregistré." });
+  }
+
+  /* Décision : prestataire retenu (tarif et journal « à valider par Mansour », réservations liées rattachées), ou demande annulée. */
+  if (b.action === "quote_decide") {
+    if (b.cancel) {
+      const { error } = await db.from("quote_requests").update({ status: "annulée", decided_at: new Date().toISOString(), decided_by: who }).eq("id", Number(b.request_id) || 0).eq("status", "envoyée");
+      return error ? fail(error.message, 500) : NextResponse.json({ ok: true, message: "Demande classée sans suite." });
+    }
+    const { data: it } = await db.from("quote_items").select("*").eq("id", Number(b.item_id) || 0).maybeSingle();
+    if (!it || !it.partner_id) return fail("Ligne introuvable.");
+    const { data: rq } = await db.from("quote_requests").select("*").eq("id", it.request_id).maybeSingle();
+    if (!rq) return fail("Demande introuvable.");
+    if (it.price_ht === null || it.price_ht === undefined) return fail("Notez d'abord le prix de ce prestataire (bouton « Corriger »).");
+    const at = new Date().toISOString(); const nb = Math.max(1, Number(rq.vehicles) || 1);
+    const price = Number(it.price_ht); const perCar = it.price_unit === "par voiture" ? price : Math.round((price / nb) * 100) / 100;
+    await db.from("quote_requests").update({ status: "décidée", chosen_item_id: it.id, decided_at: at, decided_by: who, note: clean(b.note, 500) || null }).eq("id", rq.id);
+    const label = `${QUOTE_KINDS[String(rq.kind)] || "transport"} : ${nb} voiture${nb > 1 ? "s" : ""}, ${rq.from_label || "?"} → ${rq.destination || "?"}`;
+    await db.from("logistics_tariffs").insert({ partner_id: it.partner_id, service: label.slice(0, 200), unit: it.price_unit === "par voiture" ? "par voiture" : "forfait", price, currency: "EUR", ht: true, conditions: [it.delay ? `Délai : ${it.delay}` : "", it.conditions || ""].filter(Boolean).join(" · ").slice(0, 600) || null, source: `${source} – cotation n° ${rq.id}${it.price_source === "ia" ? " (prix lu automatiquement)" : ""}`, valid_from: at.slice(0, 10), active: true, validation: VALIDATION });
+    await db.from("logistics_journal").insert({ partner_id: it.partner_id, partner: it.partner_name, kind: "devis", event_at: at, title: `Cotation n° ${rq.id} : ${it.partner_name} retenu par ${who} (${price.toLocaleString("fr-FR")} € HT ${it.price_unit === "par voiture" ? "par voiture" : "au total"})`.slice(0, 250), summary: `${label}${b.note ? `\nRaison : ${clean(b.note, 500)}` : ""}`, next_action: "Mansour : valider le choix, puis confirmer la date au prestataire", validation: VALIDATION });
+    const rids = (Array.isArray(rq.reservation_ids) ? rq.reservation_ids : []).map(Number).filter(Boolean);
+    if (rids.length) await db.from("reservations").update({ livraison_partner_id: it.partner_id, livraison_cout_ht: perCar }).in("id", rids).is("livraison_partner_id", null).is("livre_at", null);
+    await logActivity(member.id, "logi_quote", null, { request_id: rq.id, chosen: it.partner_name, price_ht: price, unit: it.price_unit });
+    return NextResponse.json({ ok: true, message: `✅ ${it.partner_name} retenu (${VALIDATION}). Appelez-le pour fixer la date.` });
   }
 
   return fail("Action inconnue.");

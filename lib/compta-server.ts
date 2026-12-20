@@ -149,7 +149,7 @@ export async function recordInbound(db: DB, item: InboundItem) {
   return (data?.[0]?.id as number | undefined) ?? null;
 }
 
-async function brevoAttachment(token: string) {
+export async function brevoAttachment(token: string) {
   const key = process.env.BREVO_API_KEY; if (!key) throw new Error("Brevo n'est pas connecté (page /connexions)");
   const r = await fetch(`https://api.brevo.com/v3/inbound/attachments/${encodeURIComponent(token)}`, { headers: { "api-key": key, accept: "*/*" }, cache: "no-store" });
   if (!r.ok) throw new Error(`Pièce jointe non téléchargée (Brevo ${r.status})`);

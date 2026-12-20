@@ -3,6 +3,7 @@ import { crmDatabase } from "../../../../lib/crm-agent";
 import { applyStoredSecrets } from "../../../../lib/integrations";
 import { handleClientReply } from "../../../../lib/crm-replies";
 import { handleTeamMailbox } from "../../../../lib/team-mailbox";
+import { handleQuoteReply } from "../../../../lib/quote-requests";
 import { checkInboundKey, processInbound, recordInbound, type InboundItem } from "../../../../lib/compta-server";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,9 @@ export async function POST(req: Request) {
     // Réponse d'un client à un mail de l'espace équipe (Reply-To client-<id>-<sig>@…) : rangée dans sa fiche, jamais en compta.
     try { if (await handleClientReply(db, item)) { replies++; continue; } }
     catch (e) { console.error("[CRM REPLY]", e); return NextResponse.json({ ok: false, error: "base indisponible" }, { status: 503 }); }
+    // Réponse d'un prestataire à une demande de cotation (Reply-To devis-<id>-<sig>@…) : onglet « Cotations », jamais en compta.
+    try { if (await handleQuoteReply(db, item)) { replies++; continue; } }
+    catch (e) { console.error("[COTATION]", e); return NextResponse.json({ ok: false, error: "base indisponible" }, { status: 503 }); }
     // Boîte d'équipe (rh@…) : messagerie du membre, jamais en compta.
     try { if (await handleTeamMailbox(db, item)) { replies++; continue; } }
     catch (e) { console.error("[TEAM MAILBOX]", e); return NextResponse.json({ ok: false, error: "base indisponible" }, { status: 503 }); }

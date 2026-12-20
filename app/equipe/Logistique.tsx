@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CORSICA_OUTLINE, FRANCE_OUTLINE } from "../../lib/geo-france";
 import SimulateurCout from "./SimulateurCout";
+import Cotations from "./Cotations";
 
 /* Espace équipe – onglet « 🚚 Logistique » : carte, prestataires et tarifs, conteneurs et stock, pièces, e-mails de demande de devis. */
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -321,14 +322,14 @@ function PartsTab({ onErr }: { onErr: (e: unknown) => void }) {
 /* ───────────── Onglet ───────────── */
 
 export default function Logistique({ onLogout }: { onLogout: (e: unknown) => void }) {
-  const [sub, setSub] = useState<"carte" | "prestataires" | "simulateur" | "email" | "stock" | "pieces">("carte");
+  const [sub, setSub] = useState<"cotations" | "carte" | "prestataires" | "simulateur" | "email" | "stock" | "pieces">("cotations");
   const [pdata, setPdata] = useState<PData | null>(null); const [err, setErr] = useState(""); const [emailFor, setEmailFor] = useState<number | null>(null);
   const onErr = useCallback((e: unknown) => { if ((e as { logout?: boolean }).logout) onLogout(e); else setErr((e as Error).message); }, [onLogout]);
   const loadP = useCallback(async () => { try { setPdata(await call<PData>({ action: "partners" })); } catch (e) { onErr(e); } }, [onErr]);
-  const tabs: [typeof sub, string][] = [["carte", "🗺️ Carte"], ["prestataires", "🤝 Prestataires & tarifs"], ["simulateur", "🧮 Simulateur de coût"], ["email", "✉️ E-mails"], ["stock", "📦 Conteneurs & stock"], ["pieces", "🔧 Pièces"]];
+  const tabs: [typeof sub, string][] = [["cotations", "📨 Cotations"], ["carte", "🗺️ Carte"], ["prestataires", "🤝 Prestataires & tarifs"], ["simulateur", "🧮 Simulateur de coût"], ["email", "✉️ E-mail à un seul"], ["stock", "📦 Conteneurs & stock"], ["pieces", "🔧 Pièces"]];
   return <section>
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>{tabs.map(([k, l]) => <button key={k} onClick={() => { setSub(k); setErr(""); if ((k === "prestataires" || k === "email") && !pdata) loadP(); }} style={chip(sub === k)}>{l}</button>)}</div>
     {err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
-    {sub === "carte" ? <MapTab onErr={onErr} /> : sub === "simulateur" ? <SimulateurCout /> : sub === "prestataires" ? <PartnersTab onErr={onErr} data={pdata} reload={loadP} onEmail={pid => { setEmailFor(pid); setSub("email"); window.scrollTo({ top: 0 }); }} /> : sub === "email" ? <EmailTab onErr={onErr} data={pdata} partnerId={emailFor} reload={loadP} /> : sub === "stock" ? <StockTab onErr={onErr} /> : <PartsTab onErr={onErr} />}
+    {sub === "cotations" ? <Cotations onErr={onErr} /> : sub === "carte" ? <MapTab onErr={onErr} /> : sub === "simulateur" ? <SimulateurCout /> : sub === "prestataires" ? <PartnersTab onErr={onErr} data={pdata} reload={loadP} onEmail={pid => { setEmailFor(pid); setSub("email"); window.scrollTo({ top: 0 }); }} /> : sub === "email" ? <EmailTab onErr={onErr} data={pdata} partnerId={emailFor} reload={loadP} /> : sub === "stock" ? <StockTab onErr={onErr} /> : <PartsTab onErr={onErr} />}
   </section>;
 }
