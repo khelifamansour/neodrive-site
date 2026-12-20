@@ -118,11 +118,8 @@ export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "
   const city = String(p.city || "").trim();
   const N = esc(name), Ci = esc(city);
   const dept = p.department || (p.postal_code ? departmentFromPostalCode(String(p.postal_code)) : null);
-  const zone = transportZone(dept);
+  void transportZone; void dept; // règle du fondateur : pas de prix de transport dans les messages aux revendeurs (enlèvement gratuit au dépôt)
   const lot3 = PRO_OFFERS[0];
-  const transport = zone?.priceHT ?? null;
-  const mLow = RESALE.lowTTC / (1 + TVA) - lot3.priceHT - (transport || 0);
-  const mHigh = RESALE.highTTC / (1 + TVA) - lot3.priceHT - (transport || 0);
   const lots = PRO_OFFERS.map(o => `${o.label} : ${eur(o.priceHT)} HT par voiture${o.note ? ` (${o.note.toLowerCase()})` : ""}`);
   let subject: string; let paras: (string | string[])[];
   if (template === "presentation") {
@@ -130,14 +127,14 @@ export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "
     paras = [
       "Bonjour,",
       `Nous contactons ${N}${city ? `, à ${Ci},` : ""} car nous recherchons des revendeurs pour la NeoDrive Confort, une voiture sans permis électrique neuve, dès 14 ans avec le permis AM.`,
-      "NeoDrive pratique la vente directe : les voitures arrivent en direct de l'usine, sans intermédiaire, ce qui vous permet d'acheter à un prix revendeur clair et de garder une belle marge.",
+      "NeoDrive pratique la vente directe de la marque, sans intermédiaire : vous achetez à un prix revendeur clair et vous gardez une belle marge.",
       ["<b>Prix revendeur, par lot</b>", ...lots],
-      `<b>Revente conseillée</b> : ${eur(RESALE.lowTTC)} à ${eur(RESALE.highTTC)} TTC, soit une marge d'environ ${eur(mLow)} à ${eur(mHigh)} HT par voiture${transport ? ", transport compris" : " avant transport"}.`,
-      transport ? `<b>Transport</b> : environ ${eur(transport)} HT par voiture jusqu'à ${Ci || "chez vous"} en camion complet, ou enlèvement gratuit à notre dépôt.` : "<b>Transport</b> : livraison par notre transporteur (tarif selon la distance), ou enlèvement gratuit à notre dépôt.",
+      `<b>Revente conseillée</b> : ${eur(RESALE.lowTTC)} à ${eur(RESALE.highTTC)} TTC, soit une marge d'environ ${eur(RESALE.lowTTC / (1 + TVA) - lot3.priceHT)} à ${eur(RESALE.highTTC / (1 + TVA) - lot3.priceHT)} HT par voiture.`,
+      "<b>Voitures en stock</b> : enlèvement gratuit à notre dépôt de Gennevilliers (Hauts-de-Seine).",
       `<b>Commande</b> : acompte de ${Math.round(DEPOSIT_RATE * 100)} % à la commande, solde avant le départ du camion.`,
       `<b>SAV et pièces</b> : pièces détachées à −${Math.round(PARTS_DISCOUNT * 100)} % pour nos revendeurs, et pièces défectueuses à −${Math.round(DEFECT_PARTS_DISCOUNT * 100)} % pendant 2 ans après la vente au client final. Notre équipe vous accompagne pour l'entretien et les réparations.`,
       `Le catalogue revendeurs (PDF) : <a href="${CATALOGUE_URL}">${CATALOGUE_URL}</a><br>La page revendeurs : <a href="${PRO_PAGE_URL}">${PRO_PAGE_URL}</a>`,
-      "Seriez-vous disponible pour un court échange téléphonique cette semaine ? Il suffit de répondre à cet e-mail avec un créneau et un numéro.",
+      "Seriez-vous disponible pour un court échange téléphonique cette semaine ? Répondez à cet e-mail avec un créneau et un numéro, ou appelez-nous au 06 89 78 17 10.",
     ];
   } else {
     const when = firstSentAt ? ` le ${new Date(firstSentAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : "";
