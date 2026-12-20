@@ -132,7 +132,7 @@ export async function brevoEvents(email: string) {
  *   envoyé aujourd'hui (compteur interne, heure de Paris).
  * - Formule payante (tout autre type) : pas de limite quotidienne côté Brevo. Choix : on n'épuise jamais les crédits restants
  *   (credits − réserve) et on garde un plafond quotidien raisonnable pour la délivrabilité, MARKETING_DAILY_MAX
- *   (BREVO_MARKETING_DAILY_MAX, 280 par défaut ; 0 ou « illimité » = pas de plafond), compté par un compteur interne journalier
+ *   (BREVO_MARKETING_DAILY_MAX, 130 par défaut depuis le 20/12 pour laisser 100 envois par jour à la prospection des professionnels ; 0 ou « illimité » = pas de plafond), compté par un compteur interne journalier
  *   (heure de Paris) enregistré dans le stockage privé (brevo/marketing-AAAA-MM-JJ.json).
  * - Lecture du crédit impossible (Brevo injoignable, clé absente, réponse inattendue) : prudence, budget 0 et erreur signalée.
  */
@@ -140,7 +140,7 @@ const envInt = (v: string | undefined, d: number) => { const n = Number(v); retu
 /** Nombre d'e-mails toujours gardés en réserve pour les envois prioritaires (règle du fondateur : 50 minimum, relevé le 07/12/2026). */
 export const EMAIL_RESERVE = Math.max(50, envInt(process.env.BREVO_EMAIL_RESERVE, 50));
 /** Plafond quotidien des e-mails marketing (null = illimité). */
-export const MARKETING_DAILY_MAX: number | null = /^(0|illimit[ée]|unlimited)$/i.test(String(process.env.BREVO_MARKETING_DAILY_MAX || "").trim()) ? null : envInt(process.env.BREVO_MARKETING_DAILY_MAX, 280);
+export const MARKETING_DAILY_MAX: number | null = /^(0|illimit[ée]|unlimited)$/i.test(String(process.env.BREVO_MARKETING_DAILY_MAX || "").trim()) ? null : envInt(process.env.BREVO_MARKETING_DAILY_MAX, 130);
 /** Seuil d'alerte au fondateur (crédit du jour restant). */
 export const LOW_CREDIT_ALERT = envInt(process.env.BREVO_LOW_CREDIT_ALERT, EMAIL_RESERVE + 10);
 
