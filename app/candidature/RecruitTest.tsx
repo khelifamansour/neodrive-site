@@ -4,8 +4,8 @@ import s from "../devenir-partenaire/partenaire.module.css";
 
 /** Ce que le serveur renvoie (jamais la bonne réponse). */
 type Question = { qid: string; section: string; n: number; of: number; index: number; q: string; options: string[]; seconds: number; remaining: number };
-type View = { ok: boolean; error?: string; sid: string; total: number; scenario: string; restarted: boolean; done: boolean; question?: Question; riddles?: { n: number; q: string }[] | null; riddlesStarted?: boolean; riddlesDone?: boolean; riddleElapsed?: number };
-export type TestInfo = { sid: string; scenario: string; complete: boolean };
+type View = { ok: boolean; error?: string; draft?: Record<string, string> | null; complete?: boolean; sid: string; total: number; scenario: string; restarted: boolean; done: boolean; question?: Question; riddles?: { n: number; q: string }[] | null; riddlesStarted?: boolean; riddlesDone?: boolean; riddleElapsed?: number };
+export type TestInfo = { sid: string; scenario: string; complete: boolean; draft?: Record<string, string> | null };
 
 const KEY = "nd_cand_test_sid";
 const box: React.CSSProperties = { border: "2px solid #f97316", borderRadius: 14, padding: 14, background: "#fff7ed" };
@@ -30,7 +30,19 @@ export default function RecruitTest({ identity, onInfo, onPaste }: { identity: (
   // Nouvelle question : on la remet en haut de l'écran si elle est passée sous l'en-tête du site.
   useEffect(() => { const r = qBox.current?.getBoundingClientRect(); if (qid && r && (r.top < 80 || r.top > window.innerHeight * 0.6)) window.scrollBy({ top: r.top - 90 }); }, [qid]);
 
-  useEffect(() => { try { setStored(!!localStorage.getItem(KEY)); } catch { } }, []);
+  // Retour sur la page (coupure, rechargement) : on retrouve le test et le brouillon sans relancer le chronomètre.
+  useEffect(() => {
+    let sid = ""; try { sid = localStorage.getItem(KEY) || ""; } catch { }
+    if (!sid) return; setStored(true); let off = false;
+    fetch("/api/candidatures/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "status", sid }), cache: "no-store" })
+      .then(async r => { const j = (await r.json().catch(() => null)) as View | null; if (off) return;
+        if (r.status === 404) { try { localStorage.removeItem(KEY); } catch { } setStored(false); return; }
+        if (!j?.ok) return;
+        if (j.complete) setView(j);
+        onInfo({ sid: j.sid, scenario: j.scenario, complete: !!j.complete, draft: j.draft }); })
+      .catch(() => { });
+    return () => { off = true; };
+  }, [onInfo]);
   const running = !!view && !(view.done && view.riddlesDone);
   // Sorties de la page pendant le test (changement d'onglet, d'application, écran verrouillé).
   useEffect(() => {
@@ -55,7 +67,7 @@ export default function RecruitTest({ identity, onInfo, onPaste }: { identity: (
     setView(j); setPick(null);
     if (j.question) { deadline.current = Date.now() + j.question.remaining * 1000; setLeft(j.question.remaining); }
     if (j.riddles) setRiddleVals(v => v.length === j.riddles!.length ? v : j.riddles!.map(() => ""));
-    onInfo({ sid: j.sid, scenario: j.scenario, complete: !!(j.done && j.riddlesDone) });
+    onInfo({ sid: j.sid, scenario: j.scenario, complete: !!(j.done && j.riddlesDone), draft: j.draft });
   }, [onInfo]);
 
   const start = () => { const id = identity(); let sid = ""; try { sid = localStorage.getItem(KEY) || ""; } catch { } call({ action: "start", sid: sid || undefined, ...id }); };

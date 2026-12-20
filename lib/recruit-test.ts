@@ -290,3 +290,28 @@ export async function linkApplication(sid: string, applicationId: number) {
   const c = db(); if (!c || !sid.startsWith("d.")) return;
   await c.from(TABLE).update({ application_id: applicationId }).eq("token", sid.slice(2)).is("application_id", null);
 }
+
+/* ── Brouillon du formulaire : sauvegarde automatique pour reprendre après une coupure ── */
+const tableSid = (sid: unknown) => { const t = String(sid ?? ""); return /^d\.[a-f0-9]{32}$/.test(t) ? t.slice(2) : null; };
+/** Ne garde que des champs de formulaire simples (nom court, texte limité). */
+export function cleanDraft(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {}; if (!v || typeof v !== "object") return out;
+  for (const [k, val] of Object.entries(v as Record<string, unknown>).slice(0, 80)) if (/^[a-z0-9_]{1,40}$/.test(k) && typeof val === "string" && val) out[k] = val.replace(/[<>]/g, "").slice(0, 4000);
+  return out;
+}
+export async function saveDraft(sid: unknown, draft: Record<string, string>) {
+  const token = tableSid(sid); const c = db(); if (!token || !c) return false;
+  const { error } = await c.from(TABLE).update({ draft, draft_at: new Date().toISOString() }).eq("token", token).is("application_id", null);
+  return !error;
+}
+export async function loadDraft(sid: unknown): Promise<Record<string, string> | null> {
+  const token = tableSid(sid); const c = db(); if (!token || !c) return null;
+  const { data, error } = await c.from(TABLE).select("draft,application_id").eq("token", token).maybeSingle();
+  if (error || !data?.draft || data.application_id != null) return null;
+  return cleanDraft(data.draft);
+}
+/** Garde la raison du dernier envoi refusé, pour savoir où un candidat est resté bloqué. */
+export async function noteSubmitError(sid: unknown, message: string) {
+  const token = tableSid(sid); const c = db(); if (!token || !c) return;
+  await c.from(TABLE).update({ last_error: message.slice(0, 300), last_error_at: new Date().toISOString() }).eq("token", token);
+}

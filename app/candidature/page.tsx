@@ -4,6 +4,12 @@ import s from "../devenir-partenaire/partenaire.module.css";
 import { COMMON, POSTES, BAC_SUBJECTS, BAC_OPTIONAL, isPoste, type PosteKey, type Question } from "../../lib/hiring";
 import RecruitTest, { type TestInfo } from "./RecruitTest";
 
+const DRAFT_KEY = "nd_cand_draft_v1";
+type Draft = Record<string, string>;
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+/** Champs du formulaire à sauvegarder (ni fichier, ni champs techniques). */
+const draftFields = (f: HTMLFormElement | null): Field[] => f ? (Array.from(f.elements) as Field[]).filter(el => el.name && !["file", "hidden", "submit", "button"].includes(el.type) && el.name !== "website") : [];
+
 export default function CandidaturePage() {
   const [poste, setPoste] = useState<PosteKey | "">("");
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
@@ -13,6 +19,19 @@ export default function CandidaturePage() {
   const [test, setTest] = useState<TestInfo | null>(null);
   const [hiddenTotal, setHiddenTotal] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const [savedAt, setSavedAt] = useState("");
+  const draft = useRef<Draft>({}); const dirty = useRef(false); const sidRef = useRef(""); const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Sauvegarde automatique : chaque réponse est gardée sur l'appareil, et sur nos serveurs dès que le test a démarré.
+  const collect = useCallback(() => { const d: Draft = { ...draft.current }; for (const el of draftFields(formRef.current)) { const v = el.type === "checkbox" ? ((el as HTMLInputElement).checked ? "oui" : "") : el.value; if (v) d[el.name] = v; else delete d[el.name]; } return d; }, []);
+  const saveLocal = useCallback(() => { const p = formRef.current ? String((formRef.current.elements.namedItem("poste") as HTMLInputElement | null)?.value || "") : ""; if (!p) return; draft.current = collect(); dirty.current = true; try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ poste: p, at: Date.now(), fields: draft.current })); setSavedAt(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })); } catch { } }, [collect]);
+  const onEdit = useCallback(() => { if (saveTimer.current) clearTimeout(saveTimer.current); saveTimer.current = setTimeout(saveLocal, 700); }, [saveLocal]);
+  const pushServer = useCallback(() => { if (!dirty.current || !sidRef.current) return; dirty.current = false; fetch("/api/candidatures/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "draft", sid: sidRef.current, fields: draft.current }), keepalive: true }).catch(() => { dirty.current = true; }); }, []);
+  /** Remet le brouillon dans les champs encore vides (jamais par-dessus ce que le candidat vient d'écrire). */
+  const applyDraft = useCallback(() => { for (const el of draftFields(formRef.current)) { const v = draft.current[el.name]; if (!v) continue; if (el.type === "checkbox") { if (v === "oui") (el as HTMLInputElement).checked = true; } else if (!el.value) el.value = v; } }, []);
+  useEffect(() => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); if (d?.fields && Date.now() - (d.at || 0) < 30 * 86400000) { draft.current = d.fields; if (isPoste(d.poste) && !isPoste(new URLSearchParams(window.location.search).get("poste"))) setPoste(d.poste); } } catch { } }, []);
+  useEffect(() => { if (poste) applyDraft(); }, [poste, test?.scenario, applyDraft]);
+  useEffect(() => { sidRef.current = test?.sid || ""; if (test?.draft) { draft.current = { ...test.draft, ...draft.current }; applyDraft(); } }, [test, applyDraft]);
+  useEffect(() => { const t = setInterval(pushServer, 15000); const bye = () => { saveLocal(); pushServer(); }; const vis = () => { if (document.visibilityState === "hidden") bye(); }; window.addEventListener("pagehide", bye); document.addEventListener("visibilitychange", vis); return () => { clearInterval(t); window.removeEventListener("pagehide", bye); document.removeEventListener("visibilitychange", vis); }; }, [pushServer, saveLocal]);
   const identity = useCallback(() => { const f = formRef.current; const v = (n: string) => String((f?.elements.namedItem(n) as HTMLInputElement | null)?.value || ""); return { phone: v("phone"), name: v("full_name"), poste: v("poste") }; }, []);
   // Sorties de la page pendant tout le formulaire (onglet, application, écran verrouillé).
   useEffect(() => {
@@ -26,7 +45,15 @@ export default function CandidaturePage() {
   const noPaste = (e: React.ClipboardEvent) => { e.preventDefault(); setPastes(n => n + 1); };
   useEffect(() => { try { const p = new URLSearchParams(window.location.search).get("poste"); if (isPoste(p)) setPoste(p); } catch { } }, []);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setErr("");
+    e.preventDefault(); setErr(""); saveLocal(); pushServer();
+    // Contrôle des champs avec un message lisible : sur téléphone, le contrôle du navigateur bloquait l'envoi sans rien afficher.
+    const stop = (el: Field, msg: string) => { setErr(msg); el.scrollIntoView({ block: "center" }); try { el.focus({ preventScroll: true }); } catch { } };
+    for (const el of Array.from(e.currentTarget.elements) as Field[]) {
+      if (!el.name && el.type !== "checkbox") continue;
+      const label = (el.closest("label")?.textContent || el.name).replace(/\s+/g, " ").replace(/\s*\*\s*$/, "").trim().slice(0, 90);
+      if (el.name === "writing" && el.value.trim().length < 500) return stop(el, `La rédaction est trop courte : ${el.value.trim().length} caractères sur 500 au minimum (10 à 15 lignes).`);
+      if (!el.checkValidity()) return stop(el, el.validity.valueMissing ? `Il manque une réponse : « ${label} ».` : `Réponse à corriger : « ${label} »${el.type === "email" ? " (adresse e-mail incomplète)" : (el as HTMLInputElement).pattern ? " (écrivez seulement un nombre, par exemple 12,5)" : ""}.`);
+    }
     if (!test?.complete) { setErr("Terminez d'abord le test (français, logique et énigmes) avant d'envoyer votre candidature."); return; }
     setState("sending");
     const fd = new FormData(e.currentTarget);
@@ -37,7 +64,7 @@ export default function CandidaturePage() {
     let r: Response | null = null;
     for (let i = 0; i < 2 && !r; i++) r = await fetch("/api/candidatures", { method: "POST", body: fd }).catch(() => null);
     const j = await r?.json().catch(() => null);
-    if (r?.ok && j?.ok) { setState("done"); window.scrollTo({ top: 0 }); if (cvDropped) setErr("Votre CV était trop lourd : nous utiliserons celui reçu via Emploitic."); }
+    if (r?.ok && j?.ok) { try { localStorage.removeItem(DRAFT_KEY); } catch { } setState("done"); window.scrollTo({ top: 0 }); if (cvDropped) setErr("Votre CV était trop lourd : nous utiliserons celui reçu via Emploitic."); }
     else { setState("idle"); setErr(j?.error || (!r ? "Connexion interrompue : vérifiez votre réseau (Wi-Fi si possible) puis appuyez de nouveau sur Envoyer. Vos réponses sont conservées." : r.status === 413 ? "Fichier trop lourd : retirez le CV ou envoyez un PDF de moins de 3 Mo, puis réessayez." : `Envoi impossible (erreur ${r.status}), réessayez dans un instant. Vos réponses sont conservées.`)); }
   }
   const field = (q: Question) => <label key={q.id} className={q.type === "long" ? s.full : undefined}>{q.label}{q.required ? " *" : ""}
@@ -74,7 +101,8 @@ export default function CandidaturePage() {
     {poste ? <section className={s.formSection} id="formulaire">
       <div className={s.heading}><span className={s.eyebrow}>2. VOTRE CANDIDATURE</span><h2>{POSTES[poste].short}</h2><p>Comptez environ 45 minutes, en une seule fois. Le copier-coller est désactivé et le temps est mesuré : répondez avec vos propres mots, sans aide extérieure ni outil d’IA.</p></div>
       <div style={{ background: "#b91c1c", color: "#fff", borderRadius: 16, padding: "18px 20px", margin: "0 0 18px", fontSize: 22, fontWeight: 950, lineHeight: 1.3, textAlign: "center" }}>⚠️ À FAIRE SEUL(E), SANS AUCUNE AIDE : NI PERSONNE, NI CHATGPT, NI AUCUN OUTIL D’INTELLIGENCE ARTIFICIELLE.<div style={{ fontSize: 15, fontWeight: 600, marginTop: 6 }}>Le copier-coller est bloqué, le temps est chronométré et les réponses sont vérifiées. Toute réponse rédigée par une IA entraîne l’élimination.</div></div>
-      <form ref={formRef} className={s.form} onSubmit={submit}>
+      <p style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", borderRadius: 12, padding: "10px 14px", margin: "0 0 14px", fontSize: 15, lineHeight: 1.45 }}><b>💾 Vos réponses sont enregistrées automatiquement.</b> En cas de coupure ou de fermeture de la page, rouvrez ce lien sur le même appareil : vous retrouvez vos réponses et vous reprenez le test là où vous étiez.{savedAt ? ` Dernière sauvegarde à ${savedAt}.` : ""}</p>
+      <form ref={formRef} className={s.form} onSubmit={submit} onInput={onEdit} onChange={onEdit} noValidate>
         <input type="hidden" name="poste" value={poste} />
         <label>Nom et prénom *<input name="full_name" required /></label>
         <label>Téléphone / WhatsApp *<input name="phone" type="tel" required placeholder="+213 …" /></label>
