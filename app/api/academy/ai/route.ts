@@ -9,7 +9,9 @@ import { visionModel } from "../../../../lib/vin-read";
 
 /**
  * NeoDrive Academy — exercices IA (serveur uniquement).
- * POST { passcode?, action, ... } — actions : script, roleplay_turn, roleplay_end, usage.
+ * POST { passcode?, action, ... } — actions : script, roleplay_turn, roleplay_end, question, usage.
+ * « question » (20/12/2026) : l'assistant répond aux questions d'un membre avec les faits NeoDrive et les connaissances de Hana ;
+ * s'il ne sait pas, il le dit et la question part dans les retours de l'équipe (team_feedback), que le fondateur lit en une fois.
  * Accès : section « academy » (cookie d'équipe) ou fondateur. Limite d'appels par personne et par jour (academy_ai_usage).
  * Aucune donnée client n'est envoyée : les scénarios et profils sont fictifs (lib/academy-exercises.ts).
  */
@@ -74,6 +76,23 @@ export async function POST(req: Request) {
       if (memberId) await db.from("academy_ai").insert({ member_id: memberId, kind: "script", scenario: sc.id, score, feedback });
       await logSection(who, "academy_ai_script", { scenario: sc.id, score });
       return NextResponse.json({ ok: true, score, ...feedback });
+    }
+
+    if (b.action === "question") {
+      const q = clean(b.text, 600); if (q.length < 8) return fail("Écrivez votre question en une phrase complète.");
+      await spend(n + 1);
+      const { data: kn } = await db.from("hana_knowledge").select("topic,fact").eq("active", true).limit(80);
+      const knowledge = (kn || []).map(k => `- ${k.topic} : ${k.fact}`).join("\n").slice(0, 16000);
+      const out = parseJson(await ask(
+        `Tu es l'assistant de formation interne de NeoDrive. Une personne de l'équipe (pas un client) te pose une question pour savoir quoi répondre ou quoi faire. Tu réponds UNIQUEMENT avec les faits et les règles ci-dessous. Si la réponse n'y est pas clairement, tu ne devines pas : tu mets "sure": false et tu expliques en une phrase ce qui manque. Jamais de taux, de mensualité, de date ferme, de chiffre technique ou de promesse qui ne soit pas écrit ci-dessous. Réponse courte : 2 à 6 phrases simples, en français, avec si utile la phrase exacte à dire au client entre guillemets.\n${FACTS}\nRÈGLES ET RÉPONSES OFFICIELLES (connaissances de Hana) :\n${knowledge}\nRéponds uniquement en JSON : {"sure": true ou false, "answer": "<ta réponse, ou ce qui manque>"}`,
+        `QUESTION : ${q}`, 500));
+      const sure = out.sure === true; const answer = clean(out.answer, 1500);
+      if (memberId) {
+        await db.from("academy_ai").insert({ member_id: memberId, kind: "question", scenario: sure ? "repondu" : "transmis", feedback: { question: q, answer } });
+        if (!sure) await db.from("team_feedback").insert({ member_id: memberId, category: "entreprise", body: `❓ Question restée sans réponse (assistant de formation) : ${q}`.slice(0, 2000) });
+      }
+      await logSection(who, "academy_ai_question", { sure });
+      return NextResponse.json({ ok: true, sure, answer, forwarded: !sure && !!memberId });
     }
 
     const prof = ROLEPLAY_PROFILES.find(p => p.id === b.profile);

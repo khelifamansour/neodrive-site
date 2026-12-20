@@ -85,6 +85,7 @@ export default function Academy() {
   if (kind === "revision") return <Shell me={me}><RevisionView api={api} owner={me.who === "owner"} go={go} onDone={left => setDue(left)} /></Shell>;
   if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
   if (kind === "monscript") return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} track={track} /></Shell>;
+  if (kind === "question") return <Shell me={me}><QuestionView go={go} pc={pc} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
@@ -149,6 +150,9 @@ export default function Academy() {
       {track === "pros" ? <button onClick={() => go("monscript:strategie-pros")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 2 : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
       </button> : null}
+      <button onClick={() => go("question")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#f0fdf4", borderColor: "#86efac" }}>
+        <b style={{ fontSize: 17 }}>❓ Poser une question</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un doute sur quoi répondre ou quoi faire ? L’assistant répond avec les règles de NeoDrive. S’il ne sait pas, la question est transmise au fondateur.</span>
+      </button>
       <button onClick={() => go("roleplay")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink }}>
         <b style={{ fontSize: 17 }}>🎭 Entraînement aux objections</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un client joué par l’IA vous oppose ses objections. Bilan noté à la fin.</span>
       </button>
@@ -651,6 +655,33 @@ function ScriptView({ go, pc }: { go: (v: string) => void; pc: string }) {
       <Bullets title="✏️ À corriger" items={res.corrections} color={C.red} />
       {res.version ? <div style={{ marginTop: 10 }}><b>💡 Version améliorée</b><div style={{ whiteSpace: "pre-wrap", background: "#f0fdf4", borderRadius: 10, padding: 10, marginTop: 4 }}>{res.version}</div></div> : null}
     </section> : null}
+  </div>;
+}
+
+function QuestionView({ go, pc }: { go: (v: string) => void; pc: string }) {
+  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [log, setLog] = useState<{ q: string; sure: boolean; answer: string; forwarded: boolean }[]>([]);
+  const send = async () => {
+    const q = text.trim(); if (q.length < 8) return;
+    setBusy(true); setErr("");
+    try { const j = await aiApi({ action: "question", text: q }, pc); setLog(l => [{ q, sure: !!j.sure, answer: String(j.answer || ""), forwarded: !!j.forwarded }, ...l]); setText(""); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div style={{ fontSize: 17, lineHeight: 1.55 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← Les modules</button></p>
+    <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>❓ Poser une question</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Écrivez (ou dictez) votre question : quoi répondre à un client, quelle règle s’applique, quoi faire. L’assistant répond seulement avec les règles de NeoDrive. S’il ne sait pas, il le dit et transmet votre question au fondateur.</p>
+    <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="Exemple : un client demande s’il peut payer en deux fois, que répondre ?" style={{ ...input, lineHeight: 1.5 }} />
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start", marginTop: 8 }}>
+      <Mic onText={t => setText(x => (x ? x + " " : "") + t)} />
+      <button onClick={send} disabled={busy || text.trim().length < 8} style={{ ...btn(text.trim().length < 8 ? "#bbb" : C.brand), flex: 1, minWidth: 200 }}>{busy ? "Recherche de la réponse…" : "Obtenir la réponse"}</button>
+    </div>
+    {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
+    {log.map((x, i) => <section key={log.length - i} style={{ ...card, marginTop: 12, background: x.sure ? "#f0fdf4" : "#fffbeb", borderColor: x.sure ? "#86efac" : "#fcd34d" }}>
+      <div style={{ color: C.mute, fontSize: 15 }}>{x.q}</div>
+      <div style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{x.answer}</div>
+      {!x.sure ? <p style={{ margin: "8px 0 0", fontWeight: 700, fontSize: 15 }}>{x.forwarded ? "📨 Question transmise au fondateur. En attendant, au client : « Je vérifie et je vous rappelle. »" : "Réponse absente des règles NeoDrive : à ajouter."}</p> : null}
+    </section>)}
   </div>;
 }
 

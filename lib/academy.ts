@@ -19,6 +19,7 @@ import { FONDATEUR_ARGUMENTAIRE, FONDATEUR_MODULES } from "./academy-fondateur";
 import { SUPPORT_CHECKLISTS, SUPPORT_MODULES } from "./academy-support";
 import { COMMUN_MODULES } from "./academy-commun";
 import { VENTE_INTENSIVE_MODULES } from "./academy-vente-intensive";
+import { AUTONOMIE_MODULES } from "./academy-autonomie";
 import { LOGISTIQUE_COUT_MODULE } from "./academy-logistique-cout";
 import { PROS_CHECKLISTS, PROS_MODULES } from "./academy-pros";
 import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique";
@@ -2025,11 +2026,15 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   ],
   /** Parcours de la chargée marketing et support commercial (support). */
   support: [
+    /* Consigne du fondateur (20/12/2026) : une nouvelle personne démarre seule, sans prendre le temps du fondateur. */
+    { title: "Avant tout · Démarrer en autonomie", modules: ["autonomie"] },
     ...TRONC_COMMUN,
     /* Consigne du fondateur (19/12/2026) : toute l’équipe est formée à rappeler un client et à conclure. */
     { title: "Vente intensive · Rappeler un client et conclure", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "atelier-closing", "mental", "appel", "securiser", "suivi"] },
     { title: "Votre rôle et la parole du fondateur", modules: ["support-role", "fondateur", "decouvrir", "parcours-client"] },
     { title: "Les produits, les prix, le paiement et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "paiement", "loi"] },
+    /* Consigne du fondateur (19/12/2026) : les clients qui demandent un crédit sont suivis jusqu’à la réponse de l’organisme. */
+    { title: "Le client qui a besoin d’un financement", modules: ["financement-suivi"] },
     { title: "Écouter, répondre aux objections, écrire", modules: ["ecoute", "objections", "ecrit"] },
     { title: "Leboncoin, réseaux sociaux et sources de clients", modules: ["sources", "support-leboncoin"] },
     { title: "Préparer le commercial, satisfaction et SAV", modules: ["support-terrain", "sav"] },
@@ -2057,6 +2062,8 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
     { title: "Les pièces détachées et le service après-vente", modules: ["logistique-pieces", "sav"] },
     { title: "Le produit, les prix et la loi", modules: ["gamme", "commun-produit", "fondateur-valeur", "loi"] },
     { title: "Écouter le client", modules: ["ecoute"] },
+    /* Ajoutés en fin de parcours le 20/12/2026 pour ne pas bloquer un parcours déjà commencé. */
+    { title: "Autonomie et suivi des clients en financement", modules: ["autonomie", "financement-suivi"] },
   ],
 };
 /* Chaque parcours contient tout le tronc commun (erreur visible dès le chargement sinon). */
@@ -2091,7 +2098,7 @@ export const TRACKS: Record<Track, { label: string; welcome: string; focus: stri
   },
 };
 
-const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...VENTE_INTENSIVE_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES, LOGISTIQUE_COUT_MODULE];
+const ALL: Module[] = [...ALL_MODULES, DEMARRAGE_MODULE, ATELIER_MODULE, ...COMMUN_MODULES, ...VENTE_INTENSIVE_MODULES, ...AUTONOMIE_MODULES, ...SUPPORT_MODULES, ...PROS_MODULES, ...LOGISTIQUE_MODULES, LOGISTIQUE_COUT_MODULE];
 /* Questions variantes des modules prioritaires : rattachées par le texte exact de la question (erreur au chargement si elle a changé). */
 for (const [key, byText] of Object.entries(QUESTION_VARIANTS)) {
   const m = ALL.find(x => x.key === key);
