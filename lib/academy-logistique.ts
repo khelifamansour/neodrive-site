@@ -526,6 +526,20 @@ const METHODE_LESSONS: Lesson[] = [
       "Corrigé (raisonnement) : les 2 clients de PACA partent de Fos directement ; pour les 4 du Sud-Ouest, un lot Fos → Muret (environ 260 € HT par voiture) puis livraison depuis Muret, en tournée groupée ; les 3 voitures libres : comparer le stockage à Fos (environ 45 € par mois chacune) avec un transfert vers Muret ou Gennevilliers selon les prospects chauds. Vous chiffrez et le fondateur décide.",
     ],
   },
+  {
+    title: "Exercice 4 : dans l’outil, simulez une demande de prix (rien ne part)",
+    text: ["Cet exercice se fait dans votre espace, pas sur le papier. Ouvrez « Logistique », puis l’onglet « 📨 Cotations », et cliquez sur « 🎓 S’entraîner ». En mode entraînement, aucun e-mail n’est envoyé et aucun prestataire réel n’est contacté."],
+    list: [
+      "1) Écrivez le besoin en une phrase, par exemple « 1 voiture de Gennevilliers vers Lyon », puis « ✨ Remplir pour moi ». Vérifiez les cases.",
+      "2) Cliquez sur « 👁 Voir ou modifier le message » : lisez le message qui partirait. Il commence par « MERCI DE RÉPONDRE À TOUS » et ne contient jamais le nom d’un client.",
+      "3) Cliquez sur « 🎓 Simuler l’envoi (rien ne part) ». Une demande d’entraînement apparaît en jaune, avec quatre réponses d’exemple.",
+      "4) Ouvrez chaque réponse avec « 📩 Lire ». L’une a un prix lu automatiquement, une autre a un supplément à calculer vous-même, une refuse, une ne répond pas.",
+      "5) Notez le prix manquant avec « ✏️ Noter le prix » (pensez au supplément et à l’unité « par voiture »).",
+      "6) Choisissez le meilleur avec « ✅ Retenir » : le corrigé s’affiche tout de suite et vous dit ce qui était juste.",
+      "7) Recommencez autant de fois que vous voulez, puis effacez l’entraînement. Vous seul voyez vos entraînements.",
+      "Quand l’exercice est réussi, vous êtes prêt à envoyer une vraie demande. À la fin du QCM, dites-nous ce qui n’était pas clair ou ce qui bloque dans l’outil.",
+    ],
+  },
 ];
 
 const METHODE_QUIZ: Question[] = [
