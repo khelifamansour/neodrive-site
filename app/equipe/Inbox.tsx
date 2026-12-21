@@ -35,6 +35,7 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
   const [items, setItems] = useState<InboxItem[] | null>(null); const [openId, setOpenId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false); const [all, setAll] = useState(false); const [err, setErr] = useState("");
   const [sound, setSound] = useState(true); const [flash, setFlash] = useState(false);
+  const [reply, setReply] = useState<Record<number, string>>({}); const [sending, setSending] = useState<number | null>(null);
   const known = useRef<Set<number> | null>(null); const audio = useRef<AudioContext | null>(null); const auto = useRef(false);
 
   useEffect(() => { try { if (localStorage.getItem("equipe_sound") === "off") setSound(false); } catch {} }, []);
@@ -59,6 +60,11 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
   const markRead = async (id: number | "all") => {
     setItems(l => { const n = (l || []).map(m => (id === "all" || m.id === id) && !m.read_at ? { ...m, read_at: new Date().toISOString() } : m); onUnread?.(n.filter(m => !m.read_at).length); return n; });
     try { await api({ action: "inbox_read", id }); } catch (e) { setErr((e as Error).message); }
+  };
+  const sendReply = async (id: number) => {
+    if (!window.confirm("Envoyer cette réponse par mail (copie à Mansour) ?")) return;
+    setSending(id); setErr("");
+    try { await api({ action: "mail_reply", id, text: reply[id] }); setReply(r => ({ ...r, [id]: "" })); await load(); } catch (e) { setErr((e as Error).message); } finally { setSending(null); }
   };
   const toggle = (m: InboxItem) => { setOpenId(openId === m.id ? null : m.id); if (!m.read_at) markRead(m.id); };
   const setSnd = () => { const v = !sound; setSound(v); try { localStorage.setItem("equipe_sound", v ? "on" : "off"); } catch {} if (v) chime(audio.current); };
@@ -104,6 +110,10 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
         {o ? <div style={{ padding: "0 14px 12px 34px" }}>
           <div style={{ whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.5 }}>{m.body}</div>
           {m.lead_id && onOpenLead ? <button onClick={() => onOpenLead(m.lead_id!)} style={{ marginTop: 10, padding: "10px 16px", borderRadius: 12, border: 0, background: "linear-gradient(180deg,#f47a3b,#e8592a)", color: "#fff", fontWeight: 800, cursor: "pointer", font: "inherit" }}>📝 Ouvrir la fiche du client</button> : null}
+          {m.mine && /^De : .*@/m.test(m.body) ? <div style={{ marginTop: 12 }}>
+            <textarea value={reply[m.id] || ""} onChange={e => setReply(r => ({ ...r, [m.id]: e.target.value }))} placeholder="Votre réponse par mail (Mansour est en copie)…" rows={4} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15 }} />
+            <button disabled={sending === m.id || (reply[m.id] || "").trim().length < 5} onClick={() => sendReply(m.id)} style={{ marginTop: 6, padding: "10px 16px", borderRadius: 12, border: 0, background: K.ink, color: "#fff", fontWeight: 800, cursor: "pointer", font: "inherit", opacity: sending === m.id || (reply[m.id] || "").trim().length < 5 ? 0.5 : 1 }}>{sending === m.id ? "Envoi…" : "↩️ Répondre par mail"}</button>
+          </div> : null}
         </div> : null}
       </div>; })}
       <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "wrap" }}>

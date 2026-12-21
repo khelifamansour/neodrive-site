@@ -369,13 +369,14 @@ export async function POST(req: Request) {
       db.from("logistics_partners").select("id,name,status,city,zone,category,services,email").neq("status", "doublon").order("name").limit(1000),
       db.from("partner_contacts").select("partner_id,email,active").limit(2000),
     ]);
+    const { data: classement } = await db.from("v_transporteurs_classement_v2").select("distance_band,type_envoi,rang,partner_name,nb_devis,prix_moyen_ht_voiture,prix_min_ht_voiture,eur_km_moyen,dernier_devis,delais,deja_livre,contact,phone,email").order("distance_band").order("type_envoi").order("rang").limit(80);
     const ids = (reqs || []).map(r => r.id);
     const { data: items } = ids.length ? await db.from("quote_items").select("id,request_id,partner_id,partner_name,to_email,status,sent_at,relance_at,error,reply_at,reply_from,reply_text,reply_attachments,price_ht,price_unit,delay,conditions,ai_summary,price_source,refused,read_at").in("request_id", ids).order("id") : { data: [] as Row[] };
     const asked = new Set<number>((reqs || []).filter(r => r.status !== "annulée").flatMap(r => (r.reservation_ids || []).map(Number)));
     const todo = (res || []).map(r => ({ id: r.id, prenom: firstNameOnly(r.prenom, r.nom), ville: String(r.ville || "").trim(), cp: String(r.code_postal || "").trim(), dep: deptFromCp(r.code_postal, r.departement), statut: r.statut, modele: [r.modele, r.couleur].filter(Boolean).join(" "), date: r.date_promise || null, partner: Boolean(r.livraison_partner_id), asked: asked.has(Number(r.id)) }));
     const replied = new Map<number, number>(); for (const i of items || []) if (i.partner_id && i.reply_at) replied.set(Number(i.partner_id), (replied.get(Number(i.partner_id)) || 0) + 1);
     const partners = (parts || []).filter(p => !NO_QUOTE_CATEGORY.includes(String(p.category || ""))).map(p => ({ id: p.id, name: p.name, status: p.status, zone: p.zone || "", city: String(p.city || "").slice(0, 60), email: partnerEmail(p, cs || []), carrier: isCarrier(p), active: ACTIVE.includes(String(p.status)), replies: replied.get(Number(p.id)) || 0 })).filter(p => p.email);
-    return NextResponse.json({ ok: true, requests: (reqs || []).map(r => ({ ...r, items: (items || []).filter(i => Number(i.request_id) === Number(r.id)) })), todo, partners, hubs: HUBS.filter(h => h.dispatch || h.id === "le_havre").map(h => ({ id: h.id, name: h.name.replace(" (port)", "") })), kinds: QUOTE_KINDS, sent_today: await quotesSentToday(), daily_limit: QUOTE_DAILY_LIMIT, max_partners: QUOTE_MAX_PARTNERS });
+    return NextResponse.json({ ok: true, requests: (reqs || []).map(r => ({ ...r, items: (items || []).filter(i => Number(i.request_id) === Number(r.id)) })), todo, partners, classement: classement || [], hubs: HUBS.filter(h => h.dispatch || h.id === "le_havre").map(h => ({ id: h.id, name: h.name.replace(" (port)", "") })), kinds: QUOTE_KINDS, sent_today: await quotesSentToday(), daily_limit: QUOTE_DAILY_LIMIT, max_partners: QUOTE_MAX_PARTNERS });
   }
 
   if (b.action === "quote_parse") {

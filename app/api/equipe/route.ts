@@ -12,6 +12,8 @@ import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-r
 import { suiviAllowed } from "../../../lib/reservation-suivi";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 import { colleagueScrubber, roleLabel } from "../../../lib/team-anon";
+import { mailboxForRole } from "../../../lib/team-mailbox";
+import { INBOUND_DOMAIN } from "../../../lib/compta-server";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
@@ -216,6 +218,33 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : `✉️ ${String(m.body || "").replace(/\s+/g, " ").slice(0, 80)}`), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
     return NextResponse.json({ ok: true, items, unread: items.filter(m => !m.read_at).length });
+  }
+
+  // Réponse à un mail reçu dans la messagerie (boîte d'équipe ou réponse d'un prestataire) : part du système, copie au fondateur,
+  // la réponse du correspondant revient dans la messagerie. Le membre n'a jamais besoin d'une boîte mail personnelle.
+  if (b.action === "mail_reply") {
+    const text = String(b.text || "").trim().slice(0, 4000);
+    if (text.length < 5) return NextResponse.json({ ok: false, error: "Écrivez votre réponse." }, { status: 400 });
+    const { data: m } = await db.from("team_messages").select("id,member_id,title,body").eq("id", Number(b.id) || 0).eq("direction", "fondateur").maybeSingle();
+    if (!m || Number(m.member_id) !== member.id) return NextResponse.json({ ok: false, error: "Message introuvable." }, { status: 404 });
+    const to = (String(m.body || "").match(/^De : .*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/m) || [])[1];
+    if (!to) return NextResponse.json({ ok: false, error: "Ce message ne vient pas d'un mail : pas d'adresse pour répondre." }, { status: 400 });
+    await applyStoredSecrets();
+    if (!brevoReady()) return NextResponse.json({ ok: false, error: "L'envoi de mails n'est pas disponible pour l'instant." }, { status: 503 });
+    const box = mailboxForRole(String((member as { role?: string }).role || "")) || "logistique";
+    const title = String(m.title || "");
+    const subject = /^📧/.test(title) ? `Re: ${title.replace(/^📧 [^:]+ : /, "")}`.slice(0, 180) : "Votre proposition – NeoDrive";
+    const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5"><b>MERCI DE RÉPONDRE À TOUS</b><br><br>${e(text).replace(/\n/g, "<br>")}<br><br>Service ${box === "rh" ? "recrutement" : "logistique"} – NeoDrive<br>06 89 78 17 10</div>`;
+    try { await sendEmail(to, "", subject, html, undefined, { cc: [OWNER_EMAIL], replyTo: `${box}@${INBOUND_DOMAIN()}`, label: "reponse-messagerie" }); }
+    catch (err) { return NextResponse.json({ ok: false, error: `Le mail n'est pas parti : ${(err as Error).message}` }, { status: 502 }); }
+    const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+    await db.from("team_messages").update({ body: `${m.body}\n\n———\n↩️ Votre réponse du ${stamp} :\n${text}`.slice(0, 8000), read_at: now.toISOString() }).eq("id", m.id);
+    const { data: pc } = await db.from("partner_contacts").select("partner_id").ilike("email", to).limit(1);
+    const { data: lp } = pc?.length ? { data: null } : await db.from("logistics_partners").select("id").ilike("email", to).limit(1);
+    const pid = pc?.[0]?.partner_id || lp?.[0]?.id || null;
+    await db.from("logistics_journal").insert({ partner_id: pid, partner: to, kind: "mail", event_at: now.toISOString(), title: `Réponse envoyée depuis la messagerie d'équipe : ${subject}`.slice(0, 250), summary: text.slice(0, 3000), note: `Envoyé par ${member.name} (${box}@), copie fondateur` });
+    return NextResponse.json({ ok: true, to });
   }
 
   // Message au fondateur, rapport de la journée ou remarque sur le contrat (le contrat lui-même n'est jamais modifié ici).

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
  * réponses reçues ici avec le prix lu automatiquement, comparaison et décision. */
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Need = { kind: string; from_hub: string; destination: string; vehicles: number; period: string; details: string };
-type Data = { requests: Row[]; todo: Row[]; partners: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number };
+type Data = { requests: Row[]; todo: Row[]; partners: Row[]; classement?: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number };
 
 const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c", blue: "#2563eb", amber: "#d97706", soft: "#f6f4f0" };
 const box: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
@@ -101,6 +101,29 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
   </div>;
 }
 
+/** « Qui contacter en premier » : classement des transporteurs par distance et type d'envoi, d'après tous les prix déjà reçus. */
+function Classement({ rows }: { rows: Row[] }) {
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return null;
+  const groups = [...new Set(rows.map(r => `${r.distance_band} · ${r.type_envoi}`))];
+  const tel = (p: unknown) => String(p || "").split(/[·(]/)[0].replace(/[^\d+]/g, "");
+  return <div style={box}>
+    <button onClick={() => setOpen(!open)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", fontWeight: 800, fontSize: 17, color: C.ink, width: "100%", textAlign: "left" }}>🏆 Qui contacter en premier (prix déjà reçus) {open ? "▾" : "▸"}</button>
+    {open ? <>
+      <p style={{ color: C.mute, fontSize: 13, margin: "6px 0" }}>Le moins cher en premier, pour chaque distance. Appelez le premier ; s'il ne peut pas, passez au suivant. Prix hors taxes par voiture.</p>
+      {groups.map(g => <div key={g} style={{ marginTop: 10 }}>
+        <div style={{ fontWeight: 800, fontSize: 14, background: C.soft, borderRadius: 8, padding: "5px 9px" }}>{g.replace(/^\d\. /, "")}</div>
+        {rows.filter(r => `${r.distance_band} · ${r.type_envoi}` === g).map(r => <div key={`${g}${r.rang}${r.partner_name}`} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.line}`, padding: "7px 2px", fontSize: 14 }}>
+          <b style={{ color: Number(r.rang) === 1 ? C.ok : C.ink, minWidth: 22 }}>{r.rang}.</b>
+          <span style={{ flex: "1 1 170px", minWidth: 0 }}><b>{r.partner_name}</b>{r.deja_livre ? <span style={{ color: C.ok, fontSize: 12 }}> · a déjà livré pour nous</span> : null}<br /><span style={{ color: C.mute, fontSize: 12 }}>{[r.contact, r.delais, `${r.nb_devis} prix reçu${Number(r.nb_devis) > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span></span>
+          <span style={{ fontWeight: 800, whiteSpace: "nowrap" }}>{eur(r.prix_moyen_ht_voiture)}{r.eur_km_moyen ? <span style={{ color: C.mute, fontWeight: 500, fontSize: 12 }}> · {String(r.eur_km_moyen).replace(".", ",")} €/km</span> : null}</span>
+          {tel(r.phone) ? <a href={`tel:${tel(r.phone)}`} style={{ ...small(C.ok, "#fff"), textDecoration: "none" }}>📞 {String(r.phone).split(/[·(]/)[0].trim()}</a> : null}
+        </div>)}
+      </div>)}
+    </> : null}
+  </div>;
+}
+
 export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
   const [d, setD] = useState<Data | null>(null); const [need, setNeed] = useState<Need>(EMPTY); const [phrase, setPhrase] = useState("");
   const [resIds, setResIds] = useState<number[]>([]); const [sel, setSel] = useState<number[] | null>(null); const [all, setAll] = useState(false);
@@ -145,6 +168,7 @@ export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
   const todo = d.todo.filter(r => !r.partner);
 
   return <>
+    <Classement rows={d.classement || []} />
     <div style={box}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <b style={{ fontSize: 17 }}>📨 Demander des prix aux transporteurs</b>
