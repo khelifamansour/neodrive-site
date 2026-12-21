@@ -14,7 +14,6 @@ import { brevoReady, sendEmail, OWNER_EMAIL } from "./brevo";
 import { brevoAttachment, INBOUND_DOMAIN } from "./compta-server";
 import { replyText } from "./crm-replies";
 import { HUBS, ROAD_FACTOR, deptCenter, deptFromCp, haversineKm } from "./geo-france";
-import { HUBS } from "./geo-france";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type DB = SupabaseClient;
