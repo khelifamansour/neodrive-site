@@ -73,6 +73,7 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
               {p && i.price_source === "ia" ? <div style={{ fontSize: 11, color: C.amber }}>lu automatiquement, à vérifier</div> : null}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {i.phone && String(i.phone).replace(/[^\d]/g, "").length >= 9 ? <a href={`tel:${String(i.phone).split(/[·(]/)[0].replace(/[^\d+]/g, "")}`} title="Relancer par téléphone" style={{ ...small(i.reply_at ? "#fff" : C.ok, i.reply_at ? C.ink : "#fff"), textDecoration: "none" }}>📞 {String(i.phone).split(/[·(]/)[0].trim()}</a> : null}
               {i.reply_text ? <button onClick={() => read(i)} style={small()}>{open === i.id ? "Fermer" : "📩 Lire"}</button> : null}
               {!closed ? <button onClick={() => edit === i.id ? setEdit(null) : startEdit(i)} style={small()}>✏️ {p ? "Corriger" : "Noter le prix"}</button> : null}
               {!closed && p && !i.refused ? <button disabled={!!busy} onClick={() => run(`d${i.id}`, { action: "quote_decide", item_id: i.id }, `Retenir ${i.partner_name} pour ${eur(p.total)} HT ? Mansour validera votre choix.`)} style={small(C.ok, "#fff")}>{busy === `d${i.id}` ? "…" : "✅ Retenir"}</button> : null}

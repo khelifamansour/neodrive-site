@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { replyText } from "./crm-replies";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-export const MAILBOXES: Record<string, { role: string; label: string }> = { rh: { role: "support", label: "RH" }, logistique: { role: "logistique", label: "Logistique" } };
+export const MAILBOXES: Record<string, { role: string; label: string }> = { rh: { role: "support", label: "RH" }, logistique: { role: "logistique", label: "Logistique" }, commercial: { role: "closer", label: "Commercial" }, pros: { role: "pros", label: "Professionnels" } };
 /** Boîte d'équipe d'un rôle (adresse de réponse des mails envoyés depuis la messagerie), sinon null. */
 export const mailboxForRole = (role: string) => Object.keys(MAILBOXES).find(k => MAILBOXES[k].role === role) || null;
 const pick = (o: Row, k: string) => { const real = Object.keys(o).find(x => x.toLowerCase() === k.toLowerCase()); return real ? o[real] : undefined; };

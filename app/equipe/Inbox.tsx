@@ -36,6 +36,10 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
   const [expanded, setExpanded] = useState(false); const [all, setAll] = useState(false); const [err, setErr] = useState("");
   const [sound, setSound] = useState(true); const [flash, setFlash] = useState(false);
   const [reply, setReply] = useState<Record<number, string>>({}); const [sending, setSending] = useState<number | null>(null);
+  // « ✉️ Écrire un mail » : prestataire, client d'une réservation ou autre adresse. Tout part du système, Mansour en copie.
+  const [compose, setCompose] = useState(false); const [targets, setTargets] = useState<{ partners: { key: string; label: string; phone: string }[]; clients: { id: number; label: string }[]; address: string | null } | null>(null);
+  const [kind, setKind] = useState<"partner" | "client" | "other">("partner"); const [to, setTo] = useState(""); const [rid, setRid] = useState(0);
+  const [subj, setSubj] = useState(""); const [txt, setTxt] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState("");
   const known = useRef<Set<number> | null>(null); const audio = useRef<AudioContext | null>(null); const auto = useRef(false);
 
   useEffect(() => { try { if (localStorage.getItem("equipe_sound") === "off") setSound(false); } catch {} }, []);
@@ -65,6 +69,15 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
     if (!window.confirm("Envoyer cette réponse par mail (copie à Mansour) ?")) return;
     setSending(id); setErr("");
     try { await api({ action: "mail_reply", id, text: reply[id] }); setReply(r => ({ ...r, [id]: "" })); await load(); } catch (e) { setErr((e as Error).message); } finally { setSending(null); }
+  };
+  const openCompose = async () => {
+    setCompose(c => !c); setDone("");
+    if (!targets) try { const j = await api({ action: "mail_targets" }); setTargets({ partners: j.partners || [], clients: j.clients || [], address: j.address || null }); if (!(j.partners || []).length) setKind((j.clients || []).length ? "client" : "other"); } catch (e) { setErr((e as Error).message); }
+  };
+  const sendNew = async () => {
+    if (!window.confirm("Envoyer ce mail (copie à Mansour) ?")) return;
+    setBusy(true); setErr(""); setDone("");
+    try { const j = await api({ action: "mail_new", ...(kind === "client" ? { reservation_id: rid } : { to }), subject: subj, text: txt }); setDone(String(j.message || "✅ Mail envoyé.")); setSubj(""); setTxt(""); setTo(""); setRid(0); await load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const toggle = (m: InboxItem) => { setOpenId(openId === m.id ? null : m.id); if (!m.read_at) markRead(m.id); };
   const setSnd = () => { const v = !sound; setSound(v); try { localStorage.setItem("equipe_sound", v ? "on" : "off"); } catch {} if (v) chime(audio.current); };
@@ -119,8 +132,26 @@ export default function Inbox({ api, onOpenLead, onUnread }: { api: Api; onOpenL
       <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "wrap" }}>
         {items.length > shown.length || all ? <button onClick={() => setAll(!all)} style={{ border: `1px solid ${K.line}`, background: "#fff", borderRadius: 10, padding: "6px 12px", cursor: "pointer", font: "inherit", fontSize: 14 }}>{all ? "Voir moins" : `Voir tous les messages (${items.length})`}</button> : null}
         {unread ? <button onClick={() => markRead("all")} style={{ border: `1px solid ${K.line}`, background: "#fff", borderRadius: 10, padding: "6px 12px", cursor: "pointer", font: "inherit", fontSize: 14 }}>✓ Tout marquer comme lu</button> : null}
+        <button onClick={openCompose} style={{ border: 0, background: K.ink, color: "#fff", borderRadius: 10, padding: "6px 12px", cursor: "pointer", font: "inherit", fontSize: 14, fontWeight: 700 }}>✉️ Écrire un mail</button>
         {err ? <span style={{ color: "#b91c1c", fontSize: 14 }}>{err}</span> : null}
       </div>
+      {compose ? <div style={{ borderTop: `1px solid ${K.line}`, padding: "12px 14px", background: "#fbf9f6" }}>
+        <div style={{ fontWeight: 800, fontSize: 16 }}>✉️ Nouveau mail</div>
+        <p style={{ color: K.mute, fontSize: 13, margin: "4px 0 8px" }}>Le mail part de NeoDrive, Mansour est en copie, et la réponse arrive ici dans votre messagerie{targets?.address ? ` (votre adresse : ${targets.address})` : ""}.</p>
+        {!targets ? <p style={{ color: K.mute }}>Chargement…</p> : <>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+            {([["partner", "🤝 Un prestataire", targets.partners.length > 0], ["client", "👤 Le client d'une réservation", targets.clients.length > 0], ["other", "✍️ Une autre adresse", true]] as const).filter(x => x[2]).map(([k, l]) => <button key={k} onClick={() => { setKind(k); setTo(""); setRid(0); }} style={{ border: `1px solid ${kind === k ? K.ink : K.line}`, background: kind === k ? K.ink : "#fff", color: kind === k ? "#fff" : K.ink, borderRadius: 10, padding: "6px 10px", cursor: "pointer", font: "inherit", fontSize: 14 }}>{l}</button>)}
+          </div>
+          {kind === "partner" ? <select value={to} onChange={e => setTo(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15, background: "#fff" }}><option value="">Choisir le prestataire…</option>{targets.partners.map(p => <option key={p.key + p.label} value={p.key}>{p.label}</option>)}</select>
+          : kind === "client" ? <select value={rid} onChange={e => setRid(Number(e.target.value))} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15, background: "#fff" }}><option value={0}>Choisir la réservation…</option>{targets.clients.map(c => <option key={c.id} value={c.id}>n° {c.id} · {c.label}</option>)}</select>
+          : <input value={to} onChange={e => setTo(e.target.value)} type="email" placeholder="adresse@exemple.fr" style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15 }} />}
+          {kind === "partner" && to && targets.partners.find(p => p.key === to)?.phone ? <div style={{ fontSize: 14, marginTop: 6 }}>Pas de réponse au mail ? Appelez : <a href={`tel:${String(targets.partners.find(p => p.key === to)!.phone).split(/[·(]/)[0].replace(/[^\d+]/g, "")}`} style={{ fontWeight: 800, color: "#15803d" }}>📞 {String(targets.partners.find(p => p.key === to)!.phone).split(/[·(]/)[0].trim()}</a></div> : null}
+          <input value={subj} onChange={e => setSubj(e.target.value)} placeholder="Objet du mail" style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15, marginTop: 8, fontWeight: 700 }} />
+          <textarea value={txt} onChange={e => setTxt(e.target.value)} rows={7} placeholder="Votre message. « MERCI DE RÉPONDRE À TOUS » et la signature NeoDrive sont ajoutés automatiquement." style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${K.line}`, font: "inherit", fontSize: 15, marginTop: 8 }} />
+          <button disabled={busy || subj.trim().length < 4 || txt.trim().length < 10 || (kind === "client" ? !rid : !/^\S+@\S+\.\S+$/.test(to.trim()))} onClick={sendNew} style={{ marginTop: 8, padding: "11px 18px", borderRadius: 12, border: 0, background: "#15803d", color: "#fff", fontWeight: 800, cursor: "pointer", font: "inherit", fontSize: 15, opacity: busy || subj.trim().length < 4 || txt.trim().length < 10 || (kind === "client" ? !rid : !/^\S+@\S+\.\S+$/.test(to.trim())) ? 0.5 : 1 }}>{busy ? "Envoi…" : "📨 Envoyer (copie à Mansour)"}</button>
+          {done ? <p style={{ color: "#15803d", fontWeight: 700, margin: "8px 0 0" }}>{done}</p> : null}
+        </>}
+      </div> : null}
     </div> : null}
   </section></>;
 }

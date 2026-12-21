@@ -280,6 +280,13 @@ export async function POST(req: Request) {
     return fail("Type d'ajout inconnu.");
   }
 
+  /* Concessionnaires et revendeurs avec qui une discussion est engagée (livraisons de lots à prévoir) : coordonnées et dernier échange. */
+  if (b.action === "dealers") {
+    const { data, error } = await db.from("pro_prospects").select("id,name,kind,city,postal_code,department,phone,email,status,last_result,next_action_at,contacted_at,notes").in("status", ["intéressé", "en négociation", "à rappeler", "client", "partenaire"]).order("status").order("name").limit(200);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ ok: true, dealers: (data || []).map(d => ({ ...d, notes: String(d.notes || "").slice(0, 400), last_result: String(d.last_result || "").slice(0, 300) })) });
+  }
+
   /* Conteneurs et stock par lieu (lecture seule, sans prix). */
   if (b.action === "stock") {
     const [{ data: ships }, { data: veh }, { data: old }] = await Promise.all([
@@ -369,8 +376,8 @@ export async function POST(req: Request) {
     const [{ data: reqs }, { data: res }, { data: parts }, { data: cs }] = await Promise.all([
       db.from("quote_requests").select("*").order("id", { ascending: false }).limit(40),
       db.from("reservations").select("id,prenom,nom,ville,code_postal,departement,statut,modele,couleur,date_promise,livre_at,livraison_partner_id").in("statut", ["Planifiée", "Confirmée", "Nouvelle"]).is("livre_at", null).order("id", { ascending: false }).limit(200),
-      db.from("logistics_partners").select("id,name,status,city,zone,category,services,email").neq("status", "doublon").order("name").limit(1000),
-      db.from("partner_contacts").select("partner_id,email,active").limit(2000),
+      db.from("logistics_partners").select("id,name,status,city,zone,category,services,email,phone").neq("status", "doublon").order("name").limit(1000),
+      db.from("partner_contacts").select("partner_id,email,phone,active").limit(2000),
     ]);
     const { data: classement } = await db.from("v_transporteurs_classement_v2").select("distance_band,type_envoi,rang,partner_name,nb_devis,prix_moyen_ht_voiture,prix_min_ht_voiture,eur_km_moyen,dernier_devis,delais,deja_livre,contact,phone,email").order("distance_band").order("type_envoi").order("rang").limit(80);
     const ids = (reqs || []).map(r => r.id);
@@ -378,8 +385,12 @@ export async function POST(req: Request) {
     const asked = new Set<number>((reqs || []).filter(r => r.status !== "annulée").flatMap(r => (r.reservation_ids || []).map(Number)));
     const todo = (res || []).map(r => ({ id: r.id, prenom: firstNameOnly(r.prenom, r.nom), ville: String(r.ville || "").trim(), cp: String(r.code_postal || "").trim(), dep: deptFromCp(r.code_postal, r.departement), statut: r.statut, modele: [r.modele, r.couleur].filter(Boolean).join(" "), date: r.date_promise || null, partner: Boolean(r.livraison_partner_id), asked: asked.has(Number(r.id)) }));
     const replied = new Map<number, number>(); for (const i of items || []) if (i.partner_id && i.reply_at) replied.set(Number(i.partner_id), (replied.get(Number(i.partner_id)) || 0) + 1);
+    // Téléphone de chaque prestataire (fiche, sinon premier contact actif) : pour relancer par téléphone ceux qui ne répondent pas au mail.
+    const phoneOf = new Map<number, string>();
+    for (const c of cs || []) if (c.active !== false && c.phone && !phoneOf.has(Number(c.partner_id))) phoneOf.set(Number(c.partner_id), String(c.phone));
+    for (const p of parts || []) if (p.phone) phoneOf.set(Number(p.id), String(p.phone));
     const partners = (parts || []).filter(p => !NO_QUOTE_CATEGORY.includes(String(p.category || ""))).map(p => ({ id: p.id, name: p.name, status: p.status, zone: p.zone || "", city: String(p.city || "").slice(0, 60), email: partnerEmail(p, cs || []), carrier: isCarrier(p), active: ACTIVE.includes(String(p.status)), replies: replied.get(Number(p.id)) || 0 })).filter(p => p.email);
-    return NextResponse.json({ ok: true, requests: (reqs || []).map(r => ({ ...r, items: (items || []).filter(i => Number(i.request_id) === Number(r.id)) })), todo, partners, classement: classement || [], hubs: HUBS.filter(h => h.dispatch || h.id === "le_havre").map(h => ({ id: h.id, name: h.name.replace(" (port)", "") })), kinds: QUOTE_KINDS, sent_today: await quotesSentToday(), daily_limit: QUOTE_DAILY_LIMIT, max_partners: QUOTE_MAX_PARTNERS });
+    return NextResponse.json({ ok: true, requests: (reqs || []).map(r => ({ ...r, items: (items || []).filter(i => Number(i.request_id) === Number(r.id)).map(i => ({ ...i, phone: phoneOf.get(Number(i.partner_id)) || "" })) })), todo, partners, classement: classement || [], hubs: HUBS.filter(h => h.dispatch || h.id === "le_havre").map(h => ({ id: h.id, name: h.name.replace(" (port)", "") })), kinds: QUOTE_KINDS, sent_today: await quotesSentToday(), daily_limit: QUOTE_DAILY_LIMIT, max_partners: QUOTE_MAX_PARTNERS });
   }
 
   if (b.action === "quote_parse") {
