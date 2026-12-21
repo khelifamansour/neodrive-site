@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ARGUMENTAIRE, CHECKLISTS, PARCOURS_TRACKS, PARTS, PASS_MARK, TRACKS, audienceIncludes, trackFor, trackModules, type LessonImage, type Module, type Part, type Track } from "../../lib/academy";
 import { ROLEPLAY_MAX_TURNS, ROLEPLAY_PROFILES, SCRIPT_SCENARIOS, findQuestion, isUnlocked } from "../../lib/academy-exercises";
 import { LATER_WEEKS, MORNING_ROUTINE, PARCOURS_10_JOURS } from "../../lib/academy-programme";
+import { findPractice, practicesFor, type Practice } from "../../lib/academy-practice";
 import { MON_SCRIPT_EXERCISES, MON_SCRIPT_MAX_CHARS, MON_SCRIPT_MIN_CHARS, forbiddenWords, monScriptForTrack, type MonScriptExercise } from "../../lib/academy-mon-script";
 
 /* NeoDrive Academy : formation en deux parcours, commercial (closer) et support, selon le rôle du membre (leçons, QCM, argumentaire). Membre : cookie d'équipe + section « academy ». Fondateur : code principal (aperçu de chaque parcours + suivi de l'équipe). */
@@ -86,6 +87,8 @@ export default function Academy() {
   if (kind === "script" && track === "closer") return <Shell me={me}><ScriptView go={go} pc={pc} /></Shell>;
   if (kind === "monscript") return <Shell me={me}><MonScriptView go={go} pc={pc} exKey={key} track={track} /></Shell>;
   if (kind === "question") return <Shell me={me}><QuestionView go={go} pc={pc} /></Shell>;
+  if (kind === "exos") return <Shell me={me}><PracticeList track={track} go={go} /></Shell>;
+  if (kind === "exo" && findPractice(key)) return <Shell me={me}><PracticeView key={key} ex={findPractice(key)!} list={practicesFor(track)} go={go} done={errors => api({ action: "practice_done", practice: key, errors }).catch(() => null)} /></Shell>;
   if (kind === "roleplay") return <Shell me={me}><RoleplayView go={go} pc={pc} /></Shell>;
   if (kind === "module" && mod) return <Shell me={me}>
     <LessonView mod={mod} n={idx + 1} total={MODULES.length} p={byKey[mod.key]} onOpen={() => { if (me.who === "member" && !byKey[mod.key]?.read_at) { api({ action: "read", module: mod.key }).catch(() => null); upsert({ ...(byKey[mod.key] || { module_key: mod.key, best_score: 0, last_score: null, attempts: 0, passed_at: null }), read_at: new Date().toISOString() }); } }} go={go} />
@@ -149,6 +152,9 @@ export default function Academy() {
       </button> : null}
       {track === "pros" ? <button onClick={() => go("monscript:strategie-pros")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#fffdf5", borderColor: "#fcd34d" }}>
         <b style={{ fontSize: 17 }}>✍️ Ma stratégie pros</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Semaine 2 : écrivez VOTRE stratégie revendeurs (catégories, critères, régions, méthode de la semaine), gardez-la et améliorez-la. Correction par l’IA.</span>
+      </button> : null}
+      {practicesFor(track).length ? <button onClick={() => go("exos")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#eff6ff", borderColor: "#93c5fd" }}>
+        <b style={{ fontSize: 17 }}>🎯 Exercices guidés dans l’outil</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Des extraits de votre espace, avec ses vrais boutons : vous cliquez, le système vous corrige. Rien n’est envoyé. À faire dès le premier jour.</span>
       </button> : null}
       <button onClick={() => go("question")} style={{ ...card, textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, background: "#f0fdf4", borderColor: "#86efac" }}>
         <b style={{ fontSize: 17 }}>❓ Poser une question</b><br /><span style={{ color: C.mute, fontSize: 14 }}>Un doute sur quoi répondre ou quoi faire ? L’assistant répond avec les règles de NeoDrive. S’il ne sait pas, la question est transmise au fondateur.</span>
@@ -437,6 +443,69 @@ function LessonImages({ images }: { images: LessonImage[] }) {
       <Image src={im.src} alt={im.alt} width={im.width} height={im.height} unoptimized={im.src.endsWith(".svg")} sizes={many ? "(max-width: 600px) 100vw, 260px" : "(max-width: 600px) 100vw, 560px"} style={{ display: "block", width: "100%", height: "auto", maxHeight: many ? 220 : 420, objectFit: "cover" }} />
       {im.caption ? <figcaption style={{ fontSize: 13, color: C.mute, padding: "6px 10px", lineHeight: 1.35 }}>{im.caption}</figcaption> : null}
     </figure>)}
+  </div>;
+}
+
+/* ───────────── Exercices guidés : un extrait de l'outil, ses boutons, un clic, une correction (rien n'est envoyé) ───────────── */
+const doneKey = (k: string) => `nd_exo_${k}`;
+const wasDone = (k: string) => { try { return localStorage.getItem(doneKey(k)) === "1"; } catch { return false; } };
+
+function PracticeList({ track, go }: { track: Track; go: (v: string) => void }) {
+  const list = practicesFor(track);
+  return <div style={{ fontSize: 17, lineHeight: 1.5 }}>
+    <p style={{ margin: "14px 0 0" }}><button onClick={() => go("")} style={ghost}>← La formation</button></p>
+    <h1 style={{ fontSize: 24, margin: "12px 0 4px" }}>🎯 Exercices guidés dans l’outil</h1>
+    <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>Chaque exercice vous montre un morceau de votre espace de travail. Vous cliquez sur le bon bouton, comme dans la vraie vie, et le système vous explique. Rien n’est envoyé, rien n’est enregistré dans les dossiers. Faites-les dans l’ordre, avant vos premiers appels.</p>
+    {list.map((p, i) => <button key={p.key} onClick={() => go(`exo:${p.key}`)} style={{ ...card, display: "block", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: C.ink, marginTop: 8, background: wasDone(p.key) ? C.greenBg : "#fff", borderColor: wasDone(p.key) ? "#86efac" : C.line }}>
+      <b style={{ fontSize: 17 }}>{i + 1}. {p.icon} {p.title}</b> <span style={{ color: C.mute, fontSize: 13 }}>· {p.minutes} min · {p.steps.length} étapes{wasDone(p.key) ? " · ✅ fait" : ""}</span><br />
+      <span style={{ color: C.mute, fontSize: 14 }}>{p.intro}</span>
+    </button>)}
+  </div>;
+}
+
+function PracticeView({ ex, list, go, done }: { ex: Practice; list: Practice[]; go: (v: string) => void; done: (errors: number) => unknown }) {
+  const [i, setI] = useState(0); const [pick, setPick] = useState<number | null>(null); const [errors, setErrors] = useState(0); const [end, setEnd] = useState(false);
+  const st = ex.steps[i]; const right = pick === st.good; const next = list[list.findIndex(p => p.key === ex.key) + 1];
+  const click = (b: number) => { if (right) return; setPick(b); if (b !== st.good) setErrors(e => e + 1); };
+  const forward = () => {
+    if (i + 1 < ex.steps.length) { setI(i + 1); setPick(null); return; }
+    setEnd(true); try { localStorage.setItem(doneKey(ex.key), "1"); } catch { /* privé */ } done(errors); window.scrollTo(0, 0);
+  };
+  const restart = () => { setI(0); setPick(null); setErrors(0); setEnd(false); };
+  return <div style={{ fontSize: 17, lineHeight: 1.5 }}>
+    <p style={{ margin: "14px 0 0", display: "flex", gap: 8, flexWrap: "wrap" }}><button onClick={() => go("exos")} style={ghost}>← Les exercices</button><button onClick={() => go("")} style={ghost}>La formation</button></p>
+    <div style={{ color: C.brand, fontWeight: 800, fontSize: 13, marginTop: 14 }}>EXERCICE GUIDÉ · RIEN N’EST ENVOYÉ</div>
+    <h1 style={{ fontSize: 24, lineHeight: 1.25, margin: "4px 0 6px" }}>{ex.icon} {ex.title}</h1>
+    {end ? <div style={{ ...card, background: C.greenBg, borderColor: "#86efac", textAlign: "center" }}>
+      <div style={{ fontSize: 34, fontWeight: 900, color: C.green }}>🎉 Exercice terminé</div>
+      <p style={{ margin: "6px 0" }}>{errors === 0 ? "Sans aucune erreur." : `${errors} erreur${errors > 1 ? "s" : ""} en chemin : c’est normal, c’est fait pour apprendre.`}</p>
+      <p style={{ margin: "6px 0", fontWeight: 600 }}>{ex.after}</p>
+      <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 12 }}>
+        {next ? <button onClick={() => go(`exo:${next.key}`)} style={btn(C.brand)}>Exercice suivant →</button> : <button onClick={() => go("")} style={btn(C.brand)}>Retour à la formation</button>}
+        <button onClick={restart} style={btn("#555")}>🔁 Refaire</button>
+      </div>
+    </div> : <>
+      <p style={{ color: C.mute, margin: "0 0 10px", fontSize: 15 }}>{ex.intro}</p>
+      <div style={{ height: 8, background: "#eee8df", borderRadius: 99, overflow: "hidden", marginBottom: 10 }}><div style={{ width: `${(i / ex.steps.length) * 100}%`, height: "100%", background: C.brand }} /></div>
+      <div style={{ fontWeight: 700, margin: "0 0 6px" }}>Étape {i + 1} sur {ex.steps.length} · {st.ask}</div>
+      {/* L'extrait d'écran : même présentation que l'espace de travail (bandeau sombre, carte blanche, boutons). */}
+      <div style={{ border: "2px solid #141414", borderRadius: 16, overflow: "hidden", background: "#fff" }}>
+        <div style={{ background: "#141414", color: "#fff", padding: "8px 12px", fontSize: 13, fontWeight: 700, display: "flex", justifyContent: "space-between", gap: 8 }}><span>{st.screen}</span><span style={{ opacity: 0.7, fontWeight: 500 }}>extrait · exercice</span></div>
+        <div style={{ padding: 12 }}>
+          <div style={{ background: C.bg, borderRadius: 12, padding: 10, fontSize: 16 }}>{st.lines.map((l, j) => <p key={j} style={{ margin: j ? "6px 0 0" : 0 }}>{l}</p>)}</div>
+          <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+            {st.buttons.map((b, j) => {
+              const chosen = pick === j; const good = chosen && j === st.good; const bad = chosen && j !== st.good;
+              return <button key={j} onClick={() => click(j)} disabled={right && !good} style={{ textAlign: "left", padding: "12px 14px", borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: right ? "default" : "pointer", border: `2px solid ${good ? C.green : bad ? C.red : "#d8d2c8"}`, background: good ? C.greenBg : bad ? C.redBg : "#fff", color: C.ink, opacity: right && !good ? 0.5 : 1 }}>{good ? "✅ " : bad ? "✗ " : ""}{b}</button>;
+            })}
+          </div>
+        </div>
+      </div>
+      {pick != null ? <div style={{ ...card, marginTop: 10, background: right ? C.greenBg : C.redBg, borderColor: right ? "#86efac" : "#fca5a5" }}>
+        <b>{right ? "Exact." : "Pas tout à fait."}</b> {right ? st.ok : `${st.hint} Essayez un autre bouton.`}
+        {right ? <div style={{ marginTop: 10 }}><button onClick={forward} style={btn(C.brand)}>{i + 1 < ex.steps.length ? "Étape suivante →" : "Terminer l’exercice"}</button></div> : null}
+      </div> : <p style={{ color: C.mute, fontSize: 14, margin: "8px 0 0" }}>Cliquez sur le bouton que vous utiliseriez.</p>}
+    </>}
   </div>;
 }
 

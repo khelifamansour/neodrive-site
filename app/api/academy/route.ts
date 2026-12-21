@@ -142,6 +142,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, score, good, total: mod.quiz.length, passed, best, attempts, firstPass, results });
   }
 
+  /* Exercice guidé terminé (extraits de l'outil, lib/academy-practice.ts) : simple trace d'activité, visible dans le suivi du fondateur. */
+  if (b.action === "practice_done") {
+    const key = String(b.practice || "").slice(0, 60);
+    if (memberId != null && /^[a-z0-9-]+$/.test(key)) await logSection(who, "academy_practice", { practice: key, errors: Math.max(0, Math.min(99, Number(b.errors) || 0)) });
+    return NextResponse.json({ ok: true });
+  }
+
   /* Retour du membre à la fin d'un module (ce qui n'est pas clair, un bug, une idée) : rangé dans les retours de l'équipe, lus et analysés pour le fondateur. */
   if (b.action === "module_feedback") {
     if (!mod) return fail("Module inconnu");
