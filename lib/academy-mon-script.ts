@@ -34,7 +34,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     title: "Mon accroche : les 30 premières secondes de l’appel",
     consigne: "Écrivez, avec vos mots, comment vous ouvrez l’appel : vous vous présentez, vous rappelez pourquoi vous appelez, vous demandez si le client a deux minutes, puis vous annoncez vos questions.",
     reperes: ["Bonjour + le nom du client + votre prénom + NeoDrive", "Pourquoi vous appelez (sa demande, son annonce Leboncoin, le site)", "« Vous avez deux minutes ? »", "Annoncer les questions et le prix exact livré chez lui", "Ton chaleureux, vouvoiement, phrases courtes"],
-    placeholder: "« Bonjour Madame …, je suis Adam, conseiller chez NeoDrive… »",
+    placeholder: "« Bonjour Madame …, je suis [votre prénom], conseiller chez NeoDrive… »",
     day: 1,
     tracks: ["closer", "pros", "support", "logistique"],
   },

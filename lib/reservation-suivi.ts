@@ -13,7 +13,7 @@ export type Suivi = Partial<Record<StepKey, SuiviEntry>>;
 
 export type StepDef = { key: StepKey; label: string; role: StepRole; manual: boolean; afterDelivery?: boolean; help: string };
 export const STEPS: StepDef[] = [
-  { key: "vente", label: "Vente conclue", role: "vendeur", manual: false, help: "La réservation existe : le vendeur passe le client à Sandra." },
+  { key: "vente", label: "Vente conclue", role: "vendeur", manual: false, help: "La réservation existe : le vendeur passe le client au service client." },
   { key: "appel", label: "Appel de reprise : adresse confirmée + contrôle de sécurité expliqué", role: "support", manual: true, help: "Appeler le client juste après la vente : confirmer l'adresse de livraison et expliquer que la livraison comprend un contrôle de sécurité." },
   { key: "cg_lien", label: "Lien carte grise envoyé (pièce d'identité + justificatif de domicile)", role: "support", manual: true, help: "Copier le message ci-dessous et l'envoyer vous-même au client (WhatsApp ou SMS)." },
   { key: "rib", label: "RIB transmis au client (virement instantané le jour de la livraison)", role: "support", manual: true, help: "Le client doit avoir le RIB et savoir faire un virement instantané le jour J." },

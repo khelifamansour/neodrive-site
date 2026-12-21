@@ -85,7 +85,7 @@ const OFFRE_LESSONS: Lesson[] = [
   {
     title: "Script du premier appel à un revendeur",
     list: [
-      "Vous : « Bonjour, c’est Chakib de NeoDrive, une marque toulousaine de voitures sans permis électriques neuves. Je souhaiterais parler au gérant, s’il vous plaît. »",
+      "Vous : « Bonjour, c’est [votre prénom] de NeoDrive, une marque toulousaine de voitures sans permis électriques neuves. Je souhaiterais parler au gérant, s’il vous plaît. »",
       "Gérant : « C’est moi. »",
       "Vous : « Je serai bref. Nous ouvrons notre réseau de revendeurs et nous cherchons un partenaire dans votre secteur. Vos clients vous demandent parfois une voiture sans permis ? » (Vous écoutez.)",
       "Vous : « Je sais ce qui compte pour un professionnel : la fiabilité et les pièces. La voiture est en acier, très simple et modulaire : batterie, cerveau et moteur tenus par environ 4 vis, votre atelier la répare vite. Les pièces sont disponibles, vous pouvez en prendre un stock avec vos voitures, avec une remise revendeur. »",
@@ -162,7 +162,7 @@ const PROSPECTION_LESSONS: Lesson[] = [
   {
     title: "Script d’appel à froid",
     list: [
-      "Vous : « Bonjour, c’est Chakib de NeoDrive, une marque toulousaine de voitures sans permis électriques. Je souhaiterais parler au gérant, s’il vous plaît. »",
+      "Vous : « Bonjour, c’est [votre prénom] de NeoDrive, une marque toulousaine de voitures sans permis électriques. Je souhaiterais parler au gérant, s’il vous plaît. »",
       "Gérant : « C’est moi, c’est pour quoi ? »",
       "Vous : « Je serai bref. Nous cherchons un partenaire dans votre secteur pour revendre nos voitures sans permis neuves. Aujourd’hui, vos clients qui en veulent une paient 10 000 € et plus chez les grandes marques. Vous, vous pourriez la proposer autour de 6 000 €, avec une belle marge. Vous vendez déjà des voitures sans permis, ou c’est un marché que vous ne touchez pas encore ? »",
       "(Vous écoutez. Une question à la fois.)",

@@ -17,11 +17,11 @@ const ROLES: Role[] = [
     missions: ["Stratégie, prix et nouveaux modèles", "Validation des grosses décisions (achats, partenaires, recrutements)", "Livraisons et relation avec les partenaires clés"],
   },
   {
-    key: "coord", who: "Sandra", title: "Coordinatrice générale & relation client", color: "#e8592a", icon: "🎯",
+    key: "coord", who: "Service client", title: "Coordinatrice générale & relation client", color: "#e8592a", icon: "🎯",
     resume: "Gère chaque client de A à Z une fois la vente conclue, et coordonne toute l'équipe.",
     missions: [
       "Reprend chaque client juste après la vente : adresse confirmée, livraison expliquée (contrôle de sécurité), lien carte grise, RIB pour le virement à la livraison",
-      "Dossier complet : confie la livraison à Djina et suit jusqu'à la remise des clés ; carte grise lancée uniquement après validation du paiement",
+      "Dossier complet : confie la livraison à la logistique et suit jusqu'à la remise des clés ; carte grise lancée uniquement après validation du paiement",
       "Service après-vente et litiges : seule personne qui parle au client, jusqu'à la solution",
       "Appelle les clients livrés (satisfaction) et leur demande un avis Google",
       "Coordination : suit les ventes et l'activité de l'équipe, propose les objectifs, gère les imprévus, point chaque semaine avec Mansour",
@@ -29,27 +29,27 @@ const ROLES: Role[] = [
     plus: ["Annonces Leboncoin", "Réponses TikTok, Facebook, Instagram", "Analyse marketing", "Relance des anciens contacts et ambassadeurs", "Recrutement et RH après le premier mois"],
   },
   {
-    key: "chakib", who: "Leonardo", title: "Ventes particuliers & professionnels", color: "#2563eb", icon: "📞",
+    key: "chakib", who: "Vente", title: "Ventes particuliers & professionnels", color: "#2563eb", icon: "📞",
     resume: "Son rôle : vendre. D'abord aux particuliers, ensuite aux professionnels.",
-    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main à Sandra", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
+    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main au service client", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
     plus: ["Ensuite : démarchage de revendeurs (garages, magasins de mobilité), offre par lots", "Nouveaux réseaux : agences, collectivités, partenaires"],
   },
   {
-    key: "djina", who: "Djina", title: "Logistique & support des professionnels", color: "#7c3aed", icon: "🚚",
+    key: "djina", who: "Logistique", title: "Logistique & support des professionnels", color: "#7c3aed", icon: "🚚",
     resume: "Trouve le meilleur plan logistique pour chaque voiture et appuie les ventes aux professionnels.",
     missions: [
       "Planning de chaque livraison et des arrivages",
       "Meilleurs transporteurs : contact, prix, devis, comparaison",
       "Stockage : chez quel partenaire dépôt",
-      "SAV en coulisses : pièces avec la marque, solution technique écrite dans le système pour Sandra",
+      "SAV en coulisses : pièces avec la marque, solution technique écrite dans le système pour le service client",
       "Support des professionnels : enlèvement et livraison des lots, préparation des rendez-vous pros",
     ],
-    plus: ["Prospection de professionnels", "Annonces Leboncoin si Sandra est chargée", "Tâches que Sandra lui confie quand elle est surchargée ou absente", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
+    plus: ["Prospection de professionnels", "Annonces Leboncoin si le service client est chargé", "Tâches que le service client lui confie quand il est surchargé ou absent", "À venir : ordres d'envoi de pièces depuis les dépôts partenaires"],
   },
   {
     key: "ia", who: "Agent IA", title: "Agent commercial IA — WhatsApp 7j/7", color: "#0891b2", icon: "🤖",
     resume: "Répond tout de suite sur WhatsApp, de jour comme de nuit, puis passe la main à l'équipe.",
-    missions: ["Premières réponses aux questions courantes", "Transmet les demandes de rappel au commercial", "Passe tout problème technique à Sandra (il n'invente jamais une réponse)"],
+    missions: ["Premières réponses aux questions courantes", "Transmet les demandes de rappel au commercial", "Passe tout problème technique au service client (il n'invente jamais une réponse)"],
   },
 ];
 
@@ -78,7 +78,7 @@ function Chart() {
       <Box x={570} y={124} w={180} r={R.ia} />
       <Box x={130} y={262} w={200} r={R.chakib} />
       <Box x={430} y={262} w={200} r={R.djina} />
-      <text x={380} y={368} textAnchor="middle" fontSize={12} fill={C.mute}>Ventes · Logistique — coordonnés par Sandra</text>
+      <text x={380} y={368} textAnchor="middle" fontSize={12} fill={C.mute}>Ventes · Logistique — coordonnés par le service client</text>
     </svg>
   );
 }
@@ -96,11 +96,11 @@ export default function Page() {
 
         <section style={{ ...card, background: C.soft, borderColor: "#f8c8b0" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>🛠️ Un souci après la livraison ?</h2>
-          <p style={{ margin: "0 0 6px" }}>Une seule interlocutrice du début à la fin : <b>Sandra</b>.</p>
+          <p style={{ margin: "0 0 6px" }}>Un seul interlocuteur du début à la fin : <b>le service client</b>.</p>
           <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
-            <li>Vous appelez ou écrivez : Sandra ouvre un ticket.</li>
-            <li>En coulisses, Djina trouve la solution (pièce, transport) et l&apos;écrit dans le système.</li>
-            <li>Sandra vous rappelle avec la solution et suit le ticket jusqu&apos;au bout.</li>
+            <li>Vous appelez ou écrivez : le service client ouvre un ticket.</li>
+            <li>En coulisses, la logistique trouve la solution (pièce, transport) et l&apos;écrit dans le système.</li>
+            <li>Le service client vous rappelle avec la solution et suit le ticket jusqu&apos;au bout.</li>
           </ol>
           <p style={{ margin: "10px 0 0", fontWeight: 700 }}>📞 06 89 78 17 10</p>
         </section>

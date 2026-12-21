@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { colleagueWho, roleLabel } from "../../../../lib/team-anon";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TEAM_COOKIE, logActivity, maskPhone, teamSession } from "../../../../lib/team";
 import { normalizePhone } from "../../../../lib/crm-agent";
@@ -58,7 +59,7 @@ async function load(db: DB, member: Row) {
   const [{ data: open }, { data: done }, { data: team }] = await Promise.all([
     db.from("reservations").select(COLS).in("statut", OPEN).order("created_at", { ascending: true }).limit(400),
     db.from("reservations").select(COLS).eq("statut", "Livrée").gte("updated_at", new Date(since).toISOString()).order("updated_at", { ascending: false }).limit(200),
-    db.from("team_members").select("id,name,active,revoked_at").limit(200),
+    db.from("team_members").select("id,name,role,active,revoked_at").limit(200),
   ]);
   const list = [...((open || []) as Row[]), ...((done || []) as Row[]).filter(r => Date.parse(r.livre_at || r.updated_at) >= since)];
   const ids = list.map(r => Number(r.id));
@@ -68,7 +69,10 @@ async function load(db: DB, member: Row) {
     leadIds.length ? db.from("team_activity").select("member_id,lead_id,at,detail").eq("action", "call_result").in("lead_id", leadIds).order("at", { ascending: false }).limit(2000) : Promise.resolve({ data: [] as Row[] }),
     carriers(db, [...new Set(list.map(r => Number(r.livraison_partner_id)).filter(Boolean))]),
   ]);
-  const nameOf = new Map(((team || []) as Row[]).map(m => [Number(m.id), m.active && !m.revoked_at ? first(m.name) : "Équipe"]));
+  // Chaque membre travaille séparément : un collègue apparaît par sa fonction, jamais par son nom.
+  const selfId = Number(member.view_as || member.id);
+  const who = colleagueWho((team || []) as { id: number; name: string; role: string }[], selfId);
+  const nameOf = new Map(((team || []) as Row[]).map(m => [Number(m.id), Number(m.id) === selfId ? first(m.name) : m.active && !m.revoked_at ? roleLabel(m.role) : "Équipe"]));
   const cg = new Map<number, string>(); for (const d of (dossiers || []) as Row[]) if (!cg.has(Number(d.reservation_id))) cg.set(Number(d.reservation_id), String(d.status || ""));
   const lastCall = new Map<number, Row>(); for (const c of (calls || []) as Row[]) if (!lastCall.has(Number(c.lead_id))) lastCall.set(Number(c.lead_id), c);
   const today = parisDate();
@@ -78,7 +82,7 @@ async function load(db: DB, member: Row) {
     const id = Number(r.id); const logi = (r.logi || {}) as Logi; const docs = logi.docs || {};
     const crm = r.lead_id ? lastCall.get(Number(r.lead_id)) : null;
     // Dernier appel : le plus récent entre celui noté ici et celui noté dans la fiche du client (CRM).
-    let appel: { at: string; by: string; result: string } | null = logi.appel ? { at: logi.appel.at, by: logi.appel.by, result: logi.appel.result } : null;
+    let appel: { at: string; by: string; result: string } | null = logi.appel ? { at: logi.appel.at, by: who(logi.appel.by), result: logi.appel.result } : null;
     if (crm && (!appel || Date.parse(crm.at) > Date.parse(appel.at))) appel = { at: crm.at, by: nameOf.get(Number(crm.member_id)) || "Équipe", result: clean(crm.detail?.result || crm.detail?.label || "", 40) };
     const callDays = appel ? Math.floor((Date.now() - Date.parse(appel.at)) / 86400e3) : null;
     const delivered = r.statut === "Livrée";
@@ -106,7 +110,7 @@ async function load(db: DB, member: Row) {
       cout_ht: r.livraison_cout_ht === null || r.livraison_cout_ht === undefined ? null : Number(r.livraison_cout_ht),
       enlevement: logi.enlevement || null, depart: logi.depart || null, livraison: r.date_promise || null, creneau: r.creneau || "", livre_at: r.livre_at || null,
       docs: Object.fromEntries(DOCS.map(k => [k, Boolean(docs[k])])), fiabilite: logi.fiabilite || null,
-      appel, confirme: logi.confirme ? { at: logi.confirme.at, by: logi.confirme.by } : null, alerts,
+      appel, confirme: logi.confirme ? { at: logi.confirme.at, by: who(logi.confirme.by) } : null, alerts,
       notes: String(r.notes || "").trim().split("\n").filter(Boolean).slice(-3).map(l => l.slice(0, 240)),
     };
   });

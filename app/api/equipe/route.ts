@@ -11,6 +11,7 @@ import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { suiviAllowed } from "../../../lib/reservation-suivi";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
+import { colleagueScrubber, roleLabel } from "../../../lib/team-anon";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
@@ -33,7 +34,7 @@ type TM = { id: number; name: string; role: string; sections: string[] | null; a
 async function transferTargets(db: Db, ownerId: number, today = parisDate()) {
   const { data } = await db.from("team_members").select("id,name,role,sections,active,revoked_at,expires_at,start_date,is_test,view_as");
   const ok = ((data || []) as TM[]).filter(m => m.active && !m.revoked_at && (!m.expires_at || new Date(m.expires_at).getTime() > Date.now()) && (m.sections || []).includes("crm") && m.role !== "livreur" && !isTestMember(m) && Number(m.id) !== ownerId);
-  const short = (m: TM) => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: m.role });
+  const short = (m: TM) => ({ id: Number(m.id), name: roleLabel(m.role), role: m.role });
   return { targets: ok.filter(m => !m.start_date || String(m.start_date).slice(0, 10) <= today).map(short), later: ok.filter(m => m.role === "support" && m.start_date && String(m.start_date).slice(0, 10) > today).map(m => ({ ...short(m), from: String(m.start_date).slice(0, 10) })) };
 }
 const TRANSFER_DAYS = 14;
@@ -93,6 +94,9 @@ export async function POST(req: Request) {
 
   // Compte de test du fondateur : voit les fiches d'un membre (view_as).
   const owner = String((member as { view_as?: number | null }).view_as || member.id);
+  // Chaque membre travaille séparément : dans tout texte renvoyé, un collègue apparaît par sa fonction, jamais par son nom.
+  const { data: allTeam } = await db.from("team_members").select("id,name,role");
+  const sc = colleagueScrubber(((allTeam || []) as { id: number; name: string; role: string }[]).filter(m => Number(m.id) !== Number(owner)), member.id);
   const mine = () => db.from("leads").select("*").eq("assigned_to", owner);
   // Conversations Hana / client (lecture seule) et alertes : réservées aux membres qui ont la section « crm ».
   const hasCrm = ((member as { sections?: string[] }).sections || []).includes("crm");
@@ -234,12 +238,12 @@ export async function POST(req: Request) {
   if (b.action === "priority") {
     if (!hasCrm) return NextResponse.json({ ok: true, transmis: [], rappels: [] });
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    const row = (l: Record<string, any>) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const row = (l: Record<string, any>) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "" }); // eslint-disable-line @typescript-eslint/no-explicit-any
     const { data: tr } = await mine().eq("source", "appel_fondateur").is("opted_out_at", null).order("created_at", { ascending: false }).limit(100);
     const tids = (tr || []).map(l => Number(l.id));
     const { data: done } = tids.length ? await db.from("team_activity").select("lead_id").eq("action", "call_result").in("lead_id", tids) : { data: [] };
     const called = new Set((done || []).map(a => Number(a.lead_id)));
-    const transmis = (tr || []).filter(l => !called.has(Number(l.id))).map(l => ({ ...row(l), notes: String(l.notes || "").slice(0, 400) }));
+    const transmis = (tr || []).filter(l => !called.has(Number(l.id))).map(l => ({ ...row(l), notes: sc(l.notes).slice(0, 400) }));
     const q = (await buildQueue(db, owner, member.id)).filter(x => x.kind === "rappel" && !tids.includes(x.id)).slice(0, 30);
     const { data: rr } = q.length ? await mine().in("id", q.map(x => x.id)) : { data: [] };
     const byId = new Map((rr || []).map(l => [Number(l.id), l]));
@@ -264,7 +268,7 @@ export async function POST(req: Request) {
     const rows = hits.length ? ((await mine().in("id", hits.map(h => h.id))).data || []) : [];
     const byId = new Map(rows.map(l => [Number(l.id), l]));
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => ({ ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: String(l!.historique || "").trim().split("\n").pop()?.slice(0, 160) || "" }));
+    const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => ({ ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: sc(l!.historique).trim().split("\n").pop()?.slice(0, 160) || "" }));
     return NextResponse.json({ ok: true, leads, page: 0, more: false, total: leads.length });
   }
   // « 🎯 À appeler » : file du plus urgent au moins urgent (lib/equipe-crm.ts), sans tri ni filtre en plus.
@@ -272,7 +276,7 @@ export async function POST(req: Request) {
     const page = Math.max(0, Number(b.page) || 0);
     const r = await crmFilterList(db, owner, member.id, "file", page);
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
+    return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
   }
 
   // Onglets « Mes clients » (un seul affiché à la fois) : chaque vue = une requête simple sur les fiches du membre.
@@ -281,9 +285,9 @@ export async function POST(req: Request) {
     const recus = new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
     const { data: tr } = await db.from("lead_transfers").select("lead_id,from_member,reason,note,created_at,seen_at").eq("to_member", Number(owner)).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(500);
     if (!tr?.length) return recus;
-    const { data: tm } = await db.from("team_members").select("id,name,active,revoked_at");
-    // Un ancien membre (accès coupé) n'est jamais nommé aux autres : « Équipe ».
-    const nm = new Map((tm || []).map(m => [Number(m.id), m.active && !m.revoked_at ? String(m.name || "").split(/\s+/)[0] : "Équipe"]));
+    const { data: tm } = await db.from("team_members").select("id,role,active,revoked_at");
+    // Un collègue n'est jamais nommé : sa fonction ; un ancien membre (accès coupé) : « Équipe ».
+    const nm = new Map((tm || []).map(m => [Number(m.id), m.active && !m.revoked_at ? roleLabel(m.role) : "Équipe"]));
     for (const t of tr) if (!recus.has(Number(t.lead_id))) recus.set(Number(t.lead_id), { from: nm.get(Number(t.from_member)) || "Mansour", reason: TRANSFER_REASONS[t.reason as keyof typeof TRANSFER_REASONS]?.label || t.reason, note: t.note, at: t.created_at, seen: Boolean(t.seen_at) });
     return recus;
   };
@@ -426,7 +430,7 @@ export async function POST(req: Request) {
       if (todo.length) data = [...todo, ...data.filter(l => !mailAt.has(Number(l.id)))];
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: String(l.historique || "").trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}), ...(l.urgent_at ? { urgent_at: l.urgent_at, urgent_note: String(l.urgent_note || "").slice(0, 300) } : {}) })), page, total, more: total > page * per + per });
+    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}), ...(l.urgent_at ? { urgent_at: l.urgent_at, urgent_note: String(l.urgent_note || "").slice(0, 300) } : {}) })), page, total, more: total > page * per + per });
   }
 
   // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
@@ -434,7 +438,7 @@ export async function POST(req: Request) {
   if (String(b.action || "").startsWith("agenda_")) {
     const iso = (v: unknown) => { const s = String(v || ""); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return null; const d = new Date(s); return isNaN(d.getTime()) ? null : d; };
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    const lastNote = (l: Record<string, any>) => String(l.historique || "").trim().split("\n").pop()?.slice(0, 200) || "";
+    const lastNote = (l: Record<string, any>) => sc(l.historique).trim().split("\n").pop()?.slice(0, 200) || "";
     /** Infos client montrées dans l'agenda : mêmes règles que la liste (numéro en clair seulement si can_see_numbers). */
     const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", tel: member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "", optout: Boolean(l.opted_out_at), rappel: l.next_followup_at || null });
     const cb = (l: Record<string, any>) => ({ id: Number(l.id), at: l.next_followup_at, ...who(l) });
@@ -538,17 +542,18 @@ export async function POST(req: Request) {
     const { data: messages } = await db.from("crm_messages").select("direction,body,created_at,channel").eq("lead_id", id).order("created_at", { ascending: true }).limit(40);
     const within = lead.last_inbound_at && Date.now() - new Date(lead.last_inbound_at).getTime() < 24 * 3600e3;
     const thread = hasCrm ? await leadThread(db, lead) : null;
+    if (thread) for (const it of thread.items) if (it.from === "equipe") it.who = sc(it.who);
     if (hasCrm) await markSeen(db, member.id, [id]);
     const { data: resas } = await db.from("reservations").select("id,modele,couleur,total,statut,created_at,date_promise").eq("lead_id", id).in("statut", OPEN_RES).order("created_at", { ascending: false }).limit(5);
     // Dernière passation de cette fiche vers ce membre : bandeau « 📥 Reçue de… » ; vue = marquée lue (pas par le compte de test).
     const { data: lt } = await db.from("lead_transfers").select("id,from_member,reason,note,created_at").eq("lead_id", id).eq("to_member", Number(owner)).order("created_at", { ascending: false }).limit(1);
     let recu: { from: string; reason: string; note: string | null; at: string } | null = null;
     if (lt?.[0]) {
-      const { data: fm } = lt[0].from_member ? await db.from("team_members").select("name").eq("id", lt[0].from_member).maybeSingle() : { data: null };
-      recu = { from: String(fm?.name || "Mansour").split(/\s+/)[0], reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
+      const { data: fm } = lt[0].from_member ? await db.from("team_members").select("role").eq("id", lt[0].from_member).maybeSingle() : { data: null };
+      recu = { from: fm ? roleLabel(fm.role) : "Mansour", reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
       if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
     }
-    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: String(lead.historique || "").slice(-3000), commentaire: String(lead.commentaire || "").slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.
@@ -586,7 +591,7 @@ export async function POST(req: Request) {
   if (b.action === "wa_chat" || b.action === "wa_chat_send" || b.action === "wa_chat_resume") {
     if (!hasCrm) return NextResponse.json({ ok: false, error: "Section « Mes clients » non ouverte." }, { status: 403 });
     const m = member as Parameters<typeof waChatSend>[1];
-    if (b.action === "wa_chat") return NextResponse.json({ ok: true, ...(await waChatState(db, m, lead)) });
+    if (b.action === "wa_chat") { const st = await waChatState(db, m, lead); for (const it of st.items || []) if (it.from === "equipe") it.who = sc(it.who); return NextResponse.json({ ok: true, ...st }); }
     const r = b.action === "wa_chat_send" ? await waChatSend(db, m, lead, { kind: b.kind, text: b.text }) : await waChatResume(db, m, lead);
     return NextResponse.json(r.body, { status: r.status });
   }

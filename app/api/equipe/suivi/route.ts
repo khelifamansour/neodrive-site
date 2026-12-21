@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { colleagueWho, roleLabel } from "../../../../lib/team-anon";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TEAM_COOKIE, logActivity, maskPhone, teamSession } from "../../../../lib/team";
 import { normalizePhone } from "../../../../lib/crm-agent";
@@ -55,9 +56,11 @@ async function load(db: DB, member: Row) {
   ]);
   const teamById = new Map(((team || []) as Row[]).map(m => [Number(m.id), m]));
   // Un ancien membre (accès coupé) n'est jamais nommé aux autres.
-  const nameOf = (id: unknown) => { const m = teamById.get(Number(id)); return m && m.active && !m.revoked_at ? first(m.name) : ""; };
-  const ownerName = (role: string, fallback: string) => first(((team || []) as Row[]).find(m => m.active && !m.revoked_at && m.role === role)?.name) || fallback;
-  const OWNERS: Record<string, string> = { support: ownerName("support", "Sandra"), logistique: ownerName("logistique", "Djina"), fondateur: "Mansour", vendeur: "Vendeur" };
+  // Chaque membre travaille séparément : un collègue apparaît par sa fonction, jamais par son nom.
+  const selfId = Number(member.view_as || member.id);
+  const who = colleagueWho((team || []) as { id: number; name: string; role: string }[], selfId);
+  const nameOf = (id: unknown) => { const m = teamById.get(Number(id)); return !m ? "" : Number(m.id) === selfId ? first(m.name) : m.active && !m.revoked_at ? roleLabel(m.role) : ""; };
+  const OWNERS: Record<string, string> = { support: roleLabel("support"), logistique: roleLabel("logistique"), fondateur: "Mansour", vendeur: "Vendeur" };
   const dossierBy = new Map<number, Dossier>(); for (const d of (dossiers || []) as Row[]) if (!dossierBy.has(Number(d.reservation_id))) dossierBy.set(Number(d.reservation_id), { status: String(d.status || ""), created_at: d.created_at, sent_to_provider_at: d.sent_to_provider_at });
   const leadOwner = new Map(((leads || []) as Row[]).map(l => [Number(l.id), l.assigned_to]));
   const confirmedBy = new Map<number, number>(); for (const a of (confirms || []) as Row[]) { const rid = Number(a.detail?.reservation_id); if (rid && !confirmedBy.has(rid)) confirmedBy.set(rid, Number(a.member_id)); }
@@ -77,7 +80,7 @@ async function load(db: DB, member: Row) {
       const owner = def.role === "vendeur" ? seller : def.key === "livree" ? `${OWNERS.logistique} + livreur` : def.key === "cg_lance" ? `${OWNERS.support} (après accord de Mansour)` : OWNERS[def.role];
       const tickable = !readOnly && !st.done && !st.skipped && def.manual && canTick(member as { role: string; sections?: string[] }, st.key) && !(NEED_PAYMENT.includes(st.key) && !r.paiement_confirme_at) && !(def.afterDelivery && r.statut !== "Livrée" && !r.livre_at);
       const untickable = !readOnly && st.done && !st.auto && st.by_id === Number(member.id) && !!st.at && parisDate(new Date(st.at)) === today;
-      return { key: st.key, label: def.label, help: def.help, role: def.role, owner, done: st.done, at: st.at, by: st.by, auto: st.auto, detail: st.detail, skipped: st.skipped, tickable, untickable };
+      return { key: st.key, label: def.label, help: def.help, role: def.role, owner, done: st.done, at: st.at, by: st.by ? who(st.by) : st.by, auto: st.auto, detail: st.detail, skipped: st.skipped, tickable, untickable };
     });
     const mine = steps.some(s => !s.done && !s.skipped && (myRoles as string[]).includes(s.role) && !READ_ONLY.includes(s.key));
     const tel = String(r.telephone || "");

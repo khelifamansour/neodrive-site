@@ -183,7 +183,7 @@ const MISSIONS_LESSONS: Lesson[] = [
   {
     title: "Exemple d’échange avec un transporteur",
     list: [
-      "Vous : « Bonjour, c’est Djina de NeoDrive. J’ai trois voitures à livrer en Bretagne la semaine prochaine depuis Gennevilliers : Guingamp, Lannion et Morlaix. Vous pouvez me faire un prix par voiture HT, TGO comprise, si on les charge ensemble ? »",
+      "Vous : « Bonjour, c’est [votre prénom] de NeoDrive. J’ai trois voitures à livrer en Bretagne la semaine prochaine depuis Gennevilliers : Guingamp, Lannion et Morlaix. Vous pouvez me faire un prix par voiture HT, TGO comprise, si on les charge ensemble ? »",
       "Transporteur : « Pour trois, je peux faire un meilleur prix qu’à l’unité, chargement mardi, livraison jeudi ou vendredi. »",
       "Vous : « Parfait. Vous me l’envoyez par écrit, avec les conditions d’accès ? Je vous confirme aujourd’hui avant 16 h. »",
       "Puis : devis rangé dans les tarifs, comparaison avec le tarif unitaire connu (466,66 € HT pour Guingamp), échange noté dans le journal logistique, et information au commercial pour fixer les dates avec les clients.",
@@ -275,7 +275,7 @@ const SECURITE_LESSONS: Lesson[] = [
       "Vous ne donnez au commercial une date que lorsqu’elle est confirmée par le transporteur. Avant, vous parlez de fenêtre (« semaine prochaine, à confirmer »).",
       "Un retard ? Vous prévenez le commercial dès que vous le savez, pas la veille, avec une nouvelle proposition. C’est le commercial qui informe le client, en principe.",
       "Si vous parlez vous-même à un client : calme, écoute, et méthode du module « client mécontent ». Pas de « pardon » : « je suis désolée pour ce désagrément ». Pas de « entrepôt », pas de conteneur.",
-      "Script : « Bonjour Madame Leroy, c’est Djina de NeoDrive, je m’occupe de votre livraison. Le transporteur a dû décaler son passage : je vous propose jeudi entre 9 h et 12 h, ou vendredi après-midi. Qu’est-ce qui vous arrange le mieux ? »",
+      "Script : « Bonjour Madame Leroy, c’est [votre prénom] de NeoDrive, je m’occupe de votre livraison. Le transporteur a dû décaler son passage : je vous propose jeudi entre 9 h et 12 h, ou vendredi après-midi. Qu’est-ce qui vous arrange le mieux ? »",
     ],
   },
   {
@@ -467,7 +467,7 @@ const METHODE_LESSONS: Lesson[] = [
       "– livraison 1 : Brest (29) ; livraison 2 : Guingamp (22) ;",
       "– chargement semaine 2, livraison au plus tard semaine 3.",
       "Merci d’indiquer le prix HT par voiture, carburant compris ou non, les frais éventuels et vos délais. Les deux voitures peuvent-elles partir sur le même camion ?",
-      "Bien cordialement, Djina – NeoDrive (copie : khelifamansour@hotmail.fr)",
+      "Bien cordialement, [votre prénom] – NeoDrive (copie : khelifamansour@hotmail.fr)",
     ],
   },
   {
@@ -586,7 +586,7 @@ const PIECES_LESSONS: Lesson[] = [
     title: "Contacter un client au sujet d’une pièce",
     list: [
       "Avant d’appeler : vérifiez la commande ou le ticket SAV, la pièce, sa disponibilité réelle et le mode d’envoi.",
-      "Script : « Bonjour Monsieur Dupont, c’est Djina de NeoDrive, je m’occupe de votre pièce. Votre rétroviseur est disponible : je vous l’envoie aujourd’hui en colis, vous recevrez le numéro de suivi par message. Votre garage pourra le monter facilement. »",
+      "Script : « Bonjour Monsieur Dupont, c’est [votre prénom] de NeoDrive, je m’occupe de votre pièce. Votre rétroviseur est disponible : je vous l’envoie aujourd’hui en colis, vous recevrez le numéro de suivi par message. Votre garage pourra le monter facilement. »",
       "Si la pièce n’est pas encore disponible : « Je n’ai pas encore de date ferme ; je vous rappelle dès que je l’ai. » On ne promet jamais un délai que l’on ne maîtrise pas.",
       "Sous garantie : l’envoi de la pièce fait partie de la prise en charge par NeoDrive. La décision de prise en charge reste au fondateur.",
       "Avec le client : jamais « usine », « importation », « Chine » ni « entrepôt » : « la pièce part de notre centre logistique ».",

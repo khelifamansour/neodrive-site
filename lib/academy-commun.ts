@@ -136,7 +136,7 @@ const ZIGLAR_LESSONS: Lesson[] = [
   {
     title: "Exemple complet : un appel qui suit ces principes",
     list: [
-      "Vous : « Bonjour Madame, c’est Adam de NeoDrive, vous nous avez laissé un message hier pour la voiture sans permis. Vous avez deux minutes ? »",
+      "Vous : « Bonjour Madame, c’est [votre prénom] de NeoDrive, vous nous avez laissé un message hier pour la voiture sans permis. Vous avez deux minutes ? »",
       "Cliente : « Oui, c’est pour mon père, mais j’ai peur que ce soit une arnaque, tout est sur internet. »",
       "Vous (écoute, pause, reformulation) : « Je comprends tout à fait. Si je résume, c’est pour votre père, et ce qui vous inquiète c’est d’acheter à distance. C’est bien ça ? » — « Oui. »",
       "Vous (questions) : « Il habite où, votre père ? Il se déplace comment aujourd’hui ? »",

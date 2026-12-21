@@ -111,7 +111,7 @@ export default function Suivi({ onLogout }: { onLogout: (e: unknown) => void }) 
     <div style={box}>
       <div style={{ fontSize: 18, fontWeight: 800 }}>📋 Suivi des réservations</div>
       <div style={{ fontSize: 15, marginTop: 4 }}><b>{open.length}</b> en cours · <b style={{ color: blocked.length ? C.bad : C.ink }}>{blocked.length} bloquée{blocked.length > 1 ? "s" : ""}</b> · {delivered.length} livrée{delivered.length > 1 ? "s" : ""} (30 jours)</div>
-      <div style={{ fontSize: 13, color: C.mute, marginTop: 4 }}>Adam et Leonardo vendent → Sandra suit le client de A à Z → Djina organise la livraison. <span style={{ background: C.orangeBg, padding: "0 4px" }}>Orange</span> = prochaine étape. <span style={{ background: C.redBg, padding: "0 4px" }}>Rouge</span> = bloquée depuis plus de {data.blocked_days} jours. Rien n&apos;est envoyé au client depuis cette page.</div>
+      <div style={{ fontSize: 13, color: C.mute, marginTop: 4 }}>La vente conclut → le service client suit le client de A à Z → la logistique organise la livraison. <span style={{ background: C.orangeBg, padding: "0 4px" }}>Orange</span> = prochaine étape. <span style={{ background: C.redBg, padding: "0 4px" }}>Rouge</span> = bloquée depuis plus de {data.blocked_days} jours. Rien n&apos;est envoyé au client depuis cette page.</div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
         {data.my_roles.some(r => r === "support" || r === "logistique") ? <button onClick={() => pick("mine")} style={chip(filter === "mine")}>🙋 À faire pour moi ({mine.length})</button> : null}
         <button onClick={() => pick("all")} style={chip(filter === "all")}>Toutes ({data.cards.length})</button>
