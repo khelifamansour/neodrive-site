@@ -34,7 +34,7 @@ async function transferTargets(db: Db, ownerId: number, today = parisDate()) {
   const { data } = await db.from("team_members").select("id,name,role,sections,active,revoked_at,expires_at,start_date,is_test,view_as");
   const ok = ((data || []) as TM[]).filter(m => m.active && !m.revoked_at && (!m.expires_at || new Date(m.expires_at).getTime() > Date.now()) && (m.sections || []).includes("crm") && m.role !== "livreur" && !isTestMember(m) && Number(m.id) !== ownerId);
   const short = (m: TM) => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: m.role });
-  return { targets: ok.filter(m => !m.start_date || String(m.start_date).slice(0, 10) <= today).map(short), later: ok.filter(m => m.start_date && String(m.start_date).slice(0, 10) > today).map(m => ({ ...short(m), from: String(m.start_date).slice(0, 10) })) };
+  return { targets: ok.filter(m => !m.start_date || String(m.start_date).slice(0, 10) <= today).map(short), later: ok.filter(m => m.role === "support" && m.start_date && String(m.start_date).slice(0, 10) > today).map(m => ({ ...short(m), from: String(m.start_date).slice(0, 10) })) };
 }
 const TRANSFER_DAYS = 14;
 /** Liste « Mes clients » : valeurs acceptées pour les filtres et le tri (tout le reste est ignoré). */
@@ -281,8 +281,9 @@ export async function POST(req: Request) {
     const recus = new Map<number, { from: string; reason: string; note: string | null; at: string; seen: boolean }>();
     const { data: tr } = await db.from("lead_transfers").select("lead_id,from_member,reason,note,created_at,seen_at").eq("to_member", Number(owner)).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(500);
     if (!tr?.length) return recus;
-    const { data: tm } = await db.from("team_members").select("id,name");
-    const nm = new Map((tm || []).map(m => [Number(m.id), String(m.name || "").split(/\s+/)[0]]));
+    const { data: tm } = await db.from("team_members").select("id,name,active,revoked_at");
+    // Un ancien membre (accès coupé) n'est jamais nommé aux autres : « Équipe ».
+    const nm = new Map((tm || []).map(m => [Number(m.id), m.active && !m.revoked_at ? String(m.name || "").split(/\s+/)[0] : "Équipe"]));
     for (const t of tr) if (!recus.has(Number(t.lead_id))) recus.set(Number(t.lead_id), { from: nm.get(Number(t.from_member)) || "Mansour", reason: TRANSFER_REASONS[t.reason as keyof typeof TRANSFER_REASONS]?.label || t.reason, note: t.note, at: t.created_at, seen: Boolean(t.seen_at) });
     return recus;
   };

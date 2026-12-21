@@ -58,7 +58,7 @@ async function load(db: DB, member: Row) {
   const [{ data: open }, { data: done }, { data: team }] = await Promise.all([
     db.from("reservations").select(COLS).in("statut", OPEN).order("created_at", { ascending: true }).limit(400),
     db.from("reservations").select(COLS).eq("statut", "Livrée").gte("updated_at", new Date(since).toISOString()).order("updated_at", { ascending: false }).limit(200),
-    db.from("team_members").select("id,name").limit(200),
+    db.from("team_members").select("id,name,active,revoked_at").limit(200),
   ]);
   const list = [...((open || []) as Row[]), ...((done || []) as Row[]).filter(r => Date.parse(r.livre_at || r.updated_at) >= since)];
   const ids = list.map(r => Number(r.id));
@@ -68,7 +68,7 @@ async function load(db: DB, member: Row) {
     leadIds.length ? db.from("team_activity").select("member_id,lead_id,at,detail").eq("action", "call_result").in("lead_id", leadIds).order("at", { ascending: false }).limit(2000) : Promise.resolve({ data: [] as Row[] }),
     carriers(db, [...new Set(list.map(r => Number(r.livraison_partner_id)).filter(Boolean))]),
   ]);
-  const nameOf = new Map(((team || []) as Row[]).map(m => [Number(m.id), first(m.name)]));
+  const nameOf = new Map(((team || []) as Row[]).map(m => [Number(m.id), m.active && !m.revoked_at ? first(m.name) : "Équipe"]));
   const cg = new Map<number, string>(); for (const d of (dossiers || []) as Row[]) if (!cg.has(Number(d.reservation_id))) cg.set(Number(d.reservation_id), String(d.status || ""));
   const lastCall = new Map<number, Row>(); for (const c of (calls || []) as Row[]) if (!lastCall.has(Number(c.lead_id))) lastCall.set(Number(c.lead_id), c);
   const today = parisDate();

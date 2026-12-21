@@ -40,7 +40,7 @@ async function load(db: DB, member: Row) {
   const [{ data: open }, { data: done }, { data: team }] = await Promise.all([
     db.from("reservations").select(RES_COLS).in("statut", OPEN).order("created_at", { ascending: true }).limit(300),
     db.from("reservations").select(RES_COLS).eq("statut", "Livrée").gte("updated_at", new Date(Date.now() - 120 * 86400e3).toISOString()).limit(300),
-    db.from("team_members").select("id,name,role,active").limit(200),
+    db.from("team_members").select("id,name,role,active,revoked_at").limit(200),
   ]);
   const recentDone = ((done || []) as Row[]).filter(r => { const at = r.livre_at || (r.date_promise ? `${r.date_promise}T12:00:00Z` : r.created_at); return Date.parse(at) >= since30; });
   const list = [...((open || []) as Row[]), ...recentDone].filter(r => r.statut !== "Annulée");
@@ -54,8 +54,9 @@ async function load(db: DB, member: Row) {
     db.from("team_activity").select("member_id,detail").eq("action", "reservation_confirmed").order("at", { ascending: false }).limit(2000),
   ]);
   const teamById = new Map(((team || []) as Row[]).map(m => [Number(m.id), m]));
-  const nameOf = (id: unknown) => first(teamById.get(Number(id))?.name);
-  const ownerName = (role: string, fallback: string) => first(((team || []) as Row[]).find(m => m.active && m.role === role)?.name) || fallback;
+  // Un ancien membre (accès coupé) n'est jamais nommé aux autres.
+  const nameOf = (id: unknown) => { const m = teamById.get(Number(id)); return m && m.active && !m.revoked_at ? first(m.name) : ""; };
+  const ownerName = (role: string, fallback: string) => first(((team || []) as Row[]).find(m => m.active && !m.revoked_at && m.role === role)?.name) || fallback;
   const OWNERS: Record<string, string> = { support: ownerName("support", "Sandra"), logistique: ownerName("logistique", "Djina"), fondateur: "Mansour", vendeur: "Vendeur" };
   const dossierBy = new Map<number, Dossier>(); for (const d of (dossiers || []) as Row[]) if (!dossierBy.has(Number(d.reservation_id))) dossierBy.set(Number(d.reservation_id), { status: String(d.status || ""), created_at: d.created_at, sent_to_provider_at: d.sent_to_provider_at });
   const leadOwner = new Map(((leads || []) as Row[]).map(l => [Number(l.id), l.assigned_to]));
