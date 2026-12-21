@@ -5,6 +5,7 @@ import { applyStoredSecrets } from "../../../../lib/integrations";
 import { brevoReady, isEmailQuotaError, sendEmail, OWNER_EMAIL } from "../../../../lib/brevo";
 import { QUOTE_KINDS, QUOTE_MUST_START, isCarrier, parseNeed, quoteEmail, quoteHtml, quoteReplyAddress, type QuoteNeed } from "../../../../lib/quote-requests";
 import { parisDayStart } from "../../../../lib/team-day";
+import { INBOUND_DOMAIN } from "../../../../lib/compta-server";
 import { TEAM_COOKIE, logActivity, teamSession } from "../../../../lib/team";
 import { HUBS, deptCenter, deptFromCp, nearestHub, type LatLng } from "../../../../lib/geo-france";
 
@@ -342,7 +343,7 @@ export async function POST(req: Request) {
     const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${esc(body).replace(/\n/g, "<br>").replace(new RegExp(`^${MUST_START}`), `<b>${MUST_START}</b>`)}</div>`;
     const cc = [OWNER_EMAIL, ...(member.email && validEmail(String(member.email)) ? [String(member.email)] : [])];
     let messageId: string | null = null;
-    try { messageId = await sendEmail(to, contact?.name || p.name, subject, html, undefined, { cc, replyTo: OWNER_EMAIL, label: "logistique-devis" }); }
+    try { messageId = await sendEmail(to, contact?.name || p.name, subject, html, undefined, { cc, replyTo: `logistique@${INBOUND_DOMAIN()}`, label: "logistique-devis" }); }
     catch (e) { if (slot?.id) await db.from("team_activity").delete().eq("id", slot.id); return fail(`Envoi impossible : ${(e as Error).message}`, 502); }
     const at = new Date().toISOString();
     await db.from("logistics_journal").insert({ partner_id: pid, partner: p.name, kind: "mail", event_at: at, title: `E-mail envoyé par ${who} : ${subject}`.slice(0, 250), summary: body.slice(0, 3000), note: `À : ${to} · cc ${cc.join(", ")}${messageId ? ` · Brevo ${messageId}` : ""}` });
