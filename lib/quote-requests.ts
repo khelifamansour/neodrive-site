@@ -13,6 +13,7 @@ import { applyStoredSecrets } from "./integrations";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "./brevo";
 import { brevoAttachment, INBOUND_DOMAIN } from "./compta-server";
 import { replyText } from "./crm-replies";
+import { HUBS, ROAD_FACTOR, deptCenter, deptFromCp, haversineKm } from "./geo-france";
 import { HUBS } from "./geo-france";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -116,6 +117,25 @@ async function extractQuote(text: string, vehicles: number, pdf?: { name: string
 }
 
 /** Réponse d'un prestataire à une demande de cotation. Renvoie true si le mail visait une adresse devis-…@ valable. */
+/**
+ * Historique des prix (table transport_quotes, base du classement v_transporteurs_classement_v2) :
+ * chaque prix reçu (lu par l'IA ou saisi à la main) y est copié, avec une distance estimée hub → département de destination.
+ */
+export async function recordTransportQuote(db: DB, it: Row, rq: Row | null, price: number, unit: string, delay: string | null, conditions: string | null, source: string) {
+  try {
+    const vehicles = Math.max(1, Number(rq?.vehicles) || 1);
+    const dest = String(rq?.destination || "").slice(0, 200);
+    const cp = dest.match(/\b(\d{5})\b/)?.[1] || null;
+    const hub = HUBS.find(h => h.id === rq?.from_hub);
+    const c = deptCenter(deptFromCp(cp));
+    const km = hub && c ? Math.round(haversineKm(hub, c) * ROAD_FACTOR) : null;
+    const perVehicle = unit === "par voiture" ? price : Math.round((price / vehicles) * 100) / 100;
+    const row = { quote_date: new Date().toISOString().slice(0, 10), partner_id: it.partner_id || null, partner_name: it.partner_name || null, origin: rq?.from_label || hub?.name || null, destination: dest || null, dest_cp: cp, distance_km: km, vehicles, price_ht_per_vehicle: perVehicle, price_ht_total: Math.round(perVehicle * vehicles * 100) / 100, delay, conditions: conditions ? conditions.slice(0, 500) : null, source: `${source} · cotation n° ${it.request_id} · ligne ${it.id}` };
+    const { data: old } = await db.from("transport_quotes").select("id").like("source", `%ligne ${it.id}`).maybeSingle();
+    if (old) await db.from("transport_quotes").update(row).eq("id", old.id); else await db.from("transport_quotes").insert(row);
+  } catch (e) { console.error("[COTATION] historique", e); }
+}
+
 export async function handleQuoteReply(db: DB, item: Row): Promise<boolean> {
   const dest = JSON.stringify([pick(item, "To"), pick(item, "Cc"), pick(item, "Recipients")].filter(Boolean)).toLowerCase();
   let itemId: number | null = null;
@@ -126,7 +146,7 @@ export async function handleQuoteReply(db: DB, item: Row): Promise<boolean> {
   const mid = String(pick(item, "MessageId", "Message-Id") || "").slice(0, 300);
   const seen: string[] = Array.isArray(it.reply_message_ids) ? it.reply_message_ids : [];
   if (mid && seen.includes(mid)) return true;
-  const { data: rq } = await db.from("quote_requests").select("id,member_id,vehicles,destination,from_label").eq("id", it.request_id).maybeSingle();
+  const { data: rq } = await db.from("quote_requests").select("id,member_id,vehicles,destination,from_label,from_hub").eq("id", it.request_id).maybeSingle();
 
   const from = pick(item, "From"); const fromTxt = typeof from === "object" && from ? `${from.Name || ""} <${from.Address || ""}>`.trim() : String(from || "");
   const subject = String(pick(item, "Subject") || "").slice(0, 200);
@@ -147,6 +167,7 @@ export async function handleQuoteReply(db: DB, item: Row): Promise<boolean> {
     reply_attachments: (Number(it.reply_attachments) || 0) + atts.length, reply_message_ids: mid ? [...seen, mid].slice(-20) : seen, read_at: null,
     ...(ex ? { ai_summary: ex.summary, refused: ex.refused, ...(manual ? {} : { ...(ex.price_ht !== null ? { price_ht: ex.price_ht, price_unit: ex.price_unit || "total", price_source: "ia" } : {}), ...(ex.delay ? { delay: ex.delay } : {}), ...(ex.conditions ? { conditions: ex.conditions } : {}) }) } : {}),
   }).eq("id", itemId);
+  if (ex && !manual && ex.price_ht !== null && !ex.refused) await recordTransportQuote(db, it, rq, ex.price_ht, ex.price_unit || "total", ex.delay || null, ex.conditions || null, "réponse e-mail lue par l'IA");
 
   const priceTxt = ex?.price_ht != null ? `${ex.price_ht.toLocaleString("fr-FR")} € HT ${ex.price_unit === "par voiture" ? "par voiture" : "au total"}` : ex?.refused ? "refus" : "prix à lire dans le message";
   const title = `📨 Cotation n° ${it.request_id} : ${it.partner_name || "un prestataire"} a répondu (${priceTxt})`.slice(0, 200);

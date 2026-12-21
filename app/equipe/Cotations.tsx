@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
  * réponses reçues ici avec le prix lu automatiquement, comparaison et décision. */
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Need = { kind: string; from_hub: string; destination: string; vehicles: number; period: string; details: string };
-type Data = { requests: Row[]; todo: Row[]; partners: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number };
+type Data = { requests: Row[]; todo: Row[]; partners: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number; ranking?: Row[] };
 
 const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c", blue: "#2563eb", amber: "#d97706", soft: "#f6f4f0" };
 const box: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
@@ -99,6 +99,32 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
     </div> : null}
     {msg ? <p style={{ fontWeight: 600, margin: "8px 0 0", color: msg.startsWith("❌") ? C.bad : C.ok }}>{msg}</p> : null}
   </div>;
+}
+
+/** Classement des transporteurs (vue v_transporteurs_classement_v2) : qui appeler en premier selon la distance, avec numéro et e-mail cliquables. */
+function Ranking({ rows }: { rows: Row[] }) {
+  if (!rows.length) return null;
+  const groups = new Map<string, Row[]>();
+  for (const r of rows) { const k = `${r.distance_band} · ${r.type_envoi}`; groups.set(k, [...(groups.get(k) || []), r]); }
+  const eur = (n: unknown) => n == null ? "—" : `${Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} €`;
+  return <details style={box} open>
+    <summary style={{ cursor: "pointer", fontWeight: 800 }}>🏆 Classement transporteurs : qui contacter en premier</summary>
+    <p style={{ color: C.mute, fontSize: 13, margin: "6px 0" }}>Rang 1 = le moins cher au km sur cette distance (prix HT par voiture, d&apos;après les devis passés). Chaque nouveau prix reçu s&apos;ajoute tout seul.</p>
+    {[...groups.entries()].map(([k, list]) => <div key={k} style={{ marginTop: 10 }}>
+      <div style={{ fontWeight: 700, fontSize: 14 }}>{k}</div>
+      {list.map(r => <div key={`${k}-${r.partner_id}-${r.rang}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "6px 0", borderTop: `1px solid ${C.line}`, fontSize: 14 }}>
+        <b style={{ minWidth: 26, color: Number(r.rang) === 1 ? C.ok : C.ink }}>{Number(r.rang) === 1 ? "🥇" : `${r.rang}.`}</b>
+        <span style={{ fontWeight: 600, flex: "1 1 160px" }}>{r.partner_name}{r.deja_livre ? " ✅" : ""}</span>
+        <span>{eur(r.prix_moyen_ht_voiture)} HT/voiture · {r.eur_km_moyen != null ? `${Number(r.eur_km_moyen).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €/km` : "—"} · {r.nb_devis} devis</span>
+        {r.delais ? <span style={{ color: C.mute, fontSize: 13 }}>{r.delais}</span> : null}
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {r.contact ? <span style={{ color: C.mute, fontSize: 13 }}>{r.contact}</span> : null}
+          {r.phone ? <a href={`tel:${String(r.phone).split("·")[0].replace(/[^\d+]/g, "")}`} style={{ ...small(C.ok, "#fff"), textDecoration: "none" }}>📞 {String(r.phone).split("·")[0].trim()}</a> : null}
+          {r.email ? <a href={`mailto:${r.email}`} style={{ ...small(), textDecoration: "none" }}>✉️ E-mail</a> : null}
+        </span>
+      </div>)}
+    </div>)}
+  </details>;
 }
 
 export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
@@ -200,6 +226,7 @@ export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
       {msg ? <p style={{ fontWeight: 600, color: msg.startsWith("❌") ? C.bad : C.ok }}>{msg}</p> : null}
     </div>
 
+    <Ranking rows={d?.ranking || []} />
     <h3 style={{ margin: "16px 0 4px" }}>Demandes en cours ({waiting.length})</h3>
     {waiting.length ? waiting.map(r => <RequestCard key={r.id} r={r} onErr={onErr} reload={load} />) : <div style={{ ...box, color: C.mute }}>Aucune demande en attente.</div>}
     {done.length ? <details style={{ marginTop: 12 }}><summary style={{ cursor: "pointer", fontWeight: 700 }}>Demandes terminées ({done.length})</summary>{done.map(r => <RequestCard key={r.id} r={r} onErr={onErr} reload={load} />)}</details> : null}
