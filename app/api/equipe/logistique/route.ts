@@ -51,8 +51,10 @@ async function makeScrubber(db: DB, keepNames: string[]) {
     const first = new Set(fold(String(r.prenom || "")).split(/\s+/));
     for (const t of String(r.nom || "").split(/[\s,]+/)) { const f = fold(t); if (f.length >= 3 && !STOP.has(f) && !first.has(f) && !keep.has(f)) toks.add(t.replace(/[^\p{L}'-]/gu, "")); }
   }
-  const list = [...toks].filter(t => t.length >= 3).sort((a, b) => b.length - a.length).map(t => t.replace(/[-'.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = list.length ? new RegExp(`(?<![\\p{L}])(${list.join("|")})(?![\\p{L}])`, "giu") : null;
+  const list = [...toks].filter(t => t.length >= 3).sort((a, b) => b.length - a.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // En mode « u », « \- » et « \' » sont des échappements invalides : un nom avec tiret ou apostrophe faisait planter toute la page.
+  let re: RegExp | null = null;
+  try { re = list.length ? new RegExp(`(?<![\\p{L}])(${list.join("|")})(?![\\p{L}])`, "giu") : null; } catch { re = null; }
   return (s: unknown) => {
     let t = String(s ?? "");
     if (!t) return t;
