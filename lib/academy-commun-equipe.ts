@@ -318,4 +318,99 @@ const SAVOIR_MODULE: Module = {
   quiz: SAVOIR_QUIZ,
 };
 
-export const EQUIPE_COMMUN_MODULES: Module[] = [SITE_MODULE, SAVOIR_MODULE];
+
+/* ───────────────────────────── C9 : travailler dans le système (où trouver, où noter) */
+const SYSTEME_LESSONS: Lesson[] = [
+  {
+    title: "Le principe : chacun sa mission, tout passe par le système",
+    text: [
+      "Chez NeoDrive, chaque personne travaille de façon indépendante, sur sa mission. Vous n’avez pas besoin de connaître vos collègues ni d’avoir leurs coordonnées : le système fait le lien entre vous. Quand vous notez une information au bon endroit, la personne qui en a besoin la retrouve.",
+      "Dans votre espace, un collègue n’apparaît jamais par son nom : vous voyez sa fonction (« Vente », « Logistique », « Service client »). C’est voulu. Votre seul interlocuteur direct est Mansour.",
+      "La règle qui tient tout : ce qui n’est pas noté dans le système n’existe pas. Un appel sans note, c’est un appel perdu pour l’entreprise.",
+    ],
+  },
+  {
+    title: "Où trouver quoi",
+    list: [
+      "« 📬 Messagerie », tout en haut : les messages de Mansour, les alertes (nouveau client, rappel du jour, nouvelle réservation à livrer) et les mails reçus sur votre adresse NeoDrive.",
+      "« Mes clients » : vos fiches clients, la liste à appeler et les rappels du jour.",
+      "« 🚚 Logistique » (si elle est ouverte pour vous) : les demandes de prix aux transporteurs, le classement des meilleurs prix, les prestataires avec leur téléphone, les concessionnaires, le stock.",
+      "« 🎓 Academy » : votre formation. Revenez-y dès que vous avez un doute.",
+      "Le compte rendu de fin de journée : quelques lignes pour Mansour sur ce que vous avez fait et ce qui bloque.",
+    ],
+  },
+  {
+    title: "Où noter, à chaque fois",
+    list: [
+      "Après chaque appel à un client : dans sa fiche, le résultat de l’appel et une note courte (ce qu’il veut, ce qui le bloque, la date du prochain rappel). Tout de suite, pas en fin de journée.",
+      "Un client doit être repris par une autre fonction (par exemple un client prêt à réserver) : bouton « ➡️ Passer à… » dans la fiche, avec la raison et une note. Vous choisissez une fonction, jamais une personne.",
+      "Un prix reçu d’un transporteur par téléphone : « 🚚 Logistique », « 📨 Cotations », bouton « ✏️ Noter le prix » sur la ligne du transporteur.",
+      "Une information sur un prestataire (nouveau contact, tarif, remarque) : « 🤝 Prestataires & tarifs ». Elle est marquée « à valider par Mansour ».",
+      "Une question, un doute, un problème : un message à Mansour depuis votre espace. Jamais un message personnel à un collègue.",
+    ],
+  },
+  {
+    title: "Écrire un mail : toujours depuis la messagerie",
+    list: [
+      "« 📬 Messagerie », bouton « ✉️ Écrire un mail » : vous choisissez un prestataire, le client d’une réservation ou une autre adresse.",
+      "Le mail part de NeoDrive. Mansour est en copie de tout, et « MERCI DE RÉPONDRE À TOUS » est ajouté automatiquement.",
+      "La réponse arrive dans votre messagerie : vous l’ouvrez et vous répondez avec « ↩️ Répondre par mail ».",
+      "Vous n’utilisez jamais votre adresse mail personnelle, ni votre WhatsApp personnel, pour un client ou un prestataire.",
+      "Pas de réponse à un mail le lendemain : on relance par téléphone. Le numéro du prestataire est affiché à côté de son nom.",
+    ],
+  },
+  {
+    title: "Une nouvelle réservation arrive : les gestes dans l’ordre",
+    list: [
+      "1. L’alerte « 🚚 Nouvelle réservation à livrer » arrive dans la messagerie de la logistique.",
+      "2. « 🚚 Logistique », « 📨 Cotations » : cocher la réservation. Le message aux transporteurs se prépare tout seul, sans le nom ni l’adresse du client.",
+      "3. Envoyer la demande aux transporteurs cochés.",
+      "4. Les réponses reviennent dans « Cotations », le prix est lu automatiquement et classé du moins cher au plus cher.",
+      "5. Ceux qui ne répondent pas : les appeler avec le bouton 📞, puis noter leur prix.",
+      "6. Choisir avec « ✅ Retenir » : Mansour valide. On ne confirme rien à un transporteur et on ne promet aucune date à un client avant sa validation.",
+    ],
+  },
+  {
+    title: "Les données restent dans le système",
+    list: [
+      "Aucune copie, aucune capture d’écran, aucun export des fiches clients ou des contacts des prestataires.",
+      "Les numéros et les adresses servent à travailler depuis le système, pas à être enregistrés dans votre téléphone.",
+      "Si votre mission s’arrête, votre accès est coupé et tout reste en place pour la suite : c’est aussi ce qui protège votre travail.",
+    ],
+  },
+];
+
+const SYSTEME_QUIZ: Question[] = [
+  { q: "Vous venez de raccrocher avec un client. Que faites-vous ?", options: ["Je note tout de suite le résultat et une courte note dans sa fiche", "Je note tout en fin de journée", "Je garde l’information en tête", "J’envoie un message à un collègue"], answer: 0, why: "Ce qui n’est pas noté dans le système n’existe pas." },
+  { q: "Un client est prêt à réserver et ce n’est pas votre mission. Que faites-vous ?", options: ["Bouton « ➡️ Passer à… » dans la fiche, avec la raison et une note", "Je cherche le numéro du commercial", "Je donne mon numéro personnel au client", "Je ne fais rien"], answer: 0, why: "On passe la fiche à une fonction, dans le système, avec une note." },
+  { q: "Comment écrire à un transporteur ?", options: ["Depuis « 📬 Messagerie », « ✉️ Écrire un mail », ou depuis « Cotations »", "Depuis mon adresse mail personnelle", "Par mon WhatsApp personnel", "Je demande à Mansour de le faire"], answer: 0, why: "Tout part du système : Mansour est en copie et la réponse revient dans votre messagerie." },
+  { q: "Un transporteur n’a pas répondu à votre mail depuis hier. Que faites-vous ?", options: ["Je l’appelle avec le numéro affiché à côté de son nom, puis je note son prix", "J’attends une semaine", "Je lui renvoie cinq mails", "J’abandonne ce transporteur"], answer: 0, why: "Mail d’abord, téléphone ensuite, et on note le résultat." },
+  { q: "Où arrivent les réponses à vos mails ?", options: ["Dans ma messagerie de l’espace équipe", "Sur mon adresse personnelle", "Nulle part", "Chez un collègue"], answer: 0, why: "La réponse revient dans votre messagerie, et Mansour en a une copie." },
+  { q: "Qui valide le choix d’un transporteur ?", options: ["Mansour, après que j’ai cliqué sur « ✅ Retenir »", "Moi, seul(e)", "Le client", "Le transporteur"], answer: 0, why: "On ne confirme rien à un transporteur avant la validation de Mansour." },
+  { q: "Pouvez-vous enregistrer le numéro d’un client dans votre téléphone ?", options: ["Non : les données restent dans le système", "Oui, c’est plus pratique", "Oui, s’il est sympathique", "Oui, pour le rappeler le soir"], answer: 0, why: "Aucune copie des données des clients ni des prestataires." },
+  { q: "À qui posez-vous une question sur votre travail ?", options: ["À Mansour, par un message depuis mon espace", "À un collègue, sur son téléphone", "Au client", "À personne"], answer: 0, why: "Chacun travaille sur sa mission ; votre interlocuteur est Mansour." },
+];
+
+const ESPACE_MODULE: Module = {
+  key: "commun-espace-equipe",
+  part: "B",
+  audience: "both",
+  icon: "🧩",
+  title: "Travailler dans le système : où trouver, où noter",
+  summary: "Chacun sa mission, tout passe par le système : la messagerie, où noter après chaque appel, passer une fiche, écrire un mail, traiter une nouvelle réservation, et garder les données dans le système.",
+  lessons: SYSTEME_LESSONS,
+  say: [
+    "« Je note cela dans votre dossier tout de suite. »",
+    "« Je transmets votre demande au service concerné, vous serez rappelé. »",
+  ],
+  never: [
+    "Passer un appel sans rien noter.",
+    "Écrire à un client ou à un prestataire depuis une adresse ou un téléphone personnel.",
+    "Chercher à contacter un collègue en dehors du système.",
+    "Copier ou enregistrer les coordonnées d’un client ou d’un prestataire.",
+    "Confirmer un transporteur ou promettre une date sans la validation de Mansour.",
+  ],
+  quiz: SYSTEME_QUIZ,
+};
+
+export const EQUIPE_COMMUN_MODULES: Module[] = [SITE_MODULE, SAVOIR_MODULE, ESPACE_MODULE];

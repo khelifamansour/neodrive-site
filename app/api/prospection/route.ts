@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeSection, logSection, type Access } from "../../../lib/access";
 import { applyStoredSecrets } from "../../../lib/integrations";
+import { roleLabel } from "../../../lib/team-anon";
 import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
 import { brevoReady, marketingEmailGate, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { departmentFromPostalCode } from "../../../lib/neodrive-pricing";
@@ -89,9 +90,13 @@ async function weekList(db: Db, memberId: number, week = isoWeek()) {
   const [ps, emails] = await Promise.all([ids.length ? must<Prospect[]>(db.from("pro_prospects").select("*").in("id", ids)) : Promise.resolve([] as Prospect[]), emailsOf(db, ids)]);
   const byId = new Map(ps.map(p => [p.id, p]));
   // « Qualifié par … » : dernière passation (action « transfert ») de chaque prospect.
+  // Chaque membre travaille séparément : un collègue n'est jamais nommé, il apparaît par sa fonction (« la logistique », « le service client »).
+  const { data: team } = await db.from("team_members").select("name,role");
+  const fn = new Map<string, string>(); for (const m of team || []) { const f = String(m.name || "").trim().split(/\s+/)[0].toLowerCase(); if (f && f !== "mansour") fn.set(f, roleLabel(m.role).toLowerCase()); }
+  const byFn = (actor: unknown) => { const f = String(actor || "").trim().split(/\s+/)[0]; const l = fn.get(f.toLowerCase()); return l ? (/^(vente|livraison)/.test(l) ? `la ${l}` : l === "équipe" ? "l'équipe" : `le service ${l.replace(/^service /, "")}`.replace("le service logistique", "la logistique")) : f; };
   const qual = new Map<number, { by: string; note: string | null; at: string }>();
   if (ids.length) for (const t of await must<{ prospect_id: number; actor: string; note: string | null; created_at: string }[]>(db.from("pro_prospect_actions").select("prospect_id,actor,note,created_at").in("prospect_id", ids).eq("action", "transfert").order("created_at", { ascending: false })))
-    if (!qual.has(t.prospect_id)) qual.set(t.prospect_id, { by: String(t.actor || "").split(/\s+/)[0], note: t.note, at: t.created_at });
+    if (!qual.has(t.prospect_id)) qual.set(t.prospect_id, { by: byFn(t.actor), note: t.note, at: t.created_at });
   return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id), qualified: qual.get(a.prospect_id) || null }))
     .sort((x, y) => Number(y.origin === "transfert") - Number(x.origin === "transfert"));
 }

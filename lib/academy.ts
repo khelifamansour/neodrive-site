@@ -2006,7 +2006,7 @@ export type Step = { title: string; modules: string[] };
  */
 export const TRONC_COMMUN: Step[] = [
   { title: "Tronc commun 1 · Vendre : le discours, les objections, le closing", modules: ["demarrage", "commun-psychologie-vente", "closing", "commun-objections"] },
-  { title: "Tronc commun 2 · NeoDrive, le marché, la livraison et qui fait quoi", modules: ["commun-systeme", "commun-site", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel"] },
+  { title: "Tronc commun 2 · NeoDrive, le marché, la livraison et qui fait quoi", modules: ["commun-systeme", "commun-espace-equipe", "commun-site", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel"] },
   { title: "Tronc commun 3 · Le client : paiement, confiance, droit et savoir-être", modules: ["commun-confiance-droit", "commun-client-mecontent", "commun-savoir-etre"] },
 ];
 

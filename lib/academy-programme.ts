@@ -45,6 +45,7 @@ export const PROGRAMME_MODULE_LABELS: Record<string, string> = {
   mental: "Mental du closer",
   "commun-client-mecontent": "Client mécontent",
   "commun-savoir-etre": "Savoir-être et règlement",
+  "commun-espace-equipe": "Où trouver, où noter",
   fondateur: "Enlever la peur (fondateur)",
   "commun-systeme": "Comment fonctionne NeoDrive",
   "commun-site": "Visite du site",
