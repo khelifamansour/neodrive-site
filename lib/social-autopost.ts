@@ -36,8 +36,8 @@ const FAILED_DAYS = 3;
 /** Un même sujet n'est pas repris sur un réseau pendant ce nombre de jours (sauf s'il ne reste aucun autre sujet avec un média neuf). */
 export const PILLAR_GAP_DAYS = 2;
 /** Publications automatiques par jour et par réseau, et écart minimal entre deux (évite un doublon si la tâche repasse). */
-export const PER_DAY = 4;
-const MIN_GAP_MS = 150 * 60000; // créneaux 8 h 30, 12 h 30, 16 h 30, 19 h 30 (Paris, hiver) : 3 h au moins entre deux
+export const PER_DAY = 6;
+const MIN_GAP_MS = 100 * 60000; // créneaux 8 h 30, 10 h 30, 12 h 30, 14 h 30, 16 h 30, 19 h 30 (Paris, hiver) : 1 h 40 au moins entre deux
 const SITE = "https://www.easydrive-auto.fr";
 
 export type Media = {
@@ -412,7 +412,7 @@ export type Choice = { pillar: Pillar; media: Media; style: number };
 export const STUDIO_PER_DAY = 3;
 
 /** Rushes bruts jamais publiés sur le réseau : jusqu'à RAW_PER_DAY par jour tant qu'il en reste au moins RAW_PLENTY, puis 1 par jour. */
-export const RAW_PER_DAY = 3;
+export const RAW_PER_DAY = 5;
 export const RAW_PLENTY = 20;
 
 /** Rushes bruts jamais publiés sur ce réseau (ni eux, ni la même vidéo envoyée dans la bibliothèque réseaux sociaux). */
@@ -579,7 +579,7 @@ export async function planAutoPost(platform: Platform, opts: { manual?: boolean 
   const h = await loadHistory(db, platform);
   h.perf = await socialInsights(db).catch(() => undefined);
   if (!opts.manual && h.today >= PER_DAY) return { skip: `Déjà ${h.today} publications aujourd'hui sur ${platform} (${PER_DAY} par jour maximum).` };
-  if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 2 h 30 : on attend le prochain créneau.` };
+  if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 1 h 40 : on attend le prochain créneau.` };
   const media = await loadMedia(db);
   if (!media.length) return { skip: "Aucune vraie photo ou vidéo dans la bibliothèque." };
   const choice = choose(media, h, platform);
