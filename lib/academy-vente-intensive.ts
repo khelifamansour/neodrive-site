@@ -132,8 +132,8 @@ const RAPPEL_LESSONS: Lesson[] = [
     title: "Votre entraînement cette semaine",
     list: [
       "Jour 1 : apprendre par cœur l’ouverture, les 5 questions et 3 questions de fin. Les dire à voix haute dix fois.",
-      "Jour 2 : apprendre les réponses officielles aux objections (module suivant). Se faire interroger par une collègue.",
-      "Jour 3 : un appel d’entraînement complet avec une collègue qui joue un client difficile (« c’est cher », « je vais réfléchir », « c’est une arnaque ? »).",
+      "Jour 2 : apprendre les réponses officielles aux objections (module suivant). S’interroger avec les révisions de la formation.",
+      "Jour 3 : un appel d’entraînement complet avec la simulation d’appel, qui joue un client difficile (« c’est cher », « je vais réfléchir », « c’est une arnaque ? »).",
       "Jour 4 : premiers rappels de vrais contacts, avec le compte-rendu sur chaque fiche.",
       "Chaque soir : noter l’objection qui vous a mis en difficulté et la réponse que vous donnerez demain.",
     ],

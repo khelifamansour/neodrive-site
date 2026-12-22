@@ -475,7 +475,7 @@ const ALL_MODULES: Module[] = [
       },
       {
         title: "Jeu de rôle 1 : une cliente senior",
-        text: ["Entraînez-vous à deux : l’un joue la cliente, l’autre le commercial. Puis inversez les rôles."],
+        text: ["Entraînez-vous avec la simulation d’appel de la formation : elle joue la cliente, vous jouez le commercial."],
         list: [
           "Cliente : « Je ne sais pas trop, à mon âge, conduire une voiture électrique… »",
           "Commercial (reformulation) : « Si je comprends bien, vous avez peur que ce soit compliqué ? »",
@@ -762,14 +762,14 @@ const ALL_MODULES: Module[] = [
         title: "Une voiture, trois versions",
         image: [IMG.confortAvant, IMG.essentielle, IMG.confort, IMG.confortPlus],
         text: [
-          "Notre voiture s’appelle la NeoDrive SWITCH. C’est une voiture sans permis électrique (catégorie L6e) : 45 km/h, 2 places, un grand coffre, un moteur électrique de 3 kW. Dimensions : 2,50 m de long, 1,30 m de large, 1,65 m de haut.",
+          "Notre voiture s’appelle la NeoDrive SWITCH. C’est une voiture sans permis électrique (catégorie L6e) : 45 km/h, 2 places, un grand coffre, un moteur électrique de 3 kW. Dimensions : 2,48 m de long, 1,30 m de large, 1,65 m de haut.",
           "Elle se recharge sur une prise électrique classique de la maison (220 V), en 6 h environ.",
         ],
         list: [
           "Confort — 4 990 € : EN STOCK, livrée en général en 1 à 4 semaines (parfois plus rapide, selon le transporteur). Paiement à la livraison.",
           "Essentielle — 3 990 € : la plus simple. Fabriquée sur commande : 6 à 8 mois environ.",
           "Confort Plus — 5 990 € : la plus complète, plus d’autonomie (jusqu’à 80 km) et une recharge plus rapide (3 à 4 h environ). Fabriquée sur commande : délai confirmé par un conseiller.",
-          "Pour les trois versions, la même règle de paiement : par virement instantané le jour de la livraison, aucun acompte.",
+          "Le paiement : la Confort se règle par virement instantané le jour de la livraison, aucun acompte. L’Essentielle, version d’appel sur commande, se règle à la commande.",
         ],
       },
       {
@@ -856,8 +856,8 @@ const ALL_MODULES: Module[] = [
     quiz: [
       { q: "Quel est le prix de la Confort ?", options: ["4 990 €", "3 990 €", "5 990 €", "6 990 €"], answer: 0, why: "Confort 4 990 €, Essentielle 3 990 €, Confort Plus 5 990 €." },
       { q: "Quel modèle est en stock et livré en général en 1 à 4 semaines ?", options: ["La Confort", "L’Essentielle", "La Confort Plus", "Aucun"], answer: 0, why: "Seule la Confort est en stock. Les deux autres sont fabriquées sur commande." },
-      { q: "Quel est le délai de l’Essentielle ?", options: ["6 à 8 mois, fabriquée sur commande", "1 à 4 semaines", "48 heures", "1 an"], answer: 0, why: "L’Essentielle et la Confort Plus sont fabriquées sur commande : 6 à 8 mois." },
-      { q: "Quand le client paie-t-il une Essentielle ou une Confort Plus ?", options: ["Le jour de la livraison, par virement instantané, comme la Confort : aucun acompte", "À la commande", "Jamais", "En 10 fois"], answer: 0, why: "Règle du fondateur : pour toutes les versions, paiement uniquement à la livraison, par virement instantané, aucun acompte." },
+      { q: "Quel est le délai de l’Essentielle ?", options: ["6 à 8 mois, fabriquée sur commande", "1 à 4 semaines", "48 heures", "1 an"], answer: 0, why: "L’Essentielle est fabriquée sur commande : 6 à 8 mois. Pour la Confort Plus, le délai est confirmé par un conseiller." },
+      { q: "Quand le client paie-t-il une Essentielle ?", options: ["À la commande : c’est la version d’appel, fabriquée sur commande", "Le jour de la livraison, comme la Confort", "Jamais", "En 10 fois"], answer: 0, why: "L’Essentielle se règle à la commande. La Confort, en stock, se règle à la livraison, par virement instantané, sans acompte." },
       { q: "Quelle autonomie annoncez-vous pour la Confort ?", options: ["Jusqu’à 70 km", "50 km", "150 km", "Illimitée"], answer: 0, why: "On dit toujours « jusqu’à 70 km », jamais « 50 km »." },
       { q: "Que fait l’assistance en côte ?", options: ["Dans une montée, la voiture se bloque pour ne pas reculer (par exemple à un feu rouge)", "Elle accélère toute seule dans les côtes", "Elle permet de rouler à 60 km/h", "Elle recharge la batterie en descente"], answer: 0, why: "Elle retient la voiture dans une montée pour ne pas reculer sur la voiture de derrière." },
       { q: "Lequel de ces équipements n’est PAS sur l’Essentielle mais est sur la Confort ?", options: ["La caméra et le radar de recul", "Les deux places", "Le chargeur 220 V", "La batterie"], answer: 0, why: "Caméra et radar de recul, chauffage, radio Bluetooth, toit ouvrant… sont réservés à la Confort." },
@@ -971,8 +971,8 @@ const ALL_MODULES: Module[] = [
       {
         title: "Les versions sur commande",
         text: [
-          "L’Essentielle (6 à 8 mois environ) et la Confort Plus (délai confirmé par un conseiller) sont fabriquées sur commande. Le paiement suit la même règle que la Confort : par virement instantané le jour de la livraison, aucun acompte.",
-          "Des clients proposent souvent de payer avant (« Je peux payer en avance ? », « J’ai un acompte de 1 500 € »). On les remercie et on répète : rien n’est payé avant la livraison.",
+          "L’Essentielle (6 à 8 mois environ) et la Confort Plus (délai confirmé par un conseiller) sont fabriquées sur commande. L’Essentielle se règle à la commande ; la Confort, en stock, se règle par virement instantané le jour de la livraison, aucun acompte.",
+          "Des clients proposent souvent de payer avant (« Je peux payer en avance ? », « J’ai un acompte de 1 500 € »). Pour une Confort, on les remercie et on répète : rien n’est payé avant la livraison.",
         ],
       },
       {
@@ -1025,7 +1025,7 @@ const ALL_MODULES: Module[] = [
       { q: "La date de livraison peut-elle changer un peu ?", options: ["Oui, selon les conditions de route ; on appelle le client à l’avance pour fixer le jour et l’heure", "Non, elle est garantie à la minute", "Oui, de plusieurs mois", "On ne prévient jamais le client"], answer: 0, why: "Les dates peuvent varier légèrement : on prévient et on fixe le rendez-vous ensemble." },
       { q: "Que fait le livreur à la remise ?", options: ["Il décharge, vérifie la voiture avec le client et explique la prise en main", "Il laisse la voiture devant la porte sans rien dire", "Il demande au client de venir la chercher au camion, au bout de la rue", "Il repart avec les clés"], answer: 0, why: "Livraison sur plateau, inspection avec le client et explication de la voiture." },
       { q: "Quelle page du site envoyer au client avant sa livraison ?", options: ["« Préparer ma livraison »", "La page recrutement", "La page d’un concurrent", "Aucune"], answer: 0, why: "Elle explique le paiement, la prise en main et la carte grise." },
-      { q: "Quand se paie une Confort Plus ?", options: ["Le jour de la livraison, par virement instantané : aucun acompte", "À la commande", "Six mois après", "Elle est gratuite"], answer: 0, why: "Même règle pour toutes les versions : paiement à la livraison, aucun acompte." },
+      { q: "Quand se paie une Confort ?", options: ["Le jour de la livraison, par virement instantané : aucun acompte", "À la commande", "Six mois après", "Elle est gratuite"], answer: 0, why: "La Confort se règle à la livraison, après avoir vu et essayé la voiture : aucun acompte." },
       { q: "Un client commande la Confort cette semaine. Quand peut-il être livré ?", options: ["En général 1 à 4 semaines, parfois dès la semaine suivante selon le transporteur et les créneaux, sans date ferme avant confirmation", "Demain, c’est garanti", "Dans 6 à 8 mois", "On ne sait jamais"], answer: 0, why: "La Confort est en stock ; la date est fixée quand le transporteur confirme." },
       { q: "Un client veut payer en espèces le jour de la livraison. Que répondez-vous ?", options: ["Le paiement se fait uniquement par virement instantané à la livraison ; je l’aide à le préparer (RIB en bénéficiaire, plafond)", "D’accord pour les espèces", "Il peut payer par chèque", "Il peut payer par carte bancaire au livreur"], answer: 0, why: "Jamais d’espèces, jamais de chèque, pas de carte bancaire." },
     ],

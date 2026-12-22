@@ -110,6 +110,22 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
   </>;
 }
 
+/** « 🔴 Mes étapes du jour » : le plan du jour écrit par le fondateur, en rouge tout en haut de l'espace. Les liens (https://… ou /academy…) sont cliquables. */
+export function EtapesDuJour({ api }: { api: Api }) {
+  const [e, setE] = useState<{ id: number; title: string | null; body: string; created_at: string } | null>(null);
+  const [open, setOpen] = useState(true);
+  useEffect(() => { let on = true; const load = () => api({ action: "etapes" }).then(r => { if (on) setE(r.etapes || null); }).catch(() => null); load(); const it = setInterval(load, 300000); return () => { on = false; clearInterval(it); }; }, [api]);
+  if (!e) return null;
+  const link = (t: string, k: number) => t.split(/(https?:\/\/[^\s]+|\/academy[^\s]*)/g).map((x, i) => /^(https?:\/\/|\/academy)/.test(x) ? <a key={`${k}-${i}`} href={x} target="_blank" rel="noreferrer" style={{ color: C.bad, fontWeight: 800 }}>{x.startsWith("/academy") ? "Ouvrir →" : x}</a> : x);
+  return <div role="note" style={{ background: "#fff5f5", border: `2px solid ${C.bad}`, borderRadius: 16, padding: "12px 14px", margin: "10px 0" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <b style={{ color: C.bad, fontSize: 18 }}>{e.title || "🔴 Mes étapes du jour"}</b>
+      <button onClick={() => setOpen(!open)} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>{open ? "Replier" : "Afficher"}</button>
+    </div>
+    {open ? <div style={{ marginTop: 6, fontSize: 15, lineHeight: 1.5 }}>{e.body.split("\n").map((l, i) => l.trim() ? <div key={i} style={{ padding: "3px 0", fontWeight: /^\d/.test(l.trim()) ? 700 : 400 }}>{link(l, i)}</div> : <div key={i} style={{ height: 6 }} />)}</div> : null}
+  </div>;
+}
+
 export function Messages({ api, onDone, cr }: { api: Api; onDone: (m: string) => void; cr?: CrStatus | null }) {
   const [list, setList] = useState<TM[]>([]); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [crOpen, setCrOpen] = useState(false); const [crSent, setCrSent] = useState(false);

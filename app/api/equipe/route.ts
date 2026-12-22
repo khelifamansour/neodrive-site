@@ -185,6 +185,12 @@ export async function POST(req: Request) {
   // Retours et suggestions (boîte permanente) et avis sur l'entreprise : lib/team-feedback.ts.
   if (String(b.action || "").startsWith("fb_")) { const r = await feedbackAction(db, member as Parameters<typeof feedbackAction>[1], b); return NextResponse.json(r.body, { status: r.status }); }
 
+  // « 🔴 Mes étapes du jour » : le dernier plan écrit par le fondateur pour ce membre (team_messages, source « etapes »), affiché en rouge tout en haut.
+  if (b.action === "etapes") {
+    const { data } = await db.from("team_messages").select("id,title,body,created_at").eq("member_id", Number(owner)).eq("direction", "fondateur").eq("source", "etapes").order("created_at", { ascending: false }).limit(1);
+    return NextResponse.json({ ok: true, etapes: data?.[0] || null });
+  }
+
   if (b.action === "messages") {
     const oid = Number(owner);
     // Fil avec le fondateur uniquement (les notifications Hana / système sont dans « 📬 Messagerie »). Lu = ouvert dans la messagerie.

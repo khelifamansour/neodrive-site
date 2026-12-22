@@ -6,7 +6,7 @@ import Factures from "./Factures";
 import Logistique from "./Logistique";
 import Suivi from "./Suivi";
 import Tableau from "./Tableau";
-import { MaJournee, Messages } from "./Journee";
+import { EtapesDuJour, MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
 import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
 import CrmDashboard, { W as WARM, warmBtn, type Dash } from "./CrmDashboard";
@@ -516,6 +516,7 @@ export default function Equipe() {
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
+      <EtapesDuJour api={jApi} />
       <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
       {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
         {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>

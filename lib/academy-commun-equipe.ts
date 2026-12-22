@@ -37,9 +37,9 @@ const SITE_LESSONS: Lesson[] = [
     ],
   },
   {
-    title: "Réserver et financer : /reservation et /financement",
+    title: "Réserver et financer : /reservation-devis et /financement",
     list: [
-      `La réservation — ${SITE}/reservation : le client choisit la version, la couleur, la livraison et la carte grise, et obtient son devis de réservation. Gratuit, sans paiement, sans acompte. À envoyer quand le client a dit oui (« je vous envoie le lien, vous la faites ce soir ») ou à remplir ensemble au téléphone.`,
+      `La réservation — ${SITE}/reservation-devis : le client choisit la version, la couleur, la livraison et la carte grise, et obtient son devis de réservation. Gratuit, sans paiement, sans acompte. À envoyer quand le client a dit oui (« je vous envoie le lien, vous la faites ce soir ») ou à remplir ensemble au téléphone.`,
       `Le financement — ${SITE}/financement : pour un client qui veut payer avec un crédit. Il y télécharge son devis NeoDrive, puis il fait lui-même sa demande auprès de la Macif, qui est indépendante de NeoDrive et qui décide. NeoDrive n’est pas intermédiaire en crédit : on ne promet jamais l’accord, on ne donne ni taux ni mensualité.`,
       `Être rappelé — ${SITE}/etre-rappele : le client choisit le moment où on le rappelle. Pratique pour un client pressé qui ne peut pas parler maintenant.`,
     ],
@@ -86,7 +86,7 @@ const SITE_LESSONS: Lesson[] = [
     list: [
       "1. Le contact : le client voit une annonce, une vidéo ou le site, et nous contacte (téléphone, Leboncoin, WhatsApp où Hana lui répond, formulaire du site). Il arrive dans le CRM avec sa source.",
       "2. L’appel : le commercial l’appelle, découvre son besoin, présente la Confort et le total tout compris.",
-      "3. La réservation : le client réserve sur /reservation (gratuit, sans acompte) et signe lui-même. À crédit, il fait sa demande à la Macif via /financement.",
+      "3. La réservation : le client réserve sur /reservation-devis (gratuit, sans acompte) et signe lui-même. À crédit, il fait sa demande à la Macif via /financement.",
       "4. La confirmation ferme : modèle et total acceptés, présence le jour J, virement instantané prêt (ou crédit accepté).",
       "5. La préparation : la coordination logistique choisit le point de départ et le transport ; le client reçoit le lien « Préparer ma livraison » et son lien carte grise.",
       "6. La livraison : avec la remorque de l’entreprise (2 voitures au maximum par trajet) ou un transporteur partenaire (camion porte-voitures). Vérification avec le client, prise en main, essai, puis virement instantané vérifié avant la remise des clés.",
@@ -112,13 +112,13 @@ const SITE_LESSONS: Lesson[] = [
 
 const SITE_QUIZ: Question[] = [
   { q: "Un client intéressé veut voir la voiture en stock, ses photos et son prix. Quelle page lui envoyer ?", options: [`${SITE}/produit`, `${SITE}/espace-revendeur`, `${SITE}/cgv`, `${SITE}/devenir-partenaire`], answer: 0, why: "La page de la Confort : photos réelles, équipements, prix, délai, paiement à la livraison." },
-  { q: "Un client a dit oui et veut faire sa réservation ce soir. Quel lien lui envoyer ?", options: [`${SITE}/reservation`, `${SITE}/pieces`, `${SITE}/neodiag`, `${SITE}/catalogue-pro`], answer: 0, why: "La réservation est gratuite, sans paiement ni acompte." },
+  { q: "Un client a dit oui et veut faire sa réservation ce soir. Quel lien lui envoyer ?", options: [`${SITE}/reservation-devis`, `${SITE}/pieces`, `${SITE}/neodiag`, `${SITE}/catalogue-pro`], answer: 0, why: "La réservation est gratuite, sans paiement ni acompte." },
   { q: "Un client veut payer avec un crédit. Que lui expliquez-vous ?", options: ["Il fait lui-même sa demande auprès de la Macif en passant par /financement ; c’est la Macif qui décide", "NeoDrive fait la demande et garantit l’accord", "Il paie en 10 fois chez NeoDrive", "Il donne un acompte et paie le reste plus tard"], answer: 0, why: "NeoDrive n’est pas intermédiaire en crédit : on ne promet jamais l’accord." },
   { q: "La livraison approche. Quelle page envoyer pour que le client prépare son paiement ?", options: [`${SITE}/preparer-ma-livraison`, `${SITE}/videos`, `${SITE}/catalogue`, `${SITE}/faq`], answer: 0, why: "Paiement par virement instantané (RIB, plafond), prise en main, carte grise." },
-  { q: "Un client a un souci technique sur sa voiture livrée. Par où passe-t-il ?", options: [`Le SAV, ${SITE}/sav (et l’assistant de diagnostic ${SITE}/neodiag)`, "Il rapporte la voiture à Toulouse", "Il appelle un garage au hasard", `La page ${SITE}/reservation`], answer: 0, why: "Le SAV en ligne avec photo ou vidéo ; NeoDiag aide à décrire les symptômes. La solution est décidée par l’équipe." },
+  { q: "Un client a un souci technique sur sa voiture livrée. Par où passe-t-il ?", options: [`Le SAV, ${SITE}/sav (et l’assistant de diagnostic ${SITE}/neodiag)`, "Il rapporte la voiture à Toulouse", "Il appelle un garage au hasard", `La page ${SITE}/reservation-devis`], answer: 0, why: "Le SAV en ligne avec photo ou vidéo ; NeoDiag aide à décrire les symptômes. La solution est décidée par l’équipe." },
   { q: "Un client sait quelle pièce il lui faut (une ampoule, un rétroviseur). Quelle page ?", options: [`${SITE}/pieces`, `${SITE}/financement`, `${SITE}/livraison`, `${SITE}/temoignage`], answer: 0, why: "Catalogue des pièces d’origine avec photo, référence, prix et envoi en colis." },
   { q: "Comment le client signe-t-il son bon de livraison ?", options: ["Une seule fois, à la remise, par son lien personnel ou sur le téléphone du chauffeur ou du transporteur", "Il n’y a pas de bon de livraison", "Il l’envoie par courrier un mois après", "Le commercial signe à sa place"], answer: 0, why: "Le bon de livraison est signé une fois ; le lien est personnel." },
-  { q: "Un garage veut revendre nos voitures. Quelle page lui envoyer ?", options: [`${SITE}/devenir-partenaire`, `${SITE}/reservation`, `${SITE}/avis`, `${SITE}/mon-espace`], answer: 0, why: "Pour les professionnels : devenir partenaire et le catalogue partenaires. Jamais de prix revendeur à un particulier." },
+  { q: "Un garage veut revendre nos voitures. Quelle page lui envoyer ?", options: [`${SITE}/devenir-partenaire`, `${SITE}/reservation-devis`, `${SITE}/avis`, `${SITE}/mon-espace`], answer: 0, why: "Pour les professionnels : devenir partenaire et le catalogue partenaires. Jamais de prix revendeur à un particulier." },
   { q: "Dans quel ordre se passe la vente, de A à Z ?", options: ["Contact, appel, réservation, confirmation ferme, livraison et paiement, bon de livraison signé, carte grise, suivi et SAV", "Paiement, réservation, appel, livraison", "Livraison, puis appel, puis réservation", "Acompte, carte grise, livraison"], answer: 0, why: "Le parcours du client de bout en bout." },
   { q: "Qui est Hana ?", options: ["L’assistante WhatsApp automatique : elle répond jour et nuit et fait le SAV simple ; l’équipe reprend les clients chauds et les cas compliqués", "La livreuse", "La comptable", "Une cliente fidèle"], answer: 0, why: "C’est l’équipe qui conclut, au téléphone." },
   { q: "Qui décide d’une prise en charge SAV ou d’un geste commercial ?", options: ["Le fondateur, Mansour", "Le commercial, seul", "Hana", "Le transporteur"], answer: 0, why: "On ne promet jamais soi-même une prise en charge, une remise ou une date exceptionnelle." },
@@ -135,7 +135,7 @@ const SITE_MODULE: Module = {
   lessons: SITE_LESSONS,
   say: [
     `« Je vous envoie le lien de la Confort : ${SITE}/produit. Vous verrez les vraies photos. »`,
-    `« Pour réserver, c’est ici : ${SITE}/reservation. C’est gratuit, vous ne payez qu’à la livraison. »`,
+    `« Pour réserver, c’est ici : ${SITE}/reservation-devis. C’est gratuit, vous ne payez qu’à la livraison. »`,
     `« Pour le crédit, vous faites votre demande à la Macif depuis ${SITE}/financement : c’est elle qui décide. »`,
     `« Avant la livraison, lisez cette page, ça prend 5 minutes : ${SITE}/preparer-ma-livraison. »`,
     `« Pour un souci technique, décrivez-le ici avec une photo : ${SITE}/sav. Un technicien vous répond. »`,
