@@ -542,6 +542,7 @@ export default function Equipe() {
     { ic: "⏰", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
     { ic: "📬", t: "Messagerie", d: "Vos messages avec Mansour", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
     me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", bg: "#e8f0ff", on: () => goSec("logistique", "logistique") } : null,
+    me?.crm && me?.tools?.length ? { ic: "📱", t: "Téléphone et outils", d: "Accès au téléphone pro, catalogues", bg: "#e9f7ff", on: () => goSec("journee", "crm") } : null,
     me?.suivi ? { ic: "📦", t: "Réservations", d: "", sm: true, on: () => goSec("tableau", "tableau") } : null,
     me?.suivi ? { ic: "📋", t: "Suivi des commandes", d: "", sm: true, on: () => goSec("suivi", "suivi") } : null,
     { ic: "📊", t: "Ma journée", d: "", sm: true, on: () => goSec("journee", "crm") },
