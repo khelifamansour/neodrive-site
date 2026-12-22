@@ -139,7 +139,7 @@ export const QUESTION_VARIANTS: Record<string, Record<string, QuestionVariant[]>
       v("« Vous me faites un geste si je réserve aujourd’hui ? » Vous répondez…", ["Le prix est déjà au plus juste grâce à la vente directe, sans intermédiaire", "Oui, 5 %", "Je vous offre la livraison", "Attendez les soldes"], "Pas de remise sans accord écrit de Mansour."),
       v("Pourquoi les prix de NeoDrive sont-ils bas ?", ["Vente directe de la marque au particulier, sans intermédiaire ni concession", "Parce que les voitures ont déjà roulé", "Parce qu’il n’y a pas de garantie", "Parce que c’est une promotion"], "Le client est le premier propriétaire de sa voiture neuve."),
     ],
-    "Quand le client paie-t-il une Essentielle ou une Confort Plus ?": [
+    "Quand le client paie-t-il une Essentielle ?": [
       v("Un client réserve une Confort en stock. Doit-il payer quelque chose à la réservation ?", ["Non : il paie le jour de la livraison, par virement instantané, aucun acompte", "Oui, 30 %", "Oui, la moitié", "Oui, 1 000 €"], "La Confort se règle à la livraison, sans acompte."),
       v("Quelle est la règle de paiement de la Confort ?", ["Virement instantané le jour de la livraison, aucun acompte", "Chèque à la commande", "Carte bancaire sur le site", "Espèces au livreur"], "La Confort se règle à la livraison, par virement instantané."),
     ],

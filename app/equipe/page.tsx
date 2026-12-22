@@ -219,6 +219,16 @@ const CSS = `
 .crm-wrap{max-width:1180px;margin:0 auto}
 @media (min-width:1101px){.crm-backdrop{display:none}.crm-wrap.crm-shift{margin:0 min(640px,56vw) 0 0}}
 @media (max-width:1100px){.crm-panel{top:auto;left:0;width:auto;height:94vh;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(60,30,10,.25)}}
+.eq-mode{display:flex;gap:6px;margin:10px 0 4px}
+.eq-mode button{flex:1 1 0;padding:9px 10px;border-radius:12px;border:1px solid #e5e0d8;background:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#141414}
+.eq-mode button.on{background:#141414;color:#fff;border-color:#141414}
+.eq-back{display:block;width:100%;margin:8px 0;padding:12px 14px;border-radius:14px;border:2px solid #141414;background:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left;color:#141414}
+.eq-home{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
+.eq-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 14px;border-radius:18px;border:1px solid #e5e0d8;background:#fff;font:inherit;color:#141414;text-decoration:none;cursor:pointer;text-align:left;box-shadow:0 4px 14px rgba(120,80,40,.08);min-height:124px}
+.eq-tile .ic{font-size:38px;line-height:1}
+.eq-tile b{font-size:18px;font-weight:900}
+.eq-tile b em{font-style:normal;background:#f05a28;color:#fff;border-radius:999px;font-size:13px;padding:1px 8px;margin-left:6px}
+.eq-tile small{font-size:13px;color:#6b6b6b;line-height:1.3}
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
 .crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
 .crm-ag:hover{background:${C.brand};color:#fff}
@@ -284,6 +294,10 @@ export default function Equipe() {
   const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<MtState | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
   const [unread, setUnread] = useState(0);
+  // Deux présentations (règle du fondateur, 22/12) : « accueil » (grandes cases, une chose à la fois) ou « tout sur une page ».
+  const [mode, setMode] = useState<"simple" | "tout">("simple"); const [sec, setSec] = useState("");
+  useEffect(() => { try { if (localStorage.getItem("nd_eq_mode") === "tout") setMode("tout"); } catch { /* privé */ } }, []);
+  useEffect(() => { if (lead && mode === "simple") setSec(x => x === "agenda" ? x : "clients"); }, [lead, mode]);
   const [ct, setCt] = useState<{ id: number; nom: string } | null>(null);
   const res = RESULT_OPTIONS.find(o => o.key === opt)?.result || "";
 
@@ -497,6 +511,21 @@ export default function Equipe() {
 
   const name = me?.member.name || "";
   const crmView = (tab === "crm" || tab === "agenda") && !(me?.cr?.required && !crOk);
+  const simple = mode === "simple"; const home = simple && !sec;
+  const pickMode = (m: "simple" | "tout") => { setMode(m); setSec(""); try { localStorage.setItem("nd_eq_mode", m); } catch { /* privé */ } window.scrollTo({ top: 0 }); };
+  const goSec = (x: string, t?: typeof tab) => { if (t) setTab(t); setSec(x); setLead(null); setErr(""); setMsg(""); if (x === "journee") setMoreOpen(true); window.scrollTo({ top: 0 }); };
+  const tiles = ([
+    me?.academy ? { ic: "🎓", t: "Formation", d: "Apprendre et s’entraîner", href: "/academy" } : null,
+    me?.crm ? { ic: "📞", t: "Mes clients", d: `${me?.total || 0} clients à appeler`, on: () => goSec("clients", "crm"), n: alertTotal } : null,
+    { ic: "📬", t: "Messagerie", d: unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Vos messages", on: () => goSec("messages"), n: unread },
+    { ic: "📅", t: "Agenda", d: "Rappels et rendez-vous", on: () => goSec("agenda", "agenda") },
+    me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", on: () => goSec("logistique", "logistique") } : null,
+    me?.suivi ? { ic: "📦", t: "Réservations", d: "Le tableau des commandes", on: () => goSec("tableau", "tableau") } : null,
+    me?.suivi ? { ic: "📋", t: "Suivi", d: "Chaque commande, étape par étape", on: () => goSec("suivi", "suivi") } : null,
+    { ic: "📊", t: "Ma journée", d: "Programme, compte rendu, écrire à Mansour", on: () => goSec("journee", "crm") },
+    { ic: "🪪", t: "Mon dossier", d: "Documents et coordonnées", on: () => goSec("dossier", "dossier") },
+    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "Factures et paiements", on: () => goSec("factures", "factures") } : null,
+  ] as ({ ic: string; t: string; d: string; href?: string; on?: () => void; n?: number } | null)[]).filter(Boolean) as { ic: string; t: string; d: string; href?: string; on?: () => void; n?: number }[];
   const k = mtFor(res || mt?.last_result || "");
   const msgNo = !lead ? "" : resas.length ? "Ce client a une réservation en cours : pas de message type." : mt?.blocked || (mt?.sent_at ? `Message déjà envoyé le ${dt(mt.sent_at)} : un seul tous les ${MSG_TYPE_LIMITS.perLeadDays} jours.` : "") || (!sendWindowOk() ? `Envoi possible du lundi au samedi, de ${MSG_TYPE_LIMITS.fromHour} h à ${MSG_TYPE_LIMITS.toHour} h (heure de Paris).` : "");
   const answered = !!res && !NO_ANSWER.includes(res);
@@ -511,13 +540,17 @@ export default function Equipe() {
     <div className={`crm-wrap${lead && crmView ? " crm-shift" : ""}`} style={{ padding: "14px 16px 80px" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div><div className="eq-title" style={{ fontWeight: 900, fontSize: 21 }}>NeoDrive · Espace équipe</div><div style={{ color: C.mute, fontSize: 14 }}>{name} · {me?.total} clients · aujourd'hui : <b style={{ color: C.ink }}>{me?.today.calls} compte{(me?.today.calls || 0) > 1 ? "s" : ""} rendu{(me?.today.calls || 0) > 1 ? "s" : ""}</b>{me?.member.expires_at ? ` · accès jusqu'au ${dt(me.member.expires_at)}` : ""}</div></div>
-        <div className="eq-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a href="#messagerie" style={{ ...ghost, textDecoration: "none", ...(unread ? { background: C.brand, color: "#fff", borderColor: C.brand } : {}) }}>📬 {unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Messagerie"}</a>{tab === "crm" ? <a href="#ma-journee" onClick={() => setMoreOpen(true)} className="eq-hide-sm" style={{ ...ghost, textDecoration: "none" }}>📅 Ma journée ↓</a> : null}<button onClick={logout} style={ghost}>Se déconnecter</button></div>
+        <div className="eq-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a href="#messagerie" onClick={() => { if (simple) setSec("messages"); }} style={{ ...ghost, textDecoration: "none", ...(unread ? { background: C.brand, color: "#fff", borderColor: C.brand } : {}) }}>📬 {unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Messagerie"}</a>{tab === "crm" ? <a href="#ma-journee" onClick={() => { setMoreOpen(true); if (simple) setSec("journee"); }} className="eq-hide-sm" style={{ ...ghost, textDecoration: "none" }}>📅 Ma journée ↓</a> : null}<button onClick={logout} style={ghost}>Se déconnecter</button></div>
       </header>
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
-      <EtapesDuJour api={jApi} />
-      <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
+      <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil simple</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Tout sur une page</button></div>
+      {simple && sec ? <button onClick={() => { setSec(""); setLead(null); window.scrollTo({ top: 0 }); }} className="eq-back">← Retour à l’accueil</button> : null}
+      {!simple || home ? <EtapesDuJour api={jApi} /> : null}
+      <div style={{ display: simple && sec !== "messages" ? "none" : undefined }}>
+        <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
+      </div>
       {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
         {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>
           <b style={{ color: C.brand, fontSize: 16 }}>⏰ {new Date(d.at).getTime() <= Date.now() ? "Maintenant" : `À ${new Date(d.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}</b><span style={{ fontWeight: 700, fontSize: 16, flex: "1 1 160px" }}>{d.label}</span>
@@ -527,8 +560,11 @@ export default function Equipe() {
       </div> : null}
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {home ? <div className="eq-home">{tiles.map(x => x.href ? <a key={x.t} href={x.href} className="eq-tile"><span className="ic">{x.ic}</span><b>{x.t}</b><small>{x.d}</small></a> : <button key={x.t} onClick={x.on} className="eq-tile"><span className="ic">{x.ic}</span><b>{x.t}{x.n ? <em>{x.n}</em> : null}</b><small>{x.d}</small></button>)}</div> : null}
+        <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
+        <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div style={{ display: simple && sec === "journee" ? "none" : undefined }}>
         {me?.crm ? <Remarques api={jApi} /> : null}
 
         {/* Barre d'outils : recherche, vue (boutons), puis statut / dernier appel / source / tri (menus). Tout est filtré et trié par le serveur. */}
@@ -617,7 +653,8 @@ export default function Equipe() {
         </div>
         {!q && (page > 0 || more) ? <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>{page > 0 ? <button onClick={() => { setPage(page - 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>← Précédents</button> : null}<span style={{ color: C.mute, fontSize: 14 }}>Page {page + 1}{total ? ` sur ${Math.max(1, Math.ceil(total / PER))}` : ""}</span>{more ? <button onClick={() => { setPage(page + 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>Suivants →</button> : null}</div> : null}
 
-        <div id="ma-journee" style={{ scrollMarginTop: 12, marginTop: 22 }}>
+        </div>
+        <div id="ma-journee" style={{ scrollMarginTop: 12, marginTop: 22, display: simple && sec === "clients" ? "none" : undefined }}>
           {me?.tools?.length ? <Outils tools={me.tools} say={say} /> : null}
           {/* Tableau de bord, ma journée et messages : repliés pour que la page ne soit pas un long défilement. */}
           <details open={moreOpen} onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ ...box, padding: "12px 14px" }}>
@@ -630,6 +667,7 @@ export default function Equipe() {
           </details>
         </div>
       </>}
+        </div>
       </>}
     </div>
 

@@ -2016,7 +2016,7 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   closer: [
     { title: "Jour 1 · Démarrage express : opérationnel dès aujourd’hui", modules: ["demarrage"] },
     { title: "Techniques de vente, psychologie et closing", modules: ["vente-rappel", "savoir-hana", "bases", "psychologie", "commun-psychologie-vente", "ecoute", "closing", "atelier-closing", "mental", "commun-client-mecontent", "commun-savoir-etre"] },
-    { title: "Présentation de NeoDrive, le client et le marché", modules: ["fondateur", "commun-systeme", "commun-site", "commun-confiance-droit", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "decouvrir", "parcours-client"] },
+    { title: "Présentation de NeoDrive, le client et le marché", modules: ["fondateur", "commun-systeme", "commun-espace-equipe", "commun-site", "commun-confiance-droit", "commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "decouvrir", "parcours-client"] },
     { title: "Les produits, les équipements et la loi", modules: ["gamme", "commun-produit", "loi"] },
     { title: "Prix, livraison, paiement et financement", modules: ["fondateur-valeur", "paiement"] },
     { title: "Les objections", modules: ["commun-objections", "objections"] },
@@ -2044,7 +2044,7 @@ export const PARCOURS_TRACKS: Record<Track, Step[]> = {
   pros: [
     /* Semaine 1 (consigne du fondateur, 15/12/2026) : la formation vente aux particuliers d’abord ; il s’entraîne sur des contacts particuliers pour connaître le produit et les objections. */
     { title: "Semaine 1 · Vendre aux particuliers : démarrage, objections, closing", modules: ["demarrage", "vente-rappel", "savoir-hana", "commun-psychologie-vente", "closing", "atelier-closing", "commun-objections", "objections"] },
-    { title: "Semaine 1 · Le produit, la gamme et l’entreprise", modules: ["commun-produit", "gamme", "commun-systeme", "commun-site", "fondateur"] },
+    { title: "Semaine 1 · Le produit, la gamme et l’entreprise", modules: ["commun-produit", "gamme", "commun-systeme", "commun-espace-equipe", "commun-site", "fondateur"] },
     { title: "Semaine 1 · Le marché, la livraison, le client et le droit", modules: ["commun-marche", "commun-marche-vsp", "commun-livraison-essentiel", "commun-confiance-droit", "commun-client-mecontent", "commun-savoir-etre"] },
     /* Semaine 2 et suivantes : les professionnels. */
     { title: "Semaine 2 · Vendre aux professionnels : ce qui compte pour un revendeur, la stratégie, la prospection, le suivi", modules: ["pros-offre", "pros-prospection", "pros-suivi"] },
