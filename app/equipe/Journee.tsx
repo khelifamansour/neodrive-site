@@ -113,16 +113,28 @@ export function MaJournee({ api, academy, goDossier, onDone }: { api: Api; acade
 /** « 🔴 Mes étapes du jour » : le plan du jour écrit par le fondateur, en rouge tout en haut de l'espace. Les liens (https://… ou /academy…) sont cliquables. */
 export function EtapesDuJour({ api, startOpen = true }: { api: Api; startOpen?: boolean }) {
   const [e, setE] = useState<{ id: number; title: string | null; body: string; created_at: string } | null>(null);
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(startOpen); const [done, setDone] = useState<number[]>([]);
+  useEffect(() => { if (!e) return; try { setDone(JSON.parse(localStorage.getItem(`nd_etapes_${e.id}`) || "[]")); } catch { setDone([]); } }, [e?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let on = true; const load = () => api({ action: "etapes" }).then(r => { if (on) setE(r.etapes || null); }).catch(() => null); load(); const it = setInterval(load, 300000); return () => { on = false; clearInterval(it); }; }, [api]);
   if (!e) return null;
   const link = (t: string, k: number) => t.split(/(https?:\/\/[^\s]+|\/academy[^\s]*)/g).map((x, i) => /^(https?:\/\/|\/academy)/.test(x) ? <a key={`${k}-${i}`} href={x} target="_blank" rel="noreferrer" style={{ color: C.bad, fontWeight: 800 }}>{x.startsWith("/academy") ? "Ouvrir →" : x}</a> : x);
+  const lines = e.body.split("\n");
+  const stepIdx = lines.map((l, i) => /^\d+\.\s/.test(l.trim()) ? i : -1).filter(i => i >= 0);
+  const cur = stepIdx.find(i => !done.includes(i));
+  const toggle = (i: number) => { const n = done.includes(i) ? done.filter(x => x !== i) : [...done, i]; setDone(n); try { localStorage.setItem(`nd_etapes_${e.id}`, JSON.stringify(n)); } catch { /* privé */ } };
   return <div role="note" style={{ background: "#fff5f5", border: `2px solid ${C.bad}`, borderRadius: 16, padding: "12px 14px", margin: "10px 0" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <b style={{ color: C.bad, fontSize: 18 }}>{e.title || "🔴 Mes étapes du jour"}</b>
-      <button onClick={() => setOpen(!open)} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>{open ? "Replier" : "Voir mes étapes →"}</button>
+      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>{stepIdx.length ? <b style={{ fontSize: 14, color: C.bad }}>{stepIdx.filter(i => done.includes(i)).length} / {stepIdx.length} faites</b> : null}<button onClick={() => setOpen(!open)} style={{ ...btn("#fff"), color: C.ink, border: `1px solid ${C.line}`, padding: "6px 10px", fontSize: 13 }}>{open ? "Replier" : "Voir mes étapes →"}</button></span>
     </div>
-    {open ? <div style={{ marginTop: 6, fontSize: 15, lineHeight: 1.5 }}>{e.body.split("\n").map((l, i) => l.trim() ? <div key={i} style={{ padding: "3px 0", fontWeight: /^\d/.test(l.trim()) ? 700 : 400 }}>{link(l, i)}</div> : <div key={i} style={{ height: 6 }} />)}</div> : null}
+    {!open && cur !== undefined ? <div style={{ marginTop: 8, background: "#fff", border: "1px solid #f3c1c1", borderRadius: 12, padding: "9px 11px", fontSize: 15, lineHeight: 1.45 }}><div style={{ fontSize: 12, fontWeight: 800, color: C.bad, textTransform: "uppercase", letterSpacing: .4 }}>Étape en cours</div>{link(lines[cur].trim(), cur)}</div> : null}
+    {open ? <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.5 }}>{lines.map((l, i) => { const t = l.trim(); if (!t) return <div key={i} style={{ height: 6 }} />;
+      if (!stepIdx.includes(i)) return <div key={i} style={{ padding: "3px 0" }}>{link(l, i)}</div>;
+      const ok = done.includes(i); const isCur = i === cur;
+      return <label key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "9px 10px", margin: "6px 0", borderRadius: 12, cursor: "pointer", background: isCur ? "#fff" : "transparent", border: isCur ? `2px solid ${C.bad}` : "1px solid #f3c1c1", opacity: ok ? .55 : 1 }}>
+        <input type="checkbox" checked={ok} onChange={() => toggle(i)} style={{ width: 22, height: 22, marginTop: 2, flex: "0 0 auto", accentColor: C.bad }} />
+        <span style={{ fontWeight: isCur ? 800 : 600, textDecoration: ok ? "line-through" : "none" }}>{link(t, i)}</span>
+      </label>; })}</div> : null}
   </div>;
 }
 

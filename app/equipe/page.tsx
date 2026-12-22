@@ -244,6 +244,12 @@ const CSS = `
 .eq-tile.big small{color:#fff;opacity:.92}
 .eq-tile.big .ic{background:#fff}
 .eq-tile div{display:flex;flex-direction:column;gap:4px}
+.eq-minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media(min-width:760px){.eq-minis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.eq-mini{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:14px;border:1px solid #e9e3da;background:#fff;font:inherit;color:#141414;cursor:pointer;text-align:left;text-decoration:none}
+.eq-mini span{font-size:20px;line-height:1}
+.eq-mini b{flex:1 1 auto;font-size:14.5px;font-weight:700;line-height:1.2}
+.eq-mini i{font-style:normal;color:#9a9a9a;font-size:18px}
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
 .crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
 .crm-ag:hover{background:${C.brand};color:#fff}
@@ -529,19 +535,20 @@ export default function Equipe() {
   const simple = mode === "simple"; const home = simple && !sec;
   const pickMode = (m: "simple" | "tout") => { setMode(m); setSec(""); try { localStorage.setItem("nd_eq_mode", m); } catch { /* privé */ } window.scrollTo({ top: 0 }); };
   const goSec = (x: string, t?: typeof tab) => { if (t) setTab(t); setSec(x); setLead(null); setErr(""); setMsg(""); if (x === "journee") setMoreOpen(true); window.scrollTo({ top: 0 }); };
-  type Tile = { ic: string; t: string; d: string; bg?: string; big?: boolean; href?: string; on?: () => void; n?: number };
+  type Tile = { ic: string; t: string; d: string; bg?: string; big?: boolean; sm?: boolean; href?: string; on?: () => void; n?: number };
   const tiles = ([
     me?.academy ? { ic: "🎓", t: "Formation", d: "NeoDrive Academy : apprendre et s’entraîner", href: "/academy", big: true } : null,
-    me?.crm ? { ic: "📞", t: "Clientèle", d: `${me?.total || 0} clients à appeler`, bg: "#e8f5ec", on: () => goSec("clients", "crm"), n: alertTotal } : null,
+    me?.crm ? { ic: "📞", t: "Clientèle", d: alertTotal ? `${alertTotal} conversation${alertTotal > 1 ? "s" : ""} à voir` : "Vos clients à appeler", bg: "#e8f5ec", on: () => goSec("clients", "crm"), n: alertTotal } : null,
+    { ic: "⏰", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
+    { ic: "📬", t: "Messagerie", d: "Vos messages avec Mansour", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
     me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", bg: "#e8f0ff", on: () => goSec("logistique", "logistique") } : null,
-    { ic: "📅", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
-    { ic: "📬", t: "Messagerie", d: unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Vos messages", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
-    me?.suivi ? { ic: "📦", t: "Réservations", d: "Le tableau des commandes", bg: "#e6f6f4", on: () => goSec("tableau", "tableau") } : null,
-    me?.suivi ? { ic: "📋", t: "Suivi", d: "Chaque commande, étape par étape", bg: "#eaf3ff", on: () => goSec("suivi", "suivi") } : null,
-    { ic: "📊", t: "Ma journée", d: "Programme et compte rendu", bg: "#f0e9ff", on: () => goSec("journee", "crm") },
-    { ic: "🪪", t: "Mon dossier", d: "Documents et coordonnées", bg: "#eef2f5", on: () => goSec("dossier", "dossier") },
-    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "Factures et paiements", bg: "#f3efe6", on: () => goSec("factures", "factures") } : null,
+    me?.suivi ? { ic: "📦", t: "Réservations", d: "", sm: true, on: () => goSec("tableau", "tableau") } : null,
+    me?.suivi ? { ic: "📋", t: "Suivi des commandes", d: "", sm: true, on: () => goSec("suivi", "suivi") } : null,
+    { ic: "📊", t: "Ma journée", d: "", sm: true, on: () => goSec("journee", "crm") },
+    { ic: "🪪", t: "Mon dossier", d: "", sm: true, on: () => goSec("dossier", "dossier") },
+    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "", sm: true, on: () => goSec("factures", "factures") } : null,
   ] as (Tile | null)[]).filter(Boolean) as Tile[];
+  const tileEl = (x: Tile) => { const st = { "--bg": x.bg || "#fff1e8" } as React.CSSProperties; const cls = x.sm ? "eq-mini" : `eq-tile${x.big ? " big" : ""}`; const inner = x.sm ? <><span>{x.ic}</span><b>{x.t}</b><i>›</i></> : <><span className="ic">{x.ic}</span>{x.n ? <em>{x.n}</em> : null}<div><b>{x.t}</b><small>{x.d}</small></div></>; return x.href ? <a key={x.t} href={x.href} className={cls} style={st}>{inner}</a> : <button key={x.t} onClick={x.on} className={cls} style={st}>{inner}</button>; };
   const dueNow = due.filter(d => !dueOff.includes(d.key));
   const k = mtFor(res || mt?.last_result || "");
   const msgNo = !lead ? "" : resas.length ? "Ce client a une réservation en cours : pas de message type." : mt?.blocked || (mt?.sent_at ? `Message déjà envoyé le ${dt(mt.sent_at)} : un seul tous les ${MSG_TYPE_LIMITS.perLeadDays} jours.` : "") || (!sendWindowOk() ? `Envoi possible du lundi au samedi, de ${MSG_TYPE_LIMITS.fromHour} h à ${MSG_TYPE_LIMITS.toHour} h (heure de Paris).` : "");
@@ -582,7 +589,7 @@ export default function Equipe() {
       </div> : null}
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.map(x => { const st = { "--bg": x.bg || "#fff1e8" } as React.CSSProperties; const inner = <><span className="ic">{x.ic}</span>{x.n ? <em>{x.n}</em> : null}<div><b>{x.t}</b><small>{x.d}</small></div></>; return x.href ? <a key={x.t} href={x.href} className={`eq-tile${x.big ? " big" : ""}`} style={st}>{inner}</a> : <button key={x.t} onClick={x.on} className={`eq-tile${x.big ? " big" : ""}`} style={st}>{inner}</button>; })}</div></> : null}
+        {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.filter(x => !x.sm).map(tileEl)}</div><div className="eq-h">Plus</div><div className="eq-minis">{tiles.filter(x => x.sm).map(tileEl)}</div></> : null}
         <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
         <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
