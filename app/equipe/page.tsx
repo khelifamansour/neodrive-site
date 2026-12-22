@@ -219,16 +219,31 @@ const CSS = `
 .crm-wrap{max-width:1180px;margin:0 auto}
 @media (min-width:1101px){.crm-backdrop{display:none}.crm-wrap.crm-shift{margin:0 min(640px,56vw) 0 0}}
 @media (max-width:1100px){.crm-panel{top:auto;left:0;width:auto;height:94vh;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(60,30,10,.25)}}
-.eq-mode{display:flex;gap:6px;margin:10px 0 4px}
-.eq-mode button{flex:1 1 0;padding:9px 10px;border-radius:12px;border:1px solid #e5e0d8;background:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#141414}
-.eq-mode button.on{background:#141414;color:#fff;border-color:#141414}
-.eq-back{display:block;width:100%;margin:8px 0;padding:12px 14px;border-radius:14px;border:2px solid #141414;background:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left;color:#141414}
-.eq-home{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
-.eq-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 14px;border-radius:18px;border:1px solid #e5e0d8;background:#fff;font:inherit;color:#141414;text-decoration:none;cursor:pointer;text-align:left;box-shadow:0 4px 14px rgba(120,80,40,.08);min-height:124px}
-.eq-tile .ic{font-size:38px;line-height:1}
-.eq-tile b{font-size:18px;font-weight:900}
-.eq-tile b em{font-style:normal;background:#f05a28;color:#fff;border-radius:999px;font-size:13px;padding:1px 8px;margin-left:6px}
-.eq-tile small{font-size:13px;color:#6b6b6b;line-height:1.3}
+.eq-mode{display:flex;gap:4px;margin:12px 0 4px;background:#efeae2;border-radius:14px;padding:4px}
+.eq-mode button{flex:1 1 0;padding:9px 8px;border-radius:11px;border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#6b6b6b}
+.eq-mode button.on{background:#fff;color:#141414;box-shadow:0 2px 8px rgba(0,0,0,.10)}
+.eq-back{display:block;width:100%;margin:8px 0;padding:12px 14px;border-radius:14px;border:0;background:#141414;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left;color:#fff}
+.eq-hello{margin:14px 2px 6px}
+.eq-hello h1{font-size:28px;line-height:1.15;font-weight:900;margin:0;letter-spacing:-.3px}
+.eq-hello p{margin:4px 0 0;color:#6b6b6b;font-size:16px}
+.eq-urg{background:#fff5f5;border:2px solid #b91c1c;border-radius:18px;padding:12px 14px;margin:12px 0}
+.eq-urg h2{margin:0 0 6px;font-size:17px;font-weight:900;color:#b91c1c}
+.eq-urg button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;margin-top:6px;border-radius:12px;border:1px solid #f3c1c1;background:#fff;font:inherit;font-size:16px;font-weight:700;color:#141414;text-align:left;cursor:pointer}
+.eq-urg button span{flex:1 1 auto}
+.eq-urg button i{font-style:normal;color:#b91c1c;font-weight:900}
+.eq-h{font-size:15px;font-weight:800;color:#6b6b6b;text-transform:uppercase;letter-spacing:.6px;margin:18px 2px 8px}
+.eq-home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+@media(min-width:760px){.eq-home{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.eq-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 14px 14px;border-radius:22px;border:1px solid #e9e3da;background:#fff;font:inherit;color:#141414;text-decoration:none;cursor:pointer;text-align:left;box-shadow:0 6px 18px rgba(120,80,40,.10);min-height:150px}
+.eq-tile:active{transform:scale(.98)}
+.eq-tile .ic{display:grid;place-items:center;width:62px;height:62px;border-radius:18px;font-size:34px;line-height:1;background:var(--bg,#fff1e8)}
+.eq-tile b{font-size:19px;font-weight:900;line-height:1.15;margin-top:4px}
+.eq-tile small{font-size:13.5px;color:#6b6b6b;line-height:1.3}
+.eq-tile em{position:absolute;top:12px;right:12px;font-style:normal;background:#f05a28;color:#fff;border-radius:999px;font-size:14px;font-weight:800;padding:2px 10px}
+.eq-tile.big{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;min-height:0;background:linear-gradient(135deg,#f05a28,#e0431a);color:#fff;border:0}
+.eq-tile.big small{color:#fff;opacity:.92}
+.eq-tile.big .ic{background:#fff}
+.eq-tile div{display:flex;flex-direction:column;gap:4px}
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
 .crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
 .crm-ag:hover{background:${C.brand};color:#fff}
@@ -514,18 +529,20 @@ export default function Equipe() {
   const simple = mode === "simple"; const home = simple && !sec;
   const pickMode = (m: "simple" | "tout") => { setMode(m); setSec(""); try { localStorage.setItem("nd_eq_mode", m); } catch { /* privé */ } window.scrollTo({ top: 0 }); };
   const goSec = (x: string, t?: typeof tab) => { if (t) setTab(t); setSec(x); setLead(null); setErr(""); setMsg(""); if (x === "journee") setMoreOpen(true); window.scrollTo({ top: 0 }); };
+  type Tile = { ic: string; t: string; d: string; bg?: string; big?: boolean; href?: string; on?: () => void; n?: number };
   const tiles = ([
-    me?.academy ? { ic: "🎓", t: "Formation", d: "Apprendre et s’entraîner", href: "/academy" } : null,
-    me?.crm ? { ic: "📞", t: "Mes clients", d: `${me?.total || 0} clients à appeler`, on: () => goSec("clients", "crm"), n: alertTotal } : null,
-    { ic: "📬", t: "Messagerie", d: unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Vos messages", on: () => goSec("messages"), n: unread },
-    { ic: "📅", t: "Agenda", d: "Rappels et rendez-vous", on: () => goSec("agenda", "agenda") },
-    me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", on: () => goSec("logistique", "logistique") } : null,
-    me?.suivi ? { ic: "📦", t: "Réservations", d: "Le tableau des commandes", on: () => goSec("tableau", "tableau") } : null,
-    me?.suivi ? { ic: "📋", t: "Suivi", d: "Chaque commande, étape par étape", on: () => goSec("suivi", "suivi") } : null,
-    { ic: "📊", t: "Ma journée", d: "Programme, compte rendu, écrire à Mansour", on: () => goSec("journee", "crm") },
-    { ic: "🪪", t: "Mon dossier", d: "Documents et coordonnées", on: () => goSec("dossier", "dossier") },
-    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "Factures et paiements", on: () => goSec("factures", "factures") } : null,
-  ] as ({ ic: string; t: string; d: string; href?: string; on?: () => void; n?: number } | null)[]).filter(Boolean) as { ic: string; t: string; d: string; href?: string; on?: () => void; n?: number }[];
+    me?.academy ? { ic: "🎓", t: "Formation", d: "NeoDrive Academy : apprendre et s’entraîner", href: "/academy", big: true } : null,
+    me?.crm ? { ic: "📞", t: "Clientèle", d: `${me?.total || 0} clients à appeler`, bg: "#e8f5ec", on: () => goSec("clients", "crm"), n: alertTotal } : null,
+    me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", bg: "#e8f0ff", on: () => goSec("logistique", "logistique") } : null,
+    { ic: "📅", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
+    { ic: "📬", t: "Messagerie", d: unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Vos messages", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
+    me?.suivi ? { ic: "📦", t: "Réservations", d: "Le tableau des commandes", bg: "#e6f6f4", on: () => goSec("tableau", "tableau") } : null,
+    me?.suivi ? { ic: "📋", t: "Suivi", d: "Chaque commande, étape par étape", bg: "#eaf3ff", on: () => goSec("suivi", "suivi") } : null,
+    { ic: "📊", t: "Ma journée", d: "Programme et compte rendu", bg: "#f0e9ff", on: () => goSec("journee", "crm") },
+    { ic: "🪪", t: "Mon dossier", d: "Documents et coordonnées", bg: "#eef2f5", on: () => goSec("dossier", "dossier") },
+    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "Factures et paiements", bg: "#f3efe6", on: () => goSec("factures", "factures") } : null,
+  ] as (Tile | null)[]).filter(Boolean) as Tile[];
+  const dueNow = due.filter(d => !dueOff.includes(d.key));
   const k = mtFor(res || mt?.last_result || "");
   const msgNo = !lead ? "" : resas.length ? "Ce client a une réservation en cours : pas de message type." : mt?.blocked || (mt?.sent_at ? `Message déjà envoyé le ${dt(mt.sent_at)} : un seul tous les ${MSG_TYPE_LIMITS.perLeadDays} jours.` : "") || (!sendWindowOk() ? `Envoi possible du lundi au samedi, de ${MSG_TYPE_LIMITS.fromHour} h à ${MSG_TYPE_LIMITS.toHour} h (heure de Paris).` : "");
   const answered = !!res && !NO_ANSWER.includes(res);
@@ -545,13 +562,18 @@ export default function Equipe() {
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
-      <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil simple</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Tout sur une page</button></div>
+      <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Mode développé</button></div>
       {simple && sec ? <button onClick={() => { setSec(""); setLead(null); window.scrollTo({ top: 0 }); }} className="eq-back">← Retour à l’accueil</button> : null}
-      {!simple || home ? <EtapesDuJour api={jApi} /> : null}
+      {home ? <div className="eq-hello"><h1>Bienvenue{name ? `, ${name.split(" ")[0]}` : ""} 👋</h1><p>{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · choisissez ce que vous voulez faire.</p></div> : null}
+      {!simple || home ? <EtapesDuJour api={jApi} startOpen={!simple} /> : null}
+      {home && (unread || dueNow.length) ? <div className="eq-urg"><h2>🚨 À faire maintenant</h2>
+        {dueNow.slice(0, 3).map(d => <button key={d.key} onClick={() => { if (d.lead_id) { setTab("crm"); setSec("clients"); open(d.lead_id); } else goSec("agenda", "agenda"); }}><span>⏰ {d.label}</span><i>Ouvrir →</i></button>)}
+        {unread ? <button onClick={() => goSec("messages")}><span>📬 {unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}</span><i>Lire →</i></button> : null}
+      </div> : null}
       <div style={{ display: simple && sec !== "messages" ? "none" : undefined }}>
         <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
       </div>
-      {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
+      {!home && due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
         {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>
           <b style={{ color: C.brand, fontSize: 16 }}>⏰ {new Date(d.at).getTime() <= Date.now() ? "Maintenant" : `À ${new Date(d.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}</b><span style={{ fontWeight: 700, fontSize: 16, flex: "1 1 160px" }}>{d.label}</span>
           {d.lead_id ? <button onClick={() => { const lid = d.lead_id!; if (tab !== "agenda") setTab("crm"); open(lid); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Ouvrir la fiche</button> : <button onClick={() => { setTab("agenda"); setLead(null); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Voir l&apos;agenda</button>}
@@ -560,7 +582,7 @@ export default function Equipe() {
       </div> : null}
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        {home ? <div className="eq-home">{tiles.map(x => x.href ? <a key={x.t} href={x.href} className="eq-tile"><span className="ic">{x.ic}</span><b>{x.t}</b><small>{x.d}</small></a> : <button key={x.t} onClick={x.on} className="eq-tile"><span className="ic">{x.ic}</span><b>{x.t}{x.n ? <em>{x.n}</em> : null}</b><small>{x.d}</small></button>)}</div> : null}
+        {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.map(x => { const st = { "--bg": x.bg || "#fff1e8" } as React.CSSProperties; const inner = <><span className="ic">{x.ic}</span>{x.n ? <em>{x.n}</em> : null}<div><b>{x.t}</b><small>{x.d}</small></div></>; return x.href ? <a key={x.t} href={x.href} className={`eq-tile${x.big ? " big" : ""}`} style={st}>{inner}</a> : <button key={x.t} onClick={x.on} className={`eq-tile${x.big ? " big" : ""}`} style={st}>{inner}</button>; })}</div></> : null}
         <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
         <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
         {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
