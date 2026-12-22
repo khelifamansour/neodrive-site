@@ -18,7 +18,7 @@ export default function PartnerPage() {
         <p className={s.lead}>Sous 6 000 €, le marché ne propose quasiment que des occasions anciennes et très kilométrées. NeoDrive ouvre un nouveau créneau : <b>le neuf au prix de l’occasion</b>. Vos clients viennent du neuf… et de l’occasion.</p>
 
         <div className={s.compare}>
-          <article className={s.us}><span>NeoDrive Confort</span><b>4 990 €</b><small>neuve, électrique, équipée</small></article>
+          <article className={s.us}><span>NeoDrive</span><b>5 990 €</b><small>neuve, électrique, équipée, clé en main</small></article>
           <article><span>Citroën Ami</span><b>8 190 €</b><small>prix de base 2026</small></article>
           <article><span>Ligier Myli électrique</span><b>dès 10 999 €</b><small>finition d’entrée 2026</small></article>
           <article><span>Aixam City</span><b>dès ≈ 14 400 €</b><small>prix relevé chez un concessionnaire</small></article>
@@ -89,7 +89,7 @@ export default function PartnerPage() {
       <section className={s.why}>
         <div className={s.heading}><span className={s.eyebrow}>POURQUOI NEODRIVE</span><h2>Un produit facile à vendre.</h2></div>
         <div className={s.whyGrid}>
-          <article><b>Un prix qui fait venir les clients</b><p>À 4 990 € TTC, la Confort coûte deux fois moins cher que la plupart des voitures sans permis neuves.</p></article>
+          <article><b>Un prix qui fait venir les clients</b><p>À 5 990 € TTC clé en main, la NeoDrive coûte près de deux fois moins cher que la plupart des voitures sans permis neuves.</p></article>
           <article><b>Des clients déjà convaincus</b><p>Des centaines de demandes chaque mois partout en France : nous orientons vers vous les contacts de votre secteur.</p></article>
           <article><b>Un vrai service après-vente</b><p>Pièces défectueuses à −50 % pendant 2 ans, toutes les pièces à −40 %, et accompagnement de notre équipe pour vous et vos clients.</p></article>
         </div>
