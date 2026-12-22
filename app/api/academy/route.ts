@@ -153,7 +153,8 @@ export async function POST(req: Request) {
   if (b.action === "module_feedback") {
     if (!mod) return fail("Module inconnu");
     const txt = (v: unknown) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, 1200);
-    const parts = [["Pas clair", txt(b.unclear)], ["Bug ou blocage", txt(b.bug)], ["Idée d'amélioration", txt(b.idea)]].filter(x => x[1].length >= 3);
+    const learned = ["Oui, beaucoup", "Un peu", "Rien de nouveau"].includes(String(b.learned)) ? String(b.learned) : "";
+    const parts = [["A appris quelque chose", learned], ["Ce que j'en retiens", txt(b.kept)], ["Pas clair", txt(b.unclear)], ["Bug ou blocage", txt(b.bug)], ["Idée d'amélioration", txt(b.idea)]].filter(x => x[1].length >= 3);
     if (!parts.length) return fail("Écrivez au moins quelques mots dans une des cases.");
     if (memberId == null) return NextResponse.json({ ok: true, preview: true });
     const body = `🎓 Retour sur le module « ${mod.title} »\n${parts.map(x => `${x[0]} : ${x[1]}`).join("\n")}`.slice(0, 3000);

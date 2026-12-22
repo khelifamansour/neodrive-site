@@ -510,23 +510,26 @@ function PracticeView({ ex, list, go, done }: { ex: Practice; list: Practice[]; 
 }
 
 /** Fin de module : le membre dit ce qui n'est pas clair, signale un bug, propose une amélioration. Facultatif, mais demandé à chaque module validé. */
-function ModuleFeedback({ send }: { send: (f: { unclear: string; bug: string; idea: string }) => Promise<unknown> }) {
-  const [f, setF] = useState({ unclear: "", bug: "", idea: "" }); const [busy, setBusy] = useState(false); const [done, setDone] = useState(false); const [err, setErr] = useState("");
+function ModuleFeedback({ send }: { send: (f: { unclear: string; bug: string; idea: string; learned?: string; kept?: string }) => Promise<unknown> }) {
+  const [f, setF] = useState({ unclear: "", bug: "", idea: "", learned: "", kept: "" }); const [busy, setBusy] = useState(false); const [done, setDone] = useState(false); const [err, setErr] = useState("");
   const area: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 10, border: `1px solid ${C.line}`, font: "inherit", fontSize: 15, marginTop: 4 };
   if (done) return <div style={{ ...card, background: C.greenBg, borderColor: "#86efac" }}><b>✅ Merci, votre retour est enregistré.</b> Il est lu et sert à améliorer l’outil et la formation.</div>;
   const go = async () => { setBusy(true); setErr(""); try { await send(f); setDone(true); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   return <div style={{ ...card, textAlign: "left" }}>
-    <b style={{ fontSize: 17 }}>💬 Votre retour sur ce module (2 minutes)</b>
-    <p style={{ color: C.mute, margin: "4px 0 10px", fontSize: 14 }}>Vous venez de le découvrir : c’est maintenant que votre avis est le plus utile. Une case suffit. Soyez franc, ce n’est pas noté.</p>
+    <b style={{ fontSize: 17 }}>💬 Avant le module suivant : votre avis (2 minutes)</b>
+    <p style={{ color: C.mute, margin: "4px 0 10px", fontSize: 14 }}>La formation est nouvelle : votre avis sert à l’améliorer. Soyez franc, ce n’est pas noté.</p>
+    <div style={{ fontSize: 14, fontWeight: 700 }}>Avez-vous appris quelque chose dans ce module ?</div>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "6px 0 10px" }}>{["Oui, beaucoup", "Un peu", "Rien de nouveau"].map(x => <button key={x} type="button" onClick={() => setF({ ...f, learned: x })} style={{ padding: "9px 14px", borderRadius: 999, font: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", border: `2px solid ${f.learned === x ? C.brand : C.line}`, background: f.learned === x ? C.brand : "#fff", color: f.learned === x ? "#fff" : "inherit" }}>{x}</button>)}</div>
+    <label style={{ fontSize: 14, fontWeight: 700, display: "block", marginBottom: 8 }}>En une phrase, qu’en retenez-vous ?<textarea rows={2} value={f.kept} onChange={e => setF({ ...f, kept: e.target.value })} style={area} /></label>
     <label style={{ fontSize: 14, fontWeight: 700 }}>Qu’est-ce qui n’était pas clair ?<textarea rows={2} value={f.unclear} onChange={e => setF({ ...f, unclear: e.target.value })} style={area} /></label>
     <label style={{ fontSize: 14, fontWeight: 700, display: "block", marginTop: 8 }}>Un bug ou un blocage dans l’outil ? (où, et ce que vous faisiez)<textarea rows={2} value={f.bug} onChange={e => setF({ ...f, bug: e.target.value })} style={area} /></label>
     <label style={{ fontSize: 14, fontWeight: 700, display: "block", marginTop: 8 }}>Une idée pour que ce soit plus simple ou plus rapide ?<textarea rows={2} value={f.idea} onChange={e => setF({ ...f, idea: e.target.value })} style={area} /></label>
     {err ? <p style={{ color: C.red, fontWeight: 600, margin: "8px 0 0" }}>{err}</p> : null}
-    <button onClick={go} disabled={busy || (f.unclear + f.bug + f.idea).trim().length < 3} style={{ ...btn(C.brand), marginTop: 10 }}>{busy ? "Envoi…" : "Envoyer mon retour"}</button>
+    <button onClick={go} disabled={busy || !f.learned || f.kept.trim().length < 3} style={{ ...btn(C.brand), marginTop: 10 }}>{busy ? "Envoi…" : "Envoyer mon retour"}</button>
   </div>;
 }
 
-function QuizView({ mod, n, next, owner, go, submit, feedback }: { mod: Module; n: number; next?: Module; owner: boolean; go: (v: string) => void; submit: (answers: number[]) => Promise<Result>; feedback: (f: { unclear: string; bug: string; idea: string }) => Promise<unknown> }) {
+function QuizView({ mod, n, next, owner, go, submit, feedback }: { mod: Module; n: number; next?: Module; owner: boolean; go: (v: string) => void; submit: (answers: number[]) => Promise<Result>; feedback: (f: { unclear: string; bug: string; idea: string; learned?: string; kept?: string }) => Promise<unknown> }) {
   const [round, setRound] = useState(0);
   const orders = useMemo(() => mod.quiz.map(q => shuffle(q.options.length)), [mod, round]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picks, setPicks] = useState<(number | null)[]>(() => mod.quiz.map(() => null));
