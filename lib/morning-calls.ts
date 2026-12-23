@@ -60,9 +60,10 @@ export async function buildCallList(db: Db = crmDatabase(), now = new Date()) {
   ]);
   if (error) throw new Error(error.message);
   // Numéros déjà livrés / payés / annulés : jamais dans la liste.
-  const { data: done } = await db.from("reservations").select("telephone").or("statut.in.(Livrée,Annulée),paiement_confirme_at.not.is.null").limit(5000);
-  // Règle fondateur 15/12 : les clients confiés à un conseiller actif (Adam…) sont appelés par lui, plus par le fondateur.
-  const { data: closers } = await db.from("team_members").select("id").eq("active", true).in("role", ["closer"]).limit(50);
+  // Règle fondateur 23/12 : une réservation confirmée (livraison à organiser) n'est plus un appel de prospection.
+  const { data: done } = await db.from("reservations").select("telephone").or("statut.in.(Livrée,Annulée,Confirmée),paiement_confirme_at.not.is.null").limit(5000);
+  // Règle fondateur 15/12 puis 23/12 : les prospects confiés à un membre actif de l'équipe (Djina, Sandra…) sont appelés par lui, plus par le fondateur.
+  const { data: closers } = await db.from("team_members").select("id").eq("active", true).in("role", ["closer", "logistique", "support"]).limit(50);
   const mine = new Set((closers || []).map(m => String(m.id)));
   const forFounder = (leads || []).filter(l => !mine.has(String(l.assigned_to ?? "")));
   return rankLeads(forFounder, resv || [], done || [], now);
@@ -72,7 +73,7 @@ export async function buildCallList(db: Db = crmDatabase(), now = new Date()) {
 export function rankLeads(leads: Row[], resv: Row[], done: Row[], now = new Date()) {
   const closed = new Set(done.map(r => last9(r.telephone)));
   const unpaid = new Map<string, Row>();
-  for (const r of resv) if (["Nouvelle", "Confirmée"].includes(String(r.statut)) && !r.paiement_confirme_at && !(Number(r.acompte) > 0)) unpaid.set(last9(r.telephone), r);
+  for (const r of resv) if (String(r.statut) === "Nouvelle" && !r.paiement_confirme_at && !(Number(r.acompte) > 0)) unpaid.set(last9(r.telephone), r);
 
   const seen = new Set<string>(); const items: CallItem[] = [];
   for (const l of leads) {
