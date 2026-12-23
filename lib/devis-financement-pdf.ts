@@ -1,5 +1,5 @@
 /** Devis NeoDrive pour une demande de crédit (page /financement). Généré côté client avec jsPDF. */
-import { REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE } from "./neodrive-pricing";
+import { REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, DELIVERY_FLAT_LABEL } from "./neodrive-pricing";
 
 export type DevisInput = {
   ref: string; modele: string; prixVehicule: number; carteGrise: number; livraison: number | null; total: number | null;
@@ -37,7 +37,7 @@ export async function makeFinanceDevis(d: DevisInput) {
   pdf.setFont("helvetica", "bold"); pdf.setTextColor(33, 45, 62); pdf.setFontSize(11); t("DÉTAIL", 22, 117);
   const row = (label: string, v: string, y: number) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.setTextColor(58, 68, 82); t(label, 22, y, 115); pdf.setFont("helvetica", "bold"); pdf.setTextColor(28, 40, 58); pdf.text(v, 187, y, { align: "right" }); };
   row(d.modele + " (véhicule neuf)", amount(d.prixVehicule), 126);
-  row(`Livraison à domicile (${d.codePostal})`, d.livraison === null ? "Sur devis" : amount(d.livraison), 134);
+  row(`${/essentiel/i.test(d.modele) ? "Livraison à domicile" : DELIVERY_FLAT_LABEL} (${d.codePostal})`, d.livraison === null ? "Sur devis" : amount(d.livraison), 134);
   row(REGISTRATION_LABEL, amount(d.carteGrise), 142);
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(7); pdf.setTextColor(100, 112, 128);
   pdf.text(pdf.splitTextToSize(REGISTRATION_DETAIL.charAt(0).toUpperCase() + REGISTRATION_DETAIL.slice(1) + " " + REGISTRATION_TAX_NOTE, 160), 22, 146.5);

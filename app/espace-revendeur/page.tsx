@@ -88,7 +88,7 @@ function Catalogue({ o }: { o: Overview }) {
     <section className={s.card}>
       <h2 className={s.h2} style={{ marginTop: 0 }}>🚗 NeoDrive Confort, prix revendeur</h2>
       <ul className={s.list}>{o.offers.map(x => <li key={x.key}><div><b>{x.label}</b><div className={s.muted}>{x.note}</div></div><b>{eur(x.priceHT)} HT / voiture</b></li>)}</ul>
-      <p className={s.muted}>Véhicule au dépôt de Gennevilliers, transport en plus (ou enlèvement gratuit). Prix de revente conseillé : {eur(o.resale.lowTTC)} à {eur(o.resale.highTTC)} TTC. Carte grise faite par NeoDrive en option : {eur(o.registration_option_ttc)} TTC par voiture.</p>
+      <p className={s.muted}>Véhicule au dépôt de Gennevilliers, transport en plus (ou enlèvement gratuit). Prix de revente conseillé : {eur(o.resale.lowTTC)}{o.resale.highTTC !== o.resale.lowTTC ? ` à ${eur(o.resale.highTTC)}` : ""} TTC. Carte grise faite par NeoDrive en option : {eur(o.registration_option_ttc)} TTC par voiture.</p>
       <a className={`${s.btn} ${s.btnPro} ${s.small}`} href="/espace-pro">Simuler une commande</a>
     </section>
     <section className={s.card}>

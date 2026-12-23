@@ -31,7 +31,7 @@ const RAPPEL_LESSONS: Lesson[] = [
     title: "Avant d’appeler : 2 minutes de préparation",
     list: [
       "Relire la fiche : son nom, sa ville, d’où il vient (Leboncoin, publicité, WhatsApp), ce qu’il a déjà demandé, le dernier compte-rendu.",
-      "Connaître son total tout compris selon sa zone de livraison : voiture + livraison + 349 € de carte grise et mise à la route.",
+      "Connaître son total tout compris : Confort 5 990 € + livraison et préparation 350 € + carte grise 150 € = 6 490 €, partout en France métropolitaine.",
       "Avoir le lien de réservation prêt à envoyer par SMS ou WhatsApp pendant l’appel : " + LIEN_RESERVATION + " .",
       "Décider de votre question de fin avant de composer le numéro (voir la leçon « Conclure »).",
       "Appeler aux bonnes heures : 10 h – 13 h et 14 h – 20 h, heure de France.",
@@ -68,7 +68,8 @@ const RAPPEL_LESSONS: Lesson[] = [
     list: [
       "La Confort est disponible tout de suite : livraison en 1 à 4 semaines, sans acompte, paiement à la livraison.",
       "L’Essentielle est la version d’appel : uniquement sur commande, délai de 6 à 8 mois, règlement à la commande.",
-      "Pour environ 1 000 € de plus, le client a la Confort tout de suite, mieux équipée, et il ne paie qu’à la livraison.",
+      "L’Essentielle a une batterie plus petite : jusqu’à 15 km, pour les tout petits trajets.",
+      "Pour 2 000 € de plus, le client a la Confort tout de suite, mieux équipée, avec jusqu’à 70 km d’autonomie, et il ne paie qu’à la livraison.",
       "Ne laissez jamais un client partir sur l’Essentielle sans lui avoir expliqué cette différence.",
       "La Confort Plus+ est aussi sur commande (plusieurs mois) : jusqu’à 80 km, avec la charge rapide.",
     ],
@@ -157,7 +158,7 @@ const RAPPEL_QUIZ: Question[] = [
     q: "Que faites-vous avant de composer le numéro ?",
     options: ["Rien, je découvre le client en lui parlant", "Je prépare un long discours sur la voiture", "Je relis la fiche, je calcule son total tout compris et je prépare le lien et ma question de fin", "J’envoie d’abord trois SMS"],
     answer: 2,
-    why: "Deux minutes de préparation : fiche, total selon sa zone, lien prêt, question de fin choisie.",
+    why: "Deux minutes de préparation : fiche, total tout compris, lien prêt, question de fin choisie.",
   },
   {
     q: "Quelle est la meilleure ouverture d’appel ?",
@@ -167,7 +168,7 @@ const RAPPEL_QUIZ: Question[] = [
   },
   {
     q: "Le client dit : « Je veux la moins chère, l’Essentielle. » Que faites-vous ?",
-    options: ["Je prends la commande de l’Essentielle sans rien ajouter", "Je lui dis que l’Essentielle n’existe pas", "Je lui explique que l’Essentielle est sur commande, avec 6 à 8 mois de délai et un règlement à la commande, puis je lui propose la Confort : disponible, mieux équipée, payée seulement à la livraison", "Je lui propose une remise sur la Confort"],
+    options: ["Je prends la commande de l’Essentielle sans rien ajouter", "Je lui dis que l’Essentielle n’existe pas", "Je lui explique que l’Essentielle est sur commande, avec 6 à 8 mois de délai, une batterie plus petite (jusqu’à 15 km) et un règlement à la commande, puis je lui propose la Confort : disponible, mieux équipée, jusqu’à 70 km, payée seulement à la livraison", "Je lui propose une remise sur la Confort"],
     answer: 2,
     why: "On ne laisse jamais un client partir sur l’Essentielle sans lui avoir expliqué la différence et proposé la Confort. On ne donne pas de remise de soi-même.",
   },
@@ -249,9 +250,9 @@ const SAVOIR_LESSONS: Lesson[] = [
   {
     title: "Prix : toujours le total tout compris",
     text: [
-      "Le total comprend la voiture, la livraison à domicile et 349 € de carte grise et mise à la route. La livraison dépend de la zone du client.",
-      "Livraison 450 € : Essentielle 4 789 €, Confort 5 789 €, Confort Plus+ 6 789 €. Livraison 690 € : 5 029 / 6 029 / 7 029 €. Livraison 790 € : 5 129 / 6 129 / 7 129 €. Livraison 890 € : 5 229 / 6 229 / 7 229 €.",
-      "Jamais « 150 € de carte grise » pour une nouvelle commande : c’est 349 €, carte grise et mise à la route comprises.",
+      "Depuis le 24 décembre 2026 : Confort 5 990 € + livraison et préparation 350 € + carte grise 150 € = 6 490 € partout en France métropolitaine. Un seul total, quel que soit le département. Confort Plus+ : 6 990 € + 350 € + 150 € = 7 490 €.",
+      "Pour l’Essentielle seulement, la livraison dépend encore de la zone du client (450, 690, 790 ou 890 €) : 3 990 € + livraison + 150 € de carte grise, soit 4 590 €, 4 830 €, 4 930 € ou 5 030 €. Corse et outre-mer : sur devis.",
+      "Une commande passée avant le 24 décembre 2026 garde son ancien prix (Confort 4 990 € + livraison selon la zone + carte grise à 349 € ou 150 € selon la date).",
     ],
   },
   {
@@ -308,7 +309,7 @@ const SAVOIR_LESSONS: Lesson[] = [
   {
     title: "Autonomie et recharge : les chiffres à dire",
     list: [
-      "Confort et Essentielle : « jusqu’à 70 km ». Jamais 75, jamais « 70 à 80 ». Si le client cite un autre chiffre, on corrige poliment.",
+      "Confort : « jusqu’à 70 km ». Jamais 75, jamais « 70 à 80 ». Essentielle : « jusqu’à 15 km, pour les tout petits trajets » (batterie plus petite). Si le client cite un autre chiffre, on corrige poliment.",
       "Confort Plus+ : jusqu’à 80 km, avec la charge rapide.",
       "Recharge sur une prise domestique classique. Avec un prospect : « environ 6 heures, on recharge la nuit ».",
       "Sur une borne publique : avec un adaptateur Type 2, ou sur la prise 220 V quand la borne en a une.",
@@ -366,7 +367,7 @@ const SAVOIR_QUIZ: Question[] = [
     q: "Quelle autonomie annoncez-vous pour la Confort ?",
     options: ["75 km", "Jusqu’à 70 km", "70 à 80 km", "100 km"],
     answer: 1,
-    why: "Règle du fondateur du 19/12 : « jusqu’à 70 km » pour la Confort et l’Essentielle ; jusqu’à 80 km pour la Confort Plus+.",
+    why: "Règle du fondateur : « jusqu’à 70 km » pour la Confort ; jusqu’à 80 km pour la Confort Plus+ ; jusqu’à 15 km pour l’Essentielle (batterie plus petite, tout petits trajets).",
   },
   {
     q: "Un client livré dit : « Je roule jusqu’à 48 V avant de recharger. » Que répondez-vous ?",
@@ -412,9 +413,9 @@ const SAVOIR_QUIZ: Question[] = [
   },
   {
     q: "Que comprend le total annoncé au client ?",
-    options: ["La voiture seule", "La voiture et 150 € de carte grise", "La voiture, la livraison à domicile et 349 € de carte grise et mise à la route", "La voiture et l’assurance"],
+    options: ["La voiture seule", "La voiture et 150 € de carte grise, sans la livraison", "La voiture, 350 € de livraison et préparation et 150 € de carte grise", "La voiture et l’assurance"],
     answer: 2,
-    why: "Toujours le total tout compris : voiture + livraison selon la zone + 349 €. Jamais 150 € pour une nouvelle commande.",
+    why: "Toujours le total tout compris : pour la Confort, 5 990 € + 350 € + 150 € = 6 490 €, partout en France métropolitaine.",
   },
   {
     q: "D’où vient NeoDrive, quand un client le demande ?",

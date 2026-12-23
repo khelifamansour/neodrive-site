@@ -26,9 +26,9 @@ import { LOGISTIQUE_CHECKLISTS, LOGISTIQUE_MODULES } from "./academy-logistique"
 import { ATELIER_MODULE } from "./academy-atelier";
 import { DEMARRAGE_MODULE } from "./academy-demarrage";
 import { QUESTION_VARIANTS } from "./academy-variants";
-import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES } from "./neodrive-pricing";
+import { REGISTRATION_DETAIL, REGISTRATION_PITCH, REGISTRATION_INCLUDES, DELIVERY_FLAT_DETAIL } from "./neodrive-pricing";
 
-/** Texte vendeur de la ligne « Carte grise et mise à la route » (source unique : lib/neodrive-pricing). */
+/** Texte vendeur de la ligne « Carte grise » (source unique : lib/neodrive-pricing). */
 const CG_DETAIL = REGISTRATION_DETAIL.replace(/\.$/, "");
 const CG_PITCH = REGISTRATION_PITCH;
 
@@ -48,8 +48,8 @@ const IMG = {
   confortCoffre: PHOTO("confort-interieur-coffre.jpg", "Habitacle et espace arrière de la NeoDrive SWITCH Confort", "L’espace arrière, pour les courses"),
   livraison: { src: "/neodrive-switch/photos/confort-transport-dechargement.jpg", alt: "NeoDrive SWITCH transportées sur plateau avant leur livraison", caption: "Transport sur plateau jusqu’à la porte du client", width: 1152, height: 1536 },
   essentielle: { src: "/reservation/essentielle.svg", alt: "Illustration de la NeoDrive Essentielle", caption: "Essentielle · dès 3 990 € (illustration)", width: 320, height: 190 },
-  confort: { src: "/reservation/confort.svg", alt: "Illustration de la NeoDrive Confort", caption: "Confort · 4 990 € (illustration)", width: 320, height: 190 },
-  confortPlus: { src: "/reservation/confort-plus.svg", alt: "Illustration de la NeoDrive Confort Plus", caption: "Confort Plus · 5 990 € (illustration)", width: 320, height: 190 },
+  confort: { src: "/reservation/confort.svg", alt: "Illustration de la NeoDrive Confort", caption: "Confort · 5 990 € (illustration)", width: 320, height: 190 },
+  confortPlus: { src: "/reservation/confort-plus.svg", alt: "Illustration de la NeoDrive Confort Plus", caption: "Confort Plus · 6 990 € (illustration)", width: 320, height: 190 },
 } satisfies Record<string, LessonImage>;
 /** Une formulation d'une question de QCM. */
 export type QuestionVariant = { q: string; options: string[]; answer: number; why: string };
@@ -766,9 +766,9 @@ const ALL_MODULES: Module[] = [
           "Elle se recharge sur une prise électrique classique de la maison (220 V), en 6 h environ.",
         ],
         list: [
-          "Confort — 4 990 € : EN STOCK, livrée en général en 1 à 4 semaines (parfois plus rapide, selon le transporteur). Paiement à la livraison.",
-          "Essentielle — 3 990 € : la plus simple. Fabriquée sur commande : 6 à 8 mois environ.",
-          "Confort Plus — 5 990 € : la plus complète, plus d’autonomie (jusqu’à 80 km) et une recharge plus rapide (3 à 4 h environ). Fabriquée sur commande : délai confirmé par un conseiller.",
+          "Confort — 5 990 € : jusqu’à 70 km d’autonomie. EN STOCK, livrée en général en 1 à 4 semaines (parfois plus rapide, selon le transporteur). Paiement à la livraison.",
+          "Essentielle — 3 990 € : la plus simple, avec une batterie plus petite (jusqu’à 15 km, pour les tout petits trajets). Fabriquée sur commande : 6 à 8 mois environ.",
+          "Confort Plus — 6 990 € : la plus complète, plus d’autonomie (jusqu’à 80 km) et une recharge plus rapide (3 à 4 h environ). Fabriquée sur commande : délai confirmé par un conseiller.",
           "Le paiement : la Confort se règle par virement instantané le jour de la livraison, aucun acompte. L’Essentielle, version d’appel sur commande, se règle à la commande.",
         ],
       },
@@ -783,8 +783,9 @@ const ALL_MODULES: Module[] = [
       {
         title: "Ce que la Confort a en plus de l’Essentielle",
         image: [IMG.confortTableau, IMG.confortSieges],
-        text: ["Pour 1 000 € de plus, la Confort apporte :"],
+        text: ["Pour 2 000 € de plus, la Confort apporte :"],
         list: [
+          "plus d’autonomie : jusqu’à 70 km, contre jusqu’à 15 km pour l’Essentielle (batterie plus petite, pour les tout petits trajets) ;",
           "le chauffage ;",
           "la caméra de recul et le radar de recul ;",
           "l’assistance en côte : dans une montée, par exemple à un feu rouge, la voiture se bloque pour ne pas reculer sur celle de derrière ;",
@@ -799,7 +800,7 @@ const ALL_MODULES: Module[] = [
       {
         title: "Autonomie, recharge, fiabilité",
         text: [
-          "Autonomie : on dit toujours « jusqu’à 70 km » pour la Confort et l’Essentielle. La plupart des trajets du quotidien font moins de 70 km, et on recharge la nuit ou à la maison, sur une simple prise.",
+          "Autonomie : on dit toujours « jusqu’à 70 km » pour la Confort et « jusqu’à 80 km » pour la Confort Plus. L’Essentielle a une batterie plus petite : « jusqu’à 15 km, pour les tout petits trajets ». La plupart des trajets du quotidien font moins de 70 km, et on recharge la nuit ou à la maison, sur une simple prise.",
           "L’autonomie réelle dépend de la température, des côtes, du poids transporté et de la conduite : on dit « jusqu’à ».",
           "La voiture est extrêmement fiable : conception simple, peu de composants, structure en acier. On parle de solidité et de simplicité.",
           "Couleurs : selon disponibilité, souvent gris.",
@@ -808,7 +809,10 @@ const ALL_MODULES: Module[] = [
       {
         title: "Le prix tout compris",
         text: [
-          `Le prix total = prix de la voiture + livraison selon la zone + 349 € de « Carte grise et mise à la route » (${CG_DETAIL} ; dont 100 € de taxes d’immatriculation reversées à l’État). Un client qui a commandé avant le changement de tarif du 6 décembre 2026 garde 150 € de carte grise : c’est le montant de son bon de commande. La livraison dépend du département :`,
+          "Depuis le 24 décembre 2026 : Confort 5 990 € + livraison et préparation 350 € + carte grise 150 € = 6 490 € partout en France métropolitaine. Un seul total, quel que soit le département. Pour la Confort Plus : 6 990 € + 350 € + 150 € = 7 490 €.",
+          `La ligne « Carte grise » (150 €) : ${CG_DETAIL} ; dont 100 € de taxes d’immatriculation reversées à l’État. La ligne « Livraison et préparation » (350 €) : ${DELIVERY_FLAT_DETAIL}`,
+          "Un client qui a commandé avant le 24 décembre 2026 garde l’ancien prix de son bon de commande : Confort 4 990 € + livraison selon sa zone + carte grise (349 € ou 150 € selon la date).",
+          "Pour l’Essentielle seulement, la livraison dépend encore du département :",
         ],
         list: [
           "450 € : 31, 81, 82, 32, 09 (Toulouse et départements voisins).",
@@ -816,15 +820,16 @@ const ALL_MODULES: Module[] = [
           "790 € : Île-de-France (75, 77, 78, 91, 92, 93, 94, 95), 13, 69, 63, 16, 17, 86.",
           "890 € : tous les autres départements de France métropolitaine.",
           "Corse et outre-mer : sur devis, Mansour s’en occupe.",
-          "Exemples de totaux pour la Confort (nouvelle commande) : 5 789 € (zone 450), 6 029 € (zone 690), 6 129 € (zone 790), 6 229 € (zone 890).",
+          "Exemples de totaux pour l’Essentielle (3 990 € + livraison de la zone + 150 € de carte grise) : 4 590 € (zone 450), 4 830 € (zone 690), 4 930 € (zone 790), 5 030 € (zone 890).",
         ],
       },
       {
-        title: "Vendre la ligne « Carte grise et mise à la route » (349 €)",
+        title: "Expliquer les lignes « Carte grise » (150 €) et « Livraison et préparation » (350 €)",
         text: [
-          "Avant, la ligne « Carte grise » coûtait 150 € et ne couvrait que les formalités. La nouvelle ligne (349 €) couvre deux choses : toutes les démarches d’immatriculation ET la préparation complète de la voiture par un technicien. Si on ne l’explique pas, le client ne voit qu’un chiffre : expliquez ce qu’il reçoit.",
+          "En plus du prix de la voiture, le client voit deux lignes : « Carte grise » (150 €), pour toutes les démarches d’immatriculation, et « Livraison et préparation » (350 €), pour le transport jusqu’à sa porte et la préparation complète de la voiture par un technicien. Si on ne les explique pas, le client ne voit que des chiffres : expliquez ce qu’il reçoit.",
           `Phrase clé : « ${CG_PITCH} »`,
-          "Sur les 349 €, 100 € sont des taxes d’immatriculation reversées à l’État ; le reste rémunère le travail de NeoDrive (démarches et environ 2 heures de technicien). Ce n’est pas une marge cachée : c’est un vrai travail sur SA voiture.",
+          "Sur les 150 € de carte grise, 100 € sont des taxes d’immatriculation reversées à l’État ; le reste couvre les démarches et la saisie du dossier. Les 350 € couvrent la livraison et environ 2 heures de technicien. Ce n’est pas une marge cachée : c’est un vrai travail sur SA voiture.",
+          "Une commande passée avant le 24 décembre 2026 garde les lignes de son bon de commande (par exemple « Carte grise et mise à la route » à 349 €).",
           "Ce qu’on ne promet pas : des plaques, une voiture « déjà immatriculée » à la livraison, ou un délai pour la carte grise définitive (c’est l’administration qui l’envoie).",
         ],
         list: REGISTRATION_INCLUDES.flatMap(g => [`${g.title} :`, ...g.items.map(i => `• ${i}`)]),
@@ -832,39 +837,40 @@ const ALL_MODULES: Module[] = [
       {
         title: "Expliquer le prix de la livraison",
         text: [
-          "Ce n’est pas un colis : c’est un vrai transport sur plateau (remorquage) depuis la région de Toulouse jusqu’à la porte du client, aller et retour, avec l’explication de la voiture à la remise.",
-          "Même avec la livraison, le total reste très accessible : une voiture neuve, livrée chez vous, carte grise comprise, autour de 6 000 € pour la Confort (de 5 789 € à 6 229 € selon la zone), et encore moins pour l’Essentielle.",
+          "Ce n’est pas un colis : c’est un vrai transport sur plateau (remorquage) depuis la région de Toulouse jusqu’à la porte du client, aller et retour, avec l’explication de la voiture à la remise. Pour la Confort et la Confort Plus, la ligne « Livraison et préparation » est à 350 € partout en France métropolitaine (Corse et outre-mer : sur devis).",
+          "Même avec la livraison, le total reste très accessible : une voiture neuve, livrée chez vous, carte grise comprise, 6 490 € pour la Confort, partout en France métropolitaine.",
         ],
       },
     ],
     say: [
       "« La plupart de nos clients choisissent la Confort, c’est la voiture la plus équilibrée : elle est en stock, livrée chez vous en général en 1 à 4 semaines, et vous payez à la livraison. »",
-      "« Pour 1 000 € de plus que l’Essentielle, vous avez le chauffage, la caméra et le radar de recul, l’assistance en côte, la radio Bluetooth… et vous roulez dans quelques semaines au lieu d’attendre 6 à 8 mois. »",
+      "« Pour 2 000 € de plus que l’Essentielle, vous avez plus d’autonomie (jusqu’à 70 km au lieu de 15), le chauffage, la caméra et le radar de recul, l’assistance en côte, la radio Bluetooth… et vous roulez dans quelques semaines au lieu d’attendre 6 à 8 mois. »",
       "« Elle a jusqu’à 70 km d’autonomie et se recharge sur une prise normale de la maison. »",
-      "« Avec la livraison chez vous et la carte grise, le total est de … € tout compris. »",
-      `« Les 349 €, c’est la carte grise et la mise à la route. ${CG_PITCH} Dont 100 € de taxes reversées à l’État. »`,
+      "« Avec la livraison chez vous, la préparation et la carte grise, le total est de 6 490 € tout compris, partout en France métropolitaine. »",
+      `« Les 150 €, c’est la carte grise. ${CG_PITCH} Dont 100 € de taxes reversées à l’État. »`,
+      "« Les 350 €, c’est la livraison jusqu’à votre porte et la préparation de votre voiture par un technicien, avec un essai routier. »",
     ],
     never: [
       "Dire « 50 km » d’autonomie : on dit « jusqu’à 70 km ».",
       "Parler de « pannes » pendant la vente : la voiture est extrêmement fiable.",
-      "Calculer un total au hasard : utiliser le barème (voiture + livraison de la zone + 349 €).",
+      "Calculer un total au hasard : utiliser le barème (Confort 5 990 € + livraison et préparation 350 € + carte grise 150 € = 6 490 €).",
       "Inventer une caractéristique technique ou un chiffre (poids, pente, capacité, durée de vie ou prix de la batterie, pneus…) : « un conseiller vous précise ».",
       "Faire une remise : le prix est déjà au plus juste.",
-      "Présenter les 349 € comme une simple taxe, comme « offerts » ou négociables : on explique ce qu’ils comprennent (démarches + 2 heures de technicien + essai routier).",
+      "Présenter les 150 € de carte grise ou les 350 € de livraison et préparation comme « offerts » ou négociables : on explique ce qu’ils comprennent (démarches, livraison, 2 heures de technicien, essai routier).",
       "Inventer une fausse urgence ou un faux stock limité.",
     ],
     quiz: [
-      { q: "Quel est le prix de la Confort ?", options: ["4 990 €", "3 990 €", "5 990 €", "6 990 €"], answer: 0, why: "Confort 4 990 €, Essentielle 3 990 €, Confort Plus 5 990 €." },
+      { q: "Quel est le prix de la Confort ?", options: ["5 990 €", "3 990 €", "4 990 €", "6 990 €"], answer: 0, why: "Confort 5 990 €, Essentielle 3 990 €, Confort Plus 6 990 €." },
       { q: "Quel modèle est en stock et livré en général en 1 à 4 semaines ?", options: ["La Confort", "L’Essentielle", "La Confort Plus", "Aucun"], answer: 0, why: "Seule la Confort est en stock. Les deux autres sont fabriquées sur commande." },
       { q: "Quel est le délai de l’Essentielle ?", options: ["6 à 8 mois, fabriquée sur commande", "1 à 4 semaines", "48 heures", "1 an"], answer: 0, why: "L’Essentielle est fabriquée sur commande : 6 à 8 mois. Pour la Confort Plus, le délai est confirmé par un conseiller." },
       { q: "Quand le client paie-t-il une Essentielle ?", options: ["À la commande : c’est la version d’appel, fabriquée sur commande", "Le jour de la livraison, comme la Confort", "Jamais", "En 10 fois"], answer: 0, why: "L’Essentielle se règle à la commande. La Confort, en stock, se règle à la livraison, par virement instantané, sans acompte." },
       { q: "Quelle autonomie annoncez-vous pour la Confort ?", options: ["Jusqu’à 70 km", "50 km", "150 km", "Illimitée"], answer: 0, why: "On dit toujours « jusqu’à 70 km », jamais « 50 km »." },
       { q: "Que fait l’assistance en côte ?", options: ["Dans une montée, la voiture se bloque pour ne pas reculer (par exemple à un feu rouge)", "Elle accélère toute seule dans les côtes", "Elle permet de rouler à 60 km/h", "Elle recharge la batterie en descente"], answer: 0, why: "Elle retient la voiture dans une montée pour ne pas reculer sur la voiture de derrière." },
       { q: "Lequel de ces équipements n’est PAS sur l’Essentielle mais est sur la Confort ?", options: ["La caméra et le radar de recul", "Les deux places", "Le chargeur 220 V", "La batterie"], answer: 0, why: "Caméra et radar de recul, chauffage, radio Bluetooth, toit ouvrant… sont réservés à la Confort." },
-      { q: "Combien coûte la ligne « Carte grise et mise à la route » pour une nouvelle commande ?", options: ["349 €", "450 €", "Gratuit", "990 €"], answer: 0, why: `349 € : ${CG_DETAIL}.` },
-      { q: "Que comprend la ligne « Carte grise et mise à la route » (349 €) ?", options: ["Les démarches d’immatriculation, le certificat provisoire (CPI), environ 2 heures de préparation et de contrôles par un technicien et un essai routier", "Seulement la carte grise", "Les plaques et l’assurance", "Une remise sur la livraison"], answer: 0, why: `${CG_PITCH} Dont 100 € de taxes reversées à l’État.` },
-      { q: "Un client habite dans le 31 (Haute-Garonne). Combien coûte la livraison ?", options: ["450 €", "690 €", "790 €", "890 €"], answer: 0, why: "Zone 450 € : 31, 81, 82, 32, 09." },
-      { q: "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?", options: ["6 129 €", "5 590 €", "4 990 €", "6 830 €"], answer: 0, why: "4 990 € + 790 € (Île-de-France) + 349 € (carte grise et mise à la route) = 6 129 €." },
+      { q: "Combien coûte la ligne « Carte grise » pour une nouvelle commande ?", options: ["150 €", "349 €", "Gratuit", "990 €"], answer: 0, why: `150 € : ${CG_DETAIL}.` },
+      { q: "Que comprend la ligne « Livraison et préparation » (350 €) ?", options: ["La livraison devant chez le client, environ 2 heures de préparation et de contrôles par un technicien et un essai routier", "Seulement le transport", "Les plaques et l’assurance", "La carte grise"], answer: 0, why: "350 € partout en France métropolitaine pour la Confort et la Confort Plus. La carte grise est une ligne à part : 150 €." },
+      { q: "Un client du 31 (Haute-Garonne) veut une Confort. Combien coûte la ligne « Livraison et préparation » ?", options: ["350 €, comme partout en France métropolitaine", "450 €", "790 €", "890 €"], answer: 0, why: "Confort et Confort Plus : 350 € partout en France métropolitaine. Les zones (450 à 890 €) ne valent plus que pour l’Essentielle." },
+      { q: "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?", options: ["6 490 €", "6 129 €", "5 990 €", "6 830 €"], answer: 0, why: "5 990 € + 350 € (livraison et préparation) + 150 € (carte grise) = 6 490 €, comme partout en France métropolitaine." },
       { q: "Comment se recharge la voiture ?", options: ["Sur une prise électrique classique de la maison, en 6 h environ", "Uniquement sur une borne rapide", "À la station-service", "Il faut changer la batterie"], answer: 0, why: "Recharge sur une prise 220 V classique, environ 6 h." },
       { q: "Un client demande une petite remise. Que répondez-vous ?", options: ["Le prix est déjà au plus juste grâce à la vente directe, sans intermédiaire", "Oui, je vous fais 10 %", "Je vous offre la livraison", "Revenez demain, il y aura une promotion"], answer: 0, why: "Pas de remise. Jamais de promesse sans l’accord écrit de Mansour." },
     ],
@@ -894,7 +900,7 @@ const ALL_MODULES: Module[] = [
       {
         title: "La carte grise et le COC",
         text: [
-          `Nouvelles commandes : « Carte grise et mise à la route » 349 € — ${CG_DETAIL}. Les clients qui ont commandé avant le changement de tarif du 6 décembre 2026 gardent 150 € (montant de leur bon de commande). Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais. On ne promet ni plaques ni voiture « déjà immatriculée » à la livraison : le dossier part après la livraison, avec le COC et le mandat signé.`,
+          `Nouvelles commandes : « Carte grise » 150 € — ${CG_DETAIL}. Les clients qui ont commandé avant le 24 décembre 2026 gardent le montant de leur bon de commande (150 € ou 349 € selon la date). Les formalités sont faites par un partenaire extérieur. La carte grise définitive est envoyée par l’administration (ANTS / Imprimerie nationale) : nous ne maîtrisons pas ses délais. On ne promet ni plaques ni voiture « déjà immatriculée » à la livraison : le dossier part après la livraison, avec le COC et le mandat signé.`,
           "Le COC (certificat de conformité) est la « carte d’identité » du véhicule. L’original est remis au client à la livraison, avec la voiture, parce qu’il porte le numéro de châssis (VIN) de cette voiture précise. Sans le COC, pas de carte grise.",
           "Pour la carte grise, le client prépare : sa pièce d’identité, un justificatif de domicile de moins de 6 mois, le COC original, et son permis AM ou BSR s’il en a un.",
         ],
@@ -1045,7 +1051,7 @@ const ALL_MODULES: Module[] = [
           "Se présenter : « Bonjour, je suis [votre prénom], conseillère chez NeoDrive. Vous nous avez contactés au sujet d’une voiture sans permis électrique. Vous avez deux minutes ? »",
           "Écouter : laisser le client parler. Pour qui est la voiture ? Pour quel usage (travail, courses, lycée) ? Combien de kilomètres par jour ? Dans quelle ville ou quel code postal ? Pour quand ?",
           "Répondre au besoin avec 1 ou 2 arguments, pas plus.",
-          "Présenter la Confort, donner le prix tout compris avec la livraison de sa zone.",
+          "Présenter la Confort, donner le prix tout compris (6 490 € partout en France métropolitaine).",
           "Proposer la suite : réservation gratuite sur le site, ou un rappel à une date précise.",
           "Noter tout dans le compte-rendu de l’appel.",
         ],
@@ -1152,7 +1158,7 @@ const ALL_MODULES: Module[] = [
           "« Je peux payer en avance ? » / « Je peux donner un acompte de 1 000 € ? » → « C’est gentil, mais ce n’est pas nécessaire : vous payez uniquement le jour de la livraison, par virement instantané, après l’avoir vue et essayée. »",
           "« Payer comment le jour de la livraison ? » / « La livraison, je la paie en liquide ? » → Uniquement par virement instantané. Jamais d’espèces, de chèque ni de carte. Conseil : RIB en bénéficiaire quelques jours avant (jusqu’à 48 h selon les banques), plafond vérifié.",
           "« Il me la faut pour la fin de la semaine » / « Possible avant Noël ? » → « La Confort est en stock : la livraison prend 1 à 4 semaines selon votre région et la période. Dès que le transporteur confirme, nous vous appelons pour fixer le jour. » Aucune date promise.",
-          "« La livraison est gratuite ? J’ai vu sur TikTok que tout était gratuit. » / « Ça fait cher, Bordeaux n’est pas si loin de Toulouse. » → La livraison dépend de la zone (450 à 890 €) : c’est un vrai transport sur plateau jusqu’à sa porte. On donne le total exact, sans rien promettre de gratuit.",
+          "« La livraison est gratuite ? J’ai vu sur TikTok que tout était gratuit. » / « Ça fait cher, Bordeaux n’est pas si loin de Toulouse. » → Pour la Confort, la ligne « Livraison et préparation » est à 350 € partout en France métropolitaine : c’est un vrai transport sur plateau jusqu’à sa porte, avec la préparation de la voiture. On donne le total exact, sans rien promettre de gratuit.",
           "« Je peux la récupérer à Toulouse ? Je viendrai avec une remorque. » → Nous n’avons pas de point d’accueil : nous livrons jusqu’à sa porte, et il la voit et l’essaie avant de payer.",
           "« La batterie, elle dure combien de temps ? » / « Elle coûte combien à changer ? » / « Une batterie pour 140 km, c’est possible ? » → On n’invente aucun chiffre : « Un conseiller vous précise. » On rappelle seulement l’autonomie annoncée (jusqu’à 70 km pour la Confort) et la recharge sur une prise normale.",
           "« Le garage près de chez moi saura la réparer ? » / « Il y a des concessionnaires dans mon département ? » → Garantie 2 ans ; en cas de problème, un technicien se déplace ; pour une petite pièce, on l’envoie. Pour un cas précis, c’est Mansour qui décide.",
@@ -1186,7 +1192,7 @@ const ALL_MODULES: Module[] = [
         title: "3. « 70 km, ce n’est pas assez » / « Comment je la recharge ? »",
         list: [
           "Pourquoi il le dit : il ne connaît pas encore ses vrais besoins, ou il a peur de tomber en panne de batterie. Certains n’ont pas de prise à la maison.",
-          "Réponse : jusqu’à 70 km pour la Confort et l’Essentielle (jusqu’à 80 km pour la Confort Plus). La plupart des trajets du quotidien font moins. Elle se recharge sur une prise classique de la maison (220 V), en 6 h environ, la nuit. L’autonomie réelle dépend du froid, des côtes, du poids et de la conduite. Pour une question précise (borne publique, panneaux solaires, durée de vie ou prix de la batterie…), on n’invente rien : « un conseiller vous précise ».",
+          "Réponse : jusqu’à 70 km pour la Confort, jusqu’à 80 km pour la Confort Plus. L’Essentielle a une batterie plus petite : jusqu’à 15 km, pour les tout petits trajets. La plupart des trajets du quotidien font moins. Elle se recharge sur une prise classique de la maison (220 V), en 6 h environ, la nuit. L’autonomie réelle dépend du froid, des côtes, du poids et de la conduite. Pour une question précise (borne publique, panneaux solaires, durée de vie ou prix de la batterie…), on n’invente rien : « un conseiller vous précise ».",
           "Question de closing : « Vous faites combien de kilomètres par jour, à peu près ? » Puis : « Alors la Confort couvre largement vos trajets. On la réserve ? »",
         ],
       },
@@ -1212,7 +1218,7 @@ const ALL_MODULES: Module[] = [
         title: "6. « C’est trop cher » / « La livraison est chère »",
         list: [
           "Pourquoi il le dit : il compare avec une sans permis qui a déjà roulé, ou il découvre le prix de la livraison depuis Toulouse.",
-          "Réponse : le client économise 3 000 à 4 000 €, voire plus, par rapport au circuit classique : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs ; c’est de la vente directe, en direct de la marque. Neuve dès 3 990 €, la Confort à 4 990 € avec un excellent équipement de série. Pas de remise : le prix est déjà au plus juste. On ne cite pas les prix d’autres marques.",
+          "Réponse : le client économise 3 000 à 4 000 €, voire plus, par rapport au circuit classique : pas d’intermédiaire, pas de budget publicitaire de grande marque, pas de réseau de revendeurs ; c’est de la vente directe, en direct de la marque. Neuve dès 3 990 €, la Confort à 5 990 € avec un excellent équipement de série. Pas de remise : le prix est déjà au plus juste. On ne cite pas les prix d’autres marques.",
           "La livraison : c’est un vrai transport en camion depuis Toulouse jusque chez lui (le carburant, le chauffeur qui lui amène la voiture), avec la prise en main expliquée. Et même livraison comprise, le coût total reste bien plus bas qu’ailleurs.",
           "Le coût d’utilisation aussi est bas : pas de contrôle technique pendant 5 ans, pas d’entretien comme sur un diesel.",
           "Question de closing : « Je vous calcule le prix exact tout compris, livré chez vous ? Vous êtes dans quel département ? »",
@@ -1230,7 +1236,7 @@ const ALL_MODULES: Module[] = [
         title: "8. « Et la carte grise ? »",
         list: [
           "Pourquoi il le dit : il ne sait pas qui s’en occupe ni combien ça coûte ; après livraison, certains s’inquiètent du délai de la carte grise définitive.",
-          `Réponse : la ligne « Carte grise et mise à la route » (349 € pour une nouvelle commande) est comprise dans le prix total. « ${CG_PITCH} » Concrètement : démarches faites pour lui, certificat provisoire (CPI) pour rouler en attendant la carte grise définitive, environ 2 heures de préparation et de contrôles par un technicien, essai routier. Le COC original est remis à la livraison. La carte grise définitive est envoyée par l’administration : on ne promet pas de délai.`,
+          `Réponse : la ligne « Carte grise » (150 € pour une nouvelle commande) est comprise dans le prix total. « ${CG_PITCH} » Concrètement : démarches faites pour lui, certificat provisoire (CPI) pour rouler en attendant la carte grise définitive, taxes d’immatriculation comprises. La préparation de la voiture par un technicien est dans la ligne « Livraison et préparation » (350 €). Le COC original est remis à la livraison. La carte grise définitive est envoyée par l’administration : on ne promet pas de délai.`,
           "Question de closing : « Tout est compris dans le total que je vous ai donné. On passe à la réservation ? »",
         ],
       },
@@ -1289,7 +1295,7 @@ const ALL_MODULES: Module[] = [
       { q: "« Je veux l’essayer avant d’acheter. » Quelle est la bonne réponse ?", options: ["On vous la livre, vous ne payez qu’à la livraison : le jour J, vous l’essayez avant de payer", "Venez l’essayer dans notre magasin de Toulouse", "Payez un acompte et on vous prête la voiture une semaine", "L’essai n’est pas possible"], answer: 0, why: "Pas d’accueil du public : l’essai se fait chez le client, le jour de la livraison." },
       { q: "« Il n’y a pas de garage près de chez moi, et s’il y a un problème ? » Que répondez-vous ?", options: ["Voiture très fiable, garantie 2 ans ; en cas de problème on envoie un technicien chez vous, et pour une petite pièce on vous l’envoie", "Il faudra ramener la voiture à Toulouse", "Débrouillez-vous avec un garage", "Il n’y aura jamais de problème, c’est garanti à vie"], answer: 0, why: "Technicien chez le client ou envoi de la pièce ; pour un cas précis, Mansour décide." },
       { q: "Un client cherche une occasion moins chère. Vous…", options: ["Rappelez le neuf dès 3 990 €, garanti 2 ans, et environ 2 000 € d’économies sur 3 ans face à une vieille sans permis qui a déjà beaucoup roulé, sans prononcer le mot « occasion »", "Lui conseillez Leboncoin", "Lui proposez une reprise de son ancienne voiture", "Lui promettez une bonne valeur de revente"], answer: 0, why: "Pas d’occasion, pas de reprise, pas de promesse de revente, jamais de renvoi vers l’occasion." },
-      { q: "« La carte grise, c’est en plus ? » Pour une nouvelle commande, vous répondez…", options: ["La ligne « Carte grise et mise à la route » (349 €) est comprise dans le prix total", "Oui, elle coûte 1 000 € en plus", "Le client doit tout faire seul, sans COC", "Elle est gratuite et arrive en 24 h"], answer: 0, why: "349 € compris dans le total ; on ne promet pas le délai de la carte grise définitive." },
+      { q: "« La carte grise, c’est en plus ? » Pour une nouvelle commande, vous répondez…", options: ["La ligne « Carte grise » (150 €) est comprise dans le prix total", "Oui, elle coûte 1 000 € en plus", "Le client doit tout faire seul, sans COC", "Elle est gratuite et arrive en 24 h"], answer: 0, why: "150 € compris dans le total ; on ne promet pas le délai de la carte grise définitive." },
       { q: "« Elle vient de Chine ? » Quelle réponse est correcte ?", options: ["« NeoDrive est une marque toulousaine » ; puis les faits : homologuée L6e avec son COC, garantie 2 ans, en acier ; s’il insiste, Mansour le rappelle", "« Non, elle est entièrement fabriquée en France »", "Donner le pays et la ville de l’usine", "« Oui, nous l’importons nous-mêmes »"], answer: 0, why: "Ni pays, ni lieu de fabrication, ni importation : « marque toulousaine », puis des faits rassurants." },
       { q: "L’assureur du client lui demande des informations pour le devis. Que lui donnez-vous ?", options: ["Voiture sans permis électrique L6e, 2 places, 45 km/h, moteur de 3 kW ; et on fait vérifier s’il manque quelque chose", "Un tarif d’assurance inventé", "On lui dit que l’assurance est comprise", "On lui dit que l’assurance n’est pas obligatoire"], answer: 0, why: "L’assurance est obligatoire, à sa charge, chez l’assureur de son choix." },
       { q: "Après avoir répondu à une objection, que faites-vous ?", options: ["Je pose une question de closing (par exemple : « On la réserve ? »)", "Je raccroche", "J’enchaîne sur un autre sujet sans rien demander", "Je répète l’objection du client"], answer: 0, why: "Chaque réponse se termine par une question qui fait avancer." },
@@ -1427,7 +1433,7 @@ const ALL_MODULES: Module[] = [
           "Le modèle qui l’intéresse et le total tout compris annoncé.",
           "Son vrai frein (paiement, délai, peur, avis d’un proche…) et ce que vous avez répondu.",
           "La date et l’heure du prochain rappel.",
-          "Exemple : « Mme D., 64 ans, Albi (81). Pour elle, courses et médecin. Confort, total 5 789 €. Frein : veut l’avis de son fils. Rappel jeudi 18 h. »",
+          "Exemple : « Mme D., 64 ans, Albi (81). Pour elle, courses et médecin. Confort, total 6 490 €. Frein : veut l’avis de son fils. Rappel jeudi 18 h. »",
         ],
       },
       {
@@ -1520,7 +1526,7 @@ const ALL_MODULES: Module[] = [
       },
     ],
     say: [
-      "« Bonjour Madame Martin, merci pour votre message. La NeoDrive Confort vous revient à 6 029 € tout compris, livrée chez vous. Je reste à votre disposition. »",
+      "« Bonjour Madame Martin, merci pour votre message. La NeoDrive Confort vous revient à 6 490 € tout compris, livrée chez vous. Je reste à votre disposition. »",
       "« Excusez-moi pour l’attente, je reviens vers vous avec la réponse. »",
       "« C’est noté, nous ne vous recontacterons plus. Bonne journée. »",
     ],
@@ -1674,7 +1680,7 @@ const ALL_MODULES: Module[] = [
       },
     ],
     say: [
-      "Note de compte-rendu claire : « Mme Durand, 64 ans, Albi (81). Pour elle, courses et médecin. Intéressée par la Confort, total 5 789 €. Doit en parler à son fils. Rappel jeudi 18 h. »",
+      "Note de compte-rendu claire : « Mme Durand, 64 ans, Albi (81). Pour elle, courses et médecin. Intéressée par la Confort, total 6 490 €. Doit en parler à son fils. Rappel jeudi 18 h. »",
     ],
     never: [
       "Copier, photographier ou transmettre les données des clients.",
@@ -1771,7 +1777,7 @@ const ALL_MODULES: Module[] = [
         title: "Les étapes dans l’ordre",
         list: [
           "1. Le premier contact : Leboncoin, le site, WhatsApp (Hana), les réseaux, un appel. Le client arrive dans le CRM.",
-          "2. Le premier appel : écouter, rassurer, présenter la Confort, donner le total tout compris pour sa zone.",
+          "2. Le premier appel : écouter, rassurer, présenter la Confort, donner le total tout compris (6 490 € partout en France métropolitaine).",
           "3. La réservation : gratuite, sur le site, signée par le client lui-même. Elle peut se faire ensemble au téléphone.",
           "4. La confirmation ferme : les 3 questions (modèle et total, présent et payeur, virement prêt), avant de planifier.",
           "5. La préparation : le commercial appelle pour fixer le jour et l’heure quand le transporteur confirme (la logistique lui donne les dates) ; le client reçoit le RIB quelques jours avant et la page « Préparer ma livraison ».",
@@ -1971,7 +1977,7 @@ const ALL_MODULES: Module[] = [
       },
     ],
     say: [
-      "Note claire : « Mme D., 64 ans, Albi (81), source Leboncoin. Pour elle, courses et médecin. Confort, total 5 789 €. Frein : avis de son fils. Rappel jeudi 18 h. »",
+      "Note claire : « Mme D., 64 ans, Albi (81), source Leboncoin. Pour elle, courses et médecin. Confort, total 6 490 €. Frein : avis de son fils. Rappel jeudi 18 h. »",
     ],
     never: [
       "Copier, photographier ou transmettre les données d’un client.",
@@ -2136,7 +2142,7 @@ export const CHECKLISTS: { title: string; items: string[]; audience?: Audience }
     items: [
       "Je souris, je suis calme et positif.",
       "J’ai relu la fiche : pour qui, la ville, les questions déjà posées, le dernier compte-rendu.",
-      "Je connais le total tout compris pour sa zone (voiture + livraison + 349 €).",
+      "Je connais le total tout compris : 6 490 € pour la Confort, partout en France métropolitaine (5 990 € + 350 € + 150 €).",
       "Je suis dans les horaires : 10 h – 13 h ou 14 h – 20 h (heure de France) ; le samedi, seulement un client qui a demandé à être appelé.",
       "J’ai en tête mes arguments « Enlever la peur » et ma question de closing.",
       "J’appelle avec QuickTalk (numéro copié depuis l’espace équipe), jamais avec mon téléphone personnel, et je fais le compte-rendu sur la fiche juste après.",
@@ -2180,14 +2186,14 @@ export const ARGUMENTAIRE: ArgItem[] = [
   { theme: "Confiance", objection: "« C’est une arnaque ? C’est trop beau. »", reponse: "Je comprends. Pour la Confort, vous ne payez rien avant la livraison : vous voyez la voiture chez vous, vous l’essayez, et vous payez à ce moment-là. Je peux vous envoyer la vidéo d’une vraie livraison." },
   { theme: "Confiance", objection: "« Je n’ose pas acheter à distance. »", reponse: "C’est normal, beaucoup de nos clients nous l’ont dit. Aucun acompte, paiement à la livraison pour la Confort, garantie 2 ans, et vous avez 14 jours de rétractation comme pour tout achat à distance." },
   { theme: "Confiance", objection: "« C’est chinois ? » / « Elle est fabriquée où ? »", reponse: "NeoDrive est une marque toulousaine. La voiture est neuve, homologuée, garantie 2 ans, avec une structure et une carrosserie en acier, pas en plastique. (Jamais de pays, de lieu de fabrication ni d’importation : s’il insiste, Mansour le rappelle.)" },
-  { theme: "Confiance", objection: "« La voiture est à [ville] sur Leboncoin ? » / « Pourquoi autant d’annonces ? »", reponse: "Très bonne question. Nous sommes NeoDrive, une marque toulousaine, et nous livrons partout en France. Si l’annonce indique votre ville, c’est justement parce que nous livrons chez vous : la voiture arrive sur une remorque jusqu’à votre porte, et en plus de la voiture vous ne payez que la livraison de votre zone. Nous mettons une annonce dans chaque ville pour que chacun nous trouve près de chez lui. Vous êtes dans quel département ? Je vous donne le total exact." },
+  { theme: "Confiance", objection: "« La voiture est à [ville] sur Leboncoin ? » / « Pourquoi autant d’annonces ? »", reponse: "Très bonne question. Nous sommes NeoDrive, une marque toulousaine, et nous livrons partout en France. Si l’annonce indique votre ville, c’est justement parce que nous livrons chez vous : la voiture arrive sur une remorque jusqu’à votre porte, et le prix est le même partout en France métropolitaine. Nous mettons une annonce dans chaque ville pour que chacun nous trouve près de chez lui. Pour la Confort, le total est de 6 490 €, livrée chez vous, carte grise comprise. Vous êtes dans quel département ?" },
   { theme: "Prix", objection: "« Pourquoi vous êtes moins chers ? »", reponse: "C’est une très bonne question. Il n’y a pas d’intermédiaire : pas de concession, pas de garage entre la marque et vous. C’est de la vente directe de la marque au particulier, première main. Tout est optimisé, et nous travaillons sur le volume plutôt que sur la marge. Vous payez la voiture, pas la concession : neuve dès 3 990 €, garantie 2 ans. (Ton calme et sûr, jamais « pas cher » ni « bas de gamme ».)" },
   { theme: "Confiance", objection: "« Vous êtes où ? On peut la voir quelque part ? »", reponse: "Nous sommes une marque toulousaine et nous livrons partout en France, jusqu’à votre porte. Les vidéos du site montrent tout, et vous l’essayez le jour de la livraison, avant de payer." },
   { theme: "Confiance", objection: "« Je ne veux pas envoyer mes papiers sur n’importe quel site. »", reponse: "Vous avez raison d’être prudent. Nous ne demandons aucune coordonnée bancaire, et vous ne payez rien avant la livraison : vous voyez la voiture, vous l’essayez, puis vous payez par virement instantané." },
-  { theme: "Prix", objection: "« C’est trop cher. »", reponse: "Je comprends. Vous économisez 3 000 à 4 000 €, voire plus, par rapport au circuit classique : vente directe, sans intermédiaire ni concession. Neuve dès 3 990 €, la Confort à 4 990 € avec chauffage, caméra et radar de recul, Bluetooth et alarme, garantie 2 ans. Je vous calcule le total exact livré chez vous ?" },
+  { theme: "Prix", objection: "« C’est trop cher. »", reponse: "Je comprends. Vous économisez 3 000 à 4 000 €, voire plus, par rapport au circuit classique : vente directe, sans intermédiaire ni concession. Neuve dès 3 990 €, la Confort à 5 990 € avec chauffage, caméra et radar de recul, Bluetooth et alarme, garantie 2 ans. Je vous calcule le total exact livré chez vous ?" },
   { theme: "Prix", objection: "« Vous pouvez me faire une remise ? »", reponse: "Le prix est déjà au plus juste, grâce à la vente directe, sans intermédiaire. Par contre, je peux vous calculer le prix exact tout compris, livré chez vous." },
-  { theme: "Prix", objection: "« 349 € pour la carte grise, c’est cher ! »", reponse: `Ce n’est pas que la carte grise : c’est la carte grise ET la mise à la route. ${CG_PITCH} Concrètement : ${CG_DETAIL}. Et 100 € de cette somme sont des taxes reversées à l’État.` },
-  { theme: "Prix", objection: "« C’est quoi, la mise à la route ? »", reponse: `Environ 2 heures de travail d’un technicien sur votre voiture avant de vous la remettre : ${REGISTRATION_INCLUDES[1].items.join(", ").toLowerCase()}. Vous la recevez prête à rouler.` },
+  { theme: "Prix", objection: "« 150 € pour la carte grise, c’est cher ! »", reponse: `${CG_PITCH} Concrètement : ${CG_DETAIL}. Et 100 € de cette somme sont des taxes reversées à l’État.` },
+  { theme: "Prix", objection: "« C’est quoi, la préparation ? »", reponse: `Elle est comprise dans la ligne « Livraison et préparation » (350 €). Environ 2 heures de travail d’un technicien sur votre voiture avant de vous la remettre : ${REGISTRATION_INCLUDES[1].items.join(", ").toLowerCase()}. Vous la recevez prête à rouler.` },
   { theme: "Prix", objection: "« Je peux venir la chercher ? »", reponse: "Nous n’avons pas d’accueil du public : c’est justement ce qui nous permet d’avoir des prix très bas. En échange, nous vous la livrons chez vous, et vous la voyez avant de payer." },
   { theme: "Paiement", objection: "« Je peux payer en plusieurs fois ? »", reponse: "Nous ne faisons pas nous-mêmes de paiement en plusieurs fois, mais vous pouvez payer en mensualités avec un crédit : votre banque, votre assureur (par exemple la Macif, à vérifier), ou la simulation sur notre page Financement. Un crédit vous engage et doit être remboursé ; vérifiez vos capacités de remboursement avant de vous engager." },
   { theme: "Paiement", objection: "« Comment je paie ? »", reponse: "Uniquement par virement instantané, le jour de la livraison, après avoir vu et essayé la voiture. Pensez à ajouter notre RIB en bénéficiaire quelques jours avant (jusqu’à 48 h selon les banques) et à vérifier votre plafond de virement instantané." },
@@ -2197,13 +2203,13 @@ export const ARGUMENTAIRE: ArgItem[] = [
   { theme: "Produit", objection: "« Ça se recharge comment ? »", reponse: "Sur une prise électrique normale de la maison, en 6 h environ. Pas besoin de borne." },
   { theme: "Produit", objection: "« La batterie dure combien de temps ? Elle coûte combien ? »", reponse: "Je préfère vous donner une information exacte : un conseiller vous précise. Ce que je peux vous dire : jusqu’à 70 km d’autonomie pour la Confort, une recharge sur une prise normale, et une voiture garantie 2 ans." },
   { theme: "Produit", objection: "« Vous l’avez en rouge ? En noir ? »", reponse: "Les couleurs dépendent de la disponibilité : je fais vérifier pour vous, sans vous promettre une couleur avant d’être sûr." },
-  { theme: "Produit", objection: "« Pourquoi la Confort plutôt que l’Essentielle ? »", reponse: "Pour 1 000 € de plus : chauffage, caméra et radar de recul, assistance en côte, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs, alarme. Et elle est en stock : livrée en général en 1 à 4 semaines au lieu de 6 à 8 mois." },
+  { theme: "Produit", objection: "« Pourquoi la Confort plutôt que l’Essentielle ? »", reponse: "Pour 2 000 € de plus : plus d’autonomie (jusqu’à 70 km au lieu de 15), chauffage, caméra et radar de recul, assistance en côte, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs, alarme. Et elle est en stock : livrée en général en 1 à 4 semaines au lieu de 6 à 8 mois." },
   { theme: "Produit", objection: "« C’est solide ? »", reponse: "Structure et carrosserie en acier, pas en plastique : c’est robuste et rassurant. Et une conception simple avec peu de composants : la voiture est extrêmement fiable." },
   { theme: "Produit", objection: "Question technique que je ne connais pas (poids, pente, puissance…)", reponse: "« Je préfère vous donner une information exacte : je fais vérifier et je vous rappelle. » Puis demander à Mansour." },
   { theme: "Délai", objection: "« Quand est-ce que je l’aurai ? »", reponse: "La Confort est en stock : la livraison prend 1 à 4 semaines selon votre région et la période, parfois dès la semaine suivante. Nous vous appelons pour fixer le jour et l’heure dès que le transporteur confirme." },
   { theme: "Délai", objection: "« Je veux l’Essentielle (ou la Confort Plus). »", reponse: "Avec plaisir. Elle est fabriquée sur commande (Essentielle : 6 à 8 mois environ ; Confort Plus : délai confirmé par un conseiller), et vous payez aussi à la livraison. La Confort, elle, est disponible tout de suite. Si vous préférez quand même attendre, je respecte votre choix." },
   { theme: "Délai", objection: "« Il me la faut pour la fin de la semaine. » / « Avant Noël ? »", reponse: "Je comprends. La Confort est en stock : 1 à 4 semaines selon votre région et la période. Je ne peux pas vous promettre une date avant la confirmation du transporteur, mais nous vous appelons dès qu’elle est confirmée." },
-  { theme: "Livraison", objection: "« La livraison est gratuite ? J’ai vu que tout était gratuit. »", reponse: "La livraison dépend de votre zone : c’est un vrai transport sur plateau jusqu’à votre porte. Dites-moi votre code postal et je vous donne le total exact, tout compris." },
+  { theme: "Livraison", objection: "« La livraison est gratuite ? J’ai vu que tout était gratuit. »", reponse: "La livraison et la préparation sont à 350 € pour la Confort, partout en France métropolitaine : c’est un vrai transport sur plateau jusqu’à votre porte. Le total est de 6 490 €, livrée chez vous, carte grise comprise." },
   { theme: "Hésitation", objection: "« Je vais réfléchir. »", reponse: "Bien sûr. Qu’est-ce qui vous fait hésiter : le prix, le délai, ou autre chose ? (Répondre à ce point.) Vous pouvez aussi réserver gratuitement sur le site, sans aucun paiement." },
   { theme: "Hésitation", objection: "« Je dois demander à ma fille. »", reponse: "Bien sûr, c’est important. Je vous rappelle quel jour, après en avoir parlé ? (Noter « À rappeler » avec la date : pas de livraison programmée.)" },
   { theme: "Concurrents", objection: "Le client cite lui-même une autre marque", reponse: "On ne critique personne et on ne cite pas d’autres marques. On revient à nos faits : neuve dès 3 990 €, structure et carrosserie en acier, chauffage, caméra et radar de recul, Bluetooth et alarme sur la Confort, garantie 2 ans, paiement uniquement à la livraison." },

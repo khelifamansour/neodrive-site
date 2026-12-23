@@ -7,13 +7,12 @@ export const metadata: Metadata = {
   title: "Catalogue NeoDrive 2026 | Voitures sans permis électriques dès 3 990 €",
   description: "Feuilletez le catalogue NeoDrive 2026 en ligne : les 3 versions (Essentielle, Confort, Confort Plus), équipements, habitacle et livraison partout en France.",
   alternates: { canonical: "https://www.easydrive-auto.fr/catalogue" },
-  openGraph: { title: "Catalogue NeoDrive 2026", description: "Toute la gamme NeoDrive en 8 pages : versions, prix, équipements et livraison.", url: "https://www.easydrive-auto.fr/catalogue", type: "website", images: ["/catalogue/page-1.jpg"] },
+  openGraph: { title: "Catalogue NeoDrive 2026", description: "Toute la gamme NeoDrive en 7 pages : versions, équipements et livraison.", url: "https://www.easydrive-auto.fr/catalogue", type: "website", images: ["/catalogue/page-1.jpg"] },
 };
 
 const PAGES = [
   { n: 1, title: "La microcar électrique qui simplifie le quotidien" },
   { n: 2, title: "Pourquoi choisir NeoDrive ?" },
-  { n: 3, title: "Choisissez votre NeoDrive : versions et prix" },
   { n: 4, title: "Design & équipements" },
   { n: 5, title: "À bord de NeoDrive" },
   { n: 6, title: "NeoDrive au quotidien" },

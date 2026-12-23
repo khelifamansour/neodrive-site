@@ -1,6 +1,6 @@
 /** Guides du blog écrits « en dur » (app/blog/<slug>/page.tsx) : listés sur /blog et dans le sitemap. */
 export const STATIC_GUIDES: { path: string; tag: string; title: string; text: string }[] = [
-  { path: "/blog/prix-voiture-sans-permis-neuve-livree", tag: "Prix et budget", title: "Voiture sans permis neuve : le vrai prix livrée chez vous", text: "Le total par zone de livraison, version par version, carte grise comprise." },
+  { path: "/blog/prix-voiture-sans-permis-neuve-livree", tag: "Prix et budget", title: "Voiture sans permis neuve : le vrai prix livrée chez vous", text: "Le total livré chez vous, version par version, carte grise comprise." },
   { path: "/blog/voiture-sans-permis-neuve-3990-euros", tag: "Prix et budget", title: "Voiture sans permis neuve dès 3 990 € : que comprend l'offre ?", text: "Équipements, livraison, carte grise, délais : ce qu'il faut vérifier dans une offre d'entrée de gamme." },
   { path: "/blog/voiture-sans-permis-14-ans", tag: "Âge et permis", title: "Voiture sans permis à 14 ans : quelles conditions ?", text: "Âge minimum, permis AM, ASSR/ASR et type de véhicule : les règles pour conduire dès 14 ans." },
   { path: "/blog/permis-am-voiturette-electrique", tag: "Âge et permis", title: "Permis AM et voiturette électrique : guide pratique", text: "Qui doit avoir le permis AM, formation, exception des personnes nées avant 1988." },

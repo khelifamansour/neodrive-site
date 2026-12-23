@@ -1,6 +1,6 @@
 /** Données SEO locales (villes et départements) : prix réels, zone de livraison, délai, FAQ. Aucune donnée inventée. */
 import { DEPARTEMENTS } from "./departements";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment, deliveryZoneForDepartment, DELIVERY_FLAT_PRICE, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 import { seoCities, type SeoCity } from "./seo-cities";
 
 /** Message de disponibilité : la Confort est en stock et livrée en 1 à 4 semaines. */
@@ -39,9 +39,9 @@ export function atCity(city: string) {
 
 export type SeoDepartment = { code: string; name: string; slug: string; delivery: number; zone: number; cities: SeoCity[] };
 
-/** Fourchette et liste des tarifs de livraison en vigueur, pour les textes (« de 450 à 890 € », « 450 €, 690 €, 790 € ou 890 € »). */
-export const DELIVERY_RANGE_TEXT = `de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} €`;
-export const DELIVERY_PRICES_TEXT = `${CURRENT_DELIVERY_GRID.slice(0, -1).map(p => `${p} €`).join(", ")} ou ${CURRENT_DELIVERY_GRID[CURRENT_DELIVERY_GRID.length - 1]} €`;
+/** Tarif de livraison en vigueur, pour les textes : 350 € partout pour la Confort et la Confort Plus ; grille par zone pour l'Essentielle. */
+export const DELIVERY_RANGE_TEXT = `${DELIVERY_FLAT_PRICE} € partout en France métropolitaine`;
+export const DELIVERY_PRICES_TEXT = `remise sur la Confort et la Confort Plus, ${DELIVERY_FLAT_PRICE} € quelle que soit votre adresse en France métropolitaine, au lieu de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} € (Essentielle : de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} € selon le département)`;
 
 /** Départements de métropole continentale (la Corse et l'outre-mer sont sur devis). */
 export const seoDepartments: SeoDepartment[] = Object.entries(DEPARTEMENTS)
@@ -56,13 +56,14 @@ export const departmentByCode = (code: string) => seoDepartments.find(d => d.cod
 export const departmentPath = (d: SeoDepartment) => `/voiture-sans-permis/departement/${d.slug}`;
 
 /** Prix total estimé livré (véhicule + livraison + carte grise optionnelle). */
-export function totals(delivery: number) {
+/** delivery : livraison de la Confort (tarif unique). essentielleDelivery : livraison de l'Essentielle dans ce département (grille par zone). */
+export function totals(delivery: number, essentielleDelivery?: number | null) {
   return (["confort", "essentielle", "confortPlus"] as const).map(k => ({
     key: k,
     label: VEHICLES[k].label,
     price: VEHICLES[k].price,
-    delivered: VEHICLES[k].price + delivery,
-    withRegistration: VEHICLES[k].price + delivery + REGISTRATION_PRICE,
+    delivered: VEHICLES[k].price + (k === "essentielle" ? essentielleDelivery ?? delivery : delivery),
+    withRegistration: VEHICLES[k].price + (k === "essentielle" ? essentielleDelivery ?? delivery : delivery) + REGISTRATION_PRICE,
     availability: k === "confort" ? "En stock : livrée en 1 à 4 semaines" : k === "essentielle" ? "Sur commande : 6 à 8 mois" : "Sur commande : délai confirmé par un conseiller",
   }));
 }
@@ -77,11 +78,11 @@ export const ZONE_LABEL: Record<number, string> = {
 /** FAQ locale factuelle (sert à la fois au contenu visible et au JSON-LD FAQPage). */
 export function localFaq(inPlace: string, delivery: number): [string, string][] {
   return [
-    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison ${inPlace} est facturée ${eur(delivery)}, soit ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} tout compris avec la carte grise et la mise à la route faites par nos soins (${eur(REGISTRATION_PRICE)} : ${REGISTRATION_DETAIL.replace(/\.$/, "")}).`],
+    [`Combien coûte une voiture sans permis livrée ${inPlace} ?`, `La NeoDrive Confort coûte ${eur(CONFORT_PRICE)} TTC. La livraison et la préparation ${inPlace} sont facturées ${eur(delivery)}, comme partout en France métropolitaine, soit ${eur(CONFORT_PRICE + delivery + REGISTRATION_PRICE)} tout compris avec la carte grise faite par nos soins (${eur(REGISTRATION_PRICE)} : ${REGISTRATION_DETAIL.replace(/\.$/, "")}).`],
     [`Quel est le délai de livraison ${inPlace} ?`, `${NOEL_NOTE} L'Essentielle (${eur(VEHICLES.essentielle.price)}) est fabriquée sur commande, avec un délai de 6 à 8 mois.`],
     [`Faut-il payer un acompte ?`, `Non : 0 € d'acompte. Vous réservez en ligne et vous payez à la livraison, après avoir vu la voiture devant chez vous.`],
     [`Qui peut conduire une voiture sans permis ${inPlace} ?`, `Une voiture sans permis (quadricycle léger L6e, 45 km/h, 2 places) se conduit dès 14 ans avec le permis AM, ou sans formation pour les personnes nées avant 1988.`],
     [`Y a-t-il un magasin NeoDrive ${inPlace} ?`, `Non. NeoDrive vend en direct depuis la région toulousaine : photos et vidéos réelles, échange par téléphone ou WhatsApp, puis livraison à votre adresse. C'est ce qui permet un prix de ${eur(VEHICLES.essentielle.price)} à ${eur(VEHICLES.confortPlus.price)}.`],
-    [`Quelle autonomie et comment la recharger ?`, `L'autonomie indicative est de 50 à 70 km selon l'usage, la température et le relief. La recharge se fait sur une prise domestique 220 V, sans borne.`],
+    [`Quelle autonomie et comment la recharger ?`, `L'autonomie de la Confort va jusqu'à 70 km, et jusqu'à 80 km pour la Confort Plus, selon l'usage, la température et le relief. L'Essentielle a une batterie plus petite : jusqu'à 15 km, pour les tout petits trajets. La recharge se fait sur une prise domestique 220 V, sans borne.`],
   ];
 }

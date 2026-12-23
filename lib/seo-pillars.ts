@@ -1,6 +1,6 @@
 /** Contenu des pages piliers et comparatifs (prix concurrents = prix constatés en novembre 2026, sources citées). */
 import type { Landing } from "./seo-landing";
-import { DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX, REGISTRATION_PRICE, REGISTRATION_SHORT } from "./neodrive-pricing";
+import { DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX, DELIVERY_FLAT_PRICE, CONFORT_DELIVERED_TOTAL, REGISTRATION_PRICE, REGISTRATION_SHORT } from "./neodrive-pricing";
 
 export const DATE = "Prix constatés en novembre 2026 dans les sources citées en bas de page ; ils peuvent évoluer, vérifiez auprès de chaque marque.";
 export const S = {
@@ -19,13 +19,13 @@ export const S = {
 
 const NEO_ROWS = [
   ["NeoDrive Essentielle", "3 990 €", "Sur commande (délai de fabrication)"],
-  ["NeoDrive Confort", "4 990 €", "En stock, livrée chez vous"],
+  ["NeoDrive Confort", "5 990 €", "En stock, livrée chez vous"],
 ];
 
 export const COMMON_FAQ = [
   { q: "Les voitures NeoDrive sont-elles homologuées ?", a: "Oui. Chaque NeoDrive est homologuée en catégorie L6e (quadricycle léger, 45 km/h) et livrée avec son certificat de conformité (COC), indispensable pour la carte grise." },
   { q: "Comment se passe le paiement ?", a: "Vous réservez sans acompte. Le paiement se fait à la livraison, après avoir vu la voiture, selon les modalités confirmées par l'équipe." },
-  { q: "Combien coûte la livraison ?", a: `Le prix de livraison dépend de votre département (de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} €). Le total exact s'affiche sur la page de réservation avec votre code postal.` },
+  { q: "Combien coûte la livraison ?", a: `Pour la Confort et la Confort Plus : « Livraison et préparation », ${DELIVERY_FLAT_PRICE} € partout en France métropolitaine. Avec la carte grise (${REGISTRATION_PRICE} €), une Confort livrée revient à ${CONFORT_DELIVERED_TOTAL.toLocaleString("fr-FR")} €. Pour l'Essentielle, le prix de livraison dépend de votre département (de ${DELIVERY_PRICE_MIN} à ${DELIVERY_PRICE_MAX} €). Corse et outre-mer : sur devis. Le total exact s'affiche sur la page de réservation avec votre code postal.` },
 ];
 
 export const PILLARS: Record<string, Landing> = {
@@ -54,11 +54,11 @@ export const PILLARS: Record<string, Landing> = {
       note: DATE,
     },
     sections: [
-      { h2: "Pourquoi NeoDrive est moins chère", paras: ["NeoDrive est une marque basée à Muret (31) qui vend en direct : pas de concessionnaire ni d'intermédiaire, et des voitures importées par conteneurs entiers. C'est cette chaîne courte qui permet un prix de départ à 3 990 € TTC.", "Le prix affiché ne fait pas tout : comparez aussi la livraison, la carte grise, la garantie et la disponibilité réelle du véhicule."] },
+      { h2: "Pourquoi NeoDrive est moins chère", paras: ["NeoDrive est une marque basée à Muret (31) qui vend en direct : pas de concessionnaire ni d'intermédiaire. C'est cette chaîne courte qui permet un prix de départ à 3 990 € TTC.", "Le prix affiché ne fait pas tout : comparez aussi la livraison, la carte grise, la garantie et la disponibilité réelle du véhicule."] },
       { h2: "Ce qu'il faut comparer en plus du prix", bullets: ["Le délai : en stock ou sur commande", "La garantie et la disponibilité des pièces en France", "Les frais de livraison et de carte grise", "Les équipements réels (chauffage, caméra de recul, Bluetooth)", "Le mode de paiement : acompte ou paiement à la livraison"] },
     ],
     faq: [
-      { q: "Quelle est la voiture sans permis électrique neuve la moins chère en 2026 ?", a: "Parmi les prix publics constatés en novembre 2026, la NeoDrive Essentielle à 3 990 € TTC (sur commande) et la NeoDrive Confort à 4 990 € TTC (en stock) sont nettement sous les autres modèles neufs, qui démarrent autour de 7 000 €." },
+      { q: "Quelle est la voiture sans permis électrique neuve la moins chère en 2026 ?", a: "Parmi les prix publics constatés en novembre 2026, la NeoDrive Essentielle à 3 990 € TTC (sur commande) et la NeoDrive Confort à 5 990 € TTC (en stock) sont sous les autres modèles neufs, qui démarrent autour de 7 000 €." },
       { q: "Une voiture sans permis pas chère est-elle moins sûre ?", a: "Toutes les voitures sans permis vendues neuves doivent être homologuées dans leur catégorie (L6e pour les 45 km/h). Comparez la structure, les équipements et la garantie, pas seulement le prix." },
       ...COMMON_FAQ,
     ],
@@ -99,7 +99,7 @@ export const PILLARS: Record<string, Landing> = {
       { h2: "Le bonus écologique : plus pour les quadricycles", paras: ["Selon plusieurs sources spécialisées, l'aide de 900 € qui existait pour les quadricycles électriques a été supprimée fin 2024. Certaines pages affirment encore le contraire : en cas de doute, la référence est Service-Public.fr."] },
       { h2: "La prime CEE (certificats d'économies d'énergie)", paras: ["Depuis 2025, certains constructeurs et vendeurs proposent une prime financée par les certificats d'économies d'énergie pour les voitures sans permis 100 % électriques (L6e et L7e). Elle est déduite par le vendeur qui participe à un programme CEE ; son montant varie selon le vendeur et l'acheteur.", "NeoDrive ne propose pas de prime CEE à ce jour : son prix de départ à 3 990 € TTC est déjà inférieur au prix des autres modèles neufs après prime."] },
       { h2: "Les aides locales", paras: ["Certaines communes, métropoles ou régions aident à l'achat de véhicules électriques légers, parfois sous conditions de ressources. Ces aides changent souvent : à vérifier auprès de votre mairie ou de votre région avant l'achat."] },
-      { h2: "Ce qui ne coûte rien", bullets: ["Pas de malus : une voiture sans permis n'y est pas soumise", "Une recharge sur une prise classique 220 V", `Carte grise et mise à la route par NeoDrive : ${REGISTRATION_PRICE} € (${REGISTRATION_SHORT})`] },
+      { h2: "Ce qui ne coûte rien", bullets: ["Pas de malus : une voiture sans permis n'y est pas soumise", "Une recharge sur une prise classique 220 V", `Carte grise par NeoDrive : ${REGISTRATION_PRICE} € (${REGISTRATION_SHORT})`] },
     ],
     faq: [
       { q: "Existe-t-il un bonus écologique pour une voiture sans permis électrique en 2026 ?", a: "D'après les sources disponibles en novembre 2026, le bonus écologique ne s'applique plus aux quadricycles électriques depuis fin 2024. Vérifiez la situation à jour sur Service-Public.fr." },
@@ -136,9 +136,9 @@ export const COMPARATIFS: Record<string, Landing> = Object.fromEntries(RIVALS.ma
     caption: "Comparatif rapide",
     head: ["", r.name, "NeoDrive"],
     rows: [
-      ["Prix de départ", `${r.price}${r.priceNote ? ` (${r.priceNote})` : ""}`, "3 990 € (Essentielle, sur commande) · 4 990 € (Confort, en stock)"],
+      ["Prix de départ", `${r.price}${r.priceNote ? ` (${r.priceNote})` : ""}`, "3 990 € (Essentielle, sur commande) · 5 990 € (Confort, en stock)"],
       ["Places", "2", "2"],
-      ["Autonomie", "selon constructeur", "50 à 70 km selon conditions et version (indicatif)"],
+      ["Autonomie", "selon constructeur", "Essentielle : jusqu'à 15 km (tout petits trajets) · Confort : jusqu'à 70 km · Confort Plus : jusqu'à 80 km"],
       ["Garantie", "selon constructeur", "2 ans"],
       ["Achat", r.network, "En direct, livraison à domicile partout en France"],
       ["Paiement", "selon le vendeur", "Sans acompte, paiement à la livraison"],
@@ -149,10 +149,10 @@ export const COMPARATIFS: Record<string, Landing> = Object.fromEntries(RIVALS.ma
   },
   sections: [
     { h2: `Quand choisir ${r.name}`, paras: [`Si vous voulez acheter dans un réseau physique (${r.network.toLowerCase()}) et que le budget n'est pas votre premier critère, ${r.name} est une option à considérer.`] },
-    { h2: "Quand choisir NeoDrive", paras: ["Si votre priorité est le prix : NeoDrive démarre à 3 990 € TTC, avec la Confort en stock à 4 990 € TTC (chauffage, caméra de recul, Bluetooth). Vous réservez sans acompte, la voiture est livrée chez vous et vous payez à la livraison."] },
+    { h2: "Quand choisir NeoDrive", paras: ["Si votre priorité est le prix : NeoDrive démarre à 3 990 € TTC, avec la Confort en stock à 5 990 € TTC (chauffage, caméra de recul, Bluetooth). Vous réservez sans acompte, la voiture est livrée chez vous et vous payez à la livraison."] },
   ],
   faq: [
-    { q: `${r.name} ou NeoDrive : laquelle est la moins chère ?`, a: `D'après les prix constatés en novembre 2026, ${r.name} démarre à ${r.price}${r.priceNote ? ` (${r.priceNote})` : ""}. NeoDrive démarre à 3 990 € TTC (Essentielle) et 4 990 € TTC pour la Confort en stock.` },
+    { q: `${r.name} ou NeoDrive : laquelle est la moins chère ?`, a: `D'après les prix constatés en novembre 2026, ${r.name} démarre à ${r.price}${r.priceNote ? ` (${r.priceNote})` : ""}. NeoDrive démarre à 3 990 € TTC (Essentielle) et 5 990 € TTC pour la Confort en stock.` },
     { q: `Peut-on essayer ${r.name} ou NeoDrive avant d'acheter ?`, a: "NeoDrive vous montre la voiture en photos et en vidéo, et vous la voyez à la livraison avant de payer. Pour les autres marques, renseignez-vous auprès de leur réseau." },
     ...COMMON_FAQ,
   ],

@@ -42,7 +42,7 @@ export const organizationLd = {
   description: "Vente directe de voitures sans permis électriques neuves, dès 3 990 €, livrées partout en France métropolitaine depuis Muret, près de Toulouse.",
   telephone: "+33676192234",
   email: "contact.neodrivefrance@gmail.com",
-  priceRange: "3 990 € – 5 990 €",
+  priceRange: "3 990 € – 6 990 €",
   sameAs: SOCIALS,
   address: { "@type": "PostalAddress", streetAddress: "31 rue Jean Nougaro", addressLocality: "Muret", postalCode: "31600", addressRegion: "Occitanie", addressCountry: "FR" },
   geo: { "@type": "GeoCoordinates", latitude: 43.4614, longitude: 1.3270 },
@@ -101,13 +101,13 @@ export const productLd = {
   offers: {
     "@type": "AggregateOffer",
     lowPrice: "3990",
-    highPrice: "5990",
+    highPrice: "6990",
     priceCurrency: "EUR",
     offerCount: 3,
     offers: [
-      offer(4990, "InStock", "NeoDrive Confort (en stock)"),
+      offer(5990, "InStock", "NeoDrive Confort (en stock)"),
       offer(3990, "PreOrder", "NeoDrive Essentielle (sur commande)"),
-      offer(5990, "PreOrder", "NeoDrive Confort Plus (sur commande)"),
+      offer(6990, "PreOrder", "NeoDrive Confort Plus (sur commande)"),
     ],
   },
 };

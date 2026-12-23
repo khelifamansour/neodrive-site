@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../../lib/seo-meta";
-import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, seoDepartments, getSeoDepartment, departmentPath, ZONE_LABEL, inDep } from "../../../../lib/seo-local";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_PITCH } from "../../../../lib/neodrive-pricing";
+import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, seoDepartments, getSeoDepartment, departmentPath, inDep } from "../../../../lib/seo-local";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_PITCH, DELIVERY_FLAT_DETAIL, deliveryPriceForDepartment } from "../../../../lib/neodrive-pricing";
 
 export const dynamicParams = false;
 
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ dep: stri
   return pageMeta(
     departmentPath(d),
     `Voiture sans permis ${d.name} (${d.code}) : dès 3 990 €, livrée chez vous`,
-    `Voiture sans permis électrique neuve livrée ${inDep(d.name)} (${d.code}) : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${eur(d.delivery)}, soit ${eur(CONFORT_PRICE + d.delivery + REGISTRATION_PRICE)} tout compris avec carte grise et mise à la route. 0 € d'acompte, paiement à la livraison, garantie 2 ans.`,
+    `Voiture sans permis électrique neuve livrée ${inDep(d.name)} (${d.code}) : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison et préparation ${eur(d.delivery)}, soit ${eur(CONFORT_PRICE + d.delivery + REGISTRATION_PRICE)} tout compris avec la carte grise. 0 € d'acompte, paiement à la livraison, garantie 2 ans.`,
   );
 }
 
@@ -28,7 +28,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
   const { dep } = await params;
   const d = getSeoDepartment(dep);
   if (!d) notFound();
-  const rows = totals(d.delivery);
+  const rows = totals(d.delivery, deliveryPriceForDepartment(d.code, new Date(), "essentielle"));
   const inPlace = inDep(d.name);
   const faq = localFaq(inPlace, d.delivery);
   const sameZone = seoDepartments.filter((x) => x.zone === d.zone && x.code !== d.code);
@@ -57,9 +57,9 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
 
       <section style={{marginBottom:40}}>
         <h2 style={{fontSize:30,letterSpacing:-1}}>Prix livré {inPlace}</h2>
-        <p style={{color:"#555"}}>Le département {d.code} est en {ZONE_LABEL[d.zone]} : livraison à domicile {eur(d.delivery)}, quelle que soit la commune. {REGISTRATION_LABEL} en option : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} {REGISTRATION_PITCH}</p>
+        <p style={{color:"#555"}}>Livraison et préparation de la Confort : {eur(d.delivery)} dans le département {d.code}, comme partout en France métropolitaine, quelle que soit la commune ({DELIVERY_FLAT_DETAIL.replace(/\.$/, "")}). {REGISTRATION_LABEL} en option : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} {REGISTRATION_PITCH}</p>
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:560,fontSize:15}}>
-          <thead><tr>{["Version", "Prix", "Livrée", "Avec carte grise et mise à la route", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Version", "Prix", "Livrée", "Avec la carte grise", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.key} style={{background:r.key === "confort" ? "#fff7ed" : "#fff"}}>
             <td style={{...td,fontWeight:r.key === "confort" ? 800 : 400}}>{r.label}</td><td style={td}>{eur(r.price)}</td><td style={td}>{eur(r.delivered)}</td><td style={td}>{eur(r.withRegistration)}</td><td style={td}>{r.availability}</td>
           </tr>)}</tbody>
@@ -90,7 +90,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
       </section>
 
       <nav style={{borderTop:"1px solid #e5e5e5",paddingTop:24}}>
-        <strong>Même tarif de livraison ({eur(d.delivery)}) :</strong>{" "}
+        <strong>Même tarif de livraison ({eur(d.delivery)}) dans les départements voisins :</strong>{" "}
         {sameZone.map((x, i) => <span key={x.code}>{i > 0 ? " · " : ""}<a href={departmentPath(x)}>{x.name}</a></span>)}
         <p><Link href="/voiture-sans-permis">Toutes les villes et départements</Link> · <Link href="/blog/voiture-sans-permis-14-ans">Voiture sans permis à 14 ans</Link> · <a href="/voiture-sans-permis-la-moins-chere">Comparatif des prix 2026</a></p>
       </nav>

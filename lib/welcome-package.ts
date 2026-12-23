@@ -34,7 +34,7 @@ export function personalLine(lead: LeadLike) {
   if (/reprise/.test(t)) lines.push("Nous ne faisons pas de reprise (nous vendons uniquement nos véhicules neufs, en direct) : le plus simple est de vendre votre voiture actuelle sur Leboncoin.");
   if (/essai|essayer|voir la voiture|visible|visite/.test(t)) lines.push("Vous voyez et essayez la voiture le jour de la livraison, avant de payer (0 € d'acompte).");
   if (/financ|credit|mensualit|par mois/.test(t)) lines.push(`Le financement est possible : simulation en 30 secondes sur ${SITE}/financement`);
-  if (/autonomie|combien de km/.test(t)) lines.push("Autonomie : jusqu'à 70 km, recharge en environ 6 h sur une simple prise 220 V.");
+  if (/autonomie|combien de km/.test(t)) lines.push("Autonomie : jusqu'à 70 km avec la Confort (jusqu'à 80 km avec la Confort Plus, jusqu'à 15 km avec l'Essentielle), recharge en environ 6 h sur une simple prise 220 V.");
   if (/marque/.test(t)) lines.push("C'est la NeoDrive SWITCH : nous sommes le fabricant et nous vendons en direct, sans intermédiaire.");
   if (/professionn/.test(t)) lines.push("Nous sommes le fabricant, une entreprise basée à Toulouse (SIREN 908 645 393).");
   if (/disponible|toujours|actualit/.test(t)) lines.unshift("Oui, elle est disponible : la Confort est en stock et livrable rapidement ✅");
@@ -50,7 +50,7 @@ export function welcomePackage(lead: LeadLike, signature = "Hana") {
     `Merci pour votre message sur Leboncoin ! Je suis ${signature}, de NeoDrive : le fabricant français de voitures sans permis 100 % électriques, neuves, en acier, livrées chez vous partout en France${ville ? ` (y compris à ${ville})` : ""}.`,
     "",
     ...(personalLine(lead) ? [personalLine(lead), ""] : []),
-    "Nos 3 versions : Essentielle 3 990 € · Confort 4 990 € (en stock) · Confort Plus+ 5 990 €. 0 € d'acompte, vous payez à la livraison.",
+    "Nos 3 versions : Essentielle 3 990 € · Confort 5 990 € (en stock) · Confort Plus+ 6 990 €. 0 € d'acompte, vous payez à la livraison.",
     "",
     "Découvrez-la en vidéo :",
     ...PACKAGE_VIDEOS.map(v => `${v.label} : ${v.url}`),

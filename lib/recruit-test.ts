@@ -68,12 +68,12 @@ export const FRENCH_BANK: Bank[] = [
 ];
 
 export const LOGIC_BANK: Bank[] = [
-  { id: "l01", q: "Voiture à 4 990 €, livraison 450 €, carte grise et mise à la route 349 €. Combien le client paie-t-il au total ?", ok: "5 789 €", no: ["5 689 €", "5 889 €", "5 439 €"] },
+  { id: "l01", q: "Voiture à 5 990 €, livraison et préparation 350 €, carte grise 150 €. Combien le client paie-t-il au total ?", ok: "6 490 €", no: ["6 390 €", "6 590 €", "6 340 €"] },
   { id: "l02", q: "Remise de 10 % sur une voiture à 5 990 €. Quel est le nouveau prix ?", ok: "5 391 €", no: ["5 491 €", "5 890 €", "5 399 €"] },
   { id: "l03", q: "Un client achète 3 voitures à 3 990 € chacune. Quel est le total ?", ok: "11 970 €", no: ["11 870 €", "12 970 €", "11 997 €"] },
   { id: "l04", q: "Un conteneur transporte 6 voitures. Combien de conteneurs faut-il au minimum pour 45 voitures ?", ok: "8", no: ["7", "9", "7,5"] },
   { id: "l05", q: "Un camion fait 3 livraisons par jour, du lundi au vendredi. Combien de livraisons fait-il en 4 semaines ?", ok: "60", no: ["84", "48", "72"] },
-  { id: "l06", q: "Voiture à 4 990 €, acompte de 20 %. Combien reste-t-il à payer ?", ok: "3 992 €", no: ["3 990 €", "998 €", "4 192 €"] },
+  { id: "l06", q: "Voiture à 5 990 €, acompte de 20 %. Combien reste-t-il à payer ?", ok: "4 792 €", no: ["4 790 €", "1 198 €", "4 992 €"] },
   { id: "l07", q: "Une voiture est vendue 5 990 € TTC (TVA de 20 %). Quel est son prix hors taxes ?", ok: "4 992 € environ", no: ["4 792 €", "4 990 €", "5 192 €"] },
   { id: "l08", q: "Complétez la suite : 2, 6, 12, 20, 30, …", ok: "42", no: ["40", "44", "36"] },
   { id: "l09", q: "Complétez la suite : 1, 1, 2, 3, 5, 8, …", ok: "13", no: ["11", "12", "16"] },
@@ -89,16 +89,16 @@ export const LOGIC_BANK: Bank[] = [
   { id: "l19", q: "Un porte-voitures part à 6 h 40, roule 4 h 35 et fait une pause de 25 min. À quelle heure arrive-t-il ?", ok: "11 h 40", no: ["11 h 15", "11 h 50", "12 h 05"] },
   { id: "l20", q: "Nous sommes vendredi. Quel jour serons-nous dans 45 jours ?", ok: "Lundi", no: ["Dimanche", "Mardi", "Samedi"] },
   { id: "l21", q: "Un conteneur coûte 3 600 € de transport. Rempli avec 6 voitures, puis avec seulement 4 : de combien augmente le coût de transport par voiture ?", ok: "300 €", no: ["150 €", "600 €", "900 €"] },
-  { id: "l22", q: "Voiture vendue 4 990 €, transport 350 € par voiture. Pour garder 1 500 € de marge, quel est le prix d'achat maximal ?", ok: "3 140 €", no: ["3 490 €", "2 790 €", "3 840 €"] },
+  { id: "l22", q: "Voiture vendue 5 990 €, transport 350 € par voiture. Pour garder 1 500 € de marge, quel est le prix d'achat maximal ?", ok: "4 140 €", no: ["4 490 €", "3 790 €", "4 840 €"] },
   { id: "l23", q: "Un commercial vend 4, 7, 5 et 8 voitures en 4 semaines. Combien doit-il en vendre la 5e semaine pour une moyenne de 6 par semaine ?", ok: "6", no: ["5", "7", "8"] },
   { id: "l24", q: "Un modèle existe en 4 couleurs, 3 finitions, avec ou sans jantes alu. Combien de versions différentes ?", ok: "24", no: ["9", "12", "36"] },
   { id: "l25", q: "Ali, Bilal et Chérif livrent à Lyon, Nice et Lille (une ville chacun). Ali ne va pas à Lyon. Bilal va à Nice. Où va Chérif ?", ok: "Lyon", no: ["Nice", "Lille", "Impossible à savoir"] },
   { id: "l26", q: "Le modèle A coûte plus cher que B. C coûte moins cher que B. D coûte plus cher que A. Quel est le moins cher ?", ok: "C", no: ["A", "B", "D"] },
-  { id: "l27", q: "Un client a payé 5 789 € au total : la voiture, la livraison (450 €) et la carte grise et mise à la route (349 €). Combien coûte la voiture ?", ok: "4 990 €", no: ["5 339 €", "5 440 €", "4 890 €"] },
+  { id: "l27", q: "Un client a payé 6 490 € au total : la voiture, la livraison et préparation (350 €) et la carte grise (150 €). Combien coûte la voiture ?", ok: "5 990 €", no: ["6 140 €", "6 340 €", "5 890 €"] },
   { id: "l28", q: "Sur 80 clients, 35 % ont choisi le modèle à 3 990 €. Combien de clients cela représente-t-il ?", ok: "28", no: ["24", "35", "32"] },
   { id: "l29", q: "Un closer conclut une vente pour 4 % de ses appels. Combien d'appels lui faut-il pour 12 ventes ?", ok: "300", no: ["48", "120", "480"] },
   { id: "l30", q: "Une batterie se recharge de 20 % à 80 % en 3 h. Au même rythme, combien de temps de 10 % à 100 % ?", ok: "4 h 30", no: ["4 h", "5 h", "3 h 30"] },
-  { id: "l31", q: "Sur une voiture à 4 990 €, on fait une remise de 10 %, puis une remise supplémentaire de 5 % sur le nouveau prix. Prix final ?", ok: "4 266,45 €", no: ["4 241,50 €", "4 491,00 €", "4 316,35 €"] },
+  { id: "l31", q: "Sur une voiture à 5 990 €, on fait une remise de 10 %, puis une remise supplémentaire de 5 % sur le nouveau prix. Prix final ?", ok: "5 121,45 €", no: ["5 091,50 €", "5 391,00 €", "5 181,35 €"] },
   { id: "l32", q: "Si un client a signé, alors il a versé un acompte. Karim a versé un acompte. Donc :", ok: "On ne peut pas savoir s'il a signé", no: ["Karim a signé", "Karim n'a pas signé", "Tous ceux qui ont versé un acompte ont signé"] },
 ];
 

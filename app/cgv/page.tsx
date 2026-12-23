@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import s from "../_components/legal.module.css";
 import { COMPANY, MEDIATOR, LEGAL_UPDATED } from "../../lib/legal";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_INVOICE_DETAIL, REGISTRATION_STATE_TAX } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_349, REGISTRATION_LABEL, REGISTRATION_INVOICE_DETAIL, REGISTRATION_STATE_TAX } from "../../lib/neodrive-pricing";
 
 export const metadata: Metadata = {
   title: "Conditions générales de vente (CGV) | NeoDrive",
@@ -243,7 +243,7 @@ export default function CgvPage() {
       <p>
         {REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} TTC — {REGISTRATION_INVOICE_DETAIL} Ce montant comprend
         {" "}{euro(REGISTRATION_STATE_TAX)} de taxes d’immatriculation reversées à l’État ; le reste rémunère la prestation NeoDrive.
-        Les commandes passées avant le changement de tarif du 6 décembre 2026 conservent le forfait carte grise de {euro(REGISTRATION_PRICE_OLD)} TTC
+        Les commandes passées entre le 6 et le 23 décembre 2026 conservent la ligne « Carte grise et mise à la route » de {euro(REGISTRATION_PRICE_349)} TTC
         indiqué sur leur bon de commande. Vous devez fournir des documents exacts et à jour ; un retard ou une erreur dans vos
         documents peut retarder l’immatriculation.
       </p>

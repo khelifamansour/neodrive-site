@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import Script from "next/script";
 import { DEPARTEMENTS } from "../../lib/departements";
-import { deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, REGISTRATION_2_FROM, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
+import { VEHICLES, deliveryPriceForDepartment, deliveryZoneForDepartment, CURRENT_DELIVERY_GRID, REGISTRATION_2_FROM, PRICE_3_FROM, REGISTRATION_PRICE_349, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL_349, REGISTRATION_DETAIL_349 } from "../../lib/neodrive-pricing";
 
 const versions = {
   essentiel: {
@@ -100,15 +100,19 @@ export default function Facturation() {
 
   const printRef = useRef<HTMLDivElement>(null);
 
-  const prixVehicule = versions[version].prix;
+  const [dateCommande, setDateCommande] = useState("");
+  // Les prix ci-dessus sont ceux d'avant le tarif 3 ; sans date de commande ou à partir du 24/12/2026 : prix en vigueur.
+  const VKEY = { essentiel: "essentielle", confort: "confort", confortPlus: "confortPlus" } as const;
+  const prixVehicule = dateCommande !== "" && dateCommande < PRICE_3_FROM.slice(0, 10) ? versions[version].prix : VEHICLES[VKEY[version]].price;
   // Facture d'une commande existante : la carte grise garde le montant du jour de la commande.
   // Commande passée jusqu'au jour du changement de tarif inclus : « Carte grise », 150 € ; après : « Carte grise et mise à la route », 349 €.
-  const [dateCommande, setDateCommande] = useState("");
-  const cgNew = dateCommande !== "" && dateCommande > REGISTRATION_2_FROM.slice(0, 10);
-  const fraisCarteGriseUnitaire = cgNew ? REGISTRATION_PRICE : REGISTRATION_PRICE_OLD;
+  // Période à 349 € : commandes passées après le 6/12 et avant le tarif 3 (24/12/2026). Sans date ou à partir du 24/12 : 150 €.
+  const cgNew = dateCommande !== "" && dateCommande > REGISTRATION_2_FROM.slice(0, 10) && dateCommande < PRICE_3_FROM.slice(0, 10);
+  const fraisCarteGriseUnitaire = cgNew ? REGISTRATION_PRICE_349 : REGISTRATION_PRICE_OLD;
 
   // Barème commun avec la réservation (lib/neodrive-pricing)
-  const getTransportPrice = (departement: string) => deliveryPriceForDepartment(departement);
+  // Commande datée avant le tarif 3 : ancienne grille par zone ; sinon tarif en vigueur.
+  const getTransportPrice = (departement: string) => deliveryPriceForDepartment(departement, dateCommande !== "" && dateCommande < PRICE_3_FROM.slice(0, 10) ? `${dateCommande}T12:00:00+01:00` : new Date());
 
   const codePostalNormalise = client.code_postal.replace(
     /\s/g,
@@ -309,11 +313,11 @@ export default function Facturation() {
           </option>
 
           <option value="confort">
-            Version Confort — 4 990 € TTC
+            Version Confort — 5 990 € TTC (4 990 € avant le 24/12/2026)
           </option>
 
           <option value="confortPlus">
-            Version Confort Plus+ — 5 990 € TTC
+            Version Confort Plus+ — 6 990 € TTC (5 990 € avant le 24/12/2026)
           </option>
         </select>
 
@@ -565,7 +569,7 @@ export default function Facturation() {
 
         <p style={helpText}>
           {cgNew
-            ? `${REGISTRATION_LABEL} : ${REGISTRATION_PRICE} € par véhicule — ${REGISTRATION_DETAIL}`
+            ? `${REGISTRATION_LABEL_349} : ${REGISTRATION_PRICE_349} € par véhicule — ${REGISTRATION_DETAIL_349}`
             : `Les frais de carte grise et d’accompagnement sont de ${REGISTRATION_PRICE_OLD} € par véhicule.`}
         </p>
 
@@ -578,7 +582,7 @@ export default function Facturation() {
           />
 
           <span>
-            {cgNew ? `Avec ${REGISTRATION_LABEL.toLowerCase()} — ${REGISTRATION_PRICE} € par véhicule` : `Avec carte grise — ${REGISTRATION_PRICE_OLD} € par véhicule`}
+            {cgNew ? `Avec ${REGISTRATION_LABEL_349.toLowerCase()} — ${REGISTRATION_PRICE_349} € par véhicule` : `Avec carte grise — ${REGISTRATION_PRICE_OLD} € par véhicule`}
           </span>
         </label>
 
@@ -756,8 +760,8 @@ export default function Facturation() {
                 <td style={descriptionCell}>
                   {cgNew ? (
                     <>
-                      {REGISTRATION_LABEL}
-                      <div style={{ fontSize: 12, color: "#555" }}>{REGISTRATION_DETAIL}</div>
+                      {REGISTRATION_LABEL_349}
+                      <div style={{ fontSize: 12, color: "#555" }}>{REGISTRATION_DETAIL_349}</div>
                     </>
                   ) : (
                     <>

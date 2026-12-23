@@ -23,7 +23,7 @@ const ACOMPTE: Rule = { re: /\bacomptes?\b/i, word: "acompte", hint: "ne parlez 
 
 /**
  * Montants de voiture sous 3 990 € (« 2 990 € », « 3500 euros », « 2990e ») : de 1 000 à 3 989 €.
- * Les petits montants (carte grise 349 €, livraison) restent permis.
+ * Les petits montants (carte grise 150 €, livraison et préparation 350 €) restent permis.
  */
 function lowPrice(text: string): string | null {
   const re = /(\d{1,2}[\s.  ]?\d{3}|\d{4})(?:[,.]\d{1,2})?\s*(?:€|euros?\b|eur\b|e\b|k€)/gi;

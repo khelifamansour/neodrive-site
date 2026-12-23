@@ -12,7 +12,7 @@ import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
 import { relay, templateStatus } from "./package-sender";
 import type { Reservation, SignedOrder } from "./reservations";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_PITCH, REGISTRATION_SHORT, isNewRegistrationTariff } from "./neodrive-pricing";
+import { vehiclePriceAt, REGISTRATION_PRICE_349, REGISTRATION_LABEL_349, REGISTRATION_DETAIL_349, isNewRegistrationTariff } from "./neodrive-pricing";
 
 export const RESERVATION_TEMPLATE = "neodrive_reservation_confirmee";
 const HANA = "676192234";
@@ -69,7 +69,7 @@ function includesNewRegistration(r: ConfirmInput): boolean {
   const m = r.modele || "";
   const key = /essentiel/i.test(m) ? "essentielle" : /plus/i.test(m) ? "confortPlus" : "confort";
   const q = Math.max(1, Number(r.quantite) || 1);
-  return Math.round(Number(r.total) - VEHICLES[key].price * q - Number(r.delivery_price)) === REGISTRATION_PRICE * q;
+  return Math.round(Number(r.total) - vehiclePriceAt(key, r.created_at ?? null) * q - Number(r.delivery_price)) === REGISTRATION_PRICE_349 * q;
 }
 
 /** Textes envoyés au client (SMS sans émoji ni caractère hors GSM, pour tenir en 2 SMS). */
@@ -77,7 +77,7 @@ export function confirmationTexts(r: ConfirmInput) {
   const p = prenomOf(r); const m = modeleOf(r.modele); const bonjour = `Bonjour${p ? " " + p : ""}`;
   const onOrder = isOnOrder(r.modele);
   const ess = /essentiel/i.test(r.modele || "");
-  const smsEss = `${bonjour}, merci pour votre réservation NeoDrive Essentielle. Ce modèle est fabriqué sur commande : 6 à 8 mois. La Confort est livrée en 1 à 4 semaines, pour 1 000 € de plus : chauffage, caméra et radar de recul, assistance en montée, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs. Plus confortable, plus facile à revendre, et un prix déjà très bas. Un conseiller vous appelle sous 48 h. Confort payée à la livraison. NeoDrive`;
+  const smsEss = `${bonjour}, merci pour votre réservation NeoDrive Essentielle. Ce modèle est fabriqué sur commande : 6 à 8 mois. La Confort est livrée en 1 à 4 semaines, pour 2 000 € de plus : chauffage, caméra et radar de recul, assistance en montée, alerte au siège, radio Bluetooth USB, toit ouvrant avec ventilateurs, pare-soleil, enjoliveurs. Plus confortable, plus facile à revendre, et un prix déjà très bas. Un conseiller vous appelle sous 48 h. Confort payée à la livraison. NeoDrive`;
   const smsPlus = `${bonjour}, merci pour votre réservation NeoDrive Confort Plus. Ce modèle est fabriqué sur commande : 6 à 8 mois. La Confort, elle, est livrée en 1 à 4 semaines et coute 1 000 € de moins : chauffage, caméra et radar de recul, assistance en montée, radio Bluetooth USB, toit ouvrant avec ventilateurs. Un conseiller vous appelle sous 48 h. Confort payée à la livraison. NeoDrive`;
   const smsConfort = `${bonjour}, votre commande NeoDrive ${m} est bien reçue. Nous la mettons en production : délai approximatif de 1 à 4 semaines. Nous revenons vers vous dès que votre véhicule est prêt pour fixer la livraison. Paiement à la livraison. NeoDrive`;
   const sms0 = ess ? smsEss : onOrder ? smsPlus : smsConfort;
@@ -85,21 +85,21 @@ export function confirmationTexts(r: ConfirmInput) {
   const sms = sms0.length > (onOrder ? 612 : 306) ? sms0.replace(`${bonjour},`, "Bonjour,") : sms0;
   // Ligne 349 € expliquée dans l'e-mail et le WhatsApp (pas dans le SMS : 2 SMS maximum).
   const cg = includesNewRegistration(r);
-  const cgText = `${REGISTRATION_LABEL} comprises dans votre total (${euro(REGISTRATION_PRICE)}). ${REGISTRATION_PITCH} Ce qui est compris : ${REGISTRATION_SHORT}.`;
+  const cgText = `${REGISTRATION_LABEL_349} comprises dans votre total (${euro(REGISTRATION_PRICE_349)}). Ce qui est compris : ${REGISTRATION_DETAIL_349}`;
   const whatsapp = ess
-    ? `${bonjour}, merci pour votre réservation NeoDrive Essentielle ✅ Elle est bien enregistrée.\n\nL'Essentielle est fabriquée sur commande, avec un délai de 6 à 8 mois. La NeoDrive Confort, elle, peut vous être livrée en 1 à 4 semaines, pour seulement 1 000 € de plus (4 990 € au lieu de 3 990 €).\n\nVoici tout ce qu'elle a en plus :\n${CONFORT_EXTRAS.map(x => "- " + x).join("\n")}\n\n${UPGRADE_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
+    ? `${bonjour}, merci pour votre réservation NeoDrive Essentielle ✅ Elle est bien enregistrée.\n\nL'Essentielle est fabriquée sur commande, avec un délai de 6 à 8 mois. La NeoDrive Confort, elle, peut vous être livrée en 1 à 4 semaines, pour 2 000 € de plus (5 990 € au lieu de 3 990 €).\n\nVoici tout ce qu'elle a en plus :\n${CONFORT_EXTRAS.map(x => "- " + x).join("\n")}\n\n${UPGRADE_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
     : onOrder
-    ? `${bonjour}, merci pour votre réservation NeoDrive Confort Plus ✅ Elle est bien enregistrée.\n\nLa Confort Plus est fabriquée sur commande, avec un délai de 6 à 8 mois. Actuellement, seule la Confort est disponible. La NeoDrive Confort, elle, peut vous être livrée en 1 à 4 semaines, et elle coûte 1 000 € de moins (4 990 € au lieu de 5 990 €).\n\n${PLUS_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
+    ? `${bonjour}, merci pour votre réservation NeoDrive Confort Plus ✅ Elle est bien enregistrée.\n\nLa Confort Plus est fabriquée sur commande, avec un délai de 6 à 8 mois. Actuellement, seule la Confort est disponible. La NeoDrive Confort, elle, peut vous être livrée en 1 à 4 semaines, et elle coûte 1 000 € de moins (5 990 € au lieu de 6 990 €).\n\n${PLUS_ARGS}\n\nUn conseiller vous appelle sous 48 h pour en parler.\nLa Confort se paie à la livraison ; les modèles fabriqués sur commande se règlent à la commande.\nMansour - NeoDrive`
     : `${bonjour}, votre commande NeoDrive ${m} est bien reçue ✅\n\nNous la mettons en production : le délai est d'environ 1 à 4 semaines. Nous revenons vers vous dès que votre véhicule est prêt pour fixer ensemble la livraison.\n\n${cg ? `🪪 ${cgText}\n\n` : ""}Paiement uniquement à la livraison.\nMansour - NeoDrive`;
   const lines = ess
     ? [`Merci pour votre réservation NeoDrive <b>Essentielle</b> ✅ Elle est bien enregistrée.`,
-       `L'Essentielle est <b>fabriquée sur commande</b>, avec un délai de <b>6 à 8 mois environ</b>. La <b>NeoDrive Confort</b>, elle, peut vous être <b>livrée en 1 à 4 semaines</b>, pour seulement <b>1 000 € de plus</b> (4 990 € au lieu de 3 990 €).`,
+       `L'Essentielle est <b>fabriquée sur commande</b>, avec un délai de <b>6 à 8 mois environ</b>. La <b>NeoDrive Confort</b>, elle, peut vous être <b>livrée en 1 à 4 semaines</b>, pour <b>2 000 € de plus</b> (5 990 € au lieu de 3 990 €).`,
        `Voici tout ce qu'elle a en plus :<br>${CONFORT_EXTRAS.map(x => "• " + x).join("<br>")}`,
        UPGRADE_ARGS,
        `Un conseiller vous appelle <b>sous 48 h</b> pour en parler.`]
     : onOrder
     ? [`Merci pour votre réservation NeoDrive <b>Confort Plus</b> ✅ Elle est bien enregistrée.`,
-       `La Confort Plus est <b>fabriquée sur commande</b>, avec un délai de <b>6 à 8 mois</b>. Actuellement, <b>seule la Confort est disponible</b>. La <b>NeoDrive Confort</b>, elle, peut vous être <b>livrée en 1 à 4 semaines</b>, et elle coûte <b>1 000 € de moins</b> (4 990 € au lieu de 5 990 €).`,
+       `La Confort Plus est <b>fabriquée sur commande</b>, avec un délai de <b>6 à 8 mois</b>. Actuellement, <b>seule la Confort est disponible</b>. La <b>NeoDrive Confort</b>, elle, peut vous être <b>livrée en 1 à 4 semaines</b>, et elle coûte <b>1 000 € de moins</b> (5 990 € au lieu de 6 990 €).`,
        PLUS_ARGS,
        `Un conseiller vous appelle <b>sous 48 h</b> pour en parler.`]
     : [`Votre commande NeoDrive <b>${m}</b> est bien reçue ✅`,
@@ -115,7 +115,7 @@ ${cg ? `<p style="background:#eef6ee;border-radius:10px;padding:12px 14px">🪪 
 <p>Merci pour votre confiance,<br>Mansour<br>NeoDrive</p>
 <p style="font-size:12px;color:#666">Nos conditions générales de vente : <a href="${SITE}/cgv">${SITE.replace("https://", "")}/cgv</a></p></div>`;
   const subject = ess ? `Votre réservation NeoDrive Essentielle : livrée en 1 à 4 semaines avec la Confort ?` : onOrder ? `Votre réservation NeoDrive ${m} : la Confort disponible en 1 à 4 semaines` : `Commande NeoDrive ${m} bien reçue ✅`;
-  const note = onOrder ? (ess ? "Essentielle : 6 à 8 mois annoncés, arguments Confort envoyés (+1 000 €, équipements, revente) ; " : "Confort Plus sur commande, arguments Confort envoyés (-1 000 €, délai) ; ") + "un conseiller rappelle sous 48 h (proposition Confort)" : "commande bien reçue, mise en production, délai 1 à 4 semaines ; on revient vers le client quand le véhicule est prêt";
+  const note = onOrder ? (ess ? "Essentielle : 6 à 8 mois annoncés, arguments Confort envoyés (+2 000 €, équipements, revente) ; " : "Confort Plus sur commande, arguments Confort envoyés (-1 000 €, délai) ; ") + "un conseiller rappelle sous 48 h (proposition Confort)" : "commande bien reçue, mise en production, délai 1 à 4 semaines ; on revient vers le client quand le véhicule est prêt";
   return { sms, whatsapp, html, subject, note, onOrder };
 }
 

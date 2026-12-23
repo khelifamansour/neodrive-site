@@ -53,23 +53,23 @@ const models = [
     label: "Sur commande",
     image: "/neodrive-switch/photos/front-landscape.webp",
     text: "L’essentiel d’une microcar électrique neuve.",
-    features: ["Format compact", "Équipements essentiels", "Idéale pour les trajets quotidiens"],
+    features: ["Format compact", "Équipements essentiels", "Batterie plus petite : jusqu’à 15 km, pour les tout petits trajets"],
   },
   {
     name: "Confort",
-    price: "4 990 €",
+    price: "5 990 €",
     label: "La plus choisie",
     image: "/neodrive-switch/photos/front-burgerking-a.webp",
     text: "La version la plus choisie, avec les équipements utiles au quotidien.",
-    features: ["Plus de confort", "Équipements pratiques", "Parfaite pour un usage quotidien"],
+    features: ["Plus de confort", "Équipements pratiques", "Jusqu’à 70 km d’autonomie"],
     featured: true,
   },
   {
     name: "Confort Plus",
-    price: "5 990 €",
-    label: "Plus d’autonomie",
+    price: "6 990 €",
+    label: "Jusqu’à 80 km",
     image: "/neodrive-switch/photos/front-close.webp",
-    text: "Le pack Confort avec autonomie renforcée et davantage de polyvalence.",
+    text: "Le pack Confort avec jusqu’à 80 km d’autonomie et davantage de polyvalence.",
     features: ["Équipements premium", "Confort maximal", "Idéale pour tous vos trajets"],
   },
 ];
@@ -164,8 +164,8 @@ export default function AccueilBisClient() {
           </div>
           <p>Quel que soit votre besoin, il y a une NeoDrive pour vous. Des équipements utiles, un format compact et tout le confort nécessaire pour une mobilité simple et sereine.</p>
           <div className={styles.priceNotes}>
-            <div><Icon name="shield" size={22}/><span>Carte grise et mise à la route :<strong>349 €</strong></span></div>
-            <div><Icon name="truck" size={22}/><span>Livraison<br/>selon zone</span></div>
+            <div><Icon name="shield" size={22}/><span>Carte grise :<strong>150 €</strong></span></div>
+            <div><Icon name="truck" size={22}/><span>Livraison et préparation :<strong>350 €</strong></span></div>
           </div>
         </div>
 

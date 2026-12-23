@@ -369,7 +369,7 @@ const MARCHE_LESSONS: Lesson[] = [
     list: [
       "Aixam : le leader historique, très présent en concessions. Prix neufs élevés (souvent bien au-delà de 10 000 €). Notre argument : le client paie aussi la concession, le réseau et la publicité.",
       "Ligier / Microcar : autre grand nom, même logique de réseau de concessionnaires et de prix élevés.",
-      "Citroën Ami — à connaître, sans la critiquer. Ses avantages : grande marque connue, réseau de concessions, électrique, design reconnaissable. Ses inconvénients pour le client : prix neuf autour de 8 000 € et plus (ou une location avec loyers, frais de mise à la route et de restitution), panneaux de carrosserie en plastique, équipement volontairement minimaliste, petit rangement. Chez NeoDrive : carrosserie et châssis en acier, équipement de série, autour de 6 000 € livrée avec la carte grise, et la voiture appartient au client. On présente les deux colonnes, le client conclut lui-même.",
+      "Citroën Ami — à connaître, sans la critiquer. Ses avantages : grande marque connue, réseau de concessions, électrique, design reconnaissable. Ses inconvénients pour le client : prix neuf autour de 8 000 € et plus (ou une location avec loyers, frais de mise à la route et de restitution), panneaux de carrosserie en plastique, équipement volontairement minimaliste, petit rangement. Chez NeoDrive : carrosserie et châssis en acier, équipement de série, 6 490 € livrée avec la carte grise, et la voiture appartient au client. On présente les deux colonnes, le client conclut lui-même.",
       "Fiat Topolino : proche de l’Ami dans l’esprit (petite électrique très simple), prix du même ordre ou plus. Même logique d’arguments : prix élevé pour un équipement limité.",
       "Chatenet : marque positionnée haut de gamme, avec des prix parmi les plus élevés du marché.",
       "Règle : on ne dénigre jamais une marque ni ses clients. On compare calmement, avec des faits : prix total, matériaux, équipement, paiement à la livraison.",
@@ -378,11 +378,11 @@ const MARCHE_LESSONS: Lesson[] = [
   {
     title: "Comment se positionner face à eux",
     list: [
-      "Le prix : une NeoDrive Confort livrée chez le client, carte grise comprise, revient autour de 6 000 € (de 5 789 € à 6 229 € selon la zone). C’est nettement moins cher qu’une voiture neuve d’une grande marque.",
+      "Le prix : une NeoDrive Confort livrée chez le client, carte grise comprise, revient à 6 490 €, partout en France métropolitaine. C’est nettement moins cher qu’une voiture neuve d’une grande marque.",
       "La matière : carrosserie et châssis en acier, là où plusieurs concurrents utilisent beaucoup de plastique ou d’aluminium.",
       "L’équipement : caméra de recul, Bluetooth, chauffage, toit ouvrant sur la Confort. Pas de gadgets inutiles.",
       "Le risque : chez nous, aucun acompte, paiement par virement instantané à la livraison, après avoir vu et essayé la voiture.",
-      "Phrase type : « Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée chez vous avec la carte grise, c’est autour de 6 000 €, et vous ne payez qu’à la livraison. »",
+      "Phrase type : « Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée chez vous avec la carte grise, c’est 6 490 €, et vous ne payez qu’à la livraison. »",
     ],
   },
   {
@@ -411,8 +411,8 @@ const MARCHE_QUIZ: Question[] = [
   { q: "À partir de quel âge un adolescent peut-il conduire une voiture sans permis ?", options: ["14 ans, avec le permis AM (l’ancien BSR est valable)", "10 ans", "18 ans seulement", "16 ans sans aucun permis"], answer: 0, why: "Dès 14 ans avec le permis AM." },
   { q: "Quelles sont les périodes fortes de l’année ?", options: ["La rentrée et le printemps", "Décembre et janvier", "Seulement l’été", "Il n’y a pas de saison"], answer: 0, why: "Décembre et janvier sont plus calmes." },
   { q: "Quelle fourchette de prix neufs approximative chez les grandes marques ?", options: ["En gros de 8 000 à 18 000 € et plus", "500 à 1 000 €", "40 000 à 60 000 €", "Exactement 9 999 €"], answer: 0, why: "Des fourchettes approximatives, qui varient selon les versions." },
-  { q: "Quels arguments utilise-t-on face à la Citroën Ami ?", options: ["Une comparaison factuelle : grande marque et réseau d’un côté ; de l’autre, prix de plus de 8 000 €, panneaux en plastique et équipement minimaliste, face à notre acier, notre équipement et environ 6 000 € livrée", "Elle ne roule pas", "Elle est interdite en France", "Ses clients sont mal informés"], answer: 0, why: "On compare avec des faits, sans dénigrer." },
-  { q: "Combien coûte environ une NeoDrive Confort livrée, carte grise comprise ?", options: ["Autour de 6 000 € (5 789 € à 6 229 € selon la zone)", "3 990 €", "12 000 €", "15 000 €"], answer: 0, why: "4 990 € + livraison de la zone + 349 € de carte grise et mise à la route." },
+  { q: "Quels arguments utilise-t-on face à la Citroën Ami ?", options: ["Une comparaison factuelle : grande marque et réseau d’un côté ; de l’autre, prix de plus de 8 000 €, panneaux en plastique et équipement minimaliste, face à notre acier, notre équipement et 6 490 € livrée", "Elle ne roule pas", "Elle est interdite en France", "Ses clients sont mal informés"], answer: 0, why: "On compare avec des faits, sans dénigrer." },
+  { q: "Combien coûte une NeoDrive Confort livrée, carte grise comprise ?", options: ["6 490 €, partout en France métropolitaine", "3 990 €", "12 000 €", "15 000 €"], answer: 0, why: "5 990 € + 350 € de livraison et préparation + 150 € de carte grise." },
   { q: "Un client a perdu son permis et doit aller travailler. Quelle attitude ?", options: ["On aide sans juger, en parlant délai et prix", "On lui fait la morale", "On refuse de lui vendre", "On lui demande pourquoi il a perdu son permis"], answer: 0, why: "On ne juge jamais : on aide." },
   { q: "Que dit-on d’une vieille voiture sans permis qui a déjà roulé ?", options: ["Moins chère à l’achat, mais sans garantie et avec des frais ; et on ne dit jamais « occasion »", "C’est toujours une arnaque", "C’est la meilleure solution", "Nous en vendons aussi"], answer: 0, why: "Nous ne vendons que du neuf, garanti 2 ans." },
   { q: "Quelle règle face aux concurrents ?", options: ["Comparer calmement avec des faits, sans dénigrer la marque ni ses clients", "Dire que leurs voitures sont dangereuses", "Inventer leurs prix", "Ne jamais en parler"], answer: 0, why: "Le client connaît les concurrents : on compare honnêtement." },
@@ -428,7 +428,7 @@ const MARCHE_MODULE: Module = {
   summary: "Ordres de grandeur (chiffres approximatifs), les profils d’acheteurs, les saisons, les concurrents (Aixam, Ligier/Microcar, Citroën Ami, Fiat Topolino, Chatenet) et comment NeoDrive se positionne.",
   lessons: MARCHE_LESSONS,
   say: [
-    "« Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée avec la carte grise, c’est autour de 6 000 €. »",
+    "« Vous avez raison de comparer. L’Ami est une bonne voiture de grande marque, mais c’est plus de 8 000 €, avec une carrosserie en plastique et un équipement simple. Chez nous, la Confort en acier, bien équipée, livrée avec la carte grise, c’est 6 490 €. »",
     "« Dès 14 ans avec le permis AM, votre fils est au chaud, au sec et protégé par une carrosserie en acier : c’est plus sûr qu’un scooter. »",
     "« Le prix des grandes marques comprend la concession, le réseau et la publicité. Nous vendons en direct, sans intermédiaire. »",
   ],
@@ -505,7 +505,7 @@ const SYSTEME_LESSONS: Lesson[] = [
   {
     title: "La carte grise : on s’en occupe",
     list: [
-      "NeoDrive fait la carte grise pour le client : c’est la ligne « Carte grise et mise à la route » (349 € pour les nouvelles commandes), qui comprend aussi la préparation de la voiture par un technicien et un essai routier.",
+      "NeoDrive fait la carte grise pour le client : c’est la ligne « Carte grise » (150 € pour les nouvelles commandes). La préparation de la voiture par un technicien et l’essai routier sont dans la ligne « Livraison et préparation » (350 €).",
       "Le client n’a aucune démarche à faire. Il reçoit un certificat provisoire pour rouler en attendant la carte grise définitive, envoyée par l’administration (on ne promet pas de délai).",
       "Le dossier doit être complet (pièce d’identité, justificatif de domicile, documents signés, certificat de conformité) : c’est un point que la logistique et le support suivent de près.",
     ],
@@ -514,10 +514,10 @@ const SYSTEME_LESSONS: Lesson[] = [
     title: "Le prix : 3 990 € pour faire appeler, la Confort pour équiper",
     text: [
       "Le « dès 3 990 € » de nos annonces correspond à l’Essentielle, le modèle d’entrée de gamme. C’est ce prix qui fait appeler les gens et leur fait découvrir la marque.",
-      "Dans la réalité, la plupart des ventes sont des Confort à 4 990 €, la version en stock et la mieux équipée pour le prix, plus la livraison (450 à 890 € selon la distance) et la carte grise et mise à la route (349 €).",
+      "Dans la réalité, la plupart des ventes sont des Confort à 5 990 €, la version en stock et la mieux équipée pour le prix, plus la livraison et préparation (350 €) et la carte grise (150 €) : 6 490 € partout en France métropolitaine. L’Essentielle a une batterie plus petite (jusqu’à 15 km, pour les tout petits trajets) ; la Confort va jusqu’à 70 km.",
     ],
     list: [
-      "Le bon réflexe : amener la conversation vers le coût total, tôt et calmement. « Avec la livraison chez vous et la carte grise, la Confort revient à 5 789 à 6 229 € tout compris, selon votre région. »",
+      "Le bon réflexe : amener la conversation vers le coût total, tôt et calmement. « Avec la livraison chez vous, la préparation et la carte grise, la Confort revient à 6 490 € tout compris, partout en France métropolitaine. »",
       "Le client ne doit jamais avoir l’impression d’une surprise : un total annoncé clairement inspire confiance.",
       "Puis on compare : même tout compris, c’est nettement moins cher qu’une voiture neuve d’une grande marque.",
       "On ne cache jamais l’Essentielle : si le client la veut, elle existe, fabriquée sur commande (délai de 6 à 8 mois environ). Mais on explique pourquoi la plupart des clients choisissent la Confort (équipement, disponibilité).",
@@ -547,9 +547,9 @@ const SYSTEME_QUIZ: Question[] = [
   { q: "Quand remet-on les clés ?", options: ["Une fois le virement reçu et vérifié", "Avant l’essai", "La veille", "Quand le client promet de payer"], answer: 0, why: "Paiement vérifié avant la remise des clés." },
   { q: "Quel est le délai de livraison de la Confort en stock ?", options: ["1 à 4 semaines selon la région et la période", "24 heures", "6 à 8 mois", "1 an"], answer: 0, why: "Sans date ferme avant la confirmation du transporteur." },
   { q: "Que fait Hana ?", options: ["Elle répond aux prospects sur WhatsApp et fait le SAV simple ; l’équipe reprend les cas chauds et compliqués", "Elle livre les voitures", "Elle encaisse les paiements", "Elle signe les réservations"], answer: 0, why: "C’est l’équipe qui conclut, au téléphone." },
-  { q: "À quoi sert le « dès 3 990 € » ?", options: ["C’est le prix d’appel de l’Essentielle, qui fait appeler et découvrir la marque", "C’est le prix de toutes les versions", "C’est le prix de la Confort livrée", "C’est un faux prix"], answer: 0, why: "La plupart des ventes sont des Confort à 4 990 € + livraison + carte grise." },
+  { q: "À quoi sert le « dès 3 990 € » ?", options: ["C’est le prix d’appel de l’Essentielle, qui fait appeler et découvrir la marque", "C’est le prix de toutes les versions", "C’est le prix de la Confort livrée", "C’est un faux prix"], answer: 0, why: "La plupart des ventes sont des Confort à 5 990 € + livraison et préparation + carte grise." },
   { q: "Quel est le bon réflexe sur le prix pendant l’appel ?", options: ["Amener tôt la conversation vers le coût total, clairement", "Ne jamais parler de la livraison", "Annoncer seulement 3 990 €", "Donner le total après la signature"], answer: 0, why: "Un total clair évite la surprise et inspire confiance." },
-  { q: "Qui fait les démarches de carte grise ?", options: ["NeoDrive, pour le client", "Le client seul", "Le transporteur", "Le garage du client"], answer: 0, why: "Ligne « Carte grise et mise à la route » : le client n’a aucune démarche." },
+  { q: "Qui fait les démarches de carte grise ?", options: ["NeoDrive, pour le client", "Le client seul", "Le transporteur", "Le garage du client"], answer: 0, why: "Ligne « Carte grise » : le client n’a aucune démarche." },
 ];
 
 const SYSTEME_MODULE: Module = {
@@ -782,8 +782,8 @@ const OBJECTIONS_LESSONS: Lesson[] = [
   {
     title: "Dialogue type : deux objections dans le même appel",
     list: [
-      "Client : « 890 € de livraison, c’est du vol ! »",
-      "Vous : « Je comprends, c’est une somme. Ce n’est pas un colis : on charge votre voiture sur un plateau et on la remorque jusqu’à chez vous, avec le carburant, le chauffeur et le matériel. Et la voiture, elle, ne vous coûtera que moins d’1 € par recharge complète. »",
+      "Client : « 350 € de livraison et de préparation, c’est du vol ! »",
+      "Vous : « Je comprends, c’est une somme. Ce n’est pas un colis : on charge votre voiture sur un plateau et on la remorque jusqu’à chez vous, avec le carburant, le chauffeur et le matériel, après environ 2 heures de préparation par un technicien. Et la voiture, elle, ne vous coûtera que moins d’1 € par recharge complète. »",
       "Client : « Et qui me dit que ce n’est pas une arnaque ? »",
       "Vous : « Vous avez raison de vous poser la question. Vous ne payez rien avant : le paiement se fait par virement instantané à la livraison, quand vous l’avez vue et essayée. Je vous envoie le lien de nos vidéos de livraison et nos avis Google ? »",
       "Client : « Oui. » — Vous : « Parfait. Et pendant que vous regardez, je vous réserve la Confort gratuitement, sans acompte : je l’envoie par SMS ou par e-mail ? »",

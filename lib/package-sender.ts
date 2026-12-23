@@ -41,7 +41,7 @@ export const PACKAGE_BODY = [
   "",
   "Merci pour votre message sur Leboncoin ! Voici la NeoDrive SWITCH en vidéo 🎬",
   "",
-  "3 versions de 3 990 € à 5 990 €, 0 € d'acompte, paiement à la livraison, livrée chez vous partout en France.",
+  "3 versions de 3 990 € à 6 990 €, 0 € d'acompte, paiement à la livraison, livrée chez vous partout en France.",
   "",
   "C'est pour qui, et quel est votre code postal ?",
 ].join("\n");
@@ -144,7 +144,7 @@ export const RELANCES: Step[] = [
     "",
     "Voici une vraie livraison NeoDrive chez un client 🚚 C'est comme ça que votre voiture arrive chez vous, prête à rouler.",
     "",
-    "La Confort est en stock à 4 990 €, rien à payer avant la livraison.",
+    "La Confort est en stock à 5 990 €, rien à payer avant la livraison.",
     "",
     "Quel est votre code postal ? Je vous donne le prix livré chez vous.",
   ].join("\n") },

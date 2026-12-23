@@ -143,7 +143,7 @@ async function deliveredPrice(allText: string): Promise<string> {
   const d = cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2);
   if (d === "20" || d.startsWith("97")) return `Code postal ${cp} : Corse ou outre-mer, la livraison est sur devis (un conseiller rappelle).`;
   const Z450 = ["31", "81", "82", "32", "09"], Z590 = ["11", "12", "46", "47", "33", "65", "66", "34", "30", "40", "24", "19", "87", "15"], Z690 = ["75", "77", "78", "91", "92", "93", "94", "95", "13", "69", "63", "16", "17", "86"];
-  // Grille de lib/neodrive-pricing.ts (commandes à partir du 04/12/2026) : 450 / 690 / 790 / 890 €.
+  // Grille par zone de lib/neodrive-pricing.ts (450 / 690 / 790 / 890 €) : ne sert plus que pour l'Essentielle depuis le 24/12/2026.
   const fee = Z450.includes(d) ? 450 : Z590.includes(d) ? 690 : Z690.includes(d) ? 790 : 890;
   const f = (n: number) => n.toLocaleString("fr-FR").replace(/ | /g, " ");
   let dist = "";
@@ -155,7 +155,8 @@ async function deliveredPrice(allText: string): Promise<string> {
       dist = ` Ville : ${c.properties.city}. Distance par la route depuis Toulouse : environ ${km} km (environ ${String(hrs).replace(".", ",")} h) dans chaque sens, soit environ ${km * 2} km aller-retour.`;
     }
   } catch (_) { /* sans distance */ }
-  return `Code postal ${cp}, département ${d} : livraison ${fee} €. TOTAUX TOUT COMPRIS POUR UNE NOUVELLE COMMANDE (voiture + livraison + 349 € de carte grise et mise à la route) : Essentielle ${f(3990 + fee + 349)} € ; Confort ${f(4990 + fee + 349)} € ; Confort Plus+ ${f(5990 + fee + 349)} €.${dist}`;
+  // Tarif du 24/12/2026 : Confort et Confort Plus+ = livraison et préparation 350 € partout en métropole ; Essentielle = grille par zone ; carte grise 150 €.
+  return `Code postal ${cp}, département ${d}. TOTAUX TOUT COMPRIS POUR UNE NOUVELLE COMMANDE (tarif depuis le 24/12/2026) : Confort ${f(5990 + 350 + 150)} € (voiture 5 990 € + livraison et préparation 350 € + carte grise 150 €, même total partout en France métropolitaine) ; Confort Plus+ ${f(6990 + 350 + 150)} € (6 990 € + 350 € + 150 €) ; Essentielle ${f(3990 + fee + 150)} € (3 990 € + livraison ${fee} € pour ce département + carte grise 150 €, sur commande 6 à 8 mois, batterie plus petite : jusqu'à 15 km).${dist}`;
 }
 
 // ───────── traitement d'un message ─────────

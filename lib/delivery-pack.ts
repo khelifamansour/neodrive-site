@@ -12,7 +12,7 @@ import PDFDocument from "pdfkit";
 import { safeText } from "./pdf-text";
 import { brevoReady, sendEmail, sendSms, OWNER_EMAIL, SITE } from "./brevo";
 import { applyStoredSecrets } from "./integrations";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL } from "./neodrive-pricing";
+import { VEHICLES, vehiclePriceAt, deliveryLabel, REGISTRATION_PRICE_349, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL_349, REGISTRATION_DETAIL_349, REGISTRATION_STATE_TAX, registrationPriceForOrder, quoteDelivery, type VehicleKey, miseALaRoutePrice, MISE_A_LA_ROUTE_LABEL } from "./neodrive-pricing";
 import type { Reservation } from "./reservations";
 
 export const RIB = {
@@ -99,8 +99,8 @@ export function modeNotes(r: Pick<PackReservation, "livraison_mode" | "verrouill
 /** Lignes du devis : véhicule, livraison, carte grise (débours + frais TTC), ajustement éventuel ; total = reservation.total si renseigné. */
 export function packLines(r: PackReservation): { lines: PackLine[]; total: number | null; carteGrise: boolean } {
   const key = vehicleKey(r.modele); const q = Math.max(1, Number(r.quantite) || 1);
-  const vehicle = VEHICLES[key].price * q;
-  const quote = quoteDelivery(r.code_postal || "", r.created_at);
+  const vehicle = vehiclePriceAt(key, r.created_at) * q;
+  const quote = quoteDelivery(r.code_postal || "", r.created_at, key);
   let delivery: number | null = r.delivery_price ?? (quote.status === "estimated" ? quote.price : null);
   const opts = `${r.options || ""} ${r.message || ""}`;
   const noCg = /sans\s+carte\s*grise/i.test(opts);
@@ -109,18 +109,18 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
   // Carte grise : montant de la commande (150 € avant le changement de tarif, 349 € après), jamais le tarif du jour.
   let cgUnit = registrationPriceForOrder(r);
   // Garde-fou : un total enregistré qui contient exactement l'ancien montant reste à l'ancien tarif.
-  if (cgUnit === REGISTRATION_PRICE && r.total != null && r.delivery_price != null && !noCg && Math.round(r.total - vehicle - mar - r.delivery_price) === REGISTRATION_PRICE_OLD) cgUnit = REGISTRATION_PRICE_OLD;
+  if (cgUnit === REGISTRATION_PRICE_349 && r.total != null && r.delivery_price != null && !noCg && Math.round(r.total - vehicle - mar - r.delivery_price) === REGISTRATION_PRICE_OLD) cgUnit = REGISTRATION_PRICE_OLD;
   let cg: boolean;
   if (r.total != null) {
     if (delivery == null) { delivery = r.total - vehicle - mar - (noCg ? 0 : cgUnit); if (delivery < 0) delivery = null; }
     cg = delivery != null && !noCg && r.total - vehicle - mar - delivery >= cgUnit;
   } else cg = !noCg;
   const lines: PackLine[] = [{ label: `${VEHICLES[key].label}${q > 1 ? ` x ${q}` : ""}${r.couleur ? ` (${r.couleur})` : ""}`, detail: "Véhicule neuf, garantie constructeur", amount: vehicle }];
-  if (delivery != null) lines.push({ label: "Livraison à domicile", detail: `${[r.code_postal, r.ville].filter(Boolean).join(" ")}`.trim() || undefined, amount: delivery });
-  if (cg && cgUnit === REGISTRATION_PRICE) {
+  if (delivery != null) lines.push({ label: deliveryLabel(key, r.created_at), detail: `${[r.code_postal, r.ville].filter(Boolean).join(" ")}`.trim() || undefined, amount: delivery });
+  if (cg && cgUnit === REGISTRATION_PRICE_349) {
     // Commandes au tarif « Carte grise et mise à la route » (349 €) : part État (débours) + prestation NeoDrive.
-    lines.push({ label: `${REGISTRATION_LABEL} : taxes d'immatriculation`, detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
-    lines.push({ label: `${REGISTRATION_LABEL} : prestation NeoDrive`, detail: `TTC : ${REGISTRATION_DETAIL}`, amount: REGISTRATION_PRICE - CG_DEBOURS });
+    lines.push({ label: `${REGISTRATION_LABEL_349} : taxes d'immatriculation`, detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });
+    lines.push({ label: `${REGISTRATION_LABEL_349} : prestation NeoDrive`, detail: `TTC : ${REGISTRATION_DETAIL_349}`, amount: REGISTRATION_PRICE_349 - CG_DEBOURS });
   } else if (cg) {
     // Commandes passées avant le changement de tarif : lignes et montants inchangés (150 €).
     lines.push({ label: "Carte grise : taxes d'immatriculation", detail: "Débours reversés à l'État, sans TVA", amount: CG_DEBOURS });

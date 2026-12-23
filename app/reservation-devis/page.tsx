@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useState,useEffect} from "react";
 import { adsConversion } from "../../lib/ads";
-import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,REGISTRATION_SHORT,REGISTRATION_PITCH,REGISTRATION_TAX_NOTE,calculateQuote,AVAILABILITY,type VehicleKey} from "../../lib/neodrive-pricing";
+import {VEHICLES,REGISTRATION_PRICE,REGISTRATION_LABEL,REGISTRATION_DETAIL,REGISTRATION_SHORT,REGISTRATION_PITCH,REGISTRATION_TAX_NOTE,calculateQuote,quoteDelivery,isFlatDelivery,DELIVERY_FLAT_PRICE,DELIVERY_FLAT_DETAIL,AVAILABILITY,type VehicleKey} from "../../lib/neodrive-pricing";
 import s from "./reservation.module.css";
 import GoogleReviews from "../_components/GoogleReviews";
 import RegistrationIncludes from "../_components/RegistrationIncludes";
@@ -97,6 +97,10 @@ export default function ReservationDevis(){
  },[postal]);
  useEffect(()=>{try{const m=new URLSearchParams(window.location.search).get("modele");if(m&&m in VEHICLES)setModel(m as VehicleKey);}catch{}},[]);
  const quote=useMemo(()=>calculateQuote(model,postal,registration),[model,postal,registration]);
+ const flat=isFlatDelivery(model);
+ // Remise livraison (Confort, Confort Plus) : le tarif de la zone du client est affiché barré à côté du tarif unique.
+ const zoneQuote=quoteDelivery(postal,new Date(),"essentielle");
+ const zoneRef=flat&&quote.delivery.status==="estimated"&&zoneQuote.status==="estimated"&&zoneQuote.price>quote.delivery.price?zoneQuote.price:null;
  const discount=promo?.discount||0;
  const total=quote.total===null?null:quote.total-discount;
  const normalizeCity=(v:string)=>v.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -142,7 +146,7 @@ export default function ReservationDevis(){
   const row=(label:string,amount:string,y:number)=>{pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.setTextColor(58,68,82);text(label,22,y,115);pdf.setFont("helvetica","bold");pdf.setTextColor(28,40,58);pdf.text(amount,187,y,{align:"right"});};
   const amount=(n:number)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(n).replace(/[\u202f\u00a0]/g," ")+" €";
   row(VEHICLES[model].label,amount(quote.vehiclePrice),131);
-  row("Livraison à votre porte ("+postal+")",quote.delivery.status==="estimated"?amount(quote.delivery.price):"Sur devis",139);
+  row((flat?"Livraison et préparation":"Livraison à votre porte")+" ("+postal+")",quote.delivery.status==="estimated"?amount(quote.delivery.price):"Sur devis",139);
   row(REGISTRATION_LABEL,amount(quote.registrationPrice),147);
   // Détail de la ligne carte grise et mise à la route (contenu de la prestation + part reversée à l'État).
   pdf.setFont("helvetica","normal");pdf.setFontSize(7);pdf.setTextColor(100,112,128);
@@ -234,7 +238,7 @@ export default function ReservationDevis(){
   <div className={s.summaryHead}><img src={MODELS[model].img} alt=""/><div><small>Votre sélection</small><strong>{VEHICLES[model].label}</strong></div></div>
   <dl>
    <div><dt>Véhicule</dt><dd>{euro(quote.vehiclePrice)}</dd></div>
-   <div><dt>Livraison à domicile{quote.delivery.status==="estimated"?<small> · {postal}</small>:null}</dt><dd className={quote.delivery.status==="estimated"?"":s.muted}>{deliveryLabel}</dd></div>
+   <div><dt>{flat?"Livraison et préparation":"Livraison à domicile"}{quote.delivery.status==="estimated"?<small> · {postal}</small>:null}</dt><dd className={quote.delivery.status==="estimated"?"":s.muted}>{zoneRef!==null?<><s style={{opacity:.55,fontWeight:400,marginRight:6}}>{euro(zoneRef)}</s></>:null}{deliveryLabel}</dd></div>
    <div><dt>{REGISTRATION_LABEL}<small> · {REGISTRATION_SHORT}</small></dt><dd>{euro(quote.registrationPrice)}</dd></div>
    {promo?<div><dt>Remise code {promo.code}</dt><dd>- {euro(promo.discount)}</dd></div>:null}
   </dl>
@@ -323,7 +327,7 @@ export default function ReservationDevis(){
       <div className={`${s.deliveryBox} ${quote.delivery.status==="estimated"?s.deliveryOk:""}`} aria-live="polite">
        <small>Livraison à votre porte</small>
        <strong>{postal.length<5?"—":postalLoading?"Calcul…":quote.delivery.status==="estimated"?euro(quote.delivery.price):"Sur devis"}</strong>
-       <span>{postal.length<5?"Saisissez vos 5 chiffres":quote.delivery.status==="estimated"?(postalVerified?postalCities.slice(0,2).join(", ")+(postalCities.length>2?"…":""):"Tarif forfaitaire de la zone"):"Tarif personnalisé avant confirmation"}</span>
+       <span>{postal.length<5?"Saisissez vos 5 chiffres":quote.delivery.status==="estimated"?(postalVerified?postalCities.slice(0,2).join(", ")+(postalCities.length>2?"…":""):(flat?"Remise livraison : tarif unique partout en France métropolitaine":"Tarif forfaitaire de la zone")):"Tarif personnalisé avant confirmation"}</span>
       </div>
      </div>
      {quote.delivery.status==="manual"&&postal.length===5?<p className={s.note}>{quote.delivery.reason}. Nous vous communiquerons un tarif personnalisé avant toute confirmation — ou <a href={WHATSAPP} target="_blank" rel="noreferrer">demandez-le sur WhatsApp</a>.</p>:null}
@@ -363,12 +367,12 @@ export default function ReservationDevis(){
       <div className={s.quoteClient}><small>Client</small><strong>{(customer.prenom||customer.nom)?`${customer.prenom} ${customer.nom}`:"Prénom Nom"}</strong>{customer.societe?<span>{customer.societe}</span>:null}<span>{customer.adresse||"Adresse de livraison"}</span><span>{postal||"Code postal"} {customer.ville||"Ville"}</span></div>
       <div className={s.quoteRows}>
        <div><span>{VEHICLES[model].label}</span><strong>{euro(quote.vehiclePrice)}</strong></div>
-       <div><span>Livraison à domicile{postal?` · ${postal}`:""}</span><strong>{quote.delivery.status==="estimated"?euro(quote.delivery.price):"À confirmer"}</strong></div>
+       <div><span>{flat?"Livraison et préparation":"Livraison à domicile"}{postal?` · ${postal}`:""}{flat?<small style={{display:"block",opacity:.75,fontSize:"0.85em"}}>{DELIVERY_FLAT_DETAIL.charAt(0).toUpperCase()+DELIVERY_FLAT_DETAIL.slice(1)}</small>:null}</span><strong>{zoneRef!==null?<s style={{opacity:.55,fontWeight:400,marginRight:6}}>{euro(zoneRef)}</s>:null}{quote.delivery.status==="estimated"?euro(quote.delivery.price):"À confirmer"}</strong></div>
        <div><span>{REGISTRATION_LABEL}{registration?"":" non demandée"}<small style={{display:"block",opacity:.75,fontSize:"0.85em"}}>{REGISTRATION_DETAIL.charAt(0).toUpperCase()+REGISTRATION_DETAIL.slice(1)} {REGISTRATION_TAX_NOTE}</small></span><strong>{euro(quote.registrationPrice)}</strong></div>
        {promo?<div><span>Remise code {promo.code}</span><strong>- {euro(promo.discount)}</strong></div>:null}
       </div>
       <div className={s.quoteTotal}><span>Total TTC{total===null?" à confirmer":""}<small>Aucun acompte · payable à la livraison</small></span><strong>{total===null?"Sur devis":euro(total)}</strong></div>
-      <details className={s.terms}><summary>Conditions essentielles</summary><p>Aucun acompte demandé. Paiement à la livraison selon les modalités convenues. Délai et disponibilité à confirmer par NeoDrive. Le tarif de livraison est calculé pour le code postal renseigné selon notre barème ; tout changement du montant nécessitera votre accord. Droit de rétractation de 14 jours après réception du véhicule. {RESERVE_PROPRIETE} Consultez nos <a href="/cgv" target="_blank" rel="noreferrer">conditions générales de vente</a> complètes.</p></details>
+      <details className={s.terms}><summary>Conditions essentielles</summary><p>Aucun acompte demandé. Paiement à la livraison selon les modalités convenues. Délai et disponibilité à confirmer par NeoDrive. Le tarif de livraison est celui de notre barème pour le code postal renseigné ; tout changement du montant nécessitera votre accord. Droit de rétractation de 14 jours après réception du véhicule. {RESERVE_PROPRIETE} Consultez nos <a href="/cgv" target="_blank" rel="noreferrer">conditions générales de vente</a> complètes.</p></details>
       <div className={s.quoteSign}><small>Accord du client</small><strong className={signed?s.signature:""}>{signed||"Votre signature apparaîtra ici"}</strong>{sigPng?<img src={sigPng} alt="Votre signature" style={{maxWidth:220,maxHeight:80,objectFit:"contain",alignSelf:"flex-start"}}/>:null}</div>
      </article>
 
@@ -419,7 +423,7 @@ export default function ReservationDevis(){
   <section className={s.faq}>
    <h2>Questions fréquentes</h2>
    <details><summary>Dois-je payer quelque chose pour réserver&nbsp;?</summary><p>Non. Aucun acompte n’est demandé. Vous réglez le montant convenu au moment de la livraison.</p></details>
-   <details><summary>Comment est calculé le prix de livraison&nbsp;?</summary><p>Il dépend de votre code postal, selon notre barème par zone. Il s’ajoute automatiquement à votre devis ; pour certaines destinations (Corse, outre-mer…), un tarif personnalisé vous est communiqué avant toute confirmation.</p></details>
+   <details><summary>Comment est calculé le prix de livraison&nbsp;?</summary><p>Pour la Confort et la Confort Plus, la ligne «&nbsp;Livraison et préparation&nbsp;» est au même prix partout en France métropolitaine&nbsp;: {euro(DELIVERY_FLAT_PRICE)}. Pour l’Essentielle, la livraison dépend de votre code postal, selon notre barème par zone. Le montant s’ajoute automatiquement à votre devis ; pour certaines destinations (Corse, outre-mer…), un tarif personnalisé vous est communiqué avant toute confirmation.</p></details>
    <details><summary>Que comprend la ligne «&nbsp;{REGISTRATION_LABEL}&nbsp;» ({euro(REGISTRATION_PRICE)})&nbsp;?</summary><RegistrationIncludes/><p>{euro(REGISTRATION_PRICE)}, inclus dans votre devis.</p></details>
    <details><summary>Ma réservation m’engage-t-elle immédiatement&nbsp;?</summary><p>NeoDrive vous recontacte d’abord pour confirmer la disponibilité et le délai. Tout changement de montant nécessite votre accord.</p></details>
   </section>

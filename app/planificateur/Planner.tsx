@@ -19,7 +19,7 @@ const SITE="https://www.easydrive-auto.fr";const PREP=SITE+"/preparer-ma-livrais
 const recLink=(c:PlanClient)=>`${SITE}/reception?id=${encodeURIComponent(c.id)}&t=${c.token||""}`;
 const nav=(p:Stop)=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
 const waze=(p:Stop)=>`https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
-const billed=(c:PlanClient)=>{const d=departmentFromPostalCode(c.code_postal);return d?deliveryPriceForDepartment(d)||0:0;};
+const billed=(c:PlanClient)=>{const d=departmentFromPostalCode(c.code_postal);return d?deliveryPriceForDepartment(d,c.created_at||new Date(),/essenti/i.test(c.modele||"")?"essentielle":"confort")||0:0;};
 const carPrice=(m:string)=>Object.values(VEHICLES).find(v=>v.label===m)?.price||VEHICLES.confort.price;
 type Eco={carCost:number;storage:number;ads:number;gear:number;sav:number;social:number};
 const ECO0:Eco={carCost:2800,storage:50,ads:150,gear:50,sav:100,social:43};

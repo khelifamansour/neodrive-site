@@ -95,7 +95,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
       "Beaucoup de clients connaissent la Citroën Ami. Seulement quand le client en parle, on compare avec des faits vérifiables, sans dénigrer : ce sont ceux de notre page comparative « Citroën Ami ou NeoDrive ». On ne fait jamais de liste de marques concurrentes.",
     ],
     list: [
-      "Prix : l’Ami neuve démarre autour de 7 990 à 8 190 € selon la version ; la NeoDrive Confort, en stock, est à 4 990 €.",
+      "Prix : l’Ami neuve démarre autour de 7 990 à 8 190 € selon la version ; la NeoDrive Confort, en stock, est à 5 990 €.",
       "Carrosserie : panneaux en plastique pour l’Ami ; structure et carrosserie en acier pour NeoDrive.",
       "Équipement : l’Ami est volontairement minimaliste, avec des packs d’accessoires en option ; la NeoDrive Confort a de série le chauffage, la caméra et le radar de recul, la radio Bluetooth / USB, le toit ouvrant et l’alarme antivol.",
       "On reste honnête : l’Ami annonce 75 km d’autonomie ; NeoDrive dit « jusqu’à 70 km » pour la Confort. Pour les trajets du quotidien, les deux conviennent.",
@@ -136,7 +136,7 @@ const PEUR_ARGUMENTAIRE: ArgItem[] = [
   { theme: "Enlever la peur", objection: "« Je veux voir la voiture. »", reponse: "Il y a des vidéos détaillées sur notre site : vous pouvez tout voir en détail. Je vous envoie le lien ?" },
   { theme: "Enlever la peur", objection: "« Je veux l’essayer avant. »", reponse: "On vous la livre et vous ne payez qu’à la livraison : le jour de la livraison, vous pouvez l’essayer avant de payer." },
   { theme: "Enlever la peur", objection: "« Et si elle tombe en panne ? »", reponse: "Sur les 12 derniers mois, zéro panne, sauf un seul client dont la panne venait du non-respect des consignes d’utilisation. Le produit existe depuis 4 ans et repose sur 3 composants principaux : moteur, contrôleur, onduleur. En cas de problème, nous envoyons un technicien chez vous ; pour une petite pièce, on vous l’envoie." },
-  { theme: "Enlever la peur", objection: "« Pourquoi NeoDrive plutôt qu’une Citroën Ami ? »", reponse: "L’Ami démarre autour de 8 000 €, avec des panneaux en plastique et un équipement minimaliste. La Confort est à 4 990 €, en acier, avec chauffage, caméra et radar de recul, radio Bluetooth, toit ouvrant et alarme antivol. Et vous ne payez qu’à la livraison, quand vous avez le sourire." },
+  { theme: "Enlever la peur", objection: "« Pourquoi NeoDrive plutôt qu’une Citroën Ami ? »", reponse: "L’Ami démarre autour de 8 000 €, avec des panneaux en plastique et un équipement minimaliste. La Confort est à 5 990 €, en acier, avec chauffage, caméra et radar de recul, radio Bluetooth, toit ouvrant et alarme antivol. Et vous ne payez qu’à la livraison, quand vous avez le sourire." },
 ];
 
 export const FONDATEUR_QUIZ: Question[] = [

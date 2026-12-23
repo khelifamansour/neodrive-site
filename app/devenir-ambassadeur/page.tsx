@@ -77,7 +77,7 @@ export default function AmbassadorPage() {
             <h3>Toujours</h3>
             <ul>
               <li>Indiquer <b>« collaboration commerciale »</b> (ou l’option « contenu de marque ») sur chaque publication : c’est la loi.</li>
-              <li>Donner les vrais prix : <b>neuve dès 3 990 €</b>, la <b>Confort à 4 990 €</b>, prix livré selon le code postal sur le site.</li>
+              <li>Donner les vrais prix : <b>neuve dès 3 990 €</b>, la <b>Confort à 5 990 €</b>, soit 6 490 € livrée avec la carte grise, partout en France métropolitaine.</li>
               <li>Parler de <b>votre code</b> ou de <b>votre lien</b> : « réservez avec mon code ou mon lien ».</li>
               <li>Renvoyer les questions précises vers le site ou le WhatsApp NeoDrive.</li>
               <li>Rester respectueux en commentaires, même face aux critiques.</li>

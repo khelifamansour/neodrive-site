@@ -7,7 +7,7 @@ import SocialLinks from "../_components/SocialLinks";
 export const metadata: Metadata = pageMeta(
   "/voiture-sans-permis",
   "Voiture sans permis près de chez vous : prix livré par ville",
-  `Voiture sans permis électrique neuve NeoDrive livrée partout en France : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison ${DELIVERY_RANGE_TEXT} selon le département, 0 € d'acompte, paiement à la livraison.`,
+  `Voiture sans permis électrique neuve NeoDrive livrée partout en France : Confort ${eur(CONFORT_PRICE)} TTC en stock, livraison et préparation ${DELIVERY_RANGE_TEXT}, 0 € d'acompte, paiement à la livraison.`,
 );
 
 export default function VoitureSansPermisHub() {
@@ -44,7 +44,7 @@ export default function VoitureSansPermisHub() {
 
       <section style={{marginTop:54}}>
         <h2 style={{fontSize:32,letterSpacing:-1}}>Voiture sans permis par département</h2>
-        <p style={{color:"#666",maxWidth:820}}>Le prix de livraison dépend uniquement du département : {DELIVERY_PRICES_TEXT} (Corse et outre-mer : sur devis). Chaque page indique le prix total livré, carte grise comprise.</p>
+        <p style={{color:"#666",maxWidth:820}}>Livraison et préparation : {DELIVERY_PRICES_TEXT}. Corse et outre-mer : sur devis. Chaque page indique le prix total livré, carte grise comprise.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:8,marginTop:18}}>
           {seoDepartments.map(d => <a key={d.code} href={departmentPath(d)} style={{padding:"9px 12px",borderRadius:12,border:"1px solid #e5e5e5",textDecoration:"none",color:"#111",fontSize:15}}>{d.name} ({d.code}) <span style={{color:"#888"}}>· {eur(d.delivery)}</span></a>)}
         </div>

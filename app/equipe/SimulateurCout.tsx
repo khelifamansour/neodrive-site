@@ -18,8 +18,8 @@ const td: React.CSSProperties = { padding: "8px", borderBottom: `1px solid ${C.l
 const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
 const num = (v: string) => { const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : 0; };
 
-/** Forfaits de livraison payés par le client (TTC), selon sa zone. */
-const FORFAITS = [450, 690, 790, 890];
+/** Forfaits payés par le client (TTC) : 350 € « Livraison et préparation » partout pour la Confort et la Confort Plus (depuis le 24/12/2026) ; grille par zone pour l'Essentielle et les commandes plus anciennes. */
+const FORFAITS = [350, 450, 690, 790, 890];
 /** Exemples réels (devis Rabouin, une voiture, départ Gennevilliers) pour s'entraîner. */
 const EXEMPLES: { nom: string; km: number; forfait: number; isole?: boolean; urgent?: boolean; reel: number }[] = [
   { nom: "Compiègne (60)", km: 85, forfait: 450, reel: 250 },

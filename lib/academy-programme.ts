@@ -147,13 +147,13 @@ export const PARCOURS_10_JOURS: ProgrammeDay[] = [
   {
     day: 7,
     title: "La gamme, le produit et la loi",
-    focus: ["Orienter vers la Confort", "Le total par zone", "Objection de prix"],
+    focus: ["Orienter vers la Confort", "Le total livré", "Objection de prix"],
     modules: ["gamme", "commun-produit", "loi"],
     revision: ["Relire le script du Démarrage express (J+6).", "Révision du jour."],
     script: "senior",
     roleplay: "jeune",
     callsTarget: 40,
-    tip: "Connaissez les totaux de la Confort par cœur : 5 789 €, 6 029 €, 6 129 €, 6 229 € selon la zone. Un total donné tôt rassure.",
+    tip: "Connaissez le total de la Confort par cœur : 6 490 € partout en France métropolitaine (5 990 € + 350 € + 150 €). Un total donné tôt rassure.",
   },
   {
     day: 8,

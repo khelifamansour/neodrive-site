@@ -80,19 +80,26 @@ export default function HomeClient() {
           <p>Trois versions selon votre budget, votre délai et votre besoin d’autonomie.</p>
         </div>
 
+        <div style={{ maxWidth: 900, margin: "0 auto 22px", background: "#111", color: "#fff", borderRadius: 20, padding: "20px 18px", textAlign: "center" }}>
+          <div style={{ fontSize: 14, letterSpacing: 1, fontWeight: 800, color: "#ff8a4c" }}>NEODRIVE CONFORT · EN STOCK</div>
+          <div style={{ fontSize: "clamp(30px,7vw,48px)", fontWeight: 900, lineHeight: 1.1, margin: "6px 0" }}>5 990 € TTC</div>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>6 490 € livrée chez vous, partout en France, carte grise comprise</div>
+          <div style={{ fontSize: 15, opacity: .85, marginTop: 6 }}>Jusqu’à 70 km d’autonomie · caméra de recul · chauffage · Bluetooth · alarme · livrée en 1 à 4 semaines</div>
+        </div>
+
         <div className="versions">
           <article className="card simple">
-            <span className="tag green">ESSENTIEL</span>
+            <span className="tag green">VERSION D’APPEL</span>
             <h3>Essentiel</h3>
             <p className="cardPrice">3 990 € TTC</p>
             <FinanceHint price={3990} />
-            <p className="cardText">Pour accéder à une voiture électrique neuve au prix le plus bas.</p>
-            <div className="infoBox"><strong>⏳ Délai</strong><span>6 à 8 mois environ</span></div>
+            <p className="cardText">La version d’appel : le prix le plus bas, une petite batterie pour les petits déplacements, sans équipement.</p>
+            <div className="infoBox"><strong>⏳ Sur commande</strong><span>6 à 8 mois environ</span></div>
             <ul>
               <li>Voiture neuve</li>
               <li>100% électrique</li>
-              <li>Grand coffre</li>
-              <li>Batterie incluse</li>
+              <li>Petite batterie : jusqu’à 15 km, pour les tout petits trajets</li>
+              <li>Sans les équipements de la Confort (caméra, chauffage, Bluetooth, alarme)</li>
             </ul>
             <a className="chooseBtn darkBtn" href="/reservation-devis?modele=essentielle">Réserver l’Essentiel</a>
           </article>
@@ -100,16 +107,17 @@ export default function HomeClient() {
           <article className="card featured">
             <span className="tag orange">LA PLUS CHOISIE</span>
             <h3>Confort</h3>
-            <p className="cardPrice">4 990 € TTC</p>
-            <FinanceHint price={4990} />
-            <p className="cardText">Le meilleur équilibre entre prix, équipement, délai et tranquillité.</p>
-            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livrée chez vous en 1 à 4 semaines</span></div>
+            <p className="cardPrice">5 990 € TTC</p>
+            <FinanceHint price={5990} />
+            <p className="cardText">Tout équipée, en stock, livrée vite : 6 490 € chez vous, carte grise comprise.</p>
+            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livraison rapide : chez vous en 1 à 4 semaines</span></div>
             <div className="warranty">
               <strong>🛡️ Garantie 2 ans</strong>
               <span>Garantie légale de conformité pendant 2 ans à compter de la livraison.</span>
               <small>Une protection simple et claire, selon les conditions légales applicables.</small>
             </div>
             <ul>
+              <li>Jusqu’à 70 km d’autonomie</li>
               <li>Caméra de recul</li>
               <li>Chauffage & ventilation</li>
               <li>Bluetooth / USB</li>
@@ -121,20 +129,21 @@ export default function HomeClient() {
           <article className="card premium">
             <span className="tag purple">CONFORT PLUS+</span>
             <h3>Confort Plus+</h3>
-            <p className="cardPrice">5 990 € TTC</p>
-            <FinanceHint price={5990} />
+            <p className="cardPrice">6 990 € TTC</p>
+            <FinanceHint price={6990} />
             <p className="cardText">Pour ceux qui veulent plus d’autonomie et une expérience plus complète.</p>
-            <div className="infoBox"><strong>⚡ Plus+</strong><span>Charge rapide et autonomie renforcée</span></div>
+            <div className="infoBox"><strong>⚡ Plus+</strong><span>Charge rapide et jusqu’à 80 km d’autonomie</span></div>
             <ul>
               <li>Pack Confort inclus</li>
               <li>Charge rapide</li>
-              <li>Plus d’autonomie</li>
+              <li>Jusqu’à 80 km d’autonomie</li>
               <li>Accompagnement renforcé</li>
             </ul>
             <a className="chooseBtn darkBtn" href="/reservation-devis?modele=confortPlus">Réserver la Plus+</a>
           </article>
         </div>
-        <CreditNotice price={4990} label="NeoDrive Confort" style={{ textAlign: "center", color: "#555" }} />
+        <p style={{ textAlign: "center", color: "#666", fontSize: 14, margin: "14px 0 6px" }}>Nouveaux tarifs à partir du 24 décembre 2026. Confort et Confort Plus+ : livraison et préparation 350 € partout en France métropolitaine, carte grise 150 €.</p>
+        <CreditNotice price={5990} label="NeoDrive Confort" style={{ textAlign: "center", color: "#555" }} />
       </section>
 
       <section className="whySection">
@@ -144,7 +153,7 @@ export default function HomeClient() {
         </div>
         <div className="whyGrid">
           <article><b>01</b><h3>Carrosserie acier</h3><p>Une structure et des panneaux en acier, là où beaucoup de voitures sans permis sont en plastique.</p></article>
-          <article><b>02</b><h3>3 200 € de moins</h3><p>NeoDrive Confort à 4 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
+          <article><b>02</b><h3>2 200 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
           <article><b>03</b><h3>Vraiment équipée</h3><p>Chauffage, caméra de recul, Bluetooth / USB et alarme antivol sur la version Confort.</p></article>
           <article><b>04</b><h3>0 € d’acompte</h3><p>Livraison jusqu’à votre domicile. Vous payez tout le jour de la livraison.</p></article>
           <article><b>05</b><h3>Un vrai service, réactif</h3><p>Partout en France, un ingénieur échange directement avec vous. Pièces détachées disponibles sous 48 h et assistance technique dédiée.</p></article>

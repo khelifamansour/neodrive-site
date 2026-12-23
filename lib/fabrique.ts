@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 import OpenAI, { toFile } from "openai";
 import type { crmDatabase } from "./crm-agent";
 import { FINANCE, monthlyPayment } from "./neodrive-finance";
-import { AVAILABILITY, VEHICLES, CURRENT_DELIVERY_GRID, REGISTRATION_PRICE } from "./neodrive-pricing";
+import { AVAILABILITY, VEHICLES, AUTONOMY, CURRENT_DELIVERY_GRID, REGISTRATION_PRICE, DELIVERY_FLAT_PRICE, CONFORT_DELIVERED_TOTAL } from "./neodrive-pricing";
 import { BUCKET, PAD, defaultPlan, ffmpegPath, probe, renderVideo, sanitizePlan, type Transcript } from "./studio-video";
 import type { Analysis } from "./video-analysis";
 import { LIB_MODEL } from "./video-analysis";
@@ -39,8 +39,8 @@ export const FACTS = [
   `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme ; jamais « à partir de dès »), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
   `Carrosserie en acier, habitacle fermé avec ceintures, chauffage sur la Confort. Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
   `Financement : « dès ${FROM_MONTHLY} €/mois » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
-  `Livraison à domicile partout en France continentale (tarif selon le département, calculé sur le site) ; Corse et outre-mer sur devis.`,
-  `Réservation sans acompte, paiement à la livraison. Recharge sur une prise 220 V classique (environ 6 heures). Autonomie indicative 50 à 70 km selon conditions et version.`,
+  `Livraison à domicile partout en France métropolitaine : pour la Confort et la Confort Plus, « Livraison et préparation » ${DELIVERY_FLAT_PRICE} € partout ; pour l'Essentielle, tarif selon le département, calculé sur le site ; Corse et outre-mer sur devis.`,
+  `Réservation sans acompte, paiement à la livraison. Recharge sur une prise 220 V classique (environ 6 heures). Autonomie selon la version : Essentielle ${AUTONOMY.essentielle.text} ; Confort ${AUTONOMY.confort.text} ; Confort Plus ${AUTONOMY.confortPlus.text}.`,
   `Positionnement : vente directe usine. La voiture vient en direct de l'usine, sans intermédiaire, sans concession, puis elle est préparée et livrée chez le client par l'équipe NeoDrive. NeoDrive n'est PAS le fabricant : jamais « notre usine », « nous fabriquons ». Site : www.easydrive-auto.fr.`,
   TOTAL_FACT,
   `100 % électrique : pas de carburant, vignette Crit'Air des véhicules électriques (la plus favorable pour circuler dans les ZFE, selon les règles de chaque ville).`,
@@ -48,9 +48,12 @@ export const FACTS = [
 ].join("\n");
 const ALLOWED = new Set<number>([
   VEHICLES.confort.price, VEHICLES.essentielle.price, FROM_MONTHLY,
-  // Tarifs de livraison en vigueur et totaux livrés (véhicule + livraison + carte grise et mise à la route) de chaque version et zone.
-  ...CURRENT_DELIVERY_GRID, ...Object.values(VEHICLES).flatMap(v => CURRENT_DELIVERY_GRID.map(d => v.price + d + REGISTRATION_PRICE)),
-  VEHICLES.confortPlus.price, REGISTRATION_PRICE,
+  // Tarif 3 : carte grise, « Livraison et préparation » (Confort et Confort Plus), totaux livrés de la Confort et de la Confort Plus,
+  // grille de livraison par zone (Essentielle seulement) et totaux livrés de l'Essentielle par zone.
+  VEHICLES.confortPlus.price, REGISTRATION_PRICE, DELIVERY_FLAT_PRICE,
+  CONFORT_DELIVERED_TOTAL, VEHICLES.confortPlus.price + DELIVERY_FLAT_PRICE + REGISTRATION_PRICE,
+  ...CURRENT_DELIVERY_GRID, ...CURRENT_DELIVERY_GRID.map(d => VEHICLES.essentielle.price + d + REGISTRATION_PRICE),
+  AUTONOMY.essentielle.km, AUTONOMY.confort.km, AUTONOMY.confortPlus.km,
   45, 14, 220, 50, 70, 100, 2026, 24, 1988, ...PRICE_FIGURES,
 ]);
 const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citro[eë]n|ami\b|topolino|fiat|twizy|mobilize|opel|rocks-e|renault|dacia|tesla|silence\s*s0[14])/i;
@@ -59,13 +62,13 @@ export const ANGLES: Record<string, string> = {
   face_voiture: "Le fondateur face caméra à côté de la voiture, sans montage : un seul plan continu, sa vraie voix (le format qui marche le mieux sur notre TikTok)",
   prix_velo: `Le prix d'un bon vélo électrique… et t'as une voiture (${PRICE_FROM})`,
   pourquoi_prix: "Pourquoi ce prix : vente directe usine, en direct de l'usine, sans intermédiaire ni concession, livrée chez vous (sans se dire « les moins chers »)",
-  prix_total: "Prix total pour ceux qui comparent : neuve, livrée et immatriculée (dès 3 990 € + carte grise et mise à la route 349 € + livraison 450 à 890 € selon la zone) face à « en concession, souvent plus de 8 000 € hors frais de mise à la route »",
+  prix_total: "Prix total pour ceux qui comparent : neuve, livrée et immatriculée (dès 3 990 € + carte grise 150 € + livraison 450 à 890 € selon la zone pour l'Essentielle ; livraison et préparation 350 € partout en France métropolitaine pour la Confort et la Confort Plus) face à « en concession, souvent plus de 8 000 € hors frais de mise à la route »",
   comparaison_prix: "Comparaison de prix surprenante : permis B, scooter + assurance, trottinette, smartphone haut de gamme, voiture d'occasion et ses réparations, abonnement de transport (chiffres nuancés de la liste uniquement)",
   societe: `Sujet de société : ${SOCIETY_TOPICS.join(" ; ")} (respectueux, sans politique, sans faire peur)`,
   electrique: "Électrique : pas de station-service, recharge sur une prise 220 V (qualitatif, aucun coût d'énergie chiffré)",
   concession: "Ce que les concessionnaires ne vous disent pas (questions à poser avant d'acheter, sans attaquer personne)",
   financement: `Financement dès ${FROM_MONTHLY} €/mois (exemple, sous réserve d'acceptation)`,
-  livraison: "Livraison partout en France, chez vous (tarifs réels par zone)",
+  livraison: "Livraison partout en France, chez vous (Confort et Confort Plus : livraison et préparation 350 € partout en France métropolitaine ; Essentielle : tarif réel par zone)",
   temoignage: "Témoignage / livraison client (seulement avec des clips dont le client a donné son accord)",
   coulisses: "Coulisses : préparation, contrôle, chargement sur la remorque, l'équipe sur la route pour livrer (jamais « arrivage », « conteneur » ni « on reçoit les voitures »)",
   permis_am: "Dès 14 ans avec le permis AM : liberté pour les ados et les parents",
@@ -393,7 +396,7 @@ ${THEMATIQUES.map(t => `  "${t.id}" (${t.label}) : ${t.rule}. Exemples : ${t.hoo
 ${HOOK_FAMILIES.map(f => `  "${f.id}" (${f.label}${f.debate ? ", débat" : ""}) : ${f.how}`).join("\n")}
   Au moins la moitié des propositions utilisent une famille « débat ». Une accroche débat contredit une idée reçue ou une objection, elle reste VRAIE (que des faits ci-dessus) et n'insulte personne (ni clients, ni concurrents, ni métiers).
 - Vidéo de 15 à 40 secondes. Script de voix off : 45 à 100 mots, phrases courtes, termine par UN appel à l'action (voir plus bas).
-- Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, « STOP », numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Le prix d'une voiture s'écrit uniquement « ${PRICE_FROM} » (et le total « dès 4 789 € ») ; les seuls autres montants sont ceux du prix total et des comparaisons ci-dessus, recopiés tels quels avec leurs nuances (« souvent », « environ », « plus de »). Jamais de mensualité hors angle financement.
+- Interdit dans tous les textes : Noël, Google, région parisienne, entrepôt, « STOP », numéro de téléphone, prix revendeur ou usine, « la moins chère de France », toute marque concurrente, tout témoignage ou citation inventés. Le prix d'une voiture s'écrit uniquement « ${PRICE_FROM} » (et le total « dès 4 590 € ») ; les seuls autres montants sont ceux du prix total et des comparaisons ci-dessus, recopiés tels quels avec leurs nuances (« souvent », « environ », « plus de »). Jamais de mensualité hors angle financement.
 - Positionnement « vente directe usine » : dis « en direct de l'usine », « vente directe », « sans intermédiaire », « sans concession ». N'écris JAMAIS « on reçoit les voitures », « arrivage », « conteneur », « déchargement », « import » ni rien qui ressemble à un revendeur qui reçoit du stock ; et jamais « notre usine », « nous fabriquons », « nous sommes le fabricant » (NeoDrive n'est pas le fabricant). Ne dis jamais que le stock ou les voitures sont en région parisienne.
 - Publicité comparative : ne cite AUCUNE marque ni aucun concurrent ; ne dis jamais « les moins chers » ; parle des concessionnaires en général seulement par des questions ou des faits vérifiables, sans dénigrer.
 - Permis suspendu ou annulé : ne dis JAMAIS que la personne peut conduire une voiture sans permis ; dis « vérifie ta décision de justice » (le juge peut interdire tout véhicule à moteur).
@@ -1108,10 +1111,10 @@ export function dailyCopyIssue(p: Pick<Proposal, "voice" | "angle" | "hook" | "s
   }
   if (/financ|mensualit|par mois|€\s*\/\s*mois|cr[ée]dit/i.test(all)) return "pas de financement ni de crédit dans les vidéos du jour (aucun #financement)";
   if (!DEBATE_IDS.includes(String(p.hook_family))) return "accroche « débat » obligatoire";
-  if (!/dès (3 990|4 789) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
+  if (!/dès (3 990|4 590) €/.test(nb(p.script))) return "le script doit citer « dès 3 990 € »";
   // Ouverture : le prix est dit dans la 1re ou la 2e phrase de la voix off (question ou provocation avec « dès 3 990 € »).
   const sentences = nb(p.script).split(/(?<=[.!?…])\s+/).filter(Boolean);
-  if (!/dès (3 990|4 789) €/.test(sentences.slice(0, 2).join(" "))) return "la voix off doit ouvrir sur une question ou une provocation avec « dès 3 990 € » (1re ou 2e phrase)";
+  if (!/dès (3 990|4 590) €/.test(sentences.slice(0, 2).join(" "))) return "la voix off doit ouvrir sur une question ou une provocation avec « dès 3 990 € » (1re ou 2e phrase)";
   const long = sentences.find(x => x.split(/\s+/).filter(Boolean).length > 18);
   if (long) return `phrase trop longue pour la voix off (« ${long.slice(0, 60)}… ») : phrases courtes, style parlé`;
   if (!/€|prix|pay|paie|co[uû]t|cher/i.test(p.hook)) return "accroche sans prix (« dès 3 990 € », « plus de 8 000 € », « prix »…)";
@@ -1145,15 +1148,15 @@ Extraits : 6 à 10 coupes, en priorité les rushes marqués « LOTS » (plusieur
   1) le vrai prix : « souvent plus de 8 000 € en concession » face à « dès 3 990 € en direct de l'usine, sans intermédiaire » ;
   2) le carburant : le plein augmente, elle se recharge sur une prise 220 V (aucun coût chiffré) ;
   3) le permis B : souvent plus de 1 500 € d'auto-école et des mois d'attente, ou une voiture neuve dès 14 ans avec le permis AM ;
-  4) le pouvoir d'achat : réservation sans acompte, paiement à la livraison, dès 4 789 € tout compris livrée et immatriculée ;
+  4) le pouvoir d'achat : réservation sans acompte, paiement à la livraison, dès 4 590 € tout compris livrée et immatriculée ;
   5) les comparaisons : scooter 50 cm³ (souvent environ 2 000 € plus l'assurance, sous la pluie), voiture d'occasion (souvent plus de 1 000 € par an de frais), leasing (des mensualités pour une voiture qui ne vous appartient pas, SANS chiffre), smartphone (souvent plus de 1 000 €).
 - Accroche (3 à 12 mots, affichée en gros) : une question ou une provocation avec un prix (idéalement « dès 3 990 € ») qui fait réagir dès la 1re seconde. Exemples à varier (ne pas recopier) : « Pourquoi payer souvent plus de 8 000 € ? Elle : dès 3 990 € », « Voiture neuve dès 3 990 € : t'y crois ? », « Scooter ou voiture neuve dès 3 990 € ? », « Une voiture neuve au prix d'un scooter ? », « Ton permis B ou une voiture dès 3 990 € ? ».
 - OUVERTURE OBLIGATOIRE du script (c'est ce qu'on entend en premier) : une question ou une provocation qui fait débattre, avec « dès 3 990 € » dans la 1re phrase (au plus tard la 2e). Exemples à varier (ne pas recopier) : « Une voiture neuve dès 3 990 € ? Oui, neuve. » ; « Dès 3 990 €, une vraie voiture. Tu me crois ? » ; « Tu paierais souvent plus de 8 000 € ? Elle, c'est dès 3 990 €. » ; « Ton scooter, ou une voiture neuve dès 3 990 € ? ».
-- CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 789 € » pour le prix tout compris), 55 à 95 mots, relance à mi-vidéo ("rehook").
+- CHAQUE script contient mot pour mot « dès 3 990 € » (ou « dès 4 590 € » pour le prix tout compris), 55 à 95 mots, relance à mi-vidéo ("rehook").
 - Style parlé, pas robotique : phrases de 3 à 10 mots (jamais plus de 15), tutoiement, questions rhétoriques, contrastes courts (« Eux : souvent plus de 8 000 €. Elle : dès 3 990 €. »), un rythme qui claque ; jamais de phrase de brochure ni d'énumération.
 - Positionnement : « en direct de l'usine, sans intermédiaire, sans concession » ; jamais « notre usine », « nous fabriquons », « nous sommes le fabricant » ; jamais de prix revendeur ; jamais région parisienne, Noël ni Google.
 - Jamais de financement, de crédit ni de mensualité (ni dans les textes, ni en hashtag).
-- Les SEULS montants permis, à recopier EXACTEMENT avec leur mot d'avant : « dès 3 990 € », « dès 4 789 € », « souvent plus de 8 000 € », « souvent plus de 1 500 € », « souvent environ 2 000 € », « souvent plus de 1 000 € », « 349 € », « 450 à 890 € ». Jamais « à 3 990 € », « de 3 990 € », « pour 3 990 € », « de 8 000 € » sans « souvent plus de ».
+- Les SEULS montants permis, à recopier EXACTEMENT avec leur mot d'avant : « dès 3 990 € », « dès 4 590 € », « souvent plus de 8 000 € », « souvent plus de 1 500 € », « souvent environ 2 000 € », « souvent plus de 1 000 € », « 150 € » (carte grise), « 350 € » (livraison et préparation de la Confort et de la Confort Plus), « 450 à 890 € » (livraison de l'Essentielle selon la zone). Jamais « à 3 990 € », « de 3 990 € », « pour 3 990 € », « de 8 000 € » sans « souvent plus de ».
 - Provocation oui, mais jamais insultant ni moqueur (ni les gens, ni les métiers, ni les concessions), jamais de peur, jamais de fausse urgence (« plus que », « dernière chance »), jamais « les moins chers ».
 - Fin du script : UN seul appel à l'action pour demander son prix, au choix : « Ton prix livré chez toi en une minute sur easydrive-auto.fr, ou demande à être rappelé. » ; « Demande ton prix livré sur easydrive-auto.fr : on te rappelle. ». Pas de question pour les commentaires dans le script.
 - "caption" TikTok : 2 à 3 lignes qui lancent le débat et finissent par une question (« Et toi, tu choisis quoi ? », « Team scooter ou team voiture ? ») puis « Ton prix livré : easydrive-auto.fr ».

@@ -1,10 +1,11 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, quoteDelivery } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, DELIVERY_FLAT_PRICE, DELIVERY_FLAT_LABEL, DELIVERY_FLAT_DETAIL, isFlatDelivery, quoteDelivery, type VehicleKey } from "../../lib/neodrive-pricing";
 
 type Model = {
   id: string;
+  key: VehicleKey;
   name: string;
   price: number;
 };
@@ -13,17 +14,16 @@ type Simulation = {
   city: string;
   department: string;
   distanceOneWay: number;
-  /** null = sur devis (Corse, outre-mer). */
-  deliveryPrice: number | null;
-  totalVehiclePrice: number | null;
+  /** Code postal simulé : le tarif de livraison est recalculé selon la version choisie. */
+  postalCode: string;
   roundTripDistance: number;
   totalMissionHours: number;
 };
 
 const MODELS: Model[] = [
-  { id: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
-  { id: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
-  { id: "lithium", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
+  { id: "confort", key: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
+  { id: "essentielle", key: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
+  { id: "lithium", key: "confortPlus", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
 ];
 
 const ORIGIN = { lat: 43.4607, lon: 1.3256, label: "Muret (31)" };
@@ -35,9 +35,9 @@ function money(value: number) {
   return `${Math.round(value).toLocaleString("fr-FR")} €`;
 }
 
-/** Tarif de livraison en vigueur (lib/neodrive-pricing) ; null = sur devis. */
-function deliveryPriceFor(postalCode: string): number | null {
-  const quote = quoteDelivery(postalCode);
+/** Tarif de livraison en vigueur pour une version (lib/neodrive-pricing) ; null = sur devis. Confort et Confort Plus : tarif unique ; Essentielle : grille par zone. */
+function deliveryPriceFor(postalCode: string, vehicle: VehicleKey): number | null {
+  const quote = quoteDelivery(postalCode, new Date(), vehicle);
   return quote.status === "estimated" ? quote.price : null;
 }
 
@@ -135,7 +135,6 @@ export default function SimulateurLivraisonNeoDrive() {
 
     try {
       const route = await getRouteForPostalCode(cleanPostalCode);
-      const deliveryPrice = deliveryPriceFor(cleanPostalCode);
       const roundTripDistance = route.distanceKm * 2;
       const roundTripDrivingHours = route.durationHours * 2;
       const pauseHours = Math.floor(roundTripDrivingHours / 4.5) * 0.5;
@@ -145,8 +144,7 @@ export default function SimulateurLivraisonNeoDrive() {
         city: route.city,
         department: route.department,
         distanceOneWay: route.distanceKm,
-        deliveryPrice,
-        totalVehiclePrice: deliveryPrice != null ? selectedModel.price + deliveryPrice + REGISTRATION_PRICE : null,
+        postalCode: cleanPostalCode,
         roundTripDistance,
         totalMissionHours,
       });
@@ -158,6 +156,9 @@ export default function SimulateurLivraisonNeoDrive() {
     }
   }
 
+  const flatDelivery = isFlatDelivery(selectedModel.key);
+  const deliveryPrice = simulation ? deliveryPriceFor(simulation.postalCode, selectedModel.key) : null;
+  const totalVehiclePrice = deliveryPrice != null ? selectedModel.price + deliveryPrice + REGISTRATION_PRICE : null;
   const isMinimumFare = simulation ? simulation.distanceOneWay < 120 : false;
   const missionDurationLabel = simulation
     ? simulation.totalMissionHours <= 8
@@ -226,7 +227,7 @@ export default function SimulateurLivraisonNeoDrive() {
             <div className="summaryHeader">
               <div>
                 <span className="eyebrow">VOTRE BUDGET GLOBAL</span>
-                <h2>{simulation.totalVehiclePrice != null ? `${money(simulation.totalVehiclePrice)} TTC` : "Sur devis"}</h2>
+                <h2>{totalVehiclePrice != null ? `${money(totalVehiclePrice)} TTC` : "Sur devis"}</h2>
                 <p>{selectedModel.name} livrée à {simulation.city} ({simulation.department})</p>
               </div>
               <div className="serviceTag">Livraison individualisée</div>
@@ -234,9 +235,10 @@ export default function SimulateurLivraisonNeoDrive() {
 
             <div className="summaryGrid">
               <article><span>Véhicule</span><strong>{money(selectedModel.price)}</strong></article>
-              <article className="deliveryCard"><span>Livraison à domicile</span><strong>{simulation.deliveryPrice != null ? money(simulation.deliveryPrice) : "Sur devis"}</strong></article>
+              <article className="deliveryCard"><span>{flatDelivery ? DELIVERY_FLAT_LABEL : "Livraison à domicile"}</span><strong>{deliveryPrice != null ? money(deliveryPrice) : "Sur devis"}</strong></article>
               <article><span>{REGISTRATION_LABEL}</span><strong>{money(REGISTRATION_PRICE)}</strong></article>
             </div>
+            <p className="smallNote">{flatDelivery ? `${DELIVERY_FLAT_LABEL} : ${DELIVERY_FLAT_DETAIL}` : "Pour l’Essentielle, la livraison dépend de votre département. Pour la Confort et la Confort Plus, la ligne « " + DELIVERY_FLAT_LABEL + " » coûte " + money(DELIVERY_FLAT_PRICE) + " partout en France métropolitaine."}</p>
             <p className="smallNote">{REGISTRATION_LABEL} : {REGISTRATION_DETAIL} {REGISTRATION_TAX_NOTE}</p>
           </section>
 
@@ -258,14 +260,14 @@ export default function SimulateurLivraisonNeoDrive() {
 
             {isMinimumFare ? (
               <div className="minimumFareNote">
-                <b>Pourquoi un forfait minimum, même à proximité ?</b>
+                <b>Pourquoi un forfait, même à proximité ?</b>
                 <p>
                   Le prix d’une livraison individualisée ne correspond pas à un simple tarif au kilomètre.
                   Même pour une courte distance, NeoDrive doit réserver un créneau dédié et mobiliser une personne,
                   un véhicule tracteur et une remorque. Le service comprend également le chargement et l’arrimage du véhicule,
                   le déplacement, le déchargement, la remise au client, l’inspection,
-                  les explications de prise en main puis le retour de l’équipe. C’est pourquoi un forfait minimum de
-                  livraison s’applique aux destinations proches.
+                  les explications de prise en main puis le retour de l’équipe. C’est pourquoi un forfait de
+                  livraison s’applique aussi aux destinations proches.
                 </p>
               </div>
             ) : (
@@ -273,8 +275,8 @@ export default function SimulateurLivraisonNeoDrive() {
                 <b>Un tarif forfaitaire pour une mission complète</b>
                 <p>
                   Le tarif affiché couvre l’organisation d’une livraison individualisée aller-retour et ne correspond
-                  pas à une simple facturation des kilomètres. Plus la destination est éloignée, plus la mission mobilise
-                  de temps, de moyens de transport et d’organisation pour remettre votre véhicule directement à domicile.
+                  pas à une simple facturation des kilomètres. La mission mobilise
+                  du temps, des moyens de transport et de l’organisation pour remettre votre véhicule directement à domicile.
                 </p>
               </div>
             )}
@@ -307,7 +309,7 @@ export default function SimulateurLivraisonNeoDrive() {
               <span className="eyebrow">POURQUOI UN FORFAIT ?</span>
               <h2>Vous payez un service de livraison complet, pas uniquement des kilomètres.</h2>
               <p>
-                Les tarifs NeoDrive sont organisés par zones afin de rester simples et prévisibles. Le montant affiché
+                Pour la Confort et la Confort Plus, la ligne « {DELIVERY_FLAT_LABEL} » coûte {money(DELIVERY_FLAT_PRICE)} partout en France métropolitaine : le tarif est simple et connu à l’avance. Pour l’Essentielle, la livraison est organisée par zones. Le montant affiché
                 correspond au service complet de livraison individualisée : réservation du créneau, mobilisation de
                 l’équipe et du matériel, préparation, transport, remise et accompagnement du client. Il ne s’agit pas
                 d’une refacturation au centime des dépenses internes de NeoDrive.
@@ -318,7 +320,7 @@ export default function SimulateurLivraisonNeoDrive() {
           <section className="section pickup">
             <div className="sectionHeading">
               <span className="eyebrow">ET SI JE VEUX VENIR CHERCHER MON VÉHICULE ?</span>
-              <h2>Nos entrepôts logistiques ne sont pas ouverts au public.</h2>
+              <h2>Nos dépôts logistiques ne sont pas ouverts au public.</h2>
               <p>
                 Nos sites de stockage sont conçus pour la réception, la préparation et le mouvement des véhicules.
                 Ils accueillent des camions, remorques et opérations de manutention et ne sont donc pas aménagés comme
@@ -329,11 +331,11 @@ export default function SimulateurLivraisonNeoDrive() {
 
             <div className="pickupGrid threeCols">
               <article className="pickupNo">
-                <span>Entrepôt logistique</span>
+                <span>Dépôt logistique</span>
                 <strong>Pas de retrait direct</strong>
                 <p>
                   Pour des raisons d’organisation et de sécurité, nous ne proposons pas d’enlèvement directement dans
-                  nos entrepôts de stockage.
+                  nos dépôts de stockage.
                 </p>
               </article>
 
@@ -382,8 +384,7 @@ export default function SimulateurLivraisonNeoDrive() {
             <span className="eyebrow">ESSAYEZ LE SIMULATEUR</span>
             <h2>Entrez votre code postal pour connaître votre tarif de livraison.</h2>
             <p>
-              Le simulateur estime la distance routière depuis Muret et affiche le forfait de livraison correspondant
-              à votre zone.
+              Le simulateur estime la distance routière depuis Muret et affiche votre tarif de livraison : {money(DELIVERY_FLAT_PRICE)} partout en France métropolitaine pour la Confort et la Confort Plus (livraison et préparation), selon votre zone pour l’Essentielle.
             </p>
           </div>
         </section>

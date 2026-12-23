@@ -84,7 +84,7 @@ export const QUESTION_VARIANTS: Record<string, Record<string, QuestionVariant[]>
       v("Un client demande si vous reprenez son ancienne voiture. Vous…", ["Expliquez qu’il n’y a pas de reprise : le mieux est de la vendre de son côté", "Lui promettez une reprise à bon prix", "Lui proposez de déduire sa voiture du prix", "Raccrochez"], "Pas de reprise chez NeoDrive."),
     ],
     "« La carte grise, c’est en plus ? » Pour une nouvelle commande, vous répondez…": [
-      v("« Je dois faire la carte grise moi-même ? » Que répondez-vous ?", ["Non : la ligne « Carte grise et mise à la route » (349 €) est comprise dans le total, nous faisons les démarches", "Oui, à la préfecture", "Oui, avec un garage", "Elle n’est pas obligatoire"], "Le client n’a aucune démarche à faire."),
+      v("« Je dois faire la carte grise moi-même ? » Que répondez-vous ?", ["Non : la ligne « Carte grise » (150 €) est comprise dans le total, nous faisons les démarches", "Oui, à la préfecture", "Oui, avec un garage", "Elle n’est pas obligatoire"], "Le client n’a aucune démarche à faire."),
       v("« Je l’aurai quand, ma carte grise définitive ? » Vous…", ["Ne promettez pas de délai : c’est l’administration qui l’envoie ; il roule avec le certificat provisoire", "Dites « sous 48 h »", "Dites « le jour de la livraison »", "Dites « dans un an »"], "On ne promet jamais de date de carte grise."),
     ],
     "« Elle vient de Chine ? » Quelle réponse est correcte ?": [
@@ -104,8 +104,8 @@ export const QUESTION_VARIANTS: Record<string, Record<string, QuestionVariant[]>
   /* ───────────── La gamme et les prix */
   gamme: {
     "Quel est le prix de la Confort ?": [
-      v("Une cliente demande le prix de la version en stock. Vous répondez…", ["4 990 € pour la Confort, plus la livraison selon la zone et la carte grise", "3 990 € tout compris", "5 990 €", "Je ne sais pas"], "Confort 4 990 €, Essentielle 3 990 €, Confort Plus 5 990 €."),
-      v("Dans les annonces, on lit « dès 3 990 € ». C’est le prix de…", ["L’Essentielle, fabriquée sur commande", "La Confort en stock", "La Confort Plus", "La livraison"], "En pratique, on vend la Confort à 4 990 €."),
+      v("Une cliente demande le prix de la version en stock. Vous répondez…", ["5 990 € pour la Confort, soit 6 490 € avec la livraison et préparation et la carte grise", "3 990 € tout compris", "4 990 €", "Je ne sais pas"], "Confort 5 990 €, Essentielle 3 990 €, Confort Plus 6 990 €."),
+      v("Dans les annonces, on lit « dès 3 990 € ». C’est le prix de…", ["L’Essentielle, fabriquée sur commande", "La Confort en stock", "La Confort Plus", "La livraison"], "En pratique, on vend la Confort à 5 990 €."),
     ],
     "Quel modèle est en stock et livré en général en 1 à 4 semaines ?": [
       v("Un client veut rouler avant la fin du mois prochain. Quelle version lui conseiller ?", ["La Confort, en stock, livrée en général en 1 à 4 semaines", "L’Essentielle", "La Confort Plus", "Aucune"], "Les deux autres versions sont fabriquées sur commande."),
@@ -116,20 +116,20 @@ export const QUESTION_VARIANTS: Record<string, Record<string, QuestionVariant[]>
       v("Pourquoi dit-on « jusqu’à » 70 km ?", ["Parce que l’autonomie réelle dépend du froid, des côtes, du poids et de la conduite", "Pour cacher la vérité", "Parce qu’on ne sait pas", "Parce que c’est la loi"], "L’autonomie réelle varie : on reste honnête."),
     ],
     "Lequel de ces équipements n’est PAS sur l’Essentielle mais est sur la Confort ?": [
-      v("Pour 1 000 € de plus que l’Essentielle, que gagne le client avec la Confort ?", ["Chauffage, caméra et radar de recul, assistance en côte, radio Bluetooth, toit ouvrant, alarme…", "Rien de plus", "Une vitesse de 80 km/h", "Une deuxième batterie gratuite"], "Et il roule dans quelques semaines au lieu d’attendre 6 à 8 mois."),
+      v("Pour 2 000 € de plus que l’Essentielle, que gagne le client avec la Confort ?", ["Plus d’autonomie (jusqu’à 70 km au lieu de 15), chauffage, caméra et radar de recul, assistance en côte, radio Bluetooth, toit ouvrant, alarme…", "Rien de plus", "Une vitesse de 80 km/h", "Une deuxième batterie gratuite"], "Et il roule dans quelques semaines au lieu d’attendre 6 à 8 mois."),
       v("Un senior demande si la voiture est chauffée l’hiver. Vous répondez…", ["Oui, la Confort a le chauffage", "Non, aucune version", "Seulement en option à 1 000 €", "Je ne sais pas"], "Le chauffage fait partie de l’équipement de la Confort."),
     ],
-    "Combien coûte la ligne « Carte grise et mise à la route » pour une nouvelle commande ?": [
-      v("« C’est quoi, ces 349 € ? » Que répondez-vous ?", ["Les démarches d’immatriculation, le certificat provisoire, environ 2 heures de préparation par un technicien et un essai routier, dont 100 € de taxes", "Une simple taxe de l’État", "Des frais offerts", "Une marge cachée"], "On explique ce que le client reçoit."),
-      v("Un client demande qu’on lui offre les 349 € de carte grise. Vous…", ["Expliquez ce qu’ils comprennent : ce n’est ni offert ni négociable", "Les offrez", "Faites moitié prix", "Les retirez du total"], "Pas de remise : on explique la valeur du travail."),
+    "Combien coûte la ligne « Carte grise » pour une nouvelle commande ?": [
+      v("« C’est quoi, ces 150 € de carte grise ? » Que répondez-vous ?", ["Les démarches d’immatriculation faites pour lui et le certificat provisoire pour rouler tout de suite, dont 100 € de taxes", "La préparation de la voiture par un technicien", "Des frais offerts", "Une marge cachée"], "On explique ce que le client reçoit."),
+      v("Un client demande qu’on lui offre les 150 € de carte grise. Vous…", ["Expliquez ce qu’ils comprennent : ce n’est ni offert ni négociable", "Les offrez", "Faites moitié prix", "Les retirez du total"], "Pas de remise : on explique la valeur du travail."),
     ],
-    "Un client habite dans le 31 (Haute-Garonne). Combien coûte la livraison ?": [
-      v("Une cliente habite dans le Tarn (81). Quel est le total de la Confort ?", ["5 789 € (4 990 + 450 + 349)", "4 990 €", "6 229 €", "5 440 €"], "Zone 450 € : 31, 81, 82, 32, 09."),
-      v("Un client habite dans le Lot (46). Combien coûte la livraison ?", ["690 €", "450 €", "790 €", "890 €"], "Zone 690 € : 11, 12, 46, 47, 33, 65, 66, 34, 30, 40, 24, 19, 87, 15."),
+    "Un client du 31 (Haute-Garonne) veut une Confort. Combien coûte la ligne « Livraison et préparation » ?": [
+      v("Une cliente habite dans le Tarn (81). Quel est le total de la Confort ?", ["6 490 € (5 990 + 350 + 150)", "5 990 €", "5 789 €", "6 590 €"], "Un seul total partout en France métropolitaine : 6 490 €."),
+      v("Un client habite dans le Lot (46) et veut une Confort. Combien coûte la ligne « Livraison et préparation » ?", ["350 €, comme partout en France métropolitaine", "690 €", "450 €", "890 €"], "Les zones (450, 690, 790, 890 €) ne valent plus que pour l’Essentielle."),
     ],
     "Un client habite à Paris (75) et veut une Confort. Quel est le total tout compris ?": [
-      v("Un client du Rhône (69) veut la Confort. Quel total lui annoncer ?", ["6 129 €", "5 789 €", "6 229 €", "4 990 €"], "4 990 € + 790 € + 349 € = 6 129 €."),
-      v("Un client du Nord (59) veut la Confort. Quel total lui annoncer ?", ["6 229 € (4 990 + 890 + 349)", "6 129 €", "5 789 €", "4 990 €"], "Tous les départements hors zones 450, 690 et 790 : livraison 890 €."),
+      v("Un client du Rhône (69) veut la Confort. Quel total lui annoncer ?", ["6 490 €", "6 129 €", "6 229 €", "5 990 €"], "5 990 € + 350 € + 150 € = 6 490 €."),
+      v("Un client du Nord (59) veut la Confort. Quel total lui annoncer ?", ["6 490 € (5 990 + 350 + 150)", "6 229 €", "7 229 €", "5 990 €"], "Le même total que partout en France métropolitaine : livraison et préparation 350 €, carte grise 150 €."),
     ],
     "Comment se recharge la voiture ?": [
       v("« Il faut installer une borne chez moi ? » Vous répondez…", ["Non : une prise électrique classique de la maison suffit, environ 6 heures, la nuit", "Oui, obligatoirement", "Oui, une borne à 2 000 €", "Il faut aller à la station-service"], "Branchée le soir, prête le matin."),

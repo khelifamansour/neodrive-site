@@ -1,4 +1,4 @@
-/** Ce que comprend la ligne « Carte grise et mise à la route » : texte unique (lib/neodrive-pricing), sans état. */
+/** Ce que comprennent les lignes « Carte grise » et « Livraison et préparation » : texte unique (lib/neodrive-pricing), sans état. */
 import { REGISTRATION_PITCH, REGISTRATION_INCLUDES, REGISTRATION_TAX_NOTE } from "../../lib/neodrive-pricing";
 
 export default function RegistrationIncludes({ pitch = true, tax = true, compact = false }: { pitch?: boolean; tax?: boolean; compact?: boolean }) {

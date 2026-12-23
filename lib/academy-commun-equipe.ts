@@ -28,7 +28,7 @@ const SITE_LESSONS: Lesson[] = [
     title: "Découvrir la voiture : accueil, Confort, catalogue, vidéos",
     list: [
       `Accueil — ${SITE}/ : la page d’entrée, la gamme dès 3 990 €. À envoyer à un contact qui découvre NeoDrive.`,
-      `La Confort — ${SITE}/produit : la version en stock à 4 990 €, avec photos réelles, équipements, livraison en 1 à 4 semaines, paiement à la livraison, garantie 2 ans. C’est LA page à envoyer à un client intéressé.`,
+      `La Confort — ${SITE}/produit : la version en stock à 5 990 €, avec photos réelles, équipements, livraison en 1 à 4 semaines, paiement à la livraison, garantie 2 ans. C’est LA page à envoyer à un client intéressé.`,
       `Le catalogue — ${SITE}/catalogue : les 3 versions, les équipements et le déroulement de la commande à la livraison, à feuilleter ou en PDF. Pour un client qui veut « une brochure » ou qui veut montrer la voiture à un proche.`,
       `Les vidéos — ${SITE}/videos : de vraies vidéos de livraisons et d’essais. Pour un client qui a peur de l’arnaque ou qui veut « voir » la voiture.`,
       `Le témoignage — ${SITE}/temoignage : une cliente raconte sa livraison. Une page courte, parfaite à envoyer par WhatsApp ou SMS à un client qui hésite.`,
@@ -47,7 +47,7 @@ const SITE_LESSONS: Lesson[] = [
   {
     title: "Préparer la livraison : /livraison et /preparer-ma-livraison",
     list: [
-      `Le prix de la livraison — ${SITE}/livraison : le client entre sa ville et voit le prix de la livraison selon son département (450, 690, 790 ou 890 € ; Corse et outre-mer sur devis). À envoyer à un client qui trouve la livraison chère ou qui veut calculer son total.`,
+      `Le prix de la livraison — ${SITE}/livraison : le client entre sa ville et voit le prix de la livraison : 350 € (livraison et préparation) partout en France métropolitaine pour la Confort et la Confort Plus ; pour l’Essentielle, 450, 690, 790 ou 890 € selon son département ; Corse et outre-mer sur devis. À envoyer à un client qui trouve la livraison chère ou qui veut calculer son total.`,
       `Préparer ma livraison — ${SITE}/preparer-ma-livraison : paiement par virement instantané à la livraison (RIB à ajouter en bénéficiaire, plafond à vérifier), prise en main, carte grise. À envoyer dès que la livraison approche : 5 minutes de lecture.`,
       "Le bon de livraison signé : le jour de la remise, le client signe un bon de livraison, une seule fois. Il le reçoit par un lien personnel (SMS ou e-mail), ou le signe sur le téléphone du chauffeur ou du transporteur. Le lien ne se devine pas : on ne le recopie jamais pour un autre client. Une fois signé, la page affiche « Bon de livraison déjà signé » avec le PDF.",
     ],
@@ -55,7 +55,7 @@ const SITE_LESSONS: Lesson[] = [
   {
     title: "La carte grise : /carte-grise",
     list: [
-      `La carte grise — ${SITE}/carte-grise : comment se fait l’immatriculation chez NeoDrive (ligne « Carte grise et mise à la route », 349 € pour une nouvelle commande, démarches faites pour le client), avec le certificat de conformité (COC).`,
+      `La carte grise — ${SITE}/carte-grise : comment se fait l’immatriculation chez NeoDrive (ligne « Carte grise », 150 € pour une nouvelle commande, démarches faites pour le client), avec le certificat de conformité (COC).`,
       `Demande de carte grise — ${SITE}/carte-grise/demande : pour un client qui a déjà sa NeoDrive et doit déposer ses documents (COC, pièce d’identité, justificatif de domicile) et signer son mandat en ligne.`,
       "La préparation du dossier : chaque client reçoit aussi un lien personnel « Préparer ma carte grise » (les pièces avant la livraison, puis la plaque VIN et le mandat signé après), et, s’il manque quelque chose, un lien « Documents carte grise » qui liste ce qui manque et permet d’envoyer une photo ou un PDF depuis le téléphone.",
       "On ne promet jamais de délai pour la carte grise définitive : c’est l’administration qui l’envoie.",

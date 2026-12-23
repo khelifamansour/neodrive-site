@@ -59,7 +59,7 @@ export default function MacifFinancement(){
 
   <section style={card}>
    <h2 style={{margin:"0 0 4px",fontSize:22}}>Exemples de mensualités sur {MONTHS} mois</h2>
-   <p style={{margin:"0 0 12px",color:"#7a8594",fontSize:14}}>Carte grise et mise à la route incluses, hors livraison, hors assurance facultative.</p>
+   <p style={{margin:"0 0 12px",color:"#7a8594",fontSize:14}}>Carte grise incluse, hors livraison, hors assurance facultative.</p>
    <div style={{overflowX:"auto"}}>
     <table style={{width:"100%",borderCollapse:"collapse",fontSize:15,minWidth:300}}>
      <thead><tr style={{textAlign:"left",color:"#435063",fontSize:13}}><th style={{padding:"8px 6px"}}>Modèle</th><th style={{padding:"8px 6px",textAlign:"right"}}>Sans apport</th><th style={{padding:"8px 6px",textAlign:"right"}}>Avec {eur0(APPORT)} d’apport</th></tr></thead>
@@ -122,7 +122,7 @@ function DevisForm(){
    <label><span style={lab}>Code postal</span><input style={field} inputMode="numeric" value={f.code_postal} onChange={set("code_postal")} autoComplete="postal-code" required/></label>
    <label><span style={lab}>Ville</span><input style={field} value={f.ville} onChange={set("ville")} autoComplete="address-level2" required/></label>
   </div>
-  {q?<p style={{margin:"14px 0 0",fontSize:15}}>Total TTC livré : <b>{q.total===null?"livraison sur devis":eur0(q.total)}</b> <small style={{color:"#7a8594"}}>(carte grise et mise à la route incluses)</small></p>:null}
+  {q?<p style={{margin:"14px 0 0",fontSize:15}}>Total TTC livré : <b>{q.total===null?"livraison sur devis":eur0(q.total)}</b> <small style={{color:"#7a8594"}}>(livraison et carte grise incluses)</small></p>:null}
   <button type="submit" className={r.btnPrimary} disabled={!ok||busy} style={{width:"100%",marginTop:16}}>{busy?"Création du devis…":"Télécharger mon devis PDF"}</button>
   {err?<p role="alert" style={{color:"#c0392b",marginTop:10}}>{err}</p>:null}
   {done?<p style={{marginTop:12,padding:12,borderRadius:12,background:"#eaf7ef",fontSize:15}}>✅ Votre devis <b>{done}</b> est prêt. Étape suivante : appelez la Macif au <b>{MACIF_PHONE}</b> et dites « demande de crédit ».</p>:null}

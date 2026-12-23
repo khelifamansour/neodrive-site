@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import s from "../_components/legal.module.css";
 import { COMPANY } from "../../lib/legal";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_STATE_TAX, CURRENT_DELIVERY_GRID, AVAILABILITY } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_STATE_TAX, CURRENT_DELIVERY_GRID, DELIVERY_FLAT_PRICE, DELIVERY_FLAT_LABEL, DELIVERY_FLAT_DETAIL, CONFORT_DELIVERED_TOTAL, AUTONOMY, AVAILABILITY } from "../../lib/neodrive-pricing";
 
 export const metadata: Metadata = {
   title: "Vos questions avant d’acheter : prix, garantie, SAV | NeoDrive",
@@ -70,8 +70,9 @@ export default function AvantAchatPage() {
       <ul>
         <li>la voiture : {VEHICLES.confort.label}, {euro(confort)} TTC ;</li>
         <li>
-          la livraison à domicile, selon votre département : {euro(z1)}, {euro(z2)}, {euro(z3)} ou {euro(z4)} TTC
-          (voir la page <a href="/livraison">Livraison</a>) ;
+          {DELIVERY_FLAT_LABEL.toLowerCase()} : {euro(DELIVERY_FLAT_PRICE)} TTC partout en France métropolitaine
+          pour la Confort et la Confort Plus — {DELIVERY_FLAT_DETAIL.replace(/\.$/, "")} (voir la page{" "}
+          <a href="/livraison">Livraison</a>) ;
         </li>
         <li>
           {REGISTRATION_LABEL.toLowerCase()} : {euro(REGISTRATION_PRICE)} TTC, dont {euro(REGISTRATION_STATE_TAX)} de
@@ -80,10 +81,11 @@ export default function AvantAchatPage() {
       </ul>
       <p>
         <strong>
-          Exemple pour une livraison à Dijon (21) : {euro(confort)} + {euro(z4)} + {euro(REGISTRATION_PRICE)} ={" "}
-          {euro(confort + z4 + REGISTRATION_PRICE)} TTC.
+          Total pour une {VEHICLES.confort.label} livrée chez vous, partout en France métropolitaine : {euro(confort)} +{" "}
+          {euro(DELIVERY_FLAT_PRICE)} + {euro(REGISTRATION_PRICE)} = {euro(CONFORT_DELIVERED_TOTAL)} TTC.
         </strong>{" "}
-        Le prix exact pour votre code postal s’affiche sur la page de <a href="/reservation-devis">réservation</a>,
+        Pour l’Essentielle seulement, la livraison dépend du département : {euro(z1)}, {euro(z2)}, {euro(z3)} ou{" "}
+        {euro(z4)} TTC. Corse et outre-mer : sur devis. Le prix exact pour votre code postal s’affiche sur la page de <a href="/reservation-devis">réservation</a>,
         avant toute validation.
       </p>
 
@@ -97,6 +99,10 @@ export default function AvantAchatPage() {
         <li>
           {VEHICLES.essentielle.label} ({euro(VEHICLES.essentielle.price)}) : la version d’appel, à l’équipement plus
           simple. {AVAILABILITY.essentielle.short}, payée à la commande.
+        </li>
+        <li>
+          Autonomie : Essentielle {AUTONOMY.essentielle.text} ; Confort {AUTONOMY.confort.text} ; Confort Plus{" "}
+          {AUTONOMY.confortPlus.text}.
         </li>
         <li>
           Batterie de 3,48 kWh, qui se recharge sur une prise domestique classique en 6 heures environ. Elle est
@@ -144,7 +150,7 @@ export default function AvantAchatPage() {
       <h2 id="engagement">6. Devis, paiement et rétractation</h2>
       <ul>
         <li>
-          Avant de valider, la page de réservation affiche votre devis détaillé : voiture, livraison, carte grise et
+          Avant de valider, la page de réservation affiche votre devis détaillé : voiture, livraison et préparation, carte grise et
           prix total. Vous le recevez ensuite par e-mail avec le bon de commande.
         </li>
         <li>
