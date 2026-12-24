@@ -118,10 +118,13 @@ export default function HomeClient() {
             </div>
             <ul>
               <li>Jusqu’à 70 km d’autonomie</li>
-              <li>Caméra de recul</li>
-              <li>Chauffage & ventilation</li>
-              <li>Bluetooth / USB</li>
-              <li>Alarme antivol</li>
+              <li>Caméra et radar de recul</li>
+              <li>Chauffage, toit ouvrant avec ventilateur</li>
+              <li>Radio, Bluetooth, prise USB</li>
+              <li>Alarme antivol, alerte au siège</li>
+              <li>Maintien automatique en côte : elle ne recule pas au feu rouge</li>
+              <li>Pare-soleil, rétroviseur intérieur, rétroviseurs réglables</li>
+              <li>Tout en acier, enjoliveurs de roues intégrés</li>
             </ul>
             <a className="chooseBtn orangeBtn" href="/reservation-devis?modele=confort">Réserver la Confort</a>
           </article>

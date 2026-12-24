@@ -119,8 +119,11 @@ export default function Produit() {
           <h2>Deux vraies places. Un habitacle simple et pratique.</h2>
           <p>Une position de conduite dégagée, des commandes accessibles et les équipements utiles pour les déplacements du quotidien.</p>
           <div className={styles.featureGrid}>
-            <span>✓ Autoradio</span><span>✓ Bluetooth & USB</span><span>✓ Chauffage</span>
-            <span>✓ Caméra de recul</span><span>✓ Aide au stationnement</span><span>✓ Ventilation</span>
+            <span>✓ Caméra de recul</span><span>✓ Radar de recul sonore</span><span>✓ Chauffage</span>
+            <span>✓ Radio</span><span>✓ Bluetooth</span><span>✓ Prise USB</span>
+            <span>✓ Toit ouvrant avec ventilateur</span><span>✓ Alarme antivol</span><span>✓ Alerte au siège</span>
+            <span>✓ Maintien automatique en côte</span><span>✓ Pare-soleil</span><span>✓ Rétroviseur intérieur</span>
+            <span>✓ Rétroviseurs réglables</span><span>✓ Enjoliveurs de roues intégrés</span><span>✓ Carrosserie tout en acier</span>
           </div>
         </div>
       </section>

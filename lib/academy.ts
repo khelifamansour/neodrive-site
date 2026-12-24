@@ -792,9 +792,10 @@ const ALL_MODULES: Module[] = [
           "une alerte au siège si on oublie de couper le contact ;",
           "la radio, le Bluetooth et la prise USB ;",
           "le toit ouvrant avec ventilateurs ;",
-          "les pare-soleil ;",
-          "les enjoliveurs de roues ;",
-          "l’alarme.",
+          "les pare-soleil, le rétroviseur intérieur et les rétroviseurs réglables ;",
+          "les enjoliveurs de roues intégrés ;",
+          "l’alarme antivol.",
+          "Au total, une dizaine d’équipements que l’Essentielle n’a pas. C’est cela, la différence, et c’est ce qui justifie le prix de la Confort.",
         ],
       },
       {
