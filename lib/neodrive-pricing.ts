@@ -218,3 +218,12 @@ export function calculateQuote(vehicle:VehicleKey, postal:string, registration:b
   const miseALaRoute=miseALaRoutePrice(orderDate);
   return {vehiclePrice,registrationPrice,miseALaRoute,delivery,total:delivery.status==="estimated"?vehiclePrice+registrationPrice+miseALaRoute+delivery.price:null};
 }
+
+/** Achat chez un revendeur (idée du fondateur, 24/12) : supplément qui rémunère le travail du revendeur (présentation, essai, remise sur place). Page non référencée /points-de-vente. */
+export const RESELLER_PICKUP_FEE = 100;
+export const RESELLER_PICKUP_LABEL = "Retrait chez un revendeur";
+export const RESELLER_PICKUP_TOTAL = CONFORT_DELIVERED_TOTAL + RESELLER_PICKUP_FEE;
+/** Points de vente ouverts. Outre-mer : le prix est fixé sur place (transport maritime et taxes locales). */
+export const RESELLER_POINTS: readonly { zone: string; city: string; note: string }[] = [
+  { zone: "Guadeloupe", city: "Baie-Mahault", note: "Prix fixé sur place : transport maritime et taxes locales en plus." },
+];
