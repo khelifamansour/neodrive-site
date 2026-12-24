@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import s from "../_espace/espace.module.css";
 import { BottomNav, ContactCard, DocsUpload, GuideBody, Header, InstallCard, Loading, Login, NewsBell, NewsList, OpenFile, SavForm, UpdateBanner, VideoButton, eur, frDate, makeApi, useAccount, useSection, type ContentItem, type DocRow, type DocType, type SavRow } from "../_espace/ui";
 import { PRO_MARKETING } from "../../lib/espace-guide";
+import Clients from "./Clients";
 
 /** « NeoDrive Pro » : l'application des revendeurs. Les prix revendeur ne s'affichent qu'après connexion ; jamais de prix d'achat usine. */
 const api = makeApi("pro");
@@ -17,12 +18,12 @@ type Overview = {
 };
 type Part = { sku: string; name: string; category: string; image_url: string | null; public_ttc: number; rapide_ttc: number; stock_ttc: number };
 
-const SECTIONS = ["accueil", "commandes", "catalogue", "documents", "sav", "plus", "actus"];
+const SECTIONS = ["accueil", "clients", "commandes", "catalogue", "documents", "sav", "plus", "actus"];
 const NAV = [
   { key: "accueil", icon: "🏠", label: "Accueil" },
+  { key: "clients", icon: "👥", label: "Clients" },
   { key: "commandes", icon: "🧾", label: "Commandes" },
   { key: "catalogue", icon: "🚗", label: "Catalogue" },
-  { key: "documents", icon: "📄", label: "Documents" },
   { key: "sav", icon: "🛠️", label: "SAV" },
   { key: "plus", icon: "☰", label: "Plus" },
 ];
@@ -30,6 +31,7 @@ const pct = (x: number) => `−${Math.round(x * 100)} %`;
 
 function Accueil({ o, go }: { o: Overview; go: (k: string) => void }) {
   const tiles = [
+    { k: "clients", icon: "👥", t: "Mes clients", h: "Bon de commande et bon de livraison signés sur le téléphone" },
     { k: "commandes", icon: "🧾", t: "Commandes et devis", h: `${o.quotes.length + o.parts_requests.length} en cours · ${o.invoices.length} facture(s)` },
     { k: "catalogue", icon: "🚗", t: "Catalogue pro", h: "Voitures et pièces au prix revendeur" },
     { k: "documents", icon: "📄", t: "Mes documents", h: "Kbis, pièce d'identité, RIB…" },
@@ -151,6 +153,7 @@ export default function EspaceRevendeur() {
     {err && <div className={s.err}>{err}</div>}
     {!o ? (!err && <p className={s.muted}>Chargement…</p>) : <>
       {cur === "accueil" && <Accueil o={o} go={go} />}
+      {cur === "clients" && <Clients api={api} support={o.support} />}
       {cur === "commandes" && <Commandes o={o} />}
       {cur === "catalogue" && <Catalogue o={o} />}
       {cur === "documents" && <><h1 className={s.h1}>Mes documents</h1><p className={s.sub}>Envoyez ici les documents de votre société (Kbis, pièce d&apos;identité du gérant, RIB…).</p><DocsUpload api={api} docs={o.docs} types={o.doc_types} support={o.support} onChange={load} kind="pro" /></>}
