@@ -157,7 +157,8 @@ export async function confirmReservation(sb: SupabaseClient, r: Reservation, opt
   const att = signed ? [{ name: pdfName, content: signed.pdf.toString("base64") }] : undefined;
   const signedLine = signed ? `<p style="background:#eefaf1;border-radius:10px;padding:12px 14px">📎 Votre <b>bon de commande signé</b> est joint à cet e-mail (PDF). Gardez-le précieusement.</p>` : "";
   if (!already && !blocked && ready) {
-    try { await sendSms(r.telephone, t.sms); ch.sms = "envoyé"; } catch (e) { ch.sms = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] sms", e); }
+    // Confirmation de commande = SMS transactionnel : un SMS « marketing » est refusé par Brevo la nuit (réservation de 6 h 16 du 24/12 : « Invalid Request »).
+    try { await sendSms(r.telephone, t.sms, "transactional"); ch.sms = "envoyé"; } catch (e) { ch.sms = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] sms", e); }
   } else ch.sms = already ? "déjà confirmé (24 h)" : blocked ? "bloqué (STOP / liste noire)" : "Brevo non connecté";
   if (!already && /@/.test(r.email || "") && ready) {
     try { await sendEmail(r.email, `${r.prenom} ${r.nom}`.trim(), t.subject, signed ? t.html.replace("<p>Merci pour votre confiance", signedLine + "<p>Merci pour votre confiance") : t.html, att, { priority: true, label: "confirmation-reservation" }); ch.email = signed ? "envoyé (bon de commande joint)" : "envoyé"; } catch (e) { ch.email = `erreur : ${e instanceof Error ? e.message : e}`; console.error("[RES-CONFIRM] email", e); }
@@ -179,7 +180,7 @@ export async function confirmReservation(sb: SupabaseClient, r: Reservation, opt
   if (ready) {
     const who = `${r.prenom} ${r.nom}`.trim() || "Client";
     const msg = `NeoDrive : nouvelle réservation ${modeleOf(r.modele)} - ${who} (${r.telephone}) ${r.ville || ""} ${r.code_postal || ""}${r.total != null ? " - " + euro(r.total) : ""}. Confirmation client : SMS ${ch.sms}, e-mail ${ch.email}.`;
-    try { await sendSms(OWNER_SMS(), msg.slice(0, 300)); ch.owner = "SMS"; } catch (e) { console.error("[RES-CONFIRM] owner sms", e); }
+    try { await sendSms(OWNER_SMS(), msg.slice(0, 300), "transactional"); ch.owner = "SMS"; } catch (e) { console.error("[RES-CONFIRM] owner sms", e); }
     try { await sendEmail(OWNER_EMAIL, "Mansour", `🆕 Réservation ${modeleOf(r.modele)} — ${who} (${r.ville || r.code_postal || "?"})`, `<p>${msg}</p>${signed ? `<p>Bon de commande signé au doigt le ${new Date(signed.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} (PDF joint).</p>` : ""}<p><a href="${SITE}/reservations-admin">Ouvrir les réservations</a></p>`, att, { priority: true, label: "confirmation-reservation" }); ch.owner = (ch.owner ? ch.owner + " + " : "") + "e-mail"; } catch (e) { console.error("[RES-CONFIRM] owner email", e); }
   }
 
