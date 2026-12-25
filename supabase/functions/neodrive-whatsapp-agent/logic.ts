@@ -29,7 +29,10 @@ const POLITE = new Set(["merci", "mercii", "merciii", "bonne", "journee", "soire
 export function isClosing(text: string, lastBot = ""): boolean {
   const raw = String(text || "").trim();
   if (!raw) return true;
-  if (raw.length > 80 || /\?/.test(raw)) return false;
+  if (raw.length > 80 || /[?؟]/.test(raw)) return false;
+  // Texte écrit dans un autre alphabet (arabe, etc.) : jamais une clôture. La liste des mots de clôture est en français, et un
+  // « السلام عليكم » est un bonjour (audit du 25/12/2026 : deux messages en arabe étaient restés sans réponse).
+  if (/\p{L}/u.test(raw) && /[^\p{Script=Latin}\P{L}]/u.test(raw)) return false;
   if (/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\s‍️!.]+$/u.test(raw) && !/\d/.test(raw)) return true;
   const words = norm(raw).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️]/gu, " ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
