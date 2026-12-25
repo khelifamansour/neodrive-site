@@ -501,6 +501,56 @@ export async function POST(req: Request) {
     return ok ? NextResponse.json({ ok: true, message: `✅ Relance envoyée à ${ok} prestataire${ok > 1 ? "s" : ""}.` }) : fail("La relance n'est pas partie (crédit d'envoi du jour épuisé ?). Réessayez demain.", 502);
   }
 
+  /* Plan logistique proposé par l'IA à partir des réponses reçues (règle du fondateur, 25/12/2026) : qui retenir et pourquoi,
+     quoi faire avec chaque prestataire (appeler, relancer, demander une précision, écarter), et le prochain e-mail déjà rédigé.
+     Le membre le déclenche une fois le client appelé ; rien ne part sans son clic, et Mansour valide toujours le choix final. */
+  if (b.action === "quote_plan") {
+    const { data: rq } = await db.from("quote_requests").select("*").eq("id", Number(b.request_id) || 0).maybeSingle();
+    if (!rq || (rq.status === PRACTICE && Number(rq.member_id) !== Number(member.id))) return fail("Demande introuvable.");
+    const { data: items } = await db.from("quote_items").select("id,partner_name,status,sent_at,relance_at,reply_at,reply_text,price_ht,price_unit,delay,conditions,ai_summary,refused").eq("request_id", rq.id).order("id");
+    if (!(items || []).length) return fail("Aucun prestataire dans cette demande.");
+    const { data: classement } = await db.from("v_transporteurs_classement_v2").select("distance_band,type_envoi,rang,partner_name,nb_devis,prix_moyen_ht_voiture,delais,deja_livre").order("rang").limit(40);
+    await applyStoredSecrets();
+    if (!process.env.OPENAI_API_KEY) return fail("L'assistant n'est pas disponible pour le moment.", 503);
+    const nb = Math.max(1, Number(rq.vehicles) || 1);
+    const lines = (items || []).map(i => ({ ligne: i.id, prestataire: i.partner_name, envoye_le: i.sent_at, relance_le: i.relance_at, a_repondu: Boolean(i.reply_at), refuse: Boolean(i.refused), prix_ht: i.price_ht, unite_prix: i.price_unit, delai: i.delay, conditions: i.conditions, resume: i.ai_summary, reponse: String(i.reply_text || "").slice(0, 1500) }));
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const r = await client.responses.create({
+      model: process.env.OPENAI_CRM_MODEL || "gpt-4.1-mini", max_output_tokens: 1400, text: { format: { type: "json_object" } },
+      instructions: `Tu es l'assistant logistique de NeoDrive (voitures sans permis électriques neuves livrées en France). À partir d'une demande de prix et des réponses des prestataires, tu proposes le meilleur plan en français simple, phrases courtes. Compare les prix ramenés à la voiture (${nb} voiture${nb > 1 ? "s" : ""}), en comptant les suppléments annoncés (gazole, attente, hayon), puis le délai, puis l'expérience passée avec le prestataire. N'invente aucun prix ni aucun délai : si une information manque, dis-le et propose de la demander. Réponds en json : {"recommandation": "prestataire à retenir, ou 'attendre' si rien de solide", "pourquoi": "2 à 4 phrases avec les chiffres", "etapes": [{"prestataire": "...", "action": "appeler | relancer par e-mail | demander une précision | négocier | écarter | retenir", "raison": "1 phrase"}], "mail": {"ligne": numéro de ligne du prestataire à qui écrire en premier ou null, "objet": "...", "corps": "..."}}. L'e-mail : vouvoiement, 120 mots maximum, commence OBLIGATOIREMENT par la ligne « ${MUST_START} » seule, ne confirme JAMAIS une commande ni une date (le responsable valide avant toute confirmation), aucun nom ni adresse de client, jamais les mots « importation », « usine », « entrepôt ». Signe « ${who.split(/\s+/)[0] || who}, Coordination logistique – NeoDrive, 06 89 78 17 10 ».`,
+      input: `Demande n° ${rq.id} : ${QUOTE_KINDS[String(rq.kind)] || "transport"}, ${nb} voiture(s), de ${rq.from_label || "?"} vers ${rq.destination || "?"}, période : ${rq.period || "non précisée"}. Détails : ${String(rq.details || "").slice(0, 600)}\nRéponses : ${JSON.stringify(lines)}\nHistorique des transporteurs (prix moyens par voiture déjà obtenus) : ${JSON.stringify(classement || []).slice(0, 3500)}`,
+    }).catch(() => null);
+    let j: Row | null = null; try { j = JSON.parse(r?.output_text || "null"); } catch { /* réponse illisible */ }
+    if (!j?.pourquoi) return fail("L'assistant n'a pas pu proposer de plan. Réessayez dans un instant.", 502);
+    const target = (items || []).find(i => Number(i.id) === Number(j!.mail?.ligne));
+    let body = String(j.mail?.corps || "").slice(0, 4000);
+    if (body && !body.startsWith(MUST_START)) body = `${MUST_START} (notre responsable est en copie).\n\n${body}`;
+    await logActivity(member.id, "logi_quote", null, { request_id: rq.id, plan: true });
+    return NextResponse.json({ ok: true, plan: { recommandation: clean(j.recommandation, 200), pourquoi: clean(j.pourquoi, 1200), etapes: (Array.isArray(j.etapes) ? j.etapes : []).slice(0, 12).map((e: Row) => ({ prestataire: clean(e.prestataire, 120), action: clean(e.action, 60), raison: clean(e.raison, 300) })), mail: target && body ? { item_id: target.id, partner: target.partner_name, subject: clean(j.mail?.objet, 160) || `Suite à notre demande de prix n° ${rq.id}`, body } : null } });
+  }
+
+  /* Deuxième e-mail à un prestataire (précision, négociation, relance ciblée), rédigé avec l'assistant et relu par le membre avant l'envoi. */
+  if (b.action === "quote_mail") {
+    const { data: it } = await db.from("quote_items").select("id,request_id,partner_id,partner_name,to_email").eq("id", Number(b.item_id) || 0).maybeSingle();
+    if (!it || !validEmail(String(it.to_email || ""))) return fail("Ligne introuvable ou sans adresse e-mail.");
+    const { data: rq } = await db.from("quote_requests").select("id,status,subject").eq("id", it.request_id).maybeSingle();
+    if (!rq || rq.status !== "envoyée") return fail("Demande introuvable ou déjà close.");
+    const subject = clean(b.subject, 160); let body = String(b.body || "").replace(/[<>]/g, "").trim().slice(0, 4000);
+    if (subject.length < 4 || body.length < 40) return fail("Message trop court.");
+    if (/\b(importation|usine|entrep[oô]t)\b/i.test(body)) return fail("Retirez les mots « importation », « usine » ou « entrepôt » du message.");
+    if (!body.startsWith(MUST_START)) body = `${MUST_START} (notre responsable est en copie).\n\n${body}`;
+    if ((await quotesSentToday()) >= QUOTE_DAILY_LIMIT) return fail("Limite d'envois du jour atteinte. Reprenez demain.");
+    await applyStoredSecrets();
+    if (!brevoReady()) return fail("L'envoi d'e-mails n'est pas disponible pour le moment.", 503);
+    const at = new Date().toISOString(); const reply = quoteReplyAddress(Number(it.id));
+    try { await sendEmail(String(it.to_email), String(it.partner_name || ""), subject, quoteHtml(body), undefined, { cc: [OWNER_EMAIL], ...(reply ? { replyTo: reply } : {}), label: "logistique-cotation" }); }
+    catch (e) { return fail(isEmailQuotaError(e) ? "Crédit d'envoi du jour épuisé. Réessayez demain." : `Envoi impossible : ${(e as Error).message}`, 502); }
+    await db.from("quote_items").update({ relance_at: at }).eq("id", it.id);
+    if (it.partner_id) await db.from("logistics_journal").insert({ partner_id: it.partner_id, partner: it.partner_name, kind: "relance", event_at: at, title: `Cotation n° ${rq.id} : e-mail de suivi envoyé par ${who}`.slice(0, 250), summary: `${subject}\n\n${body}`.slice(0, 3000), note: `À : ${it.to_email} · cc ${OWNER_EMAIL}` });
+    await logActivity(member.id, "logi_quote", null, { request_id: rq.id, item_id: it.id, followup: true });
+    return NextResponse.json({ ok: true, message: `✅ E-mail envoyé à ${it.partner_name} (copie à Mansour).` });
+  }
+
   /* Prix saisi ou corrigé à la main (réponse par téléphone, prix mal lu), ou réponse marquée comme lue. */
   if (b.action === "quote_item") {
     const { data: it } = await db.from("quote_items").select("id,request_id,partner_id,partner_name").eq("id", Number(b.item_id) || 0).maybeSingle();

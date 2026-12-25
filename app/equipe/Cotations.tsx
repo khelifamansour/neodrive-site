@@ -46,6 +46,12 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
   };
   const read = (i: Row) => { const o = open === i.id ? null : Number(i.id); setOpen(o); if (o && i.reply_at && !i.read_at) call({ action: "quote_item", item_id: i.id, read: true }).then(reload).catch(() => {}); };
   const startEdit = (i: Row) => { setEdit(Number(i.id)); setF({ price_ht: i.price_ht != null ? String(i.price_ht) : "", price_unit: i.price_unit === "par voiture" ? "par voiture" : "total", delay: i.delay || "", conditions: i.conditions || "" }); };
+  const [plan, setPlan] = useState<Row | null>(null); const [mail, setMail] = useState<{ item_id: number; partner: string; subject: string; body: string } | null>(null);
+  const askPlan = async () => {
+    setBusy("plan"); setMsg("");
+    try { const j = await call<{ plan: Row }>({ action: "quote_plan", request_id: r.id }); setPlan(j.plan); setMail(j.plan.mail || null); } catch (e) { onErr(e); setMsg(`❌ ${(e as Error).message}`); } finally { setBusy(""); }
+  };
+  const sendMail = async () => { if (!mail) return; await run("mail", { action: "quote_mail", ...mail }, `Envoyer cet e-mail à ${mail.partner} ? Mansour est en copie.`); setMail(null); };
   const practice = r.status === "entraînement";
   const closed = !practice && r.status !== "envoyée";
   const canRelance = !closed && !practice && items.some(i => i.status === "envoyé" && !i.reply_at && !i.relance_at && Date.now() - new Date(i.sent_at).getTime() > 36 * 3600e3);
@@ -104,7 +110,20 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
         </div>;
       })}
     </div>
+    {plan ? <div style={{ border: `1px solid ${C.blue}`, borderRadius: 12, padding: 12, marginTop: 10, background: "#f5f9ff" }}>
+      <b>🤖 Plan proposé : {String(plan.recommandation || "")}</b>
+      <p style={{ margin: "6px 0", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{String(plan.pourquoi || "")}</p>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.5 }}>{((plan.etapes as Row[]) || []).map((e, k) => <li key={k}><b>{String(e.prestataire)}</b> : {String(e.action)}. {String(e.raison)}</li>)}</ul>
+      {mail ? <div style={{ marginTop: 10 }}>
+        <b>✉️ E-mail proposé pour {mail.partner} (vous pouvez le corriger avant l&apos;envoi)</b>
+        <input value={mail.subject} onChange={e => setMail({ ...mail, subject: e.target.value })} style={{ ...input, width: "100%", marginTop: 6, boxSizing: "border-box" }} />
+        <textarea rows={9} value={mail.body} onChange={e => setMail({ ...mail, body: e.target.value })} style={{ ...input, width: "100%", marginTop: 6, boxSizing: "border-box", fontFamily: "inherit" }} />
+        {!closed && !practice ? <button disabled={!!busy} onClick={sendMail} style={{ ...small(C.blue, "#fff"), marginTop: 6 }}>{busy === "mail" ? "Envoi…" : "Envoyer cet e-mail"}</button> : null}
+      </div> : null}
+      <p style={{ margin: "8px 0 0", fontSize: 13, color: "#666" }}>Ce plan est une proposition. Vérifiez les prix dans les réponses, appelez le prestataire pour confirmer, puis « ✅ Retenir » : Mansour valide avant toute confirmation.</p>
+    </div> : null}
     {!closed ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+      <button disabled={!!busy} onClick={askPlan} title="À lancer une fois le client appelé et d'accord sur la période" style={small(C.ink, "#fff")}>{busy === "plan" ? "Analyse des réponses…" : "🤖 Proposer le plan logistique"}</button>
       {canRelance ? <button disabled={!!busy} onClick={() => run("rel", { action: "quote_relance", request_id: r.id }, "Relancer ceux qui n'ont pas répondu ?")} style={small(C.blue, "#fff")}>{busy === "rel" ? "…" : "🔔 Relancer les silencieux"}</button> : null}
       <button disabled={!!busy} onClick={() => run("cancel", { action: "quote_decide", request_id: r.id, cancel: true }, practice ? "Effacer cet entraînement ?" : "Classer cette demande sans suite ?")} style={small()}>{practice ? "🗑 Effacer l'entraînement" : "Classer sans suite"}</button>
     </div> : null}

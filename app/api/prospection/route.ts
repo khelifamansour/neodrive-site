@@ -6,8 +6,8 @@ import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
 import { brevoReady, marketingEmailGate, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { departmentFromPostalCode } from "../../../lib/neodrive-pricing";
 import {
-  CLOSED_STATUSES, FOLLOW_STATUSES, MEMBER_DAILY_EMAILS, QUALIF_FIELDS, QUALIF_STATUS, POOL_ALERT, RECENT_DAYS, RELANCE_AFTER_DAYS, RESULTS, WEEKLY_SIZE,
-  buildEmail, competitorReason, fold, isResult, isoWeek, prospectScore, type EmailTemplate, type Prospect,
+  CALL_AFTER_MAIL_DAYS, CLOSED_STATUSES, FOLLOW_STATUSES, MAIL_STATUS, MEMBER_DAILY_EMAILS, QUALIF_FIELDS, QUALIF_STATUS, POOL_ALERT, RECENT_DAYS, RELANCE_AFTER_DAYS, RESULTS, WEEKLY_SIZE,
+  buildEmail, isParked, competitorReason, fold, isResult, isoWeek, prospectScore, type EmailTemplate, type Prospect,
 } from "../../../lib/prospection";
 
 /**
@@ -57,15 +57,21 @@ async function ensureWeek(db: Db, memberId: number, week = isoWeek()) {
   for (const p of flagged) await db.from("pro_prospects").update({ competitor: true, competitor_reason: p.competitor_reason, ...(p.status === "à qualifier" ? { status: "concurrent" } : {}), updated_at: new Date().toISOString() }).eq("id", p.id);
 
   // Sans téléphone ni e-mail : listés en dernier (score bas), le membre retrouve le numéro avec « Carte et avis » et le complète.
-  const open = all.filter(p => !p.competitor && !CLOSED_STATUSES.includes(String(p.status || "")) && !takenThisWeek.has(p.id));
+  const open = all.filter(p => !p.competitor && !CLOSED_STATUSES.includes(String(p.status || "")) && !isParked(p.status) && !takenThisWeek.has(p.id));
   const follow = open.filter(p => owner.get(p.id) === memberId && FOLLOW_STATUSES.includes(String(p.status || "")))
     .sort((a, b) => new Date(a.next_action_at || 0).getTime() - new Date(b.next_action_at || 0).getTime()).slice(0, WEEKLY_SIZE);
   const followIds = new Set(follow.map(p => p.id));
-  const fresh = open.filter(p => !followIds.has(p.id)
+  // « Le mail d'abord, l'appel ensuite » : ceux qui ont reçu le mail de campagne il y a au moins CALL_AFTER_MAIL_DAYS jours, avec un téléphone,
+  // passent avant les nouveaux. L'appel s'ouvre sur ce mail (phrase affichée sur la fiche).
+  const mailed = open.filter(p => p.status === MAIL_STATUS && p.phone && p.contacted_at && !followIds.has(p.id) && !owner.has(p.id)
+    && now - new Date(p.contacted_at).getTime() >= CALL_AFTER_MAIL_DAYS * 86400e3)
+    .sort((a, b) => prospectScore(b, now) - prospectScore(a, now)).slice(0, Math.max(0, WEEKLY_SIZE - follow.length));
+  for (const p of mailed) followIds.add(p.id);
+  const fresh = open.filter(p => !followIds.has(p.id) && p.status !== MAIL_STATUS
     && !(owner.has(p.id) && owner.get(p.id) !== memberId && FOLLOW_STATUSES.includes(String(p.status || ""))) // suivi par quelqu'un d'autre
     && (!p.contacted_at || now - new Date(p.contacted_at).getTime() > RECENT_DAYS * 86400e3 || (p.next_action_at && new Date(p.next_action_at).getTime() <= weekEnd)))
-    .sort((a, b) => prospectScore(b, now) - prospectScore(a, now)).slice(0, Math.max(0, WEEKLY_SIZE - follow.length));
-  const rows = [...follow.map(p => ({ p, origin: "suivi" })), ...fresh.map(p => ({ p, origin: "nouveau" }))]
+    .sort((a, b) => prospectScore(b, now) - prospectScore(a, now)).slice(0, Math.max(0, WEEKLY_SIZE - follow.length - mailed.length));
+  const rows = [...follow.map(p => ({ p, origin: "suivi" })), ...mailed.map(p => ({ p, origin: "nouveau" })), ...fresh.map(p => ({ p, origin: "nouveau" }))]
     .map(({ p, origin }, i) => ({ member_id: memberId, prospect_id: p.id, week, origin, rank: p.status === QUALIF_STATUS ? 0 : i + 1 }));
   if (rows.length) await must(db.from("pro_prospect_assignments").upsert(rows, { onConflict: "week,prospect_id", ignoreDuplicates: true }).select("id"));
   return rows.length;
@@ -79,8 +85,9 @@ async function memberEmailsToday(db: Db, memberId: number) {
   const { count } = await db.from("pro_prospect_emails").select("id", { count: "exact", head: true }).eq("member_id", memberId).gte("sent_at", parisDayStart().toISOString());
   return count || 0;
 }
-const emailState = (emails: EmailRow[], id: number) => {
-  const pres = emails.find(e => e.prospect_id === id && e.template === "presentation"); const rel = emails.find(e => e.prospect_id === id && e.template === "relance");
+const emailState = (emails: EmailRow[], id: number, p?: Pick<Prospect, "status" | "contacted_at">) => {
+  const rec = emails.find(e => e.prospect_id === id && e.template === "presentation"); const rel = emails.find(e => e.prospect_id === id && e.template === "relance");
+  const pres = rec || (p && p.status === MAIL_STATUS && p.contacted_at ? { sent_at: p.contacted_at } : undefined);
   return { presentation: pres?.sent_at || null, relance: rel?.sent_at || null, relanceFrom: pres ? new Date(new Date(pres.sent_at).getTime() + RELANCE_AFTER_DAYS * 86400e3).toISOString() : null };
 };
 
@@ -97,7 +104,7 @@ async function weekList(db: Db, memberId: number, week = isoWeek()) {
   const qual = new Map<number, { by: string; note: string | null; at: string }>();
   if (ids.length) for (const t of await must<{ prospect_id: number; actor: string; note: string | null; created_at: string }[]>(db.from("pro_prospect_actions").select("prospect_id,actor,note,created_at").in("prospect_id", ids).eq("action", "transfert").order("created_at", { ascending: false })))
     if (!qual.has(t.prospect_id)) qual.set(t.prospect_id, { by: byFn(t.actor), note: t.note, at: t.created_at });
-  return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id), qualified: qual.get(a.prospect_id) || null }))
+  return as.filter(a => byId.has(a.prospect_id) && !byId.get(a.prospect_id)!.competitor).map(a => ({ ...byId.get(a.prospect_id)!, origin: a.origin, assigned_at: a.assigned_at, emails: emailState(emails, a.prospect_id, byId.get(a.prospect_id)), qualified: qual.get(a.prospect_id) || null }))
     .sort((x, y) => Number(y.origin === "transfert") - Number(x.origin === "transfert"));
 }
 
@@ -240,13 +247,15 @@ async function prospectAction(db: Db, b: Body, who: Access, req: Request) {
     if (!validEmail(to)) return fail("Ce prospect n'a pas d'adresse e-mail valide.");
     const emails = await emailsOf(db, [id]);
     if (emails.some(e => e.template === template)) return fail("Ce modèle a déjà été envoyé à ce prospect.");
-    const pres = emails.find(e => e.template === "presentation");
+    // Le mail de campagne (statut « contacté (mail marge) ») vaut présentation : pas de second envoi, et la relance part de sa date.
+    const pres = emails.find(e => e.template === "presentation") || (p.status === MAIL_STATUS && p.contacted_at ? { sent_at: p.contacted_at } : undefined);
+    if (template === "presentation" && pres) return fail("La présentation a déjà été envoyée à ce prospect.");
     if (template === "relance") {
       if (!pres) return fail("Envoyez d'abord la présentation.");
       if (Date.now() - new Date(pres.sent_at).getTime() < RELANCE_AFTER_DAYS * 86400e3) return fail(`La relance est possible ${RELANCE_AFTER_DAYS} jours après la présentation (à partir du ${new Date(new Date(pres.sent_at).getTime() + RELANCE_AFTER_DAYS * 86400e3).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}).`);
       if (["pas intéressé", "client"].includes(String(p.status))) return fail("Pas de relance : le prospect a déjà répondu.");
     }
-    const mail = buildEmail(template, p, pres?.sent_at);
+    const mail = buildEmail(template, p, pres?.sent_at, clean(b.intro, 300));
     if (b.action === "preview") return NextResponse.json({ ok: true, to, subject: mail.subject, text: mail.text });
 
     if (who.who === "member" && (await memberEmailsToday(db, who.member.id)) >= MEMBER_DAILY_EMAILS) return fail(`Limite atteinte : ${MEMBER_DAILY_EMAILS} e-mails de prospection par jour. Reprenez demain.`);
@@ -327,7 +336,7 @@ async function ownerAction(db: Db, b: Body) {
       const treated = mine.filter(a => { const p = ps.find(x => x.id === a.prospect_id); return p?.contacted_at && new Date(p.contacted_at) >= new Date(a.assigned_at); }).length;
       return { id: m.id, name: m.name, active: m.active, week: mine.length, treated, byResult, emailsToday: myEmails.filter(e => new Date(e.sent_at).getTime() >= dayStart).length, emailsTotal: myEmails.length, emailsByTemplate: { presentation: myEmails.filter(e => e.template === "presentation").length, relance: myEmails.filter(e => e.template === "relance").length } };
     });
-    const list = ps.map(p => { const a = last.get(p.id); return { ...p, assigned: a ? { member: names.get(a.member_id) || `#${a.member_id}`, member_id: a.member_id, week: a.week, current: a.week === week } : null, emails: emailState(emails, p.id) }; });
+    const list = ps.map(p => { const a = last.get(p.id); return { ...p, assigned: a ? { member: names.get(a.member_id) || `#${a.member_id}`, member_id: a.member_id, week: a.week, current: a.week === week } : null, emails: emailState(emails, p.id, p) }; });
     return NextResponse.json({ ok: true, week, pool, team, prospects: list, emails: emails.slice(0, 60).map(e => ({ ...e, prospect: ps.find(p => p.id === e.prospect_id)?.name || "" })) });
   }
 

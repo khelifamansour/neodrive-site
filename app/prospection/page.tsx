@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { KINDS, QUALIF_FIELDS, RESULTS, RELANCE_AFTER_DAYS, WEEKLY_SIZE, type ResultKey } from "../../lib/prospection";
+import { CALL_AFTER_MAIL_DAYS, CIRCLES, CIRCLE_LABEL, KINDS, QUALIF_FIELDS, RESULTS, RELANCE_AFTER_DAYS, WEEKLY_SIZE, circleOf, openingLine, type Circle, type ResultKey } from "../../lib/prospection";
 
 /* Prospection revendeurs : liste de la semaine d'un membre (cookie d'équipe + section « prospection »). Fondateur : code principal (vue d'ensemble, ajout, import). */
 
@@ -115,13 +115,15 @@ function Login({ onOwner, onMember }: { onOwner: (c: string) => Promise<boolean>
 function MemberView({ api }: { api: Api }) {
   const [d, setD] = useState<MeData | null>(null); const [err, setErr] = useState("");
   const [tab, setTab] = useState<"todo" | "due" | "done" | "all">("todo");
+  const [circle, setCircle] = useState<Circle | "">("");
   const load = useCallback(async () => { try { setD(await api<MeData>({ action: "me" })); } catch (e) { setErr((e as Error).message); } }, [api]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial depuis l’API
   useEffect(() => { load(); }, [load]);
   if (!d) return <p style={{ color: err ? C.red : C.mute }}>{err || "Préparation de votre liste…"}</p>;
   const first = d.me.name.split(/\s+/)[0];
   const lists = { todo: d.list.filter(p => !done(p) || due(p)), due: d.list.filter(due), done: d.list.filter(done), all: d.list };
-  const shown = lists[tab];
+  const shown = lists[tab].filter(p => !circle || circleOf(p.kind) === circle);
+  const mailedCount = d.list.filter(p => p.emails.presentation).length;
   return <>
     <h1 style={{ fontSize: 26, margin: "14px 0 6px" }}>🤝 Ma liste de la semaine</h1>
     <p style={{ fontSize: 16, lineHeight: 1.55, margin: 0 }}>Bonjour {first} ! Voici les {d.list.length} revendeurs à contacter cette semaine ({d.week.replace("-W", ", semaine ")}). Une nouvelle liste est préparée chaque lundi : vos rappels en cours y restent.</p>
@@ -131,8 +133,12 @@ function MemberView({ api }: { api: Api }) {
     <details style={{ ...card, background: C.soft, borderColor: "#f8c8b0" }}>
       <summary style={{ fontWeight: 700, cursor: "pointer" }}>💡 Comment faire (à lire une fois)</summary>
       <ol style={{ margin: "8px 0 0", paddingLeft: 20, lineHeight: 1.55, fontSize: 15 }}>
-        <li>Ouvrez un prospect, appuyez sur <b>Appeler</b>. Demandez le responsable ou le gérant.</li>
-        <li>Présentez NeoDrive : voiture sans permis électrique neuve, vente directe, prix revendeur par lot, belle marge à la revente.</li>
+        <li><b>Le mail d’abord, l’appel ensuite.</b> Les professionnels marqués « ✉️ mail envoyé » ont déjà reçu notre présentation, au moins {CALL_AFTER_MAIL_DAYS} jours avant. Vous n’appelez donc pas « à froid » : vous prenez des nouvelles d’un mail.</li>
+        <li>Ouvrez un prospect, appuyez sur <b>Appeler</b>. Demandez le responsable ou le gérant, puis lisez la <b>phrase d’ouverture</b> affichée sur la fiche.</li>
+        <li>Votre but n’est pas de vendre : c’est de <b>proposer un partenariat et d’obtenir un rendez-vous téléphonique avec Mansour</b>. Notez « intéressé » avec le jour et l’heure qui arrangent la personne.</li>
+        <li>« Je n’ai pas vu le mail » : « Je vous le renvoie tout de suite. En deux mots : une voiture sans permis électrique neuve, que vous revendez avec une belle marge. » Puis envoyez la relance.</li>
+        <li>« Ça ne m’intéresse pas » : « Je comprends. Puis-je vous demander pourquoi ? » Notez la raison, remerciez, choisissez « pas intéressé ». On n’insiste jamais.</li>
+        <li>« Envoyez-moi plus d’informations » : envoyez le mail avec une phrase personnelle (son prénom, ce qu’il vous a dit), et proposez un rappel dans la semaine.</li>
         <li>Juste après l’appel, appuyez sur le <b>résultat</b> (et la date si « à rappeler »), avec une courte note.</li>
         <li>Si la personne veut des informations : <b>Envoyer la présentation</b> (e-mail prêt, copie à Mansour). Une seule <b>relance</b> possible {RELANCE_AFTER_DAYS} jours après.</li>
         <li>Prix à annoncer au téléphone : lots <b>dès 3 990 € HT</b> par voiture. Pour un devis précis, notez « intéressé » : Mansour s’en occupe.</li>
@@ -141,6 +147,11 @@ function MemberView({ api }: { api: Api }) {
     <div style={{ display: "flex", gap: 6, marginTop: 14, overflowX: "auto", paddingBottom: 2 }}>
       {([["todo", "À traiter"], ["due", "Rappels du jour"], ["done", "Contactés"], ["all", "Tous"]] as const).map(([k, t]) => <button key={k} onClick={() => setTab(k)} style={{ ...(tab === k ? btn(C.ink, true) : ghost()), flex: "none" }}>{t} ({lists[k].length})</button>)}
     </div>
+    <div style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto", paddingBottom: 2 }}>
+      <button onClick={() => setCircle("")} style={{ ...(circle === "" ? btn(C.brand, true) : ghost()), flex: "none" }}>Tous les domaines</button>
+      {CIRCLES.map(c => <button key={c} onClick={() => setCircle(c)} style={{ ...(circle === c ? btn(C.brand, true) : ghost()), flex: "none" }}>{CIRCLE_LABEL[c]} ({lists[tab].filter(p => circleOf(p.kind) === c).length})</button>)}
+    </div>
+    <p style={hint}>✉️ {mailedCount} professionnel{mailedCount > 1 ? "s" : ""} de votre liste {mailedCount > 1 ? "ont" : "a"} déjà reçu le mail de présentation.</p>
     {err ? <p style={{ color: C.red, fontWeight: 600 }}>{err}</p> : null}
     {!d.list.length ? <p style={{ ...card, color: C.mute }}>Aucun prospect disponible pour le moment. Mansour va en ajouter.</p> : null}
     {d.handed ? <p style={{ ...hint, marginTop: 10 }}>➡️ {d.handed} prospect{d.handed > 1 ? "s" : ""} qualifié{d.handed > 1 ? "s" : ""} et passé{d.handed > 1 ? "s" : ""} cette semaine.</p> : null}
@@ -159,6 +170,7 @@ function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P;
   const [result, setResult] = useState<ResultKey | "">(""); const [note, setNote] = useState(""); const [next, setNext] = useState("");
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const [preview, setPreview] = useState<{ template: string; to: string; subject: string; text: string } | null>(null);
+  const [intro, setIntro] = useState("");
   const [hist, setHist] = useState<{ actions: { actor: string; action: string; result: string | null; note: string | null; next_action_at: string | null; created_at: string }[] } | null>(null);
   const run = async (key: string, body: Record<string, unknown>, ok = "✅ Enregistré.") => {
     setBusy(key); setErr(""); setMsg("");
@@ -170,8 +182,8 @@ function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P;
     if (await run("result", { action: "result", result, note, next })) { setResult(""); setNote(""); setNext(""); onChange(); }
   };
   const saveNote = async () => { if (await run("note", { action: "note", note, next })) { setNote(""); setNext(""); onChange(); } };
-  const showPreview = async (template: string) => { setPreview(null); const j = await run("preview", { action: "preview", template }, ""); if (j) setPreview({ template, ...(j as unknown as { to: string; subject: string; text: string }) }); };
-  const send = async () => { if (!preview) return; if (await run("email", { action: "email", template: preview.template })) { setPreview(null); onChange(); } };
+  const showPreview = async (template: string) => { setPreview(null); const j = await run("preview", { action: "preview", template, intro }, ""); if (j) setPreview({ template, ...(j as unknown as { to: string; subject: string; text: string }) }); };
+  const send = async () => { if (!preview) return; if (await run("email", { action: "email", template: preview.template, intro })) { setPreview(null); setIntro(""); onChange(); } };
   const loadHist = async () => { try { setHist(await api({ action: "history", id: p.id })); } catch (e) { setErr((e as Error).message); } };
   const relanceReady = Boolean(p.emails.presentation && !p.emails.relance && p.emails.relanceFrom && new Date(p.emails.relanceFrom) <= new Date());
   const rating = p.rating ? `★ ${Number(p.rating).toFixed(1)}${p.reviews_count ? ` (${p.reviews_count})` : ""}` : "";
@@ -187,7 +199,8 @@ function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P;
         {p.origin === "suivi" ? <span style={chip(C.amberBg, "#92400e")}>suivi</span> : null}
         {p.qualified && !owner ? <span style={chip(C.greenBg, C.green)}>✅ qualifié par {p.qualified.by}</span> : null}
         {p.next_action_at ? <span style={{ color: due(p) ? C.brand : C.mute, fontWeight: due(p) ? 700 : 400 }}>⏰ {fmt(p.next_action_at)}</span> : null}
-        {p.emails.presentation ? <span>✉️ {p.emails.relance ? "relancé" : "présentation envoyée"}</span> : null}
+        <span style={chip("#f1f1f1", "#555")}>{CIRCLE_LABEL[circleOf(p.kind)]}</span>
+        {p.emails.presentation ? <span style={chip(C.blueBg, C.blue)}>✉️ {p.emails.relance ? `relancé le ${fmt(p.emails.relance)}` : `mail envoyé le ${fmt(p.emails.presentation)}`}</span> : null}
         {owner && p.assigned ? <span>👤 {p.assigned.member} ({p.assigned.week}{p.assigned.current ? ", cette semaine" : ""})</span> : null}
         {owner && p.competitor ? <span style={chip(C.redBg, C.red)}>concurrent</span> : null}
       </div>
@@ -199,6 +212,7 @@ function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P;
         <a href={`https://www.google.com/maps/search/${encodeURIComponent(`${p.name} ${p.city || ""}`)}`} target="_blank" rel="noopener noreferrer" style={ghost()}>🗺️ Carte et avis</a>
       </div>
       <p style={{ ...hint, color: C.ink }}>{p.email ? <>✉️ {p.email}</> : "Pas d’e-mail : demandez-le pendant l’appel et notez-le pour Mansour."}{p.address ? <><br />🏠 {p.address}</> : null}{p.brand_network ? <><br />Réseau : {p.brand_network}</> : null}</p>
+      {p.emails.presentation && !owner ? <p style={{ background: C.blueBg, borderRadius: 10, padding: "8px 10px", fontSize: 15, margin: "8px 0 0", lineHeight: 1.5 }}>🗣️ <b>Pour ouvrir l’appel :</b> « {openingLine(p.emails.presentation)} »</p> : null}
       <ContactFix p={p} run={run} onChange={onChange} />
       {owner && p.competitor_reason ? <p style={{ ...hint, color: C.red }}>{p.competitor_reason}</p> : null}
       {p.qualified ? <p style={{ background: C.greenBg, borderRadius: 10, padding: "8px 10px", fontSize: 14, margin: "8px 0 0", lineHeight: 1.45 }}>✅ <b>Qualifié par {p.qualified.by}</b> le {fmt(p.qualified.at)}{p.qualified.note ? <><br />{p.qualified.note}</> : null}</p> : null}
@@ -218,6 +232,7 @@ function ProspectCard({ p, api, onChange, owner = false, targets = [] }: { p: P;
       </div>
 
       <label style={lab}>E-mails</label>
+      <input value={intro} onChange={e => { setIntro(e.target.value); setPreview(null); }} maxLength={300} style={{ ...input, marginBottom: 8 }} placeholder="Phrase personnelle en début de mail (facultatif). Ex. : Suite à notre échange de ce matin, M. Martin, voici notre offre." />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button onClick={() => showPreview("presentation")} disabled={!p.email || !!p.emails.presentation || !!busy} style={p.email && !p.emails.presentation ? btn(C.blue, true) : ghost()}>{p.emails.presentation ? `✅ Présentation envoyée le ${fmt(p.emails.presentation)}` : "✉️ Envoyer la présentation"}</button>
         <button onClick={() => showPreview("relance")} disabled={!relanceReady || !!busy} style={relanceReady ? btn(C.blue, true) : ghost()}>{p.emails.relance ? `✅ Relancé le ${fmt(p.emails.relance)}` : p.emails.presentation && !relanceReady ? `🔁 Relance possible le ${fmt(p.emails.relanceFrom)}` : "🔁 Relance"}</button>

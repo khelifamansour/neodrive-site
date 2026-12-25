@@ -49,6 +49,26 @@ export const QUALIF_FIELDS = [
 ] as const;
 export const QUALIF_STATUS = "qualifié";
 
+/** Campagne « le mail d'abord, l'appel ensuite » (règle du fondateur, 25/12/2026) : le mail de présentation part en campagne,
+ *  puis le prospect entre en tête de la liste d'appels CALL_AFTER_MAIL_DAYS jours plus tard. L'appel s'ouvre sur ce mail. */
+export const MAIL_STATUS = "contacté (mail marge)";
+export const CALL_AFTER_MAIL_DAYS = 2;
+/** Fichiers pas encore ouverts aux appels (à valider par le fondateur, presse, financement, doublons, exclus) : jamais dans une liste. */
+export const isParked = (status: unknown) => /à valider|doublon|ne pas |^financement|^presse|e-mail invalide|^refus$|leboncoin/i.test(String(status || ""));
+
+/** Trois cercles de prospection : le cœur de métier, les métiers voisins, puis l'élargissement (entrepreneurs qui cherchent une opportunité). */
+export const CIRCLES = ["cœur", "connexe", "périphérique"] as const;
+export type Circle = typeof CIRCLES[number];
+export const CIRCLE_LABEL: Record<Circle, string> = { "cœur": "🎯 Dans le domaine", "connexe": "🔗 Domaine connexe", "périphérique": "🌍 Domaine périphérique" };
+export function circleOf(kind: unknown): Circle {
+  const k = String(kind ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/moto|scoot|quad|vsp|multimarque|^vo$|garage|marchand|mobilit|location|reseau|sans permis|electrique leger/.test(k)) return "cœur";
+  if (/motoculture|velo|camping|depot-vente auto|carrosserie|agricole/.test(k)) return "connexe";
+  return "périphérique";
+}
+/** Phrase d'ouverture de l'appel quand le mail de présentation est déjà parti. */
+export const openingLine = (sentAt: string) => `Bonjour, c'est NeoDrive. Nous vous avons envoyé un mail le ${new Date(sentAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" })} pour un partenariat sur les voitures sans permis. L'avez-vous vu ?`;
+
 export const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 const COMPETITOR_BRANDS = /(aixam|ligier|microcar|chatenet|bellier|casalini|\bjdm\b|topolino|citroen ami|minauto|grecav|voltango)/;
@@ -115,7 +135,7 @@ export const TEMPLATE_LABEL: Record<EmailTemplate, string> = { presentation: "Pr
 const CLOSING = "MERCI DE RÉPONDRE À TOUS ET DE M'ÉCRIRE SUR KHELIFAMANSOUR@HOTMAIL.FR";
 
 /** E-mail B2B prêt à envoyer (sujet, HTML, texte brut pour l'aperçu). Aucun prix d'achat usine : uniquement le barème revendeur. */
-export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "city" | "postal_code" | "department">, firstSentAt?: string | null) {
+export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "city" | "postal_code" | "department">, firstSentAt?: string | null, intro?: string | null) {
   const name = String(p.name || "").trim();
   const city = String(p.city || "").trim();
   const N = esc(name), Ci = esc(city);
@@ -153,6 +173,9 @@ export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "
       "Un appel de 10 minutes vous conviendrait-il ? Répondez simplement à cet e-mail avec un créneau qui vous arrange.",
     ];
   }
+  // Phrase personnelle du membre (facultative), juste après « Bonjour, » : texte simple, échappé, soumis aux mêmes règles de marque.
+  const personal = String(intro || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (personal) paras.splice(1, 0, esc(personal));
   paras.push("Bien cordialement,<br>L'équipe NeoDrive");
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:620px">${paras.map(x => Array.isArray(x) ? `<p style="margin:0 0 6px">${x[0]}</p><ul style="margin:0 0 14px;padding-left:20px">${x.slice(1).map(li => `<li>${esc(li)}</li>`).join("")}</ul>` : `<p style="margin:0 0 14px">${x}</p>`).join("")}<p style="margin:18px 0 0;font-weight:700">${CLOSING}</p></div>`;
   const text = html.replace(/<br>/g, "\n").replace(/<\/(p|li)>/g, "\n").replace(/<li>/g, "• ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\n{3,}/g, "\n\n").trim();
