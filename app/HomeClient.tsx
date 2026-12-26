@@ -30,9 +30,9 @@ export default function HomeClient() {
       </section>
 
       <section className="trustBar">
-        <div><strong>6 ans</strong><span>d’expérience voiture sans permis</span></div>
-        <div><strong>Toulouse</strong><span>entreprise française · Muret (31)</span></div>
-        <div><strong>France</strong><span>livrée devant chez vous</span></div>
+        <div><strong>Plus de 60</strong><span>voitures déjà livrées à nos clients</span></div>
+        <div><strong>35 départements</strong><span>déjà livrés, partout en France</span></div>
+        <div><strong>6 ans</strong><span>d’expérience · Muret (31), près de Toulouse</span></div>
       </section>
 
       <section className="clientMoments">
@@ -53,6 +53,20 @@ export default function HomeClient() {
             <video controls preload="metadata" playsInline><source src="/client1.mp4" type="video/mp4" /></video>
             <div><strong>Livraison client</strong><span>Région de Strasbourg</span></div>
           </article>
+        </div>
+      </section>
+
+
+      <section className="stepsSection">
+        <div className="sectionHeader compact">
+          <span className="miniBadge">Comment ça se passe</span>
+          <h2>Simple, du premier appel à la livraison.</h2>
+        </div>
+        <div className="stepsGrid">
+          <article><b>1</b><h3>Vous réservez</h3><p>En ligne ou par téléphone, en quelques minutes. Aucun acompte à verser.</p></article>
+          <article><b>2</b><h3>Nous préparons tout</h3><p>Préparation de la voiture et démarches de carte grise : nous nous en occupons pour vous.</p></article>
+          <article><b>3</b><h3>Livraison chez vous</h3><p>La voiture arrive devant votre domicile, avec une prise en main sur place.</p></article>
+          <article><b>4</b><h3>Vous payez à la livraison</h3><p>Par virement instantané, une fois la voiture devant vous. Pas avant.</p></article>
         </div>
       </section>
 
@@ -165,6 +179,25 @@ export default function HomeClient() {
         <p className="whyNote">* Tarif constructeur Citroën Ami relevé sur citroen.fr en août 2026, version d’entrée de gamme. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
       </section>
 
+
+      <section className="companySection">
+        <div className="companyHead">
+          <span className="miniBadge">Qui sommes-nous</span>
+          <h2>Une entreprise française, joignable et engagée.</h2>
+          <p>NeoDrive est une marque toulousaine de voitures électriques sans permis. Nous vendons en direct, sans intermédiaire, et nous restons à vos côtés après la livraison.</p>
+        </div>
+        <div className="companyGrid">
+          <article><h3>Une société établie</h3><p>Siège à Muret (Haute-Garonne), SIREN 908 645 393. Six ans d’expérience dans la voiture sans permis.</p></article>
+          <article><h3>Un interlocuteur direct</h3><p>Vous parlez à une vraie personne, par téléphone ou WhatsApp, avant et après votre achat.</p></article>
+          <article><h3>Garantie 2 ans</h3><p>En cas de panne, nous intervenons chez vous. Pièces détachées disponibles.</p></article>
+          <article><h3>Nous faisons votre carte grise</h3><p>Voitures homologuées en Europe et immatriculées en France : nous préparons votre dossier.</p></article>
+        </div>
+        <div className="companyActions">
+          <a href="tel:+33689781710" className="companyCall">📞 06 89 78 17 10</a>
+          <a href="/sav" className="companyLink">Voir notre service après-vente →</a>
+        </div>
+      </section>
+
       <section className="emotionSection">
         <div className="emotionText">
           <span className="miniBadge">Voir avant d’acheter</span>
@@ -223,6 +256,26 @@ export default function HomeClient() {
 
       <style jsx>{`
         .page{width:100%;overflow:hidden;background:#fff;color:#101010;font-family:Arial,sans-serif}
+        .stepsSection{width:min(1180px,calc(100% - 48px));margin:0 auto 90px}
+        .stepsGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+        .stepsGrid article{background:#faf7f2;border:1px solid #f0e8dc;border-radius:22px;padding:24px 20px}
+        .stepsGrid b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#f97316;color:#fff;font-size:18px;font-weight:950}
+        .stepsGrid h3{font-size:20px;line-height:1.15;margin:14px 0 8px;font-weight:950;letter-spacing:-.3px}
+        .stepsGrid p{margin:0;color:#5c5c5c;font-size:15.5px;line-height:1.55}
+        .companySection{width:min(1180px,calc(100% - 48px));margin:0 auto 100px;background:#faf7f2;border:1px solid #f0e8dc;border-radius:34px;padding:52px 48px}
+        .companyHead{max-width:780px;margin-bottom:30px}
+        .companyHead h2{font-size:clamp(32px,4.6vw,50px);line-height:1.06;letter-spacing:-1.6px;margin:14px 0 12px;font-weight:950}
+        .companyHead p{margin:0;font-size:18px;line-height:1.6;color:#555}
+        .companyGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+        .companyGrid article{background:#fff;border:1px solid #eee;border-radius:20px;padding:22px 20px}
+        .companyGrid h3{font-size:18px;line-height:1.2;margin:0 0 8px;font-weight:950}
+        .companyGrid p{margin:0;color:#5c5c5c;font-size:15px;line-height:1.55}
+        .companyActions{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:28px}
+        .companyCall{background:#111;color:#fff;text-decoration:none;font-weight:900;font-size:18px;padding:15px 24px;border-radius:999px}
+        .companyLink{color:#c2410c;font-weight:800;text-decoration:none;font-size:16px}
+        @media(max-width:900px){.stepsSection{width:calc(100% - 28px);margin-bottom:56px}.stepsGrid{grid-template-columns:1fr 1fr;gap:12px}.stepsGrid article{padding:18px 16px;border-radius:18px}.stepsGrid h3{font-size:17px}.stepsGrid p{font-size:14.5px}.companySection{width:calc(100% - 28px);margin-bottom:62px;padding:30px 22px;border-radius:26px}.companyGrid{grid-template-columns:1fr 1fr;gap:12px}.companyHead p{font-size:16px}.companyCall{width:100%;text-align:center}}
+        @media(max-width:520px){.companyGrid{grid-template-columns:1fr}.companyHead h2{font-size:30px;letter-spacing:-1.2px}}
+
         .hero{position:relative;min-height:700px;background:url('/hero-reel.jpg') center 65%/cover no-repeat;display:flex;align-items:center;padding:80px 8%;color:#fff}
         .heroOverlay{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.46) 45%,rgba(0,0,0,.12) 100%)}
         .heroContent{position:relative;z-index:1;max-width:760px}
