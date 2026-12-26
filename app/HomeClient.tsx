@@ -30,7 +30,7 @@ export default function HomeClient() {
       </section>
 
       <section className="trustBar">
-        <div><strong>Plus de 60</strong><span>voitures déjà livrées à nos clients</span></div>
+        <div><strong>Des centaines</strong><span>de véhicules livrés en 6 ans</span></div>
         <div><strong>35 départements</strong><span>déjà livrés, partout en France</span></div>
         <div><strong>6 ans</strong><span>d’expérience · Muret (31), près de Toulouse</span></div>
       </section>
