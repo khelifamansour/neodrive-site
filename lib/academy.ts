@@ -1593,6 +1593,15 @@ const ALL_MODULES: Module[] = [
         text: [],
       },
       {
+        title: "Les pièces détachées : 15 ans",
+        list: [
+          "Les pièces détachées sont disponibles pendant 15 ans. Ne dites jamais « 2 ans » : 2 ans, c’est la durée de la garantie, pas celle des pièces.",
+          "Toutes les pièces sont sur le site, avec les prix : /pieces. Le client peut les acheter à tout moment, pendant ou après la garantie. Envoyez-lui le lien.",
+          "Pendant la garantie de 2 ans, une pièce défaillante est remplacée gratuitement. Après la garantie, ou si le client casse quelque chose, il achète la pièce sur le site.",
+        ],
+        text: [],
+      },
+      {
         title: "Accident, litige, remboursement",
         text: ["Ces dossiers sont repris directement par Mansour. Vous écoutez, vous notez, vous transmettez."],
       },
@@ -1610,6 +1619,7 @@ const ALL_MODULES: Module[] = [
       "Envoyer le client vers l’outil NeoDiag (pas encore disponible).",
     ],
     quiz: [
+      { q: "Un client demande combien de temps les pièces détachées seront disponibles. Vous répondez…", options: ["15 ans, et toutes les pièces sont sur le site (/pieces)", "2 ans, comme la garantie", "Je ne sais pas", "Tant que la voiture est neuve"], answer: 0, why: "Pièces : 15 ans. Garantie : 2 ans. Ne confondez pas les deux." },
       { q: "Un client SAV appelle. Par quoi commencez-vous ?", options: ["Le rassurer et comprendre le problème, une question à la fois", "Lui présenter la Confort Plus", "Lui promettre un remboursement", "Lui dire de rappeler plus tard"], answer: 0, why: "Pas de présentation commerciale : on aide, on comprend." },
       { q: "Où s’ouvre un ticket SAV ?", options: ["Sur la page SAV du site (/sav)", "Sur Leboncoin", "Par courrier uniquement", "Chez un concessionnaire"], answer: 0, why: "La page /sav crée le ticket et donne une référence de suivi." },
       { q: "Que faut-il rassembler pour le ticket ?", options: ["Nom, contact, VIN, description claire, photos ou vidéo", "Seulement le prénom", "Le RIB du client", "Rien, Mansour devinera"], answer: 0, why: "Plus la demande est précise, plus la réponse est rapide." },
@@ -2215,6 +2225,7 @@ export const ARGUMENTAIRE: ArgItem[] = [
   { theme: "Hésitation", objection: "« Je dois demander à ma fille. »", reponse: "Bien sûr, c’est important. Je vous rappelle quel jour, après en avoir parlé ? (Noter « À rappeler » avec la date : pas de livraison programmée.)" },
   { theme: "Concurrents", objection: "Le client cite lui-même une autre marque", reponse: "On ne critique personne et on ne cite pas d’autres marques. On revient à nos faits : neuve dès 3 990 €, structure et carrosserie en acier, chauffage, caméra et radar de recul, Bluetooth et alarme sur la Confort, garantie 2 ans, paiement uniquement à la livraison." },
   { theme: "Loi", objection: "« Mon fils a 14 ans, il peut conduire ? »", reponse: "Oui, dès 14 ans, avec le permis AM (l’ancien BSR). Pensez aussi à l’assurance, obligatoire avant de rouler." },
+  { theme: "Produit", objection: "« Vous avez les pièces détachées ? Et après les 2 ans de garantie ? »", reponse: "Oui, les pièces détachées sont disponibles pendant 15 ans. Elles sont toutes sur notre site, avec les prix, et vous pouvez les acheter à tout moment. Pendant la garantie, une pièce défaillante est remplacée gratuitement ; après, ou en cas de casse, vous commandez la pièce. Je vous envoie le lien." },
   { theme: "Loi", objection: "« C’est garanti ? »", reponse: "Oui, la voiture est garantie 2 ans à partir de la livraison. Pour un problème, le client ouvre une demande sur la page SAV et un technicien l’étudie." },
   { theme: "Reprise", objection: "« Vous reprenez mon ancienne voiture ? »", reponse: "Nous ne faisons pas de reprise. Le mieux est de vendre votre ancien véhicule de votre côté." },
   { theme: "Reprise", objection: "« Vous avez des voitures d’occasion ? »", reponse: "Nous proposons uniquement des voitures neuves, dès 3 990 €, garanties 2 ans, sans contrôle technique pendant 5 ans. (On ne reprend pas le mot « occasion ».)" },

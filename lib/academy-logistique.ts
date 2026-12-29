@@ -581,6 +581,7 @@ const PIECES_LESSONS: Lesson[] = [
   {
     title: "Votre rôle sur les pièces",
     list: [
+      "Les pièces détachées sont disponibles pour les clients pendant 15 ans : toutes sont proposées sur la page /pieces, achetables à tout moment. Sous garantie (2 ans), une pièce défaillante est remplacée gratuitement.",
       "Les pièces détachées arrivent avec certains lots de voitures (par exemple « 18 voitures + 15 pièces » sur un conteneur) ou dans des commandes de pièces passées au fournisseur par le fondateur.",
       "Vous tenez l’inventaire des pièces : référence, nom, quantité, lieu (quel centre), et ce qui est réservé à un client.",
       "Vous suivez trois listes dans les outils : les commandes de pièces des clients (page /pieces), les besoins du SAV (pièce à envoyer sous garantie) et les commandes au fournisseur en cours.",
