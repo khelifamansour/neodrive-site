@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { CARTE_GRISE_FILE_LABEL, CARTE_GRISE_MAX_FILE } from "../../../../lib/carte-grise";
 import s from "./pieces.module.css";
 
-export type Item = { key: string; label: string; text: string; reason: string };
+export type Item = { key: string; label: string; text: string; reason: string; tip?: string };
 type Result = Record<string, { status: string; reason: string }>;
 
 /** Choix des photos / PDF par document, dépôt direct dans le stockage privé, puis vérification automatique. */
@@ -50,6 +50,7 @@ export default function Upload({ token, items }: { token: string; items: Item[] 
       <b>{it.label}</b>
       <p>{it.text}</p>
       {it.reason ? <p className={s.redo}>À refaire : {it.reason}</p> : null}
+      {it.tip ? <p>💡 {it.tip}</p> : null}
       <label className={s.pick}>📷 Ajouter une photo ou un PDF{it.key === "cni" ? " (recto et verso)" : ""}
         <input type="file" accept="image/*,application/pdf" multiple onChange={e => { add(it.key, e.target.files); e.target.value = ""; }} />
       </label>

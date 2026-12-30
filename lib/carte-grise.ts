@@ -41,7 +41,7 @@ export const overallLabel = (c: Pick<DocCheck, "overall" | "pieces">) =>
   c.overall === "complet" ? (Object.values(c.pieces || {}).some(p => p.remark) ? "COMPLET avec remarques" : "COMPLET")
   : c.overall === "à vérifier" ? "À VÉRIFIER (non bloquant)" : "INCOMPLET";
 /** Demande de pièces au client (lien /carte-grise/pieces/<missing_token>). received : pièces déposées depuis la demande. */
-export type MissingRequest = { keys: string[]; note?: string; at: string; by?: string; received?: string[]; done_at?: string; sms?: boolean; email?: boolean; auto?: number };
+export type MissingRequest = { keys: string[]; note?: string; at: string; by?: string; received?: string[]; done_at?: string; sms?: boolean; email?: boolean; auto?: number; reminders?: number; escalated_at?: string };
 
 /** Pièces obligatoires pour un dossier complet (le CNIT est facultatif quand le COC est fourni). */
 export const CARTE_GRISE_REQUIRED = ["cni", "justificatif_domicile", "mandat_carte_grise_signe", "coc", "devis_signe"];
@@ -79,8 +79,8 @@ export function pendingKeys(req: MissingRequest | null | undefined, check: DocCh
 
 const gsm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\n]/g, "");
 /** SMS (texte GSM, sans accents) et message WhatsApp de demande de pièces. */
-export const missingSmsText = (prenom: string | null, url: string) => gsm(`Bonjour${prenom ? " " + prenom.trim() : ""}, pour finaliser votre carte grise il nous manque un ou plusieurs documents. Envoyez-les en photo ici : ${url}\nL'equipe NeoDrive`);
-export const missingWaText = (prenom: string | null, url: string, labels: string[]) => `Bonjour${prenom ? " " + prenom.trim() : ""}, pour finaliser votre carte grise il nous manque :\n${labels.map(l => `• ${l}`).join("\n")}\n\nVous pouvez les envoyer en photo ou en PDF ici : ${url}\n\nMerci, l’équipe NeoDrive`;
+export const missingSmsText = (prenom: string | null, url: string, reminder = false) => gsm(`Bonjour${prenom ? " " + prenom.trim() : ""}, ${reminder ? "petit rappel : " : ""}pour finaliser votre carte grise il nous manque un ou plusieurs documents. Envoyez-les en photo ici : ${url} . Besoin d'aide : 06 89 78 17 10.\nL'equipe NeoDrive`);
+export const missingWaText = (prenom: string | null, url: string, labels: string[]) => `Bonjour${prenom ? " " + prenom.trim() : ""}, pour finaliser votre carte grise il nous manque :\n${labels.map(l => `• ${l}`).join("\n")}\n\nVous pouvez les envoyer en photo ou en PDF ici : ${url}\n\nBesoin d’aide ? 06 89 78 17 10.\n\nMerci, l’équipe NeoDrive`;
 
 /* ───────────── Carte grise préparée avant la livraison (/carte-grise/preparer/<jeton>) ───────────── */
 

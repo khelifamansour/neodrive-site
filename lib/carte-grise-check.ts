@@ -234,20 +234,20 @@ export function docCheckHtml(check: DocCheck | null | undefined) {
  * Demande au client les pièces manquantes ou à refaire : lien privé, SMS et e-mail.
  * Sur un dossier déjà envoyé à NK Services, active le renvoi automatique une fois le dossier complet.
  */
-export async function requestMissing(sb: DB, d: CarteGriseDossier, opts: { keys?: string[]; note?: string; sms?: boolean; email?: boolean; by?: string; auto_resend?: boolean; auto?: number } = {}) {
+export async function requestMissing(sb: DB, d: CarteGriseDossier, opts: { keys?: string[]; note?: string; sms?: boolean; email?: boolean; by?: string; auto_resend?: boolean; auto?: number; reminders?: number } = {}) {
   const valid = new Set(CARTE_GRISE_FILES.map(f => f.key as string));
   const keys = [...new Set((opts.keys?.length ? opts.keys : pendingKeys(null, d.doc_check)).filter(k => valid.has(k)))];
   if (!keys.length) throw new Error("Aucune pièce à demander : cochez au moins une pièce (ou lancez l'analyse).");
   const token = d.missing_token || randomBytes(24).toString("hex");
   const url = piecesUrl(token);
   const note = String(opts.note || "").trim().slice(0, 500);
-  const req: MissingRequest = { keys, ...(note ? { note } : {}), at: new Date().toISOString(), by: opts.by || "Mansour", received: [], auto: opts.auto ?? d.missing_request?.auto };
+  const req: MissingRequest = { keys, ...(note ? { note } : {}), at: new Date().toISOString(), by: opts.by || "Mansour", received: [], auto: opts.auto ?? d.missing_request?.auto, reminders: opts.reminders ?? (opts.auto ? d.missing_request?.reminders : 0) };
   const auto = opts.auto_resend ?? (!!d.sent_to_provider_at || d.status === "envoyé");
   const labels = keys.map(k => CARTE_GRISE_FILE_LABEL[k] || k);
   const out: { sms: string; email: string } = { sms: "non envoyé", email: "non envoyé" };
   await applyStoredSecrets();
   if (opts.sms !== false && d.telephone && brevoReady()) {
-    try { await sendSms(d.telephone, missingSmsText(d.prenom, url), "transactional"); out.sms = "envoyé"; req.sms = true; } catch (e) { out.sms = `échec : ${(e as Error).message}`; }
+    try { await sendSms(d.telephone, missingSmsText(d.prenom, url, !!opts.reminders), "transactional"); out.sms = "envoyé"; req.sms = true; } catch (e) { out.sms = `échec : ${(e as Error).message}`; }
   } else if (opts.sms !== false) out.sms = d.telephone ? "Brevo non connecté" : "pas de téléphone";
   if (opts.email !== false && d.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && brevoReady()) {
     const items = keys.map(k => `<li style="margin-bottom:8px"><b>${esc(CARTE_GRISE_CLIENT_TEXT[k] || CARTE_GRISE_FILE_LABEL[k] || k)}</b>${d.doc_check?.pieces?.[k]?.reason && d.doc_check.pieces[k].status !== "ok" && d.doc_check.pieces[k].status !== "manquant" ? `<br><span style="color:#b45309">${esc(d.doc_check.pieces[k].reason)}</span>` : ""}</li>`).join("");
@@ -258,8 +258,9 @@ ${note ? `<p>${esc(note)}</p>` : ""}
 <p>Vous pouvez les envoyer en photo (depuis votre téléphone) ou en PDF, en cliquant ici :</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Envoyer mes documents</a></p>
 <p style="color:#666;font-size:13px">Ou copiez ce lien : ${esc(url)}</p>
+<p>Besoin d’aide pour les envoyer ? Appelez-nous au 06 89 78 17 10.</p>
 <p>Merci,<br>L’équipe NeoDrive</p></div>`;
-    try { await sendEmail(d.email, fullName(d), "Carte grise NeoDrive : document(s) à nous envoyer", html, undefined, { priority: true, label: "carte-grise-pieces-client" }); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
+    try { await sendEmail(d.email, fullName(d), `${opts.reminders ? "Rappel : " : ""}Carte grise NeoDrive : document(s) à nous envoyer`, html, undefined, { priority: true, label: "carte-grise-pieces-client" }); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
   } else if (opts.email !== false) out.email = d.email ? "Brevo non connecté" : "pas d'e-mail";
   const line = `📨 ${nowFr()} : pièces demandées au client (${labels.join(", ")}) – SMS ${out.sms}, e-mail ${out.email}${auto ? " – renvoi automatique à NK Services quand complet" : ""}`;
   const { error } = await sb.from("carte_grise_dossiers").update({ missing_token: token, missing_request: req, auto_resend: auto, notes: [d.notes, line].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }).eq("id", d.id);
