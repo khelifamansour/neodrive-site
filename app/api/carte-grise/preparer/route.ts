@@ -5,7 +5,7 @@ import {
   type CarteGriseFile,
 } from "../../../../lib/carte-grise";
 import { CARTE_GRISE_BUCKET, findDossier, type CarteGriseDossier } from "../../../../lib/carte-grise-server";
-import { checkDocuments } from "../../../../lib/carte-grise-check";
+import { autoRequest, checkDocuments } from "../../../../lib/carte-grise-check";
 import { finalizePrep, prepDossier, prepStage, prepVehicle, reservationByToken, type PrepReservation } from "../../../../lib/carte-grise-prep";
 import { stampMandat } from "../../../../lib/mandat-cachet";
 import { analyseDossier } from "../../../../lib/stock";
@@ -152,7 +152,7 @@ export async function POST(req: Request) {
       if (error) throw new Error(error.message);
       // Contrôle tolérant des pièces (identité, domicile) : au plus ~55 s d'attente pour le client, la suite continue après la réponse.
       const check = checkDocuments(sb, d.id, { keys }).catch(e => { console.error("[carte-grise] préparer contrôle", e); return null; });
-      after(() => check.then(() => undefined));
+      after(() => check.then(c => c ? autoRequest(sb, d.id, keys) : null).then(() => undefined));
       await Promise.race([check, new Promise(res => setTimeout(res, 55_000))]);
       const fresh = await findDossier(sb, { id: d.id });
       return NextResponse.json(view(r, fresh, v));
@@ -205,6 +205,7 @@ export async function POST(req: Request) {
           const x = await findDossier(sb, { id });
           if (x) await stampMandat(sb, x);
           await analyseDossier(sb, id, { notify: true, extra: warn });
+          await autoRequest(sb, id, ["mandat_carte_grise_signe"]);
         } catch (e) { console.error("[carte-grise] préparer finalisation", e); }
       });
       return NextResponse.json({ ok: true, stage: "termine" });

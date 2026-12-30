@@ -41,7 +41,7 @@ export const overallLabel = (c: Pick<DocCheck, "overall" | "pieces">) =>
   c.overall === "complet" ? (Object.values(c.pieces || {}).some(p => p.remark) ? "COMPLET avec remarques" : "COMPLET")
   : c.overall === "à vérifier" ? "À VÉRIFIER (non bloquant)" : "INCOMPLET";
 /** Demande de pièces au client (lien /carte-grise/pieces/<missing_token>). received : pièces déposées depuis la demande. */
-export type MissingRequest = { keys: string[]; note?: string; at: string; by?: string; received?: string[]; done_at?: string; sms?: boolean; email?: boolean };
+export type MissingRequest = { keys: string[]; note?: string; at: string; by?: string; received?: string[]; done_at?: string; sms?: boolean; email?: boolean; auto?: number };
 
 /** Pièces obligatoires pour un dossier complet (le CNIT est facultatif quand le COC est fourni). */
 export const CARTE_GRISE_REQUIRED = ["cni", "justificatif_domicile", "mandat_carte_grise_signe", "coc", "devis_signe"];
