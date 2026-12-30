@@ -12,7 +12,8 @@ const utc = (s: string) => new Date(`${s}T12:00:00Z`);
 /** Jours de la plage convenue (0 = dimanche) : conseiller particuliers du mardi au samedi (décision 14/12), les autres du lundi au vendredi. */
 export const workdaysFor = (role?: string | null) => role === "closer" ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5];
 /** Plage indicative affichée dans « Ma journée ». */
-export const plageFor = (role?: string | null) => role === "closer" ? "du mardi au samedi, de 10 h à 13 h et de 14 h à 19 h" : "du lundi au vendredi, de 9 h à 12 h 30 et de 13 h 30 à 18 h";
+/** `plage` : horaires convenus avec la personne (team_members.pay_terms.plage), sinon ceux de son rôle. */
+export const plageFor = (role?: string | null, plage?: string | null) => plage ? plage : role === "closer" ? "du mardi au samedi, de 10 h à 13 h et de 14 h à 19 h" : "du lundi au vendredi, de 9 h à 12 h 30 et de 13 h 30 à 18 h";
 
 /**
  * Jour de mission : J1 = date de début, puis un jour par jour de la plage convenue (days, par défaut lundi au vendredi).

@@ -3,7 +3,7 @@
 import React from "react";
 import GoogleReviews from "./_components/GoogleReviews";
 import SocialLinks from "./_components/SocialLinks";
-import { FinanceHint, CreditNotice } from "./_components/FinanceHint";
+import { FinanceHint, CreditHero, CreditNotice } from "./_components/FinanceHint";
 
 export default function HomeClient() {
   return (
@@ -14,7 +14,7 @@ export default function HomeClient() {
           <span className="badge">🇫🇷 Marque toulousaine</span>
           <h1>La liberté de rouler, simplement.</h1>
           <p className="price">Dès 3 990 €</p>
-          <FinanceHint price={3990} style={{ fontSize: 17, margin: "0 0 10px" }} />
+          <CreditHero />
           <p className="subtitle">Une voiture électrique sans permis, neuve, rassurante et accessible.</p>
           <div className="heroProof">
             <span>✓ 0 € d’acompte</span>
@@ -25,7 +25,7 @@ export default function HomeClient() {
             <a href="/reservation-devis" className="reserveBtn">Réserver</a>
             <a href="/videos" className="secondaryBtn">▶ Voir les vidéos</a>
           </div>
-          <CreditNotice price={3990} label="NeoDrive Essentielle" style={{ margin: "18px 0 0", maxWidth: 560, fontSize: 11.5 }} />
+          <CreditNotice style={{ margin: "18px 0 0", maxWidth: 560, fontSize: 11.5 }} />
         </div>
       </section>
 
@@ -160,7 +160,7 @@ export default function HomeClient() {
           </article>
         </div>
         <p style={{ textAlign: "center", color: "#666", fontSize: 14, margin: "14px 0 6px" }}>Nouveaux tarifs à partir du 24 décembre 2026. Confort et Confort Plus+ : livraison et préparation 350 € partout en France métropolitaine, carte grise 150 €.</p>
-        <CreditNotice price={5990} label="NeoDrive Confort" style={{ textAlign: "center", color: "#555" }} />
+        <CreditNotice style={{ textAlign: "center", color: "#555" }} />
       </section>
 
       <section className="whySection">

@@ -30,7 +30,7 @@ export async function makeFinanceDevis(d: DevisInput) {
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(10);
   t("MK HOLDING SAS - NeoDrive", m, 83, 87); t("SIREN 908 645 393", m, 89, 87); t("Muret (31)", m, 95, 87);
   t(`${d.prenom} ${d.nom}`, 111, 83, 78);
-  const addr = pdf.splitTextToSize(`${d.adresse}, ${d.codePostal} ${d.ville}`, 78); pdf.text(addr, 111, 89);
+  const addr = pdf.splitTextToSize([d.adresse, `${d.codePostal} ${d.ville}`.trim()].filter(Boolean).join(", "), 78); pdf.text(addr, 111, 89);
   pdf.text([d.email, d.telephone].filter(Boolean).join(" · "), 111, 89 + addr.length * 5, { maxWidth: 78 });
 
   pdf.setFillColor(246, 248, 252); pdf.roundedRect(m, 108, 176, 72, 3, 3, "F");

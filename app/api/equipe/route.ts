@@ -131,7 +131,7 @@ export async function POST(req: Request) {
   if (b.action === "journee") {
     const oid = Number(owner);
     const since = parisDayStart();
-    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date").eq("id", oid).maybeSingle();
+    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date,pay_terms").eq("id", oid).maybeSingle();
     const omRole = String((om as { role?: string } | null)?.role || "");
     const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null, undefined, workdaysFor(omRole));
     const { data: objs } = await db.from("team_objectives").select("member_id,month,calls_per_day,sales_target,note");
@@ -156,14 +156,14 @@ export async function POST(req: Request) {
     const week1 = !md1 || md1.before || md1.day <= 5;
     const prosWeek1 = role === "pros" && week1;
     const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1, learnWeek: week1 });
-    return NextResponse.json({ ok: true, role, role_day, plage: plageFor(role), mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+    return NextResponse.json({ ok: true, role, role_day, plage: plageFor(role, (om as { pay_terms?: { plage?: string } | null } | null)?.pay_terms?.plage), mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
   }
 
   // Compte rendu de prestation (5 minutes) : « matin » = sur le jour ouvré précédent, « soir » = sur aujourd'hui. Un par jour ouvré.
   if (b.action === "cr_submit") {
     const kind = b.kind === "soir" ? "soir" : "matin";
     const today = parisDate(now);
-    if (kind === "soir" && !isWorkdayFor(member.role, today)) return NextResponse.json({ ok: false, error: `Le compte rendu du soir se fait un jour de votre plage (${plageFor(member.role).split(", de")[0]}).` }, { status: 400 });
+    if (kind === "soir" && !isWorkdayFor(member.role, today)) return NextResponse.json({ ok: false, error: `Le compte rendu du soir se fait un jour de votre plage (${plageFor(member.role, (member as { pay_terms?: { plage?: string } | null }).pay_terms?.plage).split(", de")[0]}).` }, { status: 400 });
     const day = kind === "soir" ? today : prevWorkday(today, member.role);
     const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000), suggestion: clean(b.suggestion, 1500) };
     if (f.done.length < CR_MIN.done) return NextResponse.json({ ok: false, error: `« Ce que j'ai fait » : au moins ${CR_MIN.done} caractères (ici ${f.done.length}). Appels, résultats, clients prometteurs…` }, { status: 400 });

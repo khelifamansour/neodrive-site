@@ -442,9 +442,10 @@ export default function CgvPage() {
 
       <h2 id="financement">14. Financement</h2>
       <p>
-        Vous pouvez demander un financement sur la page <a href="/financement">Financement</a> : vous faites une
-        simulation indicative, puis déposez votre dossier et vos justificatifs. NeoDrive vérifie le dossier et le
-        transmet à son partenaire financier. L’offre de crédit est émise par l’organisme prêteur, qui seul décide
+        Le crédit concerne uniquement la NeoDrive Confort, en stock ; les versions sur commande se paient comptant. Sur la
+        page <a href="/financement">Financement</a>, vous laissez vos coordonnées et recevez le lien vers un comparateur de prêt
+        personnel tenu par un courtier en crédit (Chrome Advisor). Vous remplissez et envoyez vous-même votre demande :
+        NeoDrive n’est ni prêteur ni courtier. L’offre de crédit est émise par l’organisme prêteur, qui seul décide
         d’accepter ou non votre demande et fixe les conditions définitives.
       </p>
       <p>

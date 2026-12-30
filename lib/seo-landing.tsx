@@ -39,7 +39,7 @@ function PriceBox() {
       </article>)}
     </div>
     <p style={{ color: "#374151", marginTop: 14 }}>Prix TTC du véhicule. À ajouter selon votre choix : la carte grise ({REGISTRATION_PRICE} € : {REGISTRATION_DETAIL.replace(/\.$/, "")}) et, pour la Confort et la Confort Plus, la livraison et la préparation ({DELIVERY_FLAT_PRICE} € partout en France métropolitaine, avec environ 2 heures de préparation par un technicien), soit {fmt(CONFORT_DELIVERED_TOTAL)} pour une Confort livrée avec sa carte grise. Pour l’Essentielle, la livraison à domicile coûte de {DELIVERY_PRICE_MIN} à {DELIVERY_PRICE_MAX} € selon le département. Retrait possible à Muret. Réservation sans acompte, paiement à la livraison. <a href="/reservation-devis">Calculer mon prix livré</a> · <a href="/financement">Simuler un financement</a> · <a href="/temoignage">Voir le témoignage d’une cliente</a></p>
-    <CreditNotice price={VEHICLES.confort.price} label="NeoDrive Confort" style={{ margin: "8px 0 0", color: "#6b7280", opacity: 1 }} />
+    <CreditNotice style={{ margin: "8px 0 0", color: "#6b7280", opacity: 1 }} />
   </section>;
 }
 
