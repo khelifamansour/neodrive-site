@@ -35,6 +35,7 @@ const TILES: Tile[] = [
   { href: "/equipe", icon: "📞", title: "Prospects", text: "Vos clients à rappeler, les appels et les messages WhatsApp.", section: "crm" },
   { href: "/prospection", icon: "🤝", title: "Prospection revendeurs", text: "Ma liste de la semaine : garages et magasins à appeler, résultats et e-mails de présentation.", section: "prospection" },
   { href: "/clients", icon: "⭐", title: "Clients et avis", text: "Prendre des nouvelles des clients livrés et leur demander un avis Google.", section: "clients" },
+  { href: "/credit", icon: "💳", title: "Dossiers de crédit", text: "Les clients qui demandent un crédit : pièces reçues, ce qui manque, relances.", section: "financement" },
   { href: "/stock", icon: "🔧", title: "Ancien stock", text: "Les voitures d’occasion à remettre en état et à vendre.", section: "stock" },
   { href: "/idees", icon: "💡", title: "Idées et développement", text: "Proposez une idée pour améliorer NeoDrive, suivez son avancement.", section: "any" },
   { href: "/academy", icon: "🎓", title: "NeoDrive Academy", text: "La formation closer : 10 modules, QCM et argumentaire.", section: "academy" },

@@ -17,6 +17,7 @@ export const SECTIONS = {
   crm: "Prospects (espace équipe)",
   prospection: "Prospection revendeurs (listes, appels, e-mails)",
   clients: "Clients et avis",
+  financement: "Dossiers de crédit (pièces des clients, suivi)",
   rentabilite: "Rentabilité (estimation)",
   giga: "Giga Analyse",
   conformite: "Conformité (banques, documents)",

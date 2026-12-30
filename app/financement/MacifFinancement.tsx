@@ -90,7 +90,7 @@ const lab:React.CSSProperties={display:"block",fontSize:13,fontWeight:700,color:
 function DevisForm(){
  const [model,setModel]=useState<VehicleKey>("confort");
  const [f,setF]=useState({prenom:"",nom:"",email:"",telephone:"",adresse:"",code_postal:"",ville:""});
- const [busy,setBusy]=useState(false);const [err,setErr]=useState("");const [done,setDone]=useState("");
+ const [busy,setBusy]=useState(false);const [err,setErr]=useState("");const [done,setDone]=useState("");const [token,setToken]=useState("");
  const set=(k:keyof typeof f)=>(e:React.ChangeEvent<HTMLInputElement>)=>setF(v=>({...v,[k]:k==="code_postal"?e.target.value.replace(/\D/g,"").slice(0,5):e.target.value}));
  const ok=f.prenom.trim()&&f.nom.trim()&&f.telephone.trim()&&f.adresse.trim()&&f.ville.trim()&&/^\d{5}$/.test(f.code_postal)&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email);
  const q=/^\d{5}$/.test(f.code_postal)?calculateQuote(model,f.code_postal,true):null;
@@ -102,7 +102,7 @@ function DevisForm(){
    const qq=calculateQuote(model,f.code_postal,true);
    const pdf=await makeFinanceDevis({ref,modele:VEHICLES[model].label,prixVehicule:qq.vehiclePrice,carteGrise:qq.registrationPrice,livraison:qq.delivery.status==="estimated"?qq.delivery.price:null,total:qq.total,prenom:f.prenom,nom:f.nom,email:f.email,telephone:f.telephone,adresse:f.adresse,codePostal:f.code_postal,ville:f.ville});
    await savePdf(pdf,"devis-neodrive-"+ref+".pdf");
-   setDone(ref);
+   setDone(ref);setToken(res?.token||"");
   }catch{setErr("Le devis n’a pas pu être créé. Réessayez, ou écrivez-nous sur WhatsApp.");}
   finally{setBusy(false);}
  };
@@ -126,5 +126,6 @@ function DevisForm(){
   <button type="submit" className={r.btnPrimary} disabled={!ok||busy} style={{width:"100%",marginTop:16}}>{busy?"Création du devis…":"Télécharger mon devis PDF"}</button>
   {err?<p role="alert" style={{color:"#c0392b",marginTop:10}}>{err}</p>:null}
   {done?<p style={{marginTop:12,padding:12,borderRadius:12,background:"#eaf7ef",fontSize:15}}>✅ Votre devis <b>{done}</b> est prêt. Étape suivante : appelez la Macif au <b>{MACIF_PHONE}</b> et dites « demande de crédit ».</p>:null}
+  {done&&token?<div style={{marginTop:12,padding:16,borderRadius:14,border:"2px solid #e8592a",background:"#fff8f3"}}><b style={{fontSize:17}}>Vous voulez être accompagné ?</b><p style={{margin:"6px 0 12px",fontSize:15,lineHeight:1.5}}>Indiquez votre situation et déposez vos pièces dans votre dossier personnel. Nous vérifions qu’il ne manque rien et nous vous guidons. Vous validez et signez vous-même votre demande.</p><a href={"/financement/dossier/"+token} className={r.btnPrimary} style={{display:"block",textAlign:"center"}}>Ouvrir mon dossier →</a></div>:null}
  </form>;
 }

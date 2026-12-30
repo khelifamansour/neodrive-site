@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { applyStoredSecrets } from "../../../../lib/integrations";
 import { brevoReady, OWNER_EMAIL, sendEmail } from "../../../../lib/brevo";
 import { VEHICLES, calculateQuote, type VehicleKey } from "../../../../lib/neodrive-pricing";
+import { randomBytes } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 const SB = "https://tzlsdjzcxdjaatcpwqwn.supabase.co";
@@ -26,21 +27,26 @@ export async function POST(req: Request) {
   const ref = "DEV-" + new Date().getFullYear() + "-" + String(Date.now()).slice(-7);
   const row = { ref, ...a, modele: VEHICLES[model].label, prix_vehicule: q.vehiclePrice, carte_grise: q.registrationPrice, livraison: q.delivery.status === "estimated" ? q.delivery.price : null, total: q.total };
   const db = createClient(SB, sk, { auth: { persistSession: false } });
-  // Même téléphone dans les dernières 24 h : on met à jour au lieu de créer un doublon.
+  // Même personne (téléphone, nom, code postal) dans les dernières 24 h : mise à jour au lieu d'un doublon.
+  // Le lien du dossier n'est jamais redonné sur un simple numéro de téléphone.
   const since = new Date(Date.now() - 864e5).toISOString();
-  const { data: prev } = await db.from("financement_etudes").select("id,ref").eq("telephone", a.telephone).gt("created_at", since).limit(1);
-  if (prev?.length) {
-    await db.from("financement_etudes").update({ ...row, ref: prev[0].ref }).eq("id", prev[0].id);
-    return NextResponse.json({ ok: true, ref: prev[0].ref });
+  const { data: prev } = await db.from("financement_etudes").select("id,ref,token,nom,code_postal").eq("telephone", a.telephone).gt("created_at", since).order("created_at", { ascending: false }).limit(5);
+  const same = prev?.find(p => String(p.nom).toLowerCase() === a.nom.toLowerCase() && p.code_postal === a.code_postal);
+  if (same) {
+    const token = same.token || randomBytes(24).toString("hex");
+    await db.from("financement_etudes").update({ ...row, ref: same.ref, token }).eq("id", same.id);
+    return NextResponse.json({ ok: true, ref: same.ref, token });
   }
-  const { error } = await db.from("financement_etudes").insert(row);
+  const token = randomBytes(24).toString("hex");
+  const { error } = await db.from("financement_etudes").insert({ ...row, token });
   if (error) return NextResponse.json({ ok: false }, { status: 500 });
   await applyStoredSecrets();
   if (brevoReady()) {
     const html = `<p><b>Devis téléchargé pour une demande de crédit Macif</b> (étude de financement, pas une réservation).</p>
 <p>${esc(a.prenom)} ${esc(a.nom)} · ${esc(a.telephone)} · ${esc(a.email)}<br/>${esc(a.adresse)}, ${esc(a.code_postal)} ${esc(a.ville)}</p>
-<p>${esc(row.modele)} · total ${row.total ?? "sur devis"} € · réf. ${ref}</p>`;
+<p>${esc(row.modele)} · total ${row.total ?? "sur devis"} € · réf. ${ref}</p>
+<p><a href="https://www.easydrive-auto.fr/credit">Suivre ce dossier</a></p>`;
     await sendEmail(OWNER_EMAIL, "NeoDrive", `Étude financement Macif : ${a.prenom} ${a.nom} (${a.code_postal})`, html, undefined, { label: "financement", replyTo: a.email || OWNER_EMAIL }).catch(() => null);
   }
-  return NextResponse.json({ ok: true, ref });
+  return NextResponse.json({ ok: true, ref, token });
 }
