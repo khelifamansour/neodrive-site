@@ -24,12 +24,25 @@ export type Situation = {
   enfants: number; co: boolean; coRevenu: number; apport: number; duree: number;
 };
 
+export const DUREES = [24, 36, 48, 60, 72, 84] as const;
+/** Mention à afficher à côté de toute mensualité. */
+export const EXEMPLE_TAUX = "Exemples indicatifs au TAEG fixe de 6,49 %, sans assurance (simulateur Macif, décembre 2026). L’organisme fixe son taux selon votre profil.";
+export type Offre = { mois: number; mensualite: number; total: number; cout: number };
+/** Du remboursement rapide (grosses mensualités) au plus étalé (petites mensualités). */
+export function offres(montant: number): Offre[] {
+  return DUREES.map(mois => {
+    const mensualite = Math.round(monthlyPayment(montant, mois, TAUX) * 100) / 100;
+    const total = Math.round(mensualite * mois * 100) / 100;
+    return { mois, mensualite, total, cout: Math.round((total - montant) * 100) / 100 };
+  });
+}
+
 export function readSituation(v: unknown): Situation | null {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const n = (x: unknown, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(String(x ?? "").replace(/[^\d.]/g, "")) || 0)));
   const profil = String(o.profil || "") as Profil;
   if (!(profil in PROFILS)) return null;
-  const duree = [36, 48, 60, 72, 84].includes(Number(o.duree)) ? Number(o.duree) : 84;
+  const duree = (DUREES as readonly number[]).includes(Number(o.duree)) ? Number(o.duree) : 84;
   const co = o.co === true || o.co === "oui";
   return { profil, naissance: n(o.naissance, 2100), revenu: n(o.revenu), autres: n(o.autres), loyer: n(o.loyer), credits: n(o.credits), enfants: n(o.enfants, 20), co, coRevenu: co ? n(o.coRevenu) : 0, apport: n(o.apport), duree };
 }
@@ -38,8 +51,9 @@ export type DocAsk = { key: string; label: string; optional?: boolean };
 export function docsFor(s: Pick<Situation, "profil" | "co"> | null): DocAsk[] {
   const list: DocAsk[] = [
     { key: "identite", label: "Pièce d’identité (recto et verso)" },
-    { key: "domicile", label: "Justificatif de domicile de moins de 3 mois" },
-    { key: "impots", label: "Dernier avis d’imposition" },
+    { key: "domicile", label: "Justificatif de domicile : facture de moins de 3 mois (pas une quittance de loyer)" },
+    { key: "impots", label: "Dernier avis d’imposition complet" },
+    { key: "releves", label: "3 derniers relevés de compte bancaire" },
   ];
   const p = s?.profil;
   if (p === "retraite") list.push({ key: "pension", label: "Dernier relevé ou attestation de pension" });

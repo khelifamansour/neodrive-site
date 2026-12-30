@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { CREDIT_WARNING, FINANCE_MAX_FILE } from "../../../../lib/neodrive-finance";
-import { PROFILS, docsFor, type Profil } from "../../../../lib/credit";
+import { EXEMPLE_TAUX, PROFILS, docsFor, offres, type Profil } from "../../../../lib/credit";
 
 type Info = { prenom: string; modele: string; total: number | null; recues: string[]; situationRecue: boolean };
 const C = { ink: "#141414", mute: "#666", line: "#e5e0d8", brand: "#e8592a" };
@@ -81,12 +81,22 @@ export default function Dossier({ token }: { token: string }) {
         {num("credits", "Autres crédits en cours, par mois (€)", "0")}
         {num("enfants", "Personnes à charge")}
         {num("apport", "Apport possible (€)", "0")}
-        <label><span style={lab}>Durée souhaitée</span><select style={input} value={f.duree} onChange={set("duree")}>{[36, 48, 60, 72, 84].map(m => <option key={m} value={m}>{m} mois</option>)}</select></label>
         <label><span style={lab}>Avec un co-emprunteur (conjoint, enfant…) ?</span><select style={input} value={f.co} onChange={set("co")}><option value="non">Non</option><option value="oui">Oui</option></select></label>
         {f.co === "oui" ? num("coRevenu", "Son revenu net par mois (€)") : null}
       </section>
+      {info.total ? <section style={card}>
+        <b style={{ fontSize: 17 }}>2. Choisissez votre mensualité</b>
+        <p style={{ margin: "6px 0 10px", color: C.mute, fontSize: 14 }}>Plus c’est court, moins le crédit coûte. Plus c’est long, plus la mensualité est petite.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+          {offres(Math.max(0, info.total - (Number(f.apport.replace(/\D/g, "")) || 0))).map(o => <button type="button" key={o.mois} aria-pressed={f.duree === String(o.mois)} onClick={() => setF(v => ({ ...v, duree: String(o.mois) }))} style={{ padding: "11px 8px", borderRadius: 12, font: "inherit", color: C.ink, cursor: "pointer", border: f.duree === String(o.mois) ? `2.5px solid ${C.brand}` : "1.5px solid #ddd5ca", background: f.duree === String(o.mois) ? "#fff3ee" : "#fff" }}>
+            <b style={{ display: "block", fontSize: 19 }}>{o.mensualite.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} €/mois</b>
+            <span style={{ fontSize: 13, color: C.mute }}>{o.mois} mois · total {Math.round(o.total).toLocaleString("fr-FR")} €</span>
+          </button>)}
+        </div>
+        <p style={{ margin: "10px 0 0", fontSize: 12.5, color: C.mute }}>{EXEMPLE_TAUX} <b>{CREDIT_WARNING}</b></p>
+      </section> : null}
       <section style={card}>
-        <b style={{ fontSize: 17 }}>2. Vos pièces</b>
+        <b style={{ fontSize: 17 }}>{info.total ? 3 : 2}. Vos pièces</b>
         {asks.length ? asks.map(d => <label key={d.key}><span style={lab}>{info.recues.includes(d.key) ? "✅ " : ""}{d.label}{d.optional ? " (si vous l’avez)" : ""}</span><input type="file" multiple accept="image/*,application/pdf" onChange={pick(d.key)} style={{ ...input, padding: 9, fontSize: 14 }} /></label>) : <p style={{ color: C.mute, margin: "8px 0 0" }}>Choisissez d’abord votre situation : la liste des pièces s’affiche ici.</p>}
       </section>
       <section style={card}>

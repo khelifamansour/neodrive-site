@@ -37,6 +37,7 @@ const TILES: Tile[] = [
   { href: "/clients", icon: "⭐", title: "Clients et avis", text: "Prendre des nouvelles des clients livrés et leur demander un avis Google.", section: "clients" },
   { href: "/credit", icon: "💳", title: "Dossiers de crédit", text: "Les clients qui demandent un crédit : pièces reçues, ce qui manque, relances.", section: "financement" },
   { href: "/stock", icon: "🔧", title: "Ancien stock", text: "Les voitures d’occasion à remettre en état et à vendre.", section: "stock" },
+  { href: "/assistant", icon: "✨", title: "Assistant d’écriture", text: "Rédiger un e-mail, un SMS ou un vocal : dictez, l’IA écrit, vous relisez et vous envoyez.", section: "any" },
   { href: "/idees", icon: "💡", title: "Idées et développement", text: "Proposez une idée pour améliorer NeoDrive, suivez son avancement.", section: "any" },
   { href: "/academy", icon: "🎓", title: "NeoDrive Academy", text: "La formation closer : 10 modules, QCM et argumentaire.", section: "academy" },
   { href: "/rh", icon: "🗂️", title: "Espace RH", text: "Mes informations, mes documents et mon contrat. Fondateur : dossiers et contrats de l’équipe.", section: "rh" },

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PROFILS, docsFor, type Analyse, type Situation } from "../../lib/credit";
+import { EXEMPLE_TAUX, PROFILS, docsFor, offres, type Analyse, type Situation } from "../../lib/credit";
+import { CREDIT_WARNING } from "../../lib/neodrive-finance";
 
 type Row = {
   id: string; ref: string; created_at: string; prenom: string; nom: string; telephone: string; email: string; adresse: string; code_postal: string; ville: string;
@@ -25,6 +26,14 @@ function fiche(r: Row) {
       `Loyer / crédit immobilier : ${s.loyer} €`, `Autres crédits : ${s.credits} €`, `Personnes à charge : ${s.enfants}`, `Co-emprunteur : ${s.co ? `oui, ${s.coRevenu} €` : "non"}`,
       `Apport : ${s.apport} €`, `Montant à emprunter : ${r.analyse.montant} €`, `Durée : ${s.duree} mois`] : []),
   ].join("\n");
+}
+
+/** Trois choix à proposer au client : court, moyen, étalé. */
+function proposition(r: Row) {
+  const list = offres(r.analyse.montant).filter(o => [36, 60, 84].includes(o.mois));
+  return [`Bonjour ${r.prenom}, voici des exemples pour votre ${r.modele} (${r.analyse.montant} € à financer) :`,
+    ...list.map(o => `- ${o.mois} mois : environ ${Math.round(o.mensualite)} € par mois (total ${Math.round(o.total)} €)`),
+    `${EXEMPLE_TAUX} ${CREDIT_WARNING}`, "L'équipe NeoDrive, 06 89 78 17 10"].join("\n");
 }
 
 export default function Credit() {
@@ -96,6 +105,9 @@ export default function Credit() {
           {a.niveau === "incomplet" ? <b>Le client n’a pas encore indiqué sa situation.</b> : <><b>Mensualité estimée : {a.mensualite.toLocaleString("fr-FR")} € sur {r.situation?.duree} mois</b><div>Revenus {a.revenus} € · charges {a.charges} € · endettement {a.endettement} % · il reste {a.reste} € par mois</div></>}
           {a.conseils.map(c => <div key={c}>➜ {c}</div>)}
         </div>
+        <b>Mensualités à proposer</b>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 6px" }}>{offres(a.montant).map(o => <span key={o.mois} style={{ border: `1px solid ${C.line}`, borderRadius: 9, padding: "5px 9px", fontSize: 13.5 }}><b>{Math.round(o.mensualite)} €</b> × {o.mois}</span>)}</div>
+        <button onClick={() => copy(proposition(r), "✅ Proposition copiée")} style={{ ...btn("#8b857c"), marginBottom: 10 }}>Copier 3 choix pour le client</button><br />
         <b>Pièces reçues</b>
         {r.docs.length ? <div style={{ display: "grid", gap: 4, margin: "4px 0 8px" }}>{r.docs.map(d => <button key={d.i} onClick={() => view(r.id, d.i)} style={{ ...input, textAlign: "left", cursor: "pointer", background: "#fafafa" }}>📄 {asks.find(x => x.key === d.key)?.label || d.key} — {d.name}</button>)}</div> : <p style={{ margin: "4px 0 8px", color: C.mute }}>Aucune.</p>}
         {a.manquantes.length ? <p style={{ margin: "0 0 10px" }}><b>Il manque :</b> {a.manquantes.join(" · ")}</p> : <p style={{ margin: "0 0 10px" }}>✅ Dossier complet.</p>}

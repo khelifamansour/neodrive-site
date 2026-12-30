@@ -18,7 +18,7 @@ const cityLinks=[
 export default function SiteShell({children}:{children:React.ReactNode}){
  const[open,setOpen]=useState(false);const close=()=>setOpen(false);
  // Pages de travail et liens personnels, sans traceurs (tournée du chauffeur, signature du client, espace équipe, dossier de crédit) : plein écran, sans en-tête ni pied de page du site.
- const bare=/^\/(chauffeur|app|accuse\/confirmer|mon-espace|espace-revendeur|espaces-admin|equipe|credit|financement\/dossier)(\/|$)/.test(usePathname()||"");
+ const bare=/^\/(chauffeur|app|accuse\/confirmer|mon-espace|espace-revendeur|espaces-admin|equipe|credit|assistant|financement\/dossier)(\/|$)/.test(usePathname()||"");
  if(bare)return <>{children}<style jsx global>{`html,body{margin:0;padding:0;background:#f6f4f0}*{box-sizing:border-box}`}</style></>;
  return <>
   <SeoGlobalTracker/>
