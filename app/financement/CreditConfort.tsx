@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { VEHICLES, calculateQuote } from "../../lib/neodrive-pricing";
-import { CHROME_MENTION, CONFORT_LOAN, CREDIT_DURATIONS, CREDIT_WARNING, FINANCE, creditExampleText, monthlyPayment } from "../../lib/neodrive-finance";
+import { CHROME_MENTION, APPORT, APPORT_LOAN, CONFORT_LOAN, CREDIT_DURATIONS, CREDIT_WARNING, creditExampleText, monthlyPayment } from "../../lib/neodrive-finance";
 import { frMobile } from "../../lib/credit";
 import { makeFinanceDevis } from "../../lib/devis-financement-pdf";
 import { savePdf } from "../../lib/save-pdf";
@@ -14,28 +14,31 @@ import r from "../reservation-devis/reservation.module.css";
 import s from "./financement.module.css";
 
 const eur = (n: number, d = 0) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
-const month = (m: number) => monthlyPayment(CONFORT_LOAN, m);
-const LOWEST = Math.ceil(month(84));
 const card: React.CSSProperties = { background: "#fff", border: "1px solid #ece6dd", borderRadius: 22, padding: "22px 20px", marginTop: 18 };
 const field: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", padding: "14px 12px", border: "1.5px solid #ddd5ca", borderRadius: 12, font: "inherit", fontSize: 16, background: "#fff" };
 const lab: React.CSSProperties = { display: "block", fontSize: 13, fontWeight: 700, color: "#435063", margin: "10px 0 4px" };
 
 export default function CreditConfort() {
   const [months, setMonths] = useState<number>(84);
-  const total = Math.round(month(months) * 100) / 100 * months;
+  const [apport, setApport] = useState<number>(APPORT);
+  const amount = apport ? APPORT_LOAN : CONFORT_LOAN;
+  const month = (m: number) => monthlyPayment(amount, m);
 
   return <main className={`${r.page} ${s.page}`}>
     <section style={{ ...card, marginTop: 0, background: "#f6efe4", textAlign: "center", padding: "26px 16px" }}>
       <span className={r.kicker}><i /> NeoDrive Confort · en stock</span>
       <h1 style={{ fontSize: "clamp(26px,6vw,40px)", lineHeight: 1.1, margin: "14px 0 4px" }}>Votre voiture sans permis à crédit</h1>
-      <p style={{ margin: "6px 0 0", lineHeight: 1 }}><span style={{ fontSize: 18, fontWeight: 700 }}>environ </span><strong style={{ fontSize: "clamp(56px,17vw,104px)", color: "#e8592a", letterSpacing: -2 }}>{Math.ceil(month(months))} €</strong><span style={{ fontSize: 22, fontWeight: 800 }}> /mois*</span></p>
-      <p style={{ margin: "4px 0 12px", fontSize: 15 }}>sur {months} mois, pour {eur(CONFORT_LOAN)} empruntés</p>
+      <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", margin: "12px 0" }}>
+        {[APPORT, 0].map(x => <button type="button" key={x} onClick={() => setApport(x)} aria-pressed={apport === x} style={{ padding: "10px 16px", borderRadius: 999, border: apport === x ? "2.5px solid #e8592a" : "1.5px solid #ddd5ca", background: apport === x ? "#fff" : "transparent", font: "inherit", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>{x ? `Avec ${eur(x)} d’apport` : "Sans apport"}</button>)}
+      </div>
+      <p style={{ margin: 0, lineHeight: 1 }}><span style={{ fontSize: 18, fontWeight: 700 }}>environ </span><strong style={{ fontSize: "clamp(56px,17vw,104px)", color: "#e8592a", letterSpacing: -2 }}>{Math.ceil(month(months))} €</strong><span style={{ fontSize: 22, fontWeight: 800 }}> /mois*</span></p>
+      <p style={{ margin: "4px 0 12px", fontSize: 15 }}>{apport ? `avec ${eur(apport)} d’apport` : "sans apport"}, sur {months} mois, pour {eur(amount)} empruntés</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, maxWidth: 520, margin: "0 auto" }}>
         {CREDIT_DURATIONS.map(m => <button type="button" key={m} onClick={() => setMonths(m)} aria-pressed={months === m} style={{ padding: "10px 4px", borderRadius: 14, border: months === m ? "2.5px solid #e8592a" : "1.5px solid #ddd5ca", background: "#fff", font: "inherit", cursor: "pointer" }}>
           <b style={{ display: "block", fontSize: 21 }}>{Math.ceil(month(m))} €</b><small style={{ color: "#666" }}>sur {m} mois</small>
         </button>)}
       </div>
-      <p style={{ margin: "12px 0 0", fontSize: 13, color: "#555" }}>* Simulation approximative. Sur {months} mois : montant total dû environ {eur(total)}, TAEG fixe {FINANCE.taeg.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} %.</p>
+      <p style={{ margin: "12px 0 0", fontSize: 13, color: "#555" }}>* Donné à titre indicatif. Pour votre montant exact, faites la simulation et votre demande sur le simulateur. Exemple complet en bas de page.</p>
       <p style={{ margin: "6px 0 0", fontSize: 13.5, fontWeight: 800 }}>{CREDIT_WARNING}</p>
       <a href="#demande" className={r.btnPrimary} style={{ display: "block", maxWidth: 460, margin: "16px auto 0", textAlign: "center" }}>Faire ma demande de crédit →</a>
     </section>
@@ -86,7 +89,7 @@ function DemandeForm() {
 
   if (done) return <section id="demande" style={{ ...card, border: "2.5px solid #e8592a", textAlign: "center" }}>
     <h2 style={{ margin: 0, fontSize: 23 }}>✅ C’est noté, {f.prenom}</h2>
-    <p style={{ margin: "8px 0 14px", fontSize: 16, lineHeight: 1.5 }}>Faites votre demande maintenant. Montant à indiquer : <b style={{ fontSize: 20 }}>{eur(done.montant)}</b></p>
+    <p style={{ margin: "8px 0 14px", fontSize: 16, lineHeight: 1.5 }}>Faites votre demande maintenant. Montant à indiquer : <b style={{ fontSize: 20 }}>{eur(done.montant)}</b><br /><small>ou {eur(APPORT_LOAN)} si vous mettez {eur(APPORT)} d’apport</small></p>
     <a href={"/c/" + done.code} target="_blank" rel="noreferrer" className={r.btnPrimary} style={{ display: "block", textAlign: "center", fontSize: 18 }}>Faire ma demande de crédit →</a>
     <p style={{ margin: "8px 0 0", fontWeight: 800 }}>{CHROME_MENTION}</p>
     <p style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.55, color: "#444" }}>Gardez sous la main : pièce d’identité, revenus, RIB, date d’ouverture de votre compte et, si vous travaillez, date de votre contrat. Le lien vous est aussi envoyé par SMS et e-mail, et nous vous appelons.</p>

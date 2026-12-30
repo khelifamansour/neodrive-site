@@ -16,6 +16,9 @@ export const CREDIT_DURATIONS = [24, 36, 48, 60, 72, 84] as const;
 /** Le comparateur avance par tranches de 500 € : Confort livrée (6 490 €) → demander 6 500 €. */
 export const loanFor = (total: number) => Math.ceil(total / 500) * 500;
 export const CONFORT_LOAN = loanFor(CONFORT_DELIVERED_TOTAL);
+/** Mensualité mise en avant sur le site (fondateur, 30/12) : avec 1 500 € d'apport, payés à la livraison. */
+export const APPORT = 1500;
+export const APPORT_LOAN = loanFor(CONFORT_DELIVERED_TOTAL - APPORT);
 
 /** Comparateur de prêt personnel Chrome Advisor (courtier, ORIAS 19 004 324). Le client remplit seul sa demande. */
 export const CHROME_URL = "https://chrome-advisor.ecredit.eloa.io/eimmo/57fea31b-182a-4ece-b9c2-f2d6807ff961";
@@ -43,6 +46,6 @@ export function representativeExample(amount: number) {
 const fr = (n: number, d = 0) => n.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f/g, "\u00a0");
 /** Exemple complet (montant, durée, taux, coût) à afficher avec toute mensualité (art. L312-6 C. conso). */
 export function creditExampleText() {
-  const ex = representativeExample(CONFORT_LOAN);
-  return `Exemple indicatif pour un prêt personnel de ${fr(ex.amount)} € (NeoDrive Confort 5 990 €, livraison et préparation 350 €, carte grise 150 €), sur ${ex.months} mois : ${ex.months} mensualités de ${fr(ex.monthly, 2)} €, TAEG fixe ${fr(ex.taeg, 2)} %, taux débiteur fixe ${fr(ex.tauxDebiteur, 2)} %, frais de dossier ${fr(ex.fraisDossier)} €, coût total du crédit ${fr(ex.cost, 2)} €, montant total dû ${fr(ex.totalDue, 2)} €. Hors assurance facultative. Le taux réel dépend de votre profil ; sous réserve d’acceptation par l’organisme prêteur. Délai de rétractation de 14 jours.`;
+  const ex = representativeExample(APPORT_LOAN), full = representativeExample(CONFORT_LOAN);
+  return `Exemple indicatif avec ${fr(APPORT)} € d’apport, payés à la livraison : prêt personnel de ${fr(ex.amount)} € sur ${ex.months} mois (NeoDrive Confort 5 990 €, livraison et préparation 350 €, carte grise 150 €), ${ex.months} mensualités de ${fr(ex.monthly, 2)} €, TAEG fixe ${fr(ex.taeg, 2)} %, taux débiteur fixe ${fr(ex.tauxDebiteur, 2)} %, frais de dossier ${fr(ex.fraisDossier)} €, coût total du crédit ${fr(ex.cost, 2)} €, montant total dû ${fr(ex.totalDue, 2)} €. Sans apport : prêt de ${fr(full.amount)} €, ${full.months} mensualités de ${fr(full.monthly, 2)} €, montant total dû ${fr(full.totalDue, 2)} €. Hors assurance facultative. Le taux réel dépend de votre profil ; sous réserve d’acceptation par l’organisme prêteur. Délai de rétractation de 14 jours.`;
 }

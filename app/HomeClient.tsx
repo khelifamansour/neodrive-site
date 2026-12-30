@@ -25,7 +25,6 @@ export default function HomeClient() {
             <a href="/reservation-devis" className="reserveBtn">Réserver</a>
             <a href="/videos" className="secondaryBtn">▶ Voir les vidéos</a>
           </div>
-          <CreditNotice style={{ margin: "18px 0 0", maxWidth: 560, fontSize: 11.5 }} />
         </div>
       </section>
 

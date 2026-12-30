@@ -60,7 +60,6 @@ export default function Produit() {
             <a className={styles.secondary} href="/catalogue">📖 Voir le catalogue</a>
           </div>
           <small>Prix selon version, équipement et disponibilité. Confort en stock à 5 990 € TTC. Nouveaux tarifs à partir du 24 décembre 2026.</small>
-          <CreditNotice style={{ margin: "10px 0 0", fontSize: 11.5 }} />
         </div>
 
         <div className={styles.heroPhoto}>

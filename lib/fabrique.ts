@@ -11,7 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import OpenAI, { toFile } from "openai";
 import type { crmDatabase } from "./crm-agent";
-import { CONFORT_LOAN, FINANCE, monthlyPayment } from "./neodrive-finance";
+import { APPORT, APPORT_LOAN, FINANCE, monthlyPayment } from "./neodrive-finance";
 import { AVAILABILITY, VEHICLES, AUTONOMY, CURRENT_DELIVERY_GRID, REGISTRATION_PRICE, DELIVERY_FLAT_PRICE, CONFORT_DELIVERED_TOTAL } from "./neodrive-pricing";
 import { BUCKET, PAD, defaultPlan, ffmpegPath, probe, renderVideo, sanitizePlan, type Transcript } from "./studio-video";
 import type { Analysis } from "./video-analysis";
@@ -30,15 +30,15 @@ const META = "fabrique/";
 const eur = (n: number) => n.toLocaleString("fr-FR").replace(/ /g, " ");
 const MONTHS = Math.max(...FINANCE.durations);
 /** Mensualité « dès » affichée par le site (simulateur, durée la plus longue). Seul chiffre de financement autorisé. */
-const FROM_MONTHLY = Math.ceil(monthlyPayment(CONFORT_LOAN, MONTHS));
+const FROM_MONTHLY = Math.ceil(monthlyPayment(APPORT_LOAN, MONTHS));
 /** Mention obligatoire, à l'écran et dans la légende, dès qu'une mensualité est citée (règle de la stratégie contenu). */
-export const CREDIT_ONSCREEN = `Confort seulement. Exemple : ${CONFORT_LOAN} € sur ${MONTHS} mois, TAEG fixe ${FINANCE.taeg.toLocaleString("fr-FR")} %, sous réserve d'acceptation. Un crédit vous engage et doit être remboursé.`;
+export const CREDIT_ONSCREEN = `Confort seulement. Avec ${APPORT} € d'apport, exemple : ${APPORT_LOAN} € sur ${MONTHS} mois, TAEG fixe ${FINANCE.taeg.toLocaleString("fr-FR")} %, sous réserve d'acceptation. Un crédit vous engage et doit être remboursé.`;
 export const CREDIT_MENTION = `${CREDIT_ONSCREEN} Vérifiez vos capacités de remboursement avant de vous engager.`;
 export const FACTS = [
   `Marque NeoDrive : voitures sans permis neuves, 100 % électriques, 2 places, 45 km/h, accessibles dès 14 ans avec le permis AM. Société MK HOLDING (Muret, Haute-Garonne), vente directe en ligne et par téléphone.`,
   `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC de la gamme ; jamais « à partir de dès »), jamais d'autre montant de voiture. La NeoDrive Confort (caméra de recul, chauffage, Bluetooth, alarme) est ${AVAILABILITY.confort.short.toLowerCase()}.`,
   `Carrosserie en acier, habitacle fermé avec ceintures, chauffage sur la Confort. Garantie 2 ans. Le fondateur s'appelle Mansour ; l'entreprise est près de Toulouse (Muret).`,
-  `Financement (NeoDrive Confort seulement) : « dès ${FROM_MONTHLY} €/mois » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
+  `Financement (NeoDrive Confort seulement) : « dès ${FROM_MONTHLY} €/mois avec ${APPORT} € d'apport » uniquement, toujours présenté comme un exemple, sous réserve d'acceptation (la mention légale est ajoutée automatiquement à l'écran et dans la légende). Aucun autre chiffre de crédit (durée, taux).`,
   `Livraison à domicile partout en France métropolitaine : pour la Confort et la Confort Plus, « Livraison et préparation » ${DELIVERY_FLAT_PRICE} € partout ; pour l'Essentielle, tarif selon le département, calculé sur le site ; Corse et outre-mer sur devis.`,
   `Réservation sans acompte, paiement à la livraison. Recharge sur une prise 220 V classique (environ 6 heures). Autonomie selon la version : Essentielle ${AUTONOMY.essentielle.text} ; Confort ${AUTONOMY.confort.text} ; Confort Plus ${AUTONOMY.confortPlus.text}.`,
   `Positionnement : vente directe usine. La voiture vient en direct de l'usine, sans intermédiaire, sans concession, puis elle est préparée et livrée chez le client par l'équipe NeoDrive. NeoDrive n'est PAS le fabricant : jamais « notre usine », « nous fabriquons ». Site : www.easydrive-auto.fr.`,
@@ -67,7 +67,7 @@ export const ANGLES: Record<string, string> = {
   societe: `Sujet de société : ${SOCIETY_TOPICS.join(" ; ")} (respectueux, sans politique, sans faire peur)`,
   electrique: "Électrique : pas de station-service, recharge sur une prise 220 V (qualitatif, aucun coût d'énergie chiffré)",
   concession: "Ce que les concessionnaires ne vous disent pas (questions à poser avant d'acheter, sans attaquer personne)",
-  financement: `Confort à crédit dès ${FROM_MONTHLY} €/mois (exemple, sous réserve d'acceptation)`,
+  financement: `Confort à crédit dès ${FROM_MONTHLY} €/mois avec ${APPORT} € d'apport (exemple, sous réserve d'acceptation)`,
   livraison: "Livraison partout en France, chez vous (Confort et Confort Plus : livraison et préparation 350 € partout en France métropolitaine ; Essentielle : tarif réel par zone)",
   temoignage: "Témoignage / livraison client (seulement avec des clips dont le client a donné son accord)",
   coulisses: "Coulisses : préparation, contrôle, chargement sur la remorque, l'équipe sur la route pour livrer (jamais « arrivage », « conteneur » ni « on reçoit les voitures »)",
