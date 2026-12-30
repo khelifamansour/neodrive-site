@@ -33,7 +33,7 @@ async function readCpi(bytes: Buffer, type: string): Promise<CpiRead> {
     body: JSON.stringify({
       model: process.env.OPENAI_DOC_MODEL || visionModel(),
       instructions: `Tu lis un document d'immatriculation français. Réponds uniquement en JSON : {"cpi": true|false, "immatriculation": "", "vin": "", "titulaire": ""}. "cpi" : true si c'est un certificat provisoire d'immatriculation (CPI), un certificat d'immatriculation ou un accusé d'enregistrement portant un numéro d'immatriculation. Recopie exactement, sans rien inventer ; champ vide si illisible.`,
-      input: [{ role: "user", content: [{ type: "input_text", text: "Lis ce document." }, part] }],
+      input: [{ role: "user", content: [{ type: "input_text", text: "Lis ce document et réponds en JSON." }, part] }],
       text: { format: { type: "json_object" } }, max_output_tokens: 300,
     }),
   });
