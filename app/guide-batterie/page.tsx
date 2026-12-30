@@ -52,6 +52,16 @@ export default function GuideBatterie() {
       <p style={{ margin: 0, color: "#f05a28", fontWeight: 800, letterSpacing: 1, fontSize: 13 }}>SERVICE APRÈS-VENTE NEODRIVE</p>
       <h1 style={{ fontSize: 32, lineHeight: 1.15, margin: "6px 0 10px" }}>Guide batterie : recharge, utilisation et stockage</h1>
       <p style={{ background: "#fff1ea", border: "1px solid #f8c9b4", borderRadius: 14, padding: "12px 14px", margin: "0 0 18px" }}><b>Très important :</b> ces consignes préservent les performances et prolongent la durée de vie des batteries plomb de votre NeoDrive. Lisez-les avant votre première recharge.</p>
+      <div style={{ background: "#141414", color: "#fff", borderRadius: 14, padding: "14px 16px", margin: "0 0 18px" }}>
+        <b style={{ fontSize: 18 }}>Les 4 règles à retenir</b>
+        <ul style={{ margin: "8px 0 0 18px", padding: 0, display: "grid", gap: 4 }}>
+          <li>Rechargez chaque soir (environ 10 heures), jusqu’à 66 V, interrupteur général sur marche.</li>
+          <li>Ne descendez jamais sous 60 V en roulant.</li>
+          <li>Ne couvrez pas le chargeur et ne le posez pas sur un coussin.</li>
+          <li>Ne roulez pas avec le chargeur posé sur le plancher : rangez-le à l’arrière, dans une boîte avec un tissu doux (vibrations).</li>
+        </ul>
+      </div>
+      <p style={{ margin: "0 0 12px" }}><a href="/manuel-utilisateur-neodrive.pdf" target="_blank" rel="noreferrer" style={{ color: "#f05a28", fontWeight: 800 }}>📘 Manuel d’utilisation de votre véhicule (PDF)</a></p>
       <p style={{ margin: "0 0 22px" }}><a href="/guide-batterie-neodrive.pdf" download style={{ display: "inline-block", background: "#141414", color: "#fff", padding: "12px 18px", borderRadius: 12, fontWeight: 800, textDecoration: "none" }}>📄 Télécharger le guide en PDF</a></p>
       {S.map(sec => (
         <section key={sec.title} style={{ background: "#fff", border: "1px solid #ece7df", borderRadius: 16, padding: "14px 16px", margin: "0 0 12px" }}>

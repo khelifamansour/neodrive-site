@@ -17,13 +17,6 @@ const OWNER_SMS = () => process.env.OWNER_SMS_PHONE || "0689781710";
 export const intlPhone = (p: string) => { const d = String(p || "").replace(/\D/g, ""); return d.startsWith("0") ? "33" + d.slice(1) : d; };
 export const GUIDE_URL = `${SITE}/guide-batterie`;
 const GUIDE_HTML = `<p style="background:#fff1ea;border:1px solid #f8c9b4;border-radius:10px;padding:10px 12px"><b>🔋 Très important : le guide batterie.</b> Pour préserver vos batteries et votre garantie (recharge, temps de charge, stockage), lisez nos consignes avant votre première recharge : <a href="${GUIDE_URL}">${GUIDE_URL}</a></p>`;
-/** SMS client (caractères GSM uniquement) : lien vers le guide batterie, envoyé à chaque remise du véhicule. */
-export async function sendGuideSms(phone: string) {
-  if (!phone) return false;
-  const d = intlPhone(phone);
-  await sendSms("+" + d, `NeoDrive : bienvenue ! pour bien profiter de vos batteries, lisez nos consignes de recharge et de stockage avant la 1re recharge : easydrive-auto.fr/guide-batterie`, "transactional");
-  return true;
-}
 /** Lien personnel « carte grise » (/carte-grise/preparer/<jeton>, jeton reservations.cg_prep_token créé au besoin) ; null si le dossier est déjà signé ou la colonne absente. */
 export async function cgPrepLink(db: DB, id: number): Promise<string | null> {
   try {
@@ -104,7 +97,7 @@ export async function finalizeDelivery(db: DB, r: any, data: ReceiptData, signat
       if (r.email) emailed = !!(await sendEmail(r.email, data.client, "Votre bon de livraison NeoDrive", html, att, { priority: true, label: "livraison", cc: [OWNER_EMAIL], replyTo: OWNER_EMAIL }));
       else await sendEmail(OWNER_EMAIL, "Mansour", `Bon de livraison – ${data.client} (${vinTxt})`, `<p>Bon de livraison ${esc(how)} pour ${esc(data.client)} (pas d'e-mail client connu).</p>${paid ? "" : "<p>Paiement pas encore confirmé : réserve de propriété en cours.</p>"}${vin ? "" : "<p>Numéro de série (VIN) à compléter : ajoutez-le depuis l'espace livreur, cela ouvre l'étape 2 de la carte grise.</p>"}<p><a href="${url}">${url}</a></p>${cg ? `<p>Lien carte grise du client (à lui transmettre par WhatsApp) : <a href="${cg}">${cg}</a></p>` : ""}`, att, { priority: true, label: "livraison" });
     } catch (e) { console.error("[LIVRAISON] email bon de livraison", e); }
-    try { if (r.telephone) await sendGuideSms(r.telephone); } catch (e) { console.error("[LIVRAISON] SMS guide", e); }
+    // Manuel, consignes batterie / chargeur et accusé d'achat (SMS + e-mail) : envoyés par lib/client-docs (tâche toutes les 10 minutes).
     try { if (r.telephone && cg) await sendSms("+" + intlPhone(r.telephone), vin ? `NeoDrive : derniere etape pour votre carte grise : photo de la plaque du numero de serie + signature du mandat (2 min) : ${cg}` : `NeoDrive : votre carte grise : envoyez vos pieces (identite, domicile) si ce n'est pas fait. La signature du mandat s'ouvrira sur ce lien des l'enregistrement du numero de serie : ${cg}`, "transactional"); } catch (e) { console.error("[LIVRAISON] SMS carte grise", e); }
     try { await sendSms(OWNER_SMS(), `NeoDrive : livraison de ${data.client} ${paid ? "terminee" : "faite, PAIEMENT EN ATTENTE (reserve de propriete)"}, bon de livraison signe (${vin ? `VIN ${vin}` : "VIN a completer"}).`, "transactional"); } catch (e) { console.error("[LIVRAISON] SMS fondateur", e); }
   }

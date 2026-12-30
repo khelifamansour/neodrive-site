@@ -94,6 +94,10 @@
       "schedule": "15 9,10 * * 1-6"
     },
     {
+      "path": "/api/clients/documents",
+      "schedule": "*/10 6-20 * * *"
+    },
+    {
       "path": "/api/clients/suivi",
       "schedule": "30 8,9 * * 1-6"
     },

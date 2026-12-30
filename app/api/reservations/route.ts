@@ -213,7 +213,7 @@ export async function POST(req: Request) {
       let added = 0;
       for (const c of clients) {
         if (known.has(c.id)) continue;
-        const saved = await saveReservation(sb, { ...c, notes: c.note || "", statut: c.status === "livre" ? "Livrée" : c.status === "planifie" ? "Planifiée" : "Confirmée" }, c.source === "manuel" ? "planificateur" : "site_devis", { plan_client_id: c.id });
+        const saved = await saveReservation(sb, { ...c, notes: c.note || "", statut: c.status === "livre" ? "Livrée" : c.status === "planifie" ? "Planifiée" : "Confirmée" }, c.source === "manuel" ? "planificateur" : "site_devis", { plan_client_id: c.id, reprise: true });
         await sb.from("reservations").update({ created_at: c.created_at }).eq("id", saved.id);
         added++;
       }

@@ -137,11 +137,15 @@ export function packLines(r: PackReservation): { lines: PackLine[]; total: numbe
 
 const NAVY = "#16202e", ACC = "#e8592a", GREY = "#5b6573", LINE = "#dfe3ea", SOFT = "#f4f6fa", W = 595.28, M = 42;
 
-export function devisPdf(r: PackReservation): Promise<Buffer> {
+/** Variantes du même document : bon de commande / pro forma (pour la banque du client) et accusé d'achat. */
+export type DocOpts = { titre?: string; note?: string; surCommande?: boolean; reserve?: boolean; payeLe?: string | null; vin?: string | null };
+
+export function devisPdf(r: PackReservation, o: DocOpts = {}): Promise<Buffer> {
+  const titre = o.titre || "DEVIS";
   const { lines, total, carteGrise } = packLines(r);
   return new Promise<Buffer>((resolve, reject) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const doc: any = safeText(new PDFDocument({ size: "A4", margin: M, info: { Title: `Devis NeoDrive ${reference(r)}`, Author: "MK HOLDING SAS - NeoDrive" } }));
+    const doc: any = safeText(new PDFDocument({ size: "A4", margin: M, info: { Title: `${o.titre || "Devis"} NeoDrive ${reference(r)}`, Author: "MK HOLDING SAS - NeoDrive" } }));
     const chunks: Buffer[] = []; doc.on("data", (b: Buffer) => chunks.push(b)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject);
     // Bandeau
     doc.rect(0, 0, W, 88).fill(NAVY); doc.rect(0, 88, W, 4).fill(ACC);
@@ -149,7 +153,7 @@ export function devisPdf(r: PackReservation): Promise<Buffer> {
     doc.fillColor("#fff").font("Helvetica-Bold").fontSize(20).text("N", M + 10, 33, { lineBreak: false });
     doc.fontSize(20).text("NeoDrive", M + 46, 28, { lineBreak: false });
     doc.font("Helvetica").fontSize(8.5).text("MK HOLDING SAS - 31 rue Jean Nougaro, 31600 Muret - SIREN 908 645 393", M + 46, 52, { lineBreak: false });
-    doc.font("Helvetica-Bold").fontSize(15).text("DEVIS", M, 28, { width: W - 2 * M, align: "right" });
+    doc.font("Helvetica-Bold").fontSize(titre.length > 12 ? 11.5 : 15).text(titre, M, 28, { width: W - 2 * M, align: "right" });
     doc.font("Helvetica").fontSize(9).text(`Référence ${reference(r)}`, M, 50, { width: W - 2 * M, align: "right" });
     doc.text(`Date : ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`, M, 63, { width: W - 2 * M, align: "right" });
     // Vendeur / client
@@ -190,7 +194,7 @@ export function devisPdf(r: PackReservation): Promise<Buffer> {
     else y += 4;
     // RIB
     doc.roundedRect(M, y, tw, 96, 6).lineWidth(1.2).stroke(ACC);
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(ACC).text("RÈGLEMENT PAR VIREMENT INSTANTANÉ LE JOUR DE LA LIVRAISON", M + 12, y + 10, { lineBreak: false });
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(ACC).text(o.surCommande ? "RÈGLEMENT PAR VIREMENT À LA COMMANDE (VÉHICULE SUR COMMANDE)" : "RÈGLEMENT PAR VIREMENT INSTANTANÉ LE JOUR DE LA LIVRAISON", M + 12, y + 10, { lineBreak: false });
     const rib: [string, string][] = [["Titulaire", RIB.titulaire], ["Banque", RIB.banque], ["IBAN", RIB.iban], ["IBAN (à copier)", RIB.ibanCompact], ["BIC", RIB.bic]];
     rib.forEach(([k, v], i) => {
       doc.font("Helvetica").fontSize(8.5).fillColor(GREY).text(k, M + 12, y + 27 + i * 12.5, { width: 90, lineBreak: false });
@@ -198,10 +202,18 @@ export function devisPdf(r: PackReservation): Promise<Buffer> {
     });
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor(NAVY).text(`Libellé du virement : ${reference(r)}`, M + 310, y + 27, { width: tw - 322, lineBreak: false });
     y += 108;
+    if (o.note || o.reserve || o.payeLe || o.vin) {
+      const line = (text: string, bold = false, color = NAVY) => { doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8.4).fillColor(color).text(text, M, y, { width: tw, lineGap: 1 }); y = doc.y + 4; };
+      if (o.vin) line(`Numéro de série (VIN) : ${o.vin}`, true);
+      if (o.payeLe) line(`Paiement reçu le ${o.payeLe}.`, true);
+      if (o.reserve) line(`RÉSERVE DE PROPRIÉTÉ : le véhicule reste la propriété de ${SELLER.name} jusqu'au paiement intégral du prix, conformément aux articles 2367 et suivants du Code civil. La propriété est transférée au client dès ce paiement intégral.`, true);
+      if (o.note) line(o.note, false, GREY);
+      y += 4;
+    }
     // Modalités
     doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY).text("MODALITÉS", M, y); y = doc.y + 3;
     doc.font("Helvetica").fontSize(8.6).fillColor(GREY).text(
-      "Paiement le jour de la livraison par virement instantané, aucun acompte. Pensez à vérifier avec votre banque votre plafond de virement instantané : il doit être au moins égal au total. "
+      (o.surCommande ? "Véhicule fabriqué sur commande : règlement à la commande. " : "Paiement le jour de la livraison par virement instantané, aucun acompte. ") + "Pensez à vérifier avec votre banque votre plafond de virement instantané : il doit être au moins égal au total. "
       + "Ce sont nos seules coordonnées bancaires : nous ne vous enverrons jamais un autre RIB. En cas de doute, appelez-nous avant de payer. "
       + (packMode(r).verrouillage ? "Le véhicule est activé dès réception du paiement intégral ; ses clés, son certificat de conformité (COC) et la facture vous sont remis. " : "Le véhicule vous est remis avec ses clés et son certificat de conformité (COC). ")
       + "Conditions générales de vente : easydrive-auto.fr/cgv",
