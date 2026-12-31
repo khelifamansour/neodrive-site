@@ -18,6 +18,7 @@ import Contacter from "./Contacter";
 import WaChat from "./WaChat";
 import ATraiter, { type OpsItem } from "./ATraiter";
 import Qualification from "./Qualification";
+import Affaires from "./Affaires";
 import type { Qualif } from "../../lib/lead-qualif";
 import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
@@ -307,7 +308,7 @@ export default function Equipe() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null); const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clock = useRef<string>(""); const panel = useRef<HTMLDivElement | null>(null); const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0); const [alertsAll, setAlertsAll] = useState(false);
-  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique" | "suivi" | "tableau">("crm");
+  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique" | "suivi" | "tableau" | "affaires">("crm");
   // 📅 Agenda : clé de rafraîchissement (après un compte rendu ou un rappel), fenêtre « Ajouter à l'agenda » (carte / fiche), bandeau des rappels à venir.
   const [agKey, setAgKey] = useState(0); const [ag, setAg] = useState<{ id: number; nom: string; ville: string; rappel: string | null } | null>(null); const resSel = useRef<HTMLSelectElement | null>(null);
   const [due, setDue] = useState<{ key: string; kind: string; id: number; lead_id: number | null; label: string; at: string }[]>([]); const [dueOff, setDueOff] = useState<string[]>([]);
@@ -456,6 +457,12 @@ export default function Equipe() {
   const dApi = useCallback(async <T,>(body: object) => { try { return await dossierApi<T>(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
   /** « Ma journée » et « Messages et rapports » : même API, la déconnexion renvoie à l'écran de connexion. */
   const jApi = useCallback(async (body: object) => { try { return await api(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
+  const aApi = useCallback(async (body: object) => {
+    const r = await fetch("/api/equipe/affaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau : vérifiez votre connexion et réessayez." }));
+    if (!j.ok) { if (j.logout) fail(Object.assign(new Error(j.error), { logout: true })); throw new Error(j.error || "Erreur"); }
+    return j;
+  }, [fail]);
   const done = useCallback((m: string) => { setErr(""); setMsg(m); }, []);
 
   /** « 📞 Appeler » : numéro copié dans le presse-papiers (tracé « copy_number »), à coller dans le téléphone pro (QuickTalk). */
@@ -544,6 +551,7 @@ export default function Equipe() {
     me?.crm ? { ic: "📞", t: "Clientèle", d: alertTotal ? `${alertTotal} conversation${alertTotal > 1 ? "s" : ""} à voir` : "Vos clients à appeler", bg: "#e8f5ec", on: () => goSec("clients", "crm"), n: alertTotal } : null,
     { ic: "⏰", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
     { ic: "📬", t: "Messagerie", d: "Vos messages avec Mansour", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
+    { ic: "📌", t: "Réclamations et suivis", d: "Colis, remboursements : le suivi du jour", bg: "#f3ecff", on: () => goSec("affaires", "affaires") },
     me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", bg: "#e8f0ff", on: () => goSec("logistique", "logistique") } : null,
     me?.crm && me?.tools?.length ? { ic: "📱", t: "Téléphone et outils", d: "Accès au téléphone pro, catalogues", bg: "#e9f7ff", on: () => goSec("journee", "crm") } : null,
     me?.suivi ? { ic: "📦", t: "Réservations", d: "", sm: true, on: () => goSec("tableau", "tableau") } : null,
@@ -558,6 +566,7 @@ export default function Equipe() {
     const crmList = ({ rappels: "rappel", chauds: "chauds", nouveaux: "jamais" } as Record<string, string>)[kind];
     if (crmList || kind === "credit") { setTab("crm"); setSec("clients"); setLead(null); setF(crmList || "rappel"); setTimeout(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
     else if (kind === "taches") goSec("agenda", "agenda");
+    else if (kind === "affaire") goSec("affaires", "affaires");
     else if (me?.suivi) { setFocusResa(i.reservation_id); goSec("suivi", "suivi"); }
     else if (me?.logistique) goSec("logistique", "logistique");
   };
@@ -605,8 +614,8 @@ export default function Equipe() {
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
         {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.filter(x => !x.sm).map(tileEl)}</div><div className="eq-h">Plus</div><div className="eq-minis">{tiles.filter(x => x.sm).map(tileEl)}</div></> : null}
         <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
-        <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} focus={focusResa} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["affaires", "📌 Réclamations et suivis"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {tab === "affaires" ? <Affaires api={aApi} /> : tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} focus={focusResa} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
         <div style={{ display: simple && sec === "journee" ? "none" : undefined }}>
         {me?.crm ? <Remarques api={jApi} /> : null}
 

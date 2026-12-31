@@ -103,6 +103,21 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
     }
   }
 
+  // ── Réclamations et suivis : une note par jour du membre chargé, jusqu'au résultat ──
+  const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at").eq("status", "en_cours").limit(100);
+  if (affaires?.length && new Date(`${parisDate()}T12:00:00Z`).getUTCDay() !== 0) {
+    const { data: ev } = await db.from("team_suivi_events").select("suivi_id,member_id,kind,created_at").in("suivi_id", affaires.map(a => a.id)).order("id", { ascending: false }).limit(1000);
+    for (const a of affaires as Row[]) {
+      const last = ((ev || []) as Row[]).find(e => e.suivi_id === a.id && e.kind !== "creation" && Number(e.member_id) === Number(a.member_id));
+      const lastDay = parisDate(new Date(last?.created_at || a.created_at));
+      if (last && lastDay === parisDate()) continue;
+      // Rouge après une journée ouvrée entière sans note (le dimanche ne compte pas).
+      const prev = new Date(`${parisDate()}T12:00:00Z`); do prev.setUTCDate(prev.getUTCDate() - 1); while (prev.getUTCDay() === 0);
+      const late = lastDay < prev.toISOString().slice(0, 10);
+      out.push({ key: `affaire:${a.id}`, level: late ? "rouge" : "orange", member_id: Number(a.member_id), title: "Suivi du jour à faire", detail: `${a.title}${last ? `, dernière note le ${dfr(last.created_at)}` : ", jamais encore suivi"}.`, since: a.created_at });
+    }
+  }
+
   // ── Clients et tâches de chaque membre ──
   for (const m of team) {
     const open = () => db.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", String(m.id)).is("opted_out_at", null).or("statut.is.null,statut.not.in.(Perdu,Client)");

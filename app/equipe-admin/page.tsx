@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Operations from "./Operations";
+import Affaires from "../equipe/Affaires";
 
 type Today = { active: number; first: string | null; last: string | null; views: number; calls: number; results: number; byResult: Record<string, number>; messages: number; blocked: number };
 type M = { id: number; name: string; role: string; phone: string | null; email: string | null; active: boolean; expires_at: string | null; revoked_at: string | null; last_seen_at: string | null; can_see_numbers: boolean; ringover_number: string | null; max_views_per_hour: number; sections?: string[] | null; assigned: number; unread?: number; last_message_at?: string | null; online: boolean; today: Today };
@@ -48,6 +49,8 @@ export default function EquipeAdmin() {
   const [chat, setChat] = useState<number | null>(null); const [thread, setThread] = useState<TM[] | null>(null); const [reply, setReply] = useState("");
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
+  const [showAff, setShowAff] = useState(false);
+  const affApi = useCallback(async (body: object) => { const r = await fetch("/api/equipe/affaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: code, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (!j.ok) throw new Error(j.error || "Erreur"); return j; }, [code]);
   const load = async (pc = code) => { try { const j = await call({ action: "list" }, pc); setMembers(j.members); setRoles(j.roles); setSections(j.sections || {}); setFree(j.freeLeads); setFbUnread(j.feedbackUnread || 0); setAuthed(true); try { sessionStorage.setItem("nd_pc", pc); } catch { /* privé */ } } catch (e) { setMsg((e as Error).message); } };
   const run = async (body: object, ok = "") => { setMsg(""); try { const j = await call(body); if (ok) setMsg(ok); await load(); return j; } catch (e) { setMsg((e as Error).message); } };
   useEffect(() => { try { const pc = sessionStorage.getItem("nd_pc"); if (pc) { setCode(pc); load(pc); } } catch { /* privé */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,6 +80,8 @@ export default function EquipeAdmin() {
     <p style={{ color: "#666", margin: 0 }}>Lien de connexion à donner : <b>{access}</b> (prospects) ou <b>{access.replace(/\/equipe$/, "/organisation")}</b> (toutes les sections cochées) · {free} prospects non attribués · rapport automatique par e-mail chaque soir à 19 h 40.</p>
     {msg ? <p style={{ fontWeight: 600 }}>{msg}</p> : null}
     <Operations call={call} />
+    <p style={{ margin: "8px 0" }}><button onClick={() => setShowAff(!showAff)} style={warmBtn(showAff)}>{showAff ? "Fermer les réclamations" : "📌 Réclamations et suivis"}</button></p>
+    {showAff ? <section style={warm}><Affaires api={affApi} founder /></section> : null}
     <p style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}><button onClick={toggleRap} style={warmBtn(showRap)}>{showRap ? "Fermer les rapports" : "📊 Rapports (14 jours)"}</button><button onClick={toggleSuivi} style={warmBtn(showSuivi)}>{showSuivi ? "Fermer le suivi" : "📈 Suivi entreprise"}</button><button onClick={toggleFb} style={warmBtn(showFb)}>{showFb ? "Fermer les retours" : `💬 Retours de l'équipe${fbUnread ? ` (${fbUnread} non lu${fbUnread > 1 ? "s" : ""})` : ""}`}</button></p>
     {showFb ? <section style={warm}>
       <b>💬 Retours et suggestions de l’équipe</b> <span style={{ color: "#666", fontSize: 13 }}>· boîte permanente et avis sur l’entreprise (à 30 jours puis tous les 3 mois)</span>
