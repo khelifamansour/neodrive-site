@@ -1,8 +1,10 @@
+import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { authorizeSection, logSection } from "../../../lib/access";
 import { crmDatabase } from "../../../lib/crm-agent";
 import { getForecast } from "../../../lib/forecast";
 import { BUCKET, CATEGORIES, ORGANISMES, STATUTS } from "../../../lib/conformite";
+import { RECEIPT_BUCKET, RECEIPT_FOLDER } from "../../../lib/receipts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -95,22 +97,49 @@ export async function POST(req: Request) {
   } catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
 }
 
-/** Dépôt d'un document par jeton à usage unique (admin_once_tokens, purpose « conformite-import », payload { name, mime, b64, categorie, titre, description, request_id }). */
+const RECEIPT_COLS = ["date", "merchant", "invoice_number", "total_ttc", "total_ht", "tva_amount", "tva_rate", "currency", "category", "buyer", "vat_regime", "vat_deductible", "partner_id", "cost_kind", "note", "review", "is_invoice"];
+
+/** Range aussi la facture en comptabilité (copie dans les justificatifs), sans doublon de fichier. */
+async function fileReceipt(db: DB, buf: Buffer, mime: string, name: string, f: Record<string, unknown>) {
+  const hash = createHash("sha256").update(buf).digest("hex");
+  const { data: same } = await db.from("receipts").select("id").eq("file_hash", hash).limit(1);
+  if (same?.length) return same[0].id as number;
+  const month = /^\d{4}-\d{2}$/.test(String(f.month)) ? String(f.month) : new Date().toISOString().slice(0, 7);
+  const path = `${RECEIPT_FOLDER}/${month}/import-${crypto.randomUUID().slice(0, 8)}-${safeName(name)}`;
+  const up = await db.storage.from(RECEIPT_BUCKET).upload(path, buf, { contentType: mime, upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  const fields = Object.fromEntries(RECEIPT_COLS.filter(c => f[c] !== undefined).map(c => [c, f[c]]));
+  const { data, error } = await db.from("receipts").insert({ ...fields, path, month, file_name: name.slice(0, 200), mime, size: buf.length, file_hash: hash, kind: "justificatif", source: "assistant", status: "lu" }).select("id").single();
+  if (error) { await db.storage.from(RECEIPT_BUCKET).remove([path]); throw new Error(error.message); }
+  return data.id as number;
+}
+
+/** Dépôt d'un document par jeton à usage unique (admin_once_tokens, purpose « conformite-import », payload { name, mime, b64 ou from (fichier téléversé),
+ *  categorie, titre, description, date_doc, request_id, justificatif (facture à ranger aussi en comptabilité) }). */
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   if (!/^[a-f0-9]{48}$/.test(token)) return NextResponse.json({ ok: false }, { status: 401 });
   const db = crmDatabase();
   const { data } = await db.from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "conformite-import").is("used_at", null).gt("expires_at", new Date().toISOString()).select("payload");
   const p = (data?.[0] as { payload?: Record<string, any> } | undefined)?.payload;
-  if (!p?.b64) return NextResponse.json({ ok: false }, { status: 401 });
+  const from = p?.from?.bucket === "admin-uploads" ? String(p.from.path || "") : "";
+  if (!p?.b64 && !from) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     await ensureBucket(db);
-    const buf = Buffer.from(String(p.b64), "base64");
+    let buf: Buffer;
+    if (p.b64) buf = Buffer.from(String(p.b64), "base64");
+    else {
+      const { data: blob, error } = await db.storage.from("admin-uploads").download(from);
+      if (error || !blob) throw new Error("Fichier source introuvable");
+      buf = Buffer.from(await blob.arrayBuffer());
+    }
+    const mime = s(p.mime, 100) || "application/pdf";
     const path = `docs/${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 8)}-${safeName(s(p.name, 200))}`;
-    const { error } = await db.storage.from(BUCKET).upload(path, buf, { contentType: s(p.mime, 100) || "application/pdf" });
+    const { error } = await db.storage.from(BUCKET).upload(path, buf, { contentType: mime });
     if (error) throw new Error(error.message);
-    const { data: row, error: e2 } = await db.from("compliance_docs").insert({ ...docRow(p), path, mime: s(p.mime, 100) || "application/pdf", size: buf.length }).select("id,titre").single();
+    const { data: row, error: e2 } = await db.from("compliance_docs").insert({ ...docRow(p), path, mime, size: buf.length }).select("id,titre").single();
     if (e2) throw new Error(e2.message);
-    return NextResponse.json({ ok: true, doc: row });
+    const justificatif = p.justificatif ? await fileReceipt(db, buf, mime, s(p.name, 200), p.justificatif) : null;
+    return NextResponse.json({ ok: true, doc: row, justificatif });
   } catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
 }
