@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../lib/crm-agent";
-import { AVAILABILITY, miseALaRoutePrice, quoteDelivery, REGISTRATION_PRICE, VEHICLES, type VehicleKey } from "../../../lib/neodrive-pricing";
+import { AVAILABILITY, deliveryLabel, miseALaRoutePrice, quoteDelivery, REGISTRATION_PRICE, VEHICLES, type VehicleKey } from "../../../lib/neodrive-pricing";
 import { upsertContact } from "../../../lib/callback-request";
 
 /**
@@ -43,13 +43,15 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams.get("q") || "";
   const place = await resolvePlace(q);
   if (!place) return fail("Ville ou code postal introuvable. Essayez avec le code postal (ex. 31000).", 404);
+  // Confort (par défaut) : « Livraison et préparation » au tarif unique. L'Essentielle garde la grille par zone : livraison calculée par version.
   const delivery = quoteDelivery(place.code_postal);
   const mar = miseALaRoutePrice();
-  const models = (Object.keys(VEHICLES) as VehicleKey[]).map(k => ({
+  const models = (Object.keys(VEHICLES) as VehicleKey[]).map(k => { const d = quoteDelivery(place.code_postal, new Date(), k); return {
     key: k, label: VEHICLES[k].label, price: VEHICLES[k].price, availability: AVAILABILITY[k].short, inStock: AVAILABILITY[k].inStock,
-    // Total = véhicule + livraison + carte grise et mise à la route (toujours comprise dans une réservation en ligne).
-    total: delivery.status === "estimated" ? VEHICLES[k].price + delivery.price + REGISTRATION_PRICE + mar : null,
-  }));
+    delivery: d.status === "estimated" ? d.price : null, deliveryLabel: deliveryLabel(k),
+    // Total = véhicule + livraison (et préparation) + carte grise (toujours comprise dans une réservation en ligne).
+    total: d.status === "estimated" ? VEHICLES[k].price + d.price + REGISTRATION_PRICE + mar : null,
+  }; });
   return NextResponse.json({
     ok: true, ...place, departement: delivery.department || place.departement,
     delivery: delivery.status === "estimated" ? { price: delivery.price } : { price: null, reason: delivery.reason },

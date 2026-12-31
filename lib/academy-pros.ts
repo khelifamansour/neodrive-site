@@ -30,7 +30,7 @@ const OFFRE_LESSONS: Lesson[] = [
   {
     title: "Où commencer : loin des centres logistiques",
     text: [
-      "Commencez par les régions éloignées des centres de départ (Gennevilliers, Fos-sur-Mer, Toulouse). Pourquoi ? Parce que c’est là que le prix final pour un particulier est le plus élevé (livraison de 890 €), et donc là que le revendeur local a le plus de valeur à apporter : il a la voiture sur place, le client la voit et repart avec.",
+      "Commencez par les régions éloignées des centres de départ (Gennevilliers, Fos-sur-Mer, Toulouse). Pourquoi ? Parce que c’est là que le revendeur local a le plus de valeur à apporter : il a la voiture sur place, le client la voit et repart avec.",
       "Exemples : Bretagne, Normandie, Grand Est, Massif central, Alpes. Mais toute la France est ouverte.",
     ],
   },
@@ -40,7 +40,7 @@ const OFFRE_LESSONS: Lesson[] = [
       "Prix revendeur : 3 990 € HT par voiture (Confort), pour un lot de 3, le lot le plus courant. Des lots plus gros ont un prix par voiture plus bas (barème de la page partenaires : lot de 9, lot de 13 en camion complet). Le fondateur valide chaque devis.",
       "Le revendeur vient chercher les voitures lui-même (enlèvement au centre logistique), ou paie le transport par notre transporteur partenaire.",
       "Conditions pro du barème : acompte à la commande et solde avant le départ du camion (contrairement aux particuliers, qui ne versent aucun acompte). Pièces détachées avec remise revendeur. Les conditions exactes (garantie, pièces) sont celles du barème et du devis validé par le fondateur.",
-      "Ces prix ne sont JAMAIS donnés à un particulier, ni écrits dans un message qu’un particulier pourrait voir. Avec un particulier, on parle uniquement des prix publics (dès 3 990 €, Confort 4 990 € + livraison + carte grise).",
+      "Ces prix ne sont JAMAIS donnés à un particulier, ni écrits dans un message qu’un particulier pourrait voir. Avec un particulier, on parle uniquement des prix publics (dès 3 990 €, Confort 5 990 € + livraison et préparation 350 € + carte grise 150 €).",
     ],
   },
   {
@@ -49,9 +49,9 @@ const OFFRE_LESSONS: Lesson[] = [
       "Un chef d’entreprise n’achète pas une voiture : il achète une marge et une rotation. Parlez son langage : prix d’achat, prix de revente, marge par voiture, marge sur le lot.",
     ],
     list: [
-      "Dans une région éloignée, un particulier qui achète en direct paie la Confort 4 990 € + 890 € de livraison + 349 € de carte grise et mise à la route, soit environ 6 200 €. Le revendeur peut donc la proposer autour de 6 100 € et rester compétitif, avec l’avantage d’avoir la voiture sur place.",
-      "Il l’achète 3 990 € HT : même s’il garde seulement 800 € de marge par voiture après ses frais (transport, préparation, TVA), c’est une belle marge pour un produit qui se vend bien.",
-      "Sur 10 voitures, 800 € de marge chacune, c’est 8 000 €. Sur un lot de 3, c’est 2 400 € pour démarrer.",
+      "Un particulier qui achète en direct paie la Confort 5 990 € + 350 € de livraison et préparation + 150 € de carte grise, soit 6 490 € partout en France métropolitaine. Le revendeur peut donc la proposer au prix de revente conseillé, 5 990 € TTC, et rester compétitif, avec l’avantage d’avoir la voiture sur place.",
+      "Il l’achète 3 990 € HT (4 788 € TTC) et la revend 5 990 € TTC (4 992 € HT) : environ 1 000 € HT de marge par voiture, avant ses frais (transport, préparation). C’est une belle marge pour un produit qui se vend bien.",
+      "Sur 10 voitures, environ 1 000 € HT de marge chacune, c’est environ 10 000 € HT avant ses frais. Sur un lot de 3, c’est environ 3 000 € HT pour démarrer.",
       "Et face aux grandes marques, son client paie nettement moins cher : c’est un produit facile à vendre.",
       "Calculez toujours avec lui, à voix haute, avec SES chiffres (ses frais, son prix de revente). Ne promettez jamais un volume de ventes.",
     ],
@@ -97,11 +97,11 @@ const OFFRE_LESSONS: Lesson[] = [
 ];
 
 const OFFRE_QUIZ: Question[] = [
-  { q: "Par où commencer la prospection ?", options: ["Les régions éloignées des centres logistiques, où le prix final est le plus élevé", "Uniquement autour de Toulouse", "Uniquement Paris", "Les pays étrangers"], answer: 0, why: "Le revendeur local y a le plus de valeur à apporter." },
-  { q: "Quel est le prix revendeur pour un lot de 3 Confort ?", options: ["3 990 € HT par voiture", "4 990 € TTC", "6 100 € TTC", "1 000 € HT"], answer: 0, why: "Des lots plus gros ont un prix par voiture plus bas ; le fondateur valide chaque devis." },
+  { q: "Par où commencer la prospection ?", options: ["Les régions éloignées des centres logistiques, où avoir la voiture sur place compte le plus", "Uniquement autour de Toulouse", "Uniquement Paris", "Les pays étrangers"], answer: 0, why: "Le revendeur local y a le plus de valeur à apporter." },
+  { q: "Quel est le prix revendeur pour un lot de 3 Confort ?", options: ["3 990 € HT par voiture", "5 990 € TTC", "6 490 € TTC", "1 000 € HT"], answer: 0, why: "Des lots plus gros ont un prix par voiture plus bas ; le fondateur valide chaque devis." },
   { q: "Un particulier vous demande le prix revendeur. Vous…", options: ["Ne le donnez jamais, et le transmettez au commercial particuliers", "Le lui donnez s’il est gentil", "Lui faites le prix revendeur s’il achète 2 voitures", "Le publiez sur Leboncoin"], answer: 0, why: "Les prix revendeurs sont internes, jamais pour un particulier." },
-  { q: "Dans une région éloignée, à quel prix environ la voiture arrive-t-elle chez le client final en direct ?", options: ["Environ 6 100 à 6 200 €", "3 990 €", "12 000 €", "4 990 €"], answer: 0, why: "4 990 € + 890 € de livraison + 349 € de carte grise et mise à la route." },
-  { q: "Un revendeur garde 800 € de marge par voiture sur 10 voitures. Combien gagne-t-il ?", options: ["8 000 €", "800 €", "80 000 €", "3 990 €"], answer: 0, why: "10 × 800 € = 8 000 €." },
+  { q: "À quel prix la Confort arrive-t-elle chez le client final en direct, en France métropolitaine ?", options: ["6 490 €, partout", "3 990 €", "12 000 €", "5 990 €"], answer: 0, why: "5 990 € + 350 € de livraison et préparation + 150 € de carte grise." },
+  { q: "Un revendeur fait environ 1 000 € HT de marge par voiture, avant ses frais, sur 10 voitures. Combien cela fait-il ?", options: ["Environ 10 000 € HT", "1 000 € HT", "100 000 € HT", "3 990 € HT"], answer: 0, why: "10 × 1 000 € = 10 000 €. Achat 3 990 € HT, revente 5 990 € TTC, soit 4 992 € HT." },
   { q: "Comment le revendeur récupère-t-il les voitures ?", options: ["Il vient les chercher lui-même, ou paie le transport par notre transporteur", "On les livre gratuitement partout", "Par la poste", "Il doit aller à l’usine"], answer: 0, why: "Enlèvement au centre logistique ou transport payé par le partenaire." },
   { q: "Quel est le langage d’un chef d’entreprise ?", options: ["Prix d’achat, prix de revente, marge par voiture et sur le lot", "Les couleurs de la voiture", "La musique de la radio", "La météo"], answer: 0, why: "Il achète une marge et une rotation." },
   { q: "Un revendeur lié en exclusivité à une marque concurrente apparaît marqué « concurrent ». Vous…", options: ["N’insistez pas, sauf consigne du fondateur", "L’appelez dix fois", "Critiquez sa marque", "Lui envoyez nos prix publics"], answer: 0, why: "L’outil les sort des listes." },
@@ -123,8 +123,8 @@ const OFFRE_MODULE: Module = {
   summary: "Votre mission, les cibles (garages, revendeurs VSP, marchands VO, loueurs, campings, collectivités), commencer loin des centres, l’offre revendeur interne (3 990 € HT, lots de 3), parler marge, ce qui compte pour un revendeur (fiabilité, pièces, livraisons par lot, formation Leboncoin) et le script du premier appel.",
   lessons: OFFRE_LESSONS,
   say: [
-    "« Dans votre région, un particulier qui achète en direct paie la voiture environ 6 200 € livrée. Vous, vous l’avez sur place et vous la vendez autour de 6 100 €. »",
-    "« Même avec 800 € de marge par voiture après vos frais, sur 10 voitures, c’est 8 000 €. »",
+    "« Un particulier qui achète en direct paie la voiture 6 490 € livrée. Vous, vous l’avez sur place et vous la vendez 5 990 €. »",
+    "« Avec environ 1 000 € HT de marge par voiture avant vos frais, sur 10 voitures, c’est environ 10 000 € HT. »",
     "« On démarre avec un petit lot de 3 pour que vous testiez votre marché. »",
     "« Votre client paie nettement moins cher qu’une grande marque : c’est un produit facile à vendre. »",
   ],
@@ -154,7 +154,7 @@ const PROSPECTION_LESSONS: Lesson[] = [
     title: "Préparer l’appel en 30 secondes",
     list: [
       "Que vend-il ? (garage, scooters, VO, camping…)",
-      "Où est-il ? Quel serait le prix d’une NeoDrive livrée en direct dans sa zone ?",
+      "Où est-il ? Rappel : une Confort livrée en direct coûte 6 490 € au particulier, partout en France métropolitaine.",
       "Qui décider ? En général le gérant : demandez-le par son prénom si vous l’avez.",
       "Quel est mon objectif ? Pas vendre au premier appel : obtenir un intérêt, envoyer le catalogue, fixer un rappel.",
     ],
@@ -176,7 +176,7 @@ const PROSPECTION_LESSONS: Lesson[] = [
     list: [
       "« Je n’ai pas le temps » → « Je comprends, je vous prends 30 secondes : je vous envoie le catalogue et je vous rappelle quand ça vous arrange. Plutôt le matin ou l’après-midi ? »",
       "« Je ne connais pas la marque » → « C’est normal, nous vendons surtout en direct aux particuliers. Nos vidéos de livraison et nos avis Google sont en ligne, et vous pouvez commencer par un petit lot de 3. »",
-      "« Et si je ne les vends pas ? » → « C’est pour ça qu’on commence petit. Dans votre région, un particulier la paie environ 6 200 € livrée en direct : vous êtes moins cher et vous l’avez sur place. »",
+      "« Et si je ne les vends pas ? » → « C’est pour ça qu’on commence petit. Un particulier la paie 6 490 € livrée en direct : à 5 990 €, vous êtes moins cher et vous l’avez sur place. »",
       "« Et le SAV ? » → « Voiture en acier, modulaire : batterie, cerveau et moteur tenus par quatre vis environ. Votre atelier la répare en quelques minutes, et les pièces sont disponibles avec une remise revendeur. »",
       "« C’est fabriqué où ? » → « NeoDrive est une marque toulousaine. » Puis les faits : neuve, homologuée, en acier.",
       "« Je travaille déjà avec Aixam / Ligier » → on respecte, on n’insiste pas, on note « concurrent ».",
@@ -343,7 +343,7 @@ export const PROS_CHECKLISTS: { title: string; items: string[]; audience?: Audie
     audience: "pros",
     items: [
       "Ma liste de la semaine est ouverte dans /prospection ; je commence par les rappels prévus aujourd’hui.",
-      "Je prépare chaque appel en 30 secondes : activité, ville, prix livré en direct dans sa zone, décideur.",
+      "Je prépare chaque appel en 30 secondes : activité, ville, prix livré en direct (6 490 €), décideur.",
       "Après chaque appel : résultat et prochaine action notés dans l’outil.",
       "Catalogue envoyé le jour même à chaque prospect intéressé.",
       "Aucun prix revendeur donné à un particulier ; les particuliers vont au commercial particuliers.",

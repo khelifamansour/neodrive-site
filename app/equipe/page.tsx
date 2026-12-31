@@ -6,7 +6,7 @@ import Factures from "./Factures";
 import Logistique from "./Logistique";
 import Suivi from "./Suivi";
 import Tableau from "./Tableau";
-import { MaJournee, Messages } from "./Journee";
+import { EtapesDuJour, MaJournee, Messages } from "./Journee";
 import CompteRendu, { type CrStatus } from "./CompteRendu";
 import { TRANSFER_REASONS, type TransferReason } from "../../lib/team-roles";
 import CrmDashboard, { W as WARM, warmBtn, type Dash } from "./CrmDashboard";
@@ -16,12 +16,16 @@ import Inbox from "./Inbox";
 import Agenda, { AddToAgenda } from "./Agenda";
 import Contacter from "./Contacter";
 import WaChat from "./WaChat";
+import ATraiter, { type OpsItem } from "./ATraiter";
+import Qualification from "./Qualification";
+import Affaires from "./Affaires";
+import type { Qualif } from "../../lib/lead-qualif";
 import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
 type Card = { urgent_at?: string; urgent_note?: string; msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
-type Lead = Card & { historique: string; commentaire: string; msg_full?: string };
+type Lead = Card & { historique: string; commentaire: string; msg_full?: string; qualif?: Qualif };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
 type Thread = { items: TItem[]; resume: string; mode: string };
@@ -219,6 +223,37 @@ const CSS = `
 .crm-wrap{max-width:1180px;margin:0 auto}
 @media (min-width:1101px){.crm-backdrop{display:none}.crm-wrap.crm-shift{margin:0 min(640px,56vw) 0 0}}
 @media (max-width:1100px){.crm-panel{top:auto;left:0;width:auto;height:94vh;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(60,30,10,.25)}}
+.eq-mode{display:flex;gap:4px;margin:12px 0 4px;background:#efeae2;border-radius:14px;padding:4px}
+.eq-mode button{flex:1 1 0;padding:9px 8px;border-radius:11px;border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:#6b6b6b}
+.eq-mode button.on{background:#fff;color:#141414;box-shadow:0 2px 8px rgba(0,0,0,.10)}
+.eq-back{display:block;width:100%;margin:8px 0;padding:12px 14px;border-radius:14px;border:0;background:#141414;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left;color:#fff}
+.eq-hello{margin:14px 2px 6px}
+.eq-hello h1{font-size:28px;line-height:1.15;font-weight:900;margin:0;letter-spacing:-.3px}
+.eq-hello p{margin:4px 0 0;color:#6b6b6b;font-size:16px}
+.eq-urg{background:#fff5f5;border:2px solid #b91c1c;border-radius:18px;padding:12px 14px;margin:12px 0}
+.eq-urg h2{margin:0 0 6px;font-size:17px;font-weight:900;color:#b91c1c}
+.eq-urg button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;margin-top:6px;border-radius:12px;border:1px solid #f3c1c1;background:#fff;font:inherit;font-size:16px;font-weight:700;color:#141414;text-align:left;cursor:pointer}
+.eq-urg button span{flex:1 1 auto}
+.eq-urg button i{font-style:normal;color:#b91c1c;font-weight:900}
+.eq-h{font-size:15px;font-weight:800;color:#6b6b6b;text-transform:uppercase;letter-spacing:.6px;margin:18px 2px 8px}
+.eq-home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+@media(min-width:760px){.eq-home{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.eq-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 14px 14px;border-radius:22px;border:1px solid #e9e3da;background:#fff;font:inherit;color:#141414;text-decoration:none;cursor:pointer;text-align:left;box-shadow:0 6px 18px rgba(120,80,40,.10);min-height:150px}
+.eq-tile:active{transform:scale(.98)}
+.eq-tile .ic{display:grid;place-items:center;width:62px;height:62px;border-radius:18px;font-size:34px;line-height:1;background:var(--bg,#fff1e8)}
+.eq-tile b{font-size:19px;font-weight:900;line-height:1.15;margin-top:4px}
+.eq-tile small{font-size:13.5px;color:#6b6b6b;line-height:1.3}
+.eq-tile em{position:absolute;top:12px;right:12px;font-style:normal;background:#f05a28;color:#fff;border-radius:999px;font-size:14px;font-weight:800;padding:2px 10px}
+.eq-tile.big{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;min-height:0;background:linear-gradient(135deg,#f05a28,#e0431a);color:#fff;border:0}
+.eq-tile.big small{color:#fff;opacity:.92}
+.eq-tile.big .ic{background:#fff}
+.eq-tile div{display:flex;flex-direction:column;gap:4px}
+.eq-minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media(min-width:760px){.eq-minis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.eq-mini{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:14px;border:1px solid #e9e3da;background:#fff;font:inherit;color:#141414;cursor:pointer;text-align:left;text-decoration:none}
+.eq-mini span{font-size:20px;line-height:1}
+.eq-mini b{flex:1 1 auto;font-size:14.5px;font-weight:700;line-height:1.2}
+.eq-mini i{font-style:normal;color:#9a9a9a;font-size:18px}
 .eq-tabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
 .crm-ag{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;border:2px solid ${C.brand};background:${C.soft};color:#9a3412;font:inherit;font-size:15px;font-weight:900;cursor:pointer;white-space:nowrap}
 .crm-ag:hover{background:${C.brand};color:#fff}
@@ -273,7 +308,7 @@ export default function Equipe() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null); const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clock = useRef<string>(""); const panel = useRef<HTMLDivElement | null>(null); const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const [thread, setThread] = useState<Thread | null>(null); const [alerts, setAlerts] = useState<Alert[]>([]); const [alertTotal, setAlertTotal] = useState(0); const [alertsAll, setAlertsAll] = useState(false);
-  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique" | "suivi" | "tableau">("crm");
+  const [tab, setTab] = useState<"crm" | "agenda" | "dossier" | "factures" | "logistique" | "suivi" | "tableau" | "affaires">("crm");
   // 📅 Agenda : clé de rafraîchissement (après un compte rendu ou un rappel), fenêtre « Ajouter à l'agenda » (carte / fiche), bandeau des rappels à venir.
   const [agKey, setAgKey] = useState(0); const [ag, setAg] = useState<{ id: number; nom: string; ville: string; rappel: string | null } | null>(null); const resSel = useRef<HTMLSelectElement | null>(null);
   const [due, setDue] = useState<{ key: string; kind: string; id: number; lead_id: number | null; label: string; at: string }[]>([]); const [dueOff, setDueOff] = useState<string[]>([]);
@@ -283,7 +318,11 @@ export default function Equipe() {
   const [hanaOpen, setHanaOpen] = useState(false);
   const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<MtState | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
-  const [unread, setUnread] = useState(0);
+  const [unread, setUnread] = useState(0); const [focusResa, setFocusResa] = useState<number | null>(null);
+  // Deux présentations (règle du fondateur, 22/12) : « accueil » (grandes cases, une chose à la fois) ou « tout sur une page ».
+  const [mode, setMode] = useState<"simple" | "tout">("simple"); const [sec, setSec] = useState("");
+  useEffect(() => { try { if (localStorage.getItem("nd_eq_mode") === "tout") setMode("tout"); } catch { /* privé */ } }, []);
+  useEffect(() => { if (lead && mode === "simple") setSec(x => x === "agenda" ? x : "clients"); }, [lead, mode]);
   const [ct, setCt] = useState<{ id: number; nom: string } | null>(null);
   const res = RESULT_OPTIONS.find(o => o.key === opt)?.result || "";
 
@@ -418,6 +457,12 @@ export default function Equipe() {
   const dApi = useCallback(async <T,>(body: object) => { try { return await dossierApi<T>(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
   /** « Ma journée » et « Messages et rapports » : même API, la déconnexion renvoie à l'écran de connexion. */
   const jApi = useCallback(async (body: object) => { try { return await api(body); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); throw e; } }, [fail]);
+  const aApi = useCallback(async (body: object) => {
+    const r = await fetch("/api/equipe/affaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau : vérifiez votre connexion et réessayez." }));
+    if (!j.ok) { if (j.logout) fail(Object.assign(new Error(j.error), { logout: true })); throw new Error(j.error || "Erreur"); }
+    return j;
+  }, [fail]);
   const done = useCallback((m: string) => { setErr(""); setMsg(m); }, []);
 
   /** « 📞 Appeler » : numéro copié dans le presse-papiers (tracé « copy_number »), à coller dans le téléphone pro (QuickTalk). */
@@ -497,6 +542,36 @@ export default function Equipe() {
 
   const name = me?.member.name || "";
   const crmView = (tab === "crm" || tab === "agenda") && !(me?.cr?.required && !crOk);
+  const simple = mode === "simple"; const home = simple && !sec;
+  const pickMode = (m: "simple" | "tout") => { setMode(m); setSec(""); try { localStorage.setItem("nd_eq_mode", m); } catch { /* privé */ } window.scrollTo({ top: 0 }); };
+  const goSec = (x: string, t?: typeof tab) => { if (t) setTab(t); setSec(x); setLead(null); setErr(""); setMsg(""); if (x === "journee") setMoreOpen(true); window.scrollTo({ top: 0 }); };
+  type Tile = { ic: string; t: string; d: string; bg?: string; big?: boolean; sm?: boolean; href?: string; on?: () => void; n?: number };
+  const tiles = ([
+    me?.academy ? { ic: "🎓", t: "Formation", d: "NeoDrive Academy : apprendre et s’entraîner", href: "/academy", big: true } : null,
+    me?.crm ? { ic: "📞", t: "Clientèle", d: alertTotal ? `${alertTotal} conversation${alertTotal > 1 ? "s" : ""} à voir` : "Vos clients à appeler", bg: "#e8f5ec", on: () => goSec("clients", "crm"), n: alertTotal } : null,
+    { ic: "⏰", t: "Agenda", d: "Rappels et rendez-vous", bg: "#fff4d6", on: () => goSec("agenda", "agenda") },
+    { ic: "📬", t: "Messagerie", d: "Vos messages avec Mansour", bg: "#ffe9e0", on: () => goSec("messages"), n: unread },
+    { ic: "📌", t: "Réclamations et suivis", d: "Colis, remboursements : le suivi du jour", bg: "#f3ecff", on: () => goSec("affaires", "affaires") },
+    me?.logistique ? { ic: "🚚", t: "Logistique", d: "Livraisons, transporteurs, prix", bg: "#e8f0ff", on: () => goSec("logistique", "logistique") } : null,
+    me?.crm && me?.tools?.length ? { ic: "📱", t: "Téléphone et outils", d: "Accès au téléphone pro, catalogues", bg: "#e9f7ff", on: () => goSec("journee", "crm") } : null,
+    me?.suivi ? { ic: "📦", t: "Réservations", d: "", sm: true, on: () => goSec("tableau", "tableau") } : null,
+    me?.suivi ? { ic: "📋", t: "Suivi des commandes", d: "", sm: true, on: () => goSec("suivi", "suivi") } : null,
+    { ic: "📊", t: "Ma journée", d: "", sm: true, on: () => goSec("journee", "crm") },
+    { ic: "🪪", t: "Mon dossier", d: "", sm: true, on: () => goSec("dossier", "dossier") },
+    me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "", sm: true, on: () => goSec("factures", "factures") } : null,
+  ] as (Tile | null)[]).filter(Boolean) as Tile[];
+  /** Une alerte « à traiter » ouvre directement la bonne liste. */
+  const openAlert = (i: OpsItem) => {
+    const kind = i.key.split(":")[0];
+    const crmList = ({ rappels: "rappel", chauds: "chauds", nouveaux: "jamais" } as Record<string, string>)[kind];
+    if (crmList || kind === "credit") { setTab("crm"); setSec("clients"); setLead(null); setF(crmList || "rappel"); setTimeout(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
+    else if (kind === "taches") goSec("agenda", "agenda");
+    else if (kind === "affaire") goSec("affaires", "affaires");
+    else if (me?.suivi) { setFocusResa(i.reservation_id); goSec("suivi", "suivi"); }
+    else if (me?.logistique) goSec("logistique", "logistique");
+  };
+  const tileEl = (x: Tile) => { const st = { "--bg": x.bg || "#fff1e8" } as React.CSSProperties; const cls = x.sm ? "eq-mini" : `eq-tile${x.big ? " big" : ""}`; const inner = x.sm ? <><span>{x.ic}</span><b>{x.t}</b><i>›</i></> : <><span className="ic">{x.ic}</span>{x.n ? <em>{x.n}</em> : null}<div><b>{x.t}</b><small>{x.d}</small></div></>; return x.href ? <a key={x.t} href={x.href} className={cls} style={st}>{inner}</a> : <button key={x.t} onClick={x.on} className={cls} style={st}>{inner}</button>; };
+  const dueNow = due.filter(d => !dueOff.includes(d.key));
   const k = mtFor(res || mt?.last_result || "");
   const msgNo = !lead ? "" : resas.length ? "Ce client a une réservation en cours : pas de message type." : mt?.blocked || (mt?.sent_at ? `Message déjà envoyé le ${dt(mt.sent_at)} : un seul tous les ${MSG_TYPE_LIMITS.perLeadDays} jours.` : "") || (!sendWindowOk() ? `Envoi possible du lundi au samedi, de ${MSG_TYPE_LIMITS.fromHour} h à ${MSG_TYPE_LIMITS.toHour} h (heure de Paris).` : "");
   const answered = !!res && !NO_ANSWER.includes(res);
@@ -511,13 +586,24 @@ export default function Equipe() {
     <div className={`crm-wrap${lead && crmView ? " crm-shift" : ""}`} style={{ padding: "14px 16px 80px" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div><div className="eq-title" style={{ fontWeight: 900, fontSize: 21 }}>NeoDrive · Espace équipe</div><div style={{ color: C.mute, fontSize: 14 }}>{name} · {me?.total} clients · aujourd'hui : <b style={{ color: C.ink }}>{me?.today.calls} compte{(me?.today.calls || 0) > 1 ? "s" : ""} rendu{(me?.today.calls || 0) > 1 ? "s" : ""}</b>{me?.member.expires_at ? ` · accès jusqu'au ${dt(me.member.expires_at)}` : ""}</div></div>
-        <div className="eq-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a href="#messagerie" style={{ ...ghost, textDecoration: "none", ...(unread ? { background: C.brand, color: "#fff", borderColor: C.brand } : {}) }}>📬 {unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Messagerie"}</a>{tab === "crm" ? <a href="#ma-journee" onClick={() => setMoreOpen(true)} className="eq-hide-sm" style={{ ...ghost, textDecoration: "none" }}>📅 Ma journée ↓</a> : null}<button onClick={logout} style={ghost}>Se déconnecter</button></div>
+        <div className="eq-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a href="#messagerie" onClick={() => { if (simple) setSec("messages"); }} style={{ ...ghost, textDecoration: "none", ...(unread ? { background: C.brand, color: "#fff", borderColor: C.brand } : {}) }}>📬 {unread ? `${unread} non lu${unread > 1 ? "s" : ""}` : "Messagerie"}</a>{tab === "crm" ? <a href="#ma-journee" onClick={() => { setMoreOpen(true); if (simple) setSec("journee"); }} className="eq-hide-sm" style={{ ...ghost, textDecoration: "none" }}>📅 Ma journée ↓</a> : null}<button onClick={logout} style={ghost}>Se déconnecter</button></div>
       </header>
       {!lead && err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
       {!lead && msg ? <p style={{ color: C.ok, fontWeight: 600 }}>{msg}</p> : null}
 
-      <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
-      {due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
+      <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Mode développé</button></div>
+      {simple && sec ? <button onClick={() => { setSec(""); setLead(null); window.scrollTo({ top: 0 }); }} className="eq-back">← Retour à l’accueil</button> : null}
+      {home ? <div className="eq-hello"><h1>Bienvenue{name ? `, ${name.split(" ")[0]}` : ""} 👋</h1><p>{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · choisissez ce que vous voulez faire.</p></div> : null}
+      {!simple || home ? <ATraiter api={jApi} onOpen={openAlert} refresh={agKey} /> : null}
+      {!simple || home ? <EtapesDuJour api={jApi} startOpen={!simple} /> : null}
+      {home && (unread || dueNow.length) ? <div className="eq-urg"><h2>🚨 À faire maintenant</h2>
+        {dueNow.slice(0, 3).map(d => <button key={d.key} onClick={() => { if (d.lead_id) { setTab("crm"); setSec("clients"); open(d.lead_id); } else goSec("agenda", "agenda"); }}><span>⏰ {d.label}</span><i>Ouvrir →</i></button>)}
+        {unread ? <button onClick={() => goSec("messages")}><span>📬 {unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}</span><i>Lire →</i></button> : null}
+      </div> : null}
+      <div style={{ display: simple && sec !== "messages" ? "none" : undefined }}>
+        <Inbox api={jApi} onUnread={setUnread} onOpenLead={me?.crm ? id => { setTab("crm"); open(id); } : undefined} />
+      </div>
+      {!home && due.filter(d => !dueOff.includes(d.key)).length ? <div role="alert" style={{ background: "linear-gradient(135deg,#fff3ea,#ffe6d6)", border: `2px solid ${C.brand}`, borderRadius: 16, padding: "10px 12px", margin: "10px 0", boxShadow: "0 8px 22px rgba(232,89,42,.18)" }}>
         {due.filter(d => !dueOff.includes(d.key)).map(d => <div key={d.key} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "3px 0" }}>
           <b style={{ color: C.brand, fontSize: 16 }}>⏰ {new Date(d.at).getTime() <= Date.now() ? "Maintenant" : `À ${new Date(d.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}</b><span style={{ fontWeight: 700, fontSize: 16, flex: "1 1 160px" }}>{d.label}</span>
           {d.lead_id ? <button onClick={() => { const lid = d.lead_id!; if (tab !== "agenda") setTab("crm"); open(lid); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Ouvrir la fiche</button> : <button onClick={() => { setTab("agenda"); setLead(null); }} style={{ ...btn(C.brand), padding: "6px 12px", fontSize: 14 }}>Voir l&apos;agenda</button>}
@@ -526,8 +612,11 @@ export default function Equipe() {
       </div> : null}
 
       {me?.cr?.required && !crOk ? <CompteRendu api={jApi} kind="matin" status={me.cr} onFinished={() => { setCrOk(true); setErr(""); loadMe(); }} /> : <>
-        <div className="eq-tabs">{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.filter(x => !x.sm).map(tileEl)}</div><div className="eq-h">Plus</div><div className="eq-minis">{tiles.filter(x => x.sm).map(tileEl)}</div></> : null}
+        <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
+        <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["affaires", "📌 Réclamations et suivis"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
+        {tab === "affaires" ? <Affaires api={aApi} /> : tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} focus={focusResa} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        <div style={{ display: simple && sec === "journee" ? "none" : undefined }}>
         {me?.crm ? <Remarques api={jApi} /> : null}
 
         {/* Barre d'outils : recherche, vue (boutons), puis statut / dernier appel / source / tri (menus). Tout est filtré et trié par le serveur. */}
@@ -616,7 +705,8 @@ export default function Equipe() {
         </div>
         {!q && (page > 0 || more) ? <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>{page > 0 ? <button onClick={() => { setPage(page - 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>← Précédents</button> : null}<span style={{ color: C.mute, fontSize: 14 }}>Page {page + 1}{total ? ` sur ${Math.max(1, Math.ceil(total / PER))}` : ""}</span>{more ? <button onClick={() => { setPage(page + 1); document.getElementById("liste-clients")?.scrollIntoView({ block: "start" }); }} style={ghost}>Suivants →</button> : null}</div> : null}
 
-        <div id="ma-journee" style={{ scrollMarginTop: 12, marginTop: 22 }}>
+        </div>
+        <div id="ma-journee" style={{ scrollMarginTop: 12, marginTop: 22, display: simple && sec === "clients" ? "none" : undefined }}>
           {me?.tools?.length ? <Outils tools={me.tools} say={say} /> : null}
           {/* Tableau de bord, ma journée et messages : repliés pour que la page ne soit pas un long défilement. */}
           <details open={moreOpen} onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ ...box, padding: "12px 14px" }}>
@@ -629,6 +719,7 @@ export default function Equipe() {
           </details>
         </div>
       </>}
+        </div>
       </>}
     </div>
 
@@ -691,7 +782,7 @@ export default function Equipe() {
             <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>2. Commentaire <span style={{ fontWeight: 400, color: C.mute }}>(pré-rempli, complétez si besoin : budget, ville, question, suite prévue)</span></label>
             <textarea ref={noteRef} value={note} onChange={e => { setNote(e.target.value); setFormErr(""); setSaved(null); }} rows={3} placeholder={res === "Réservation" ? "Obligatoire : ce qui s'est dit (modèle, couleur, date de livraison, paiement…). C'est ce qui vous attribue la vente." : "Choisissez d'abord le résultat : un commentaire s'écrit tout seul, que vous pouvez modifier."} style={{ ...input, fontSize: 16 }} />
             {answered ? <div style={{ fontSize: 12, color: note.trim().length >= PAY_NOTE ? C.ok : C.mute, marginTop: 2 }}>{note.trim().length} caractères{note.trim().length >= PAY_NOTE ? " · ✔ compté comme échange avec le client" : ` · à partir de ${PAY_NOTE}, l'appel compte comme échange avec le client`}</div> : null}
-            <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>3. Prochain rappel <span style={{ fontWeight: 400, color: C.mute }}>(facultatif)</span></label>
+            <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>3. Prochain rappel <span style={{ fontWeight: 400, color: C.mute }}>(si vous ne choisissez rien : demain à 10 h sans réponse, sinon dans 2 jours)</span></label>
             <input type="datetime-local" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, maxWidth: 280 }} />
             <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
               <button onClick={() => { saveCall(); }} disabled={busy === "res" || busy === "mt"} style={{ ...warmBtn, padding: "13px 22px", fontSize: 17, opacity: busy === "res" ? 0.6 : 1 }}>{busy === "res" ? "Enregistrement…" : "💾 Enregistrer"}</button>
@@ -714,6 +805,8 @@ export default function Equipe() {
               </>}
             </div>
           </div>
+
+          {me?.crm ? <Qualification key={`q${lead.id}`} api={jApi} leadId={lead.id} value={lead.qualif || {}} onSaved={(q, rappel) => { const id = lead.id; setLead(l => l && l.id === id ? { ...l, qualif: q, rappel } : l); setList(ls => ls.map(x => x.id === id ? { ...x, rappel } : x)); setAgKey(k => k + 1); }} /> : null}
 
           {resas.map(r => <div key={r.id} style={{ ...box, borderColor: C.resaLine, background: C.resa }}>
             <b>🚗 Réservation en cours · {r.statut}</b>

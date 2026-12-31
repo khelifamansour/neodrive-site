@@ -6,7 +6,7 @@
  *   finance_settings (key text primary key, value jsonb, updated_at, updated_by) — ligne key = 'rentabilite'
  *   finance_expenses (id, month 'YYYY-MM', label, category, amount_ht, amount_ttc, note, created_by, created_at)
  */
-import { REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, VEHICLES, deliveryPriceForDepartment, type VehicleKey } from "./neodrive-pricing";
+import { REGISTRATION_PRICE_349, DELIVERY_FLAT_PRICE, VEHICLE_PRICES_BEFORE_3, REGISTRATION_PRICE_OLD, VEHICLES, deliveryPriceForDepartment, type VehicleKey } from "./neodrive-pricing";
 import { vehicleStage, type Stage } from "./shipments";
 
 /* ───────────── Hypothèses (modifiables sur la page) ───────────── */
@@ -202,12 +202,14 @@ export function compute(raw: RawData, s: Settings, now = new Date()): Result {
     let model: VehicleKey = s.defaultModel; let modelSource: CarCalc["modelSource"] = "par défaut";
     if (ov.model) { model = ov.model; modelSource = "manuel"; }
     else { const m = c ? modelFromLabel(c.modele) : null; if (m) { model = m; modelSource = "réservation"; } }
-    const deliveryBilledTtc = c ? (deliveryPriceForDepartment(String(c.code_postal || "").slice(0, 2)) || 0) : 0;
-    let saleTtc: number = VEHICLES[model].price; let regTtc = 0;
+    // Tarif de la commande : un total inférieur au minimum du tarif 3 (véhicule + livraison unique) relève de l'ancien barème.
+    const oldTariff = !!c?.total && c.total < VEHICLES[model].price + DELIVERY_FLAT_PRICE;
+    const deliveryBilledTtc = c ? (deliveryPriceForDepartment(String(c.code_postal || "").slice(0, 2), oldTariff ? "2026-12-10T12:00:00+01:00" : new Date(), model) || 0) : 0;
+    let saleTtc: number = oldTariff ? VEHICLE_PRICES_BEFORE_3[model] : VEHICLES[model].price; let regTtc = 0;
     if (c?.total) {
       const rest = c.total - deliveryBilledTtc;
       // Carte grise : 349 € (commandes récentes) ou 150 € (commandes passées avant le changement de tarif), d'après le total.
-      if (rest - saleTtc >= REGISTRATION_PRICE - 1) regTtc = REGISTRATION_PRICE;
+      if (rest - saleTtc >= REGISTRATION_PRICE_349 - 1) regTtc = REGISTRATION_PRICE_349;
       else if (rest - saleTtc >= REGISTRATION_PRICE_OLD - 1) regTtc = REGISTRATION_PRICE_OLD;
       if (modelSource === "par défaut") saleTtc = Math.max(0, rest - regTtc);
     }

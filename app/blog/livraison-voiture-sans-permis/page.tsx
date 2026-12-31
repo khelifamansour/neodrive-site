@@ -33,7 +33,7 @@ const faq = [
   { q: "NeoDrive livre-t-il les voitures sans permis en France ?", a: "Oui. NeoDrive propose la livraison en France. Le tarif dépend notamment du département et doit être vérifié au moment de la réservation." },
   { q: "Peut-on inspecter le véhicule à la réception ?", a: "La page livraison NeoDrive prévoit une inspection du véhicule avant paiement dans le cadre de sa livraison personnalisée." },
   { q: "Puis-je organiser moi-même le transport ?", a: "Oui. NeoDrive indique que le client peut organiser lui-même le transport ou faire appel à un transporteur spécialisé." },
-  { q: "Comment connaître le prix exact de la livraison ?", a: "Le tarif est calculé selon le département. Consultez la page Livraison ou demandez une confirmation à NeoDrive avant de finaliser votre commande." },
+  { q: "Comment connaître le prix exact de la livraison ?", a: "Depuis le 24 décembre 2026, la livraison et la préparation coûtent 350 € partout en France métropolitaine pour la Confort et la Confort Plus. Pour l’Essentielle, le tarif est calculé selon le département. Consultez la page Livraison ou demandez une confirmation à NeoDrive avant de finaliser votre commande." },
 ];
 
 const faqJsonLd = {
@@ -53,7 +53,7 @@ export default function Page() {
       <p style={{fontSize:21,color:"#555"}}>Acheter une voiture sans permis à distance soulève une question très concrète : comment le véhicule arrive-t-il jusqu’à chez vous ? Voici le parcours à connaître pour préparer la réception d’une NeoDrive, sans mauvaise surprise.</p>
 
       <h2>1. La livraison se prépare dès la commande</h2>
-      <p>La première étape consiste à définir le lieu de réception. NeoDrive propose la livraison en France et affiche une tarification par zones géographiques sur sa page dédiée. Comme un tarif ou une organisation logistique peuvent évoluer, vérifiez toujours le montant applicable à votre département au moment de la réservation.</p>
+      <p>La première étape consiste à définir le lieu de réception. NeoDrive propose la livraison en France et affiche une tarification par zones géographiques sur sa page dédiée. Comme un tarif ou une organisation logistique peuvent évoluer, vérifiez toujours le montant applicable à votre département au moment de la réservation. Depuis le 24 décembre 2026 : livraison et préparation à 350 € partout en France métropolitaine pour la Confort et la Confort Plus ; la tarification par zones reste valable pour l’Essentielle.</p>
       <p><a href="/livraison">Consulter les modalités et tarifs de livraison NeoDrive →</a></p>
 
       <h2>2. Le véhicule est préparé avant son départ</h2>

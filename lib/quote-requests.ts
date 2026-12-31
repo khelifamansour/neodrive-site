@@ -145,7 +145,7 @@ export async function handleQuoteReply(db: DB, item: Row): Promise<boolean> {
   const mid = String(pick(item, "MessageId", "Message-Id") || "").slice(0, 300);
   const seen: string[] = Array.isArray(it.reply_message_ids) ? it.reply_message_ids : [];
   if (mid && seen.includes(mid)) return true;
-  const { data: rq } = await db.from("quote_requests").select("id,member_id,vehicles,destination,from_label,from_hub").eq("id", it.request_id).maybeSingle();
+  const { data: rq } = await db.from("quote_requests").select("id,member_id,vehicles,destination,from_label,from_hub,status").eq("id", it.request_id).maybeSingle();
 
   const from = pick(item, "From"); const fromTxt = typeof from === "object" && from ? `${from.Name || ""} <${from.Address || ""}>`.trim() : String(from || "");
   const subject = String(pick(item, "Subject") || "").slice(0, 200);
@@ -166,7 +166,7 @@ export async function handleQuoteReply(db: DB, item: Row): Promise<boolean> {
     reply_attachments: (Number(it.reply_attachments) || 0) + atts.length, reply_message_ids: mid ? [...seen, mid].slice(-20) : seen, read_at: null,
     ...(ex ? { ai_summary: ex.summary, refused: ex.refused, ...(manual ? {} : { ...(ex.price_ht !== null ? { price_ht: ex.price_ht, price_unit: ex.price_unit || "total", price_source: "ia" } : {}), ...(ex.delay ? { delay: ex.delay } : {}), ...(ex.conditions ? { conditions: ex.conditions } : {}) }) } : {}),
   }).eq("id", itemId);
-  if (ex && !manual && ex.price_ht !== null && !ex.refused) await recordTransportQuote(db, it, rq, ex.price_ht, ex.price_unit || "total", ex.delay || null, ex.conditions || null, "réponse e-mail lue par l'IA");
+  if (ex && !manual && ex.price_ht !== null && !ex.refused && rq?.status !== "entraînement") await recordTransportQuote(db, it, rq, ex.price_ht, ex.price_unit || "total", ex.delay || null, ex.conditions || null, "réponse e-mail lue par l'IA");
 
   const priceTxt = ex?.price_ht != null ? `${ex.price_ht.toLocaleString("fr-FR")} € HT ${ex.price_unit === "par voiture" ? "par voiture" : "au total"}` : ex?.refused ? "refus" : "prix à lire dans le message";
   const title = `📨 Cotation n° ${it.request_id} : ${it.partner_name || "un prestataire"} a répondu (${priceTxt})`.slice(0, 200);

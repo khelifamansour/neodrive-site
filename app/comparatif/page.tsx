@@ -24,7 +24,7 @@ export default function Page() {
   return <main style={{ fontFamily: "Arial,sans-serif", maxWidth: 900, margin: "0 auto", padding: "40px 20px 70px", lineHeight: 1.7 }}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
     <h1>Comparatifs : NeoDrive face aux autres voitures sans permis électriques</h1>
-    <p>Des comparatifs factuels, avec les prix publics constatés en novembre 2026 et leurs sources : prix, autonomie, garantie, livraison et paiement. NeoDrive Confort : 4 990 € TTC, en stock, livrée chez vous partout en France.</p>
+    <p>Des comparatifs factuels, avec les prix publics constatés en novembre 2026 et leurs sources : prix, autonomie, garantie, livraison et paiement. NeoDrive Confort : 5 990 € TTC, en stock, livrée chez vous partout en France.</p>
     <h2>Modèle par modèle</h2>
     <ul>{models.map(x => <li key={x.href}><a href={x.href}>{x.label}</a></li>)}</ul>
     <h2>Guides prix et budget</h2>

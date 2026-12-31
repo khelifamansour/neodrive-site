@@ -10,8 +10,12 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { suiviAllowed } from "../../../lib/reservation-suivi";
+import { computeAlerts } from "../../../lib/surveillance";
+import { isNonSolvable, isQualifValue, type Qualif } from "../../../lib/lead-qualif";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 import { colleagueScrubber, roleLabel } from "../../../lib/team-anon";
+import { mailboxForRole } from "../../../lib/team-mailbox";
+import { INBOUND_DOMAIN } from "../../../lib/compta-server";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
@@ -27,6 +31,14 @@ const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé"
 const clientMsg = (l: Record<string, any>) => { const c = String(l.commentaire || "").trim(); if (!c) return ""; const imported = /leboncoin|import/i.test(String(l.source || "")) || (Array.isArray(l.history) && l.history.some((h: { type?: string }) => h?.type === "import")); return imported ? c : ""; };
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
 const card = (l: Record<string, any>) => ({ msg: clientMsg(l).replace(/\s+/g, " ").slice(0, 240), id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "", optout: Boolean(l.opted_out_at) });
+
+/** Après un appel sans issue définitive, un prochain rappel est toujours daté : lendemain sans réponse, sinon à 2 jours, à 10 h (jamais le dimanche). */
+function defaultNext(result: string, now: Date) {
+  if (["Pas intéressé", "Déjà acheté ailleurs", "Mauvais numéro", "Réservation"].includes(result)) return null;
+  const d = new Date(parisDayStart(now).getTime() + (["Injoignable", "Messagerie"].includes(result) ? 1 : 2) * 86400e3 + 12 * 3600e3);
+  if (d.getUTCDay() === 0) d.setTime(d.getTime() + 86400e3);
+  return new Date(parisDayStart(d).getTime() + 10 * 3600e3).toISOString();
+}
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -125,11 +137,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, tools, cr, transfer: { ...tt, received: received || 0 }, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), suivi: suiviAllowed({ role: member.role, sections: secs, view_as: (member as { view_as?: number | null }).view_as }), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
   }
 
+  // « 🚨 À traiter » : les points en retard du membre connecté (lib/surveillance.ts).
+  if (b.action === "alertes_ops") {
+    const all = await computeAlerts(db);
+    return NextResponse.json({ ok: true, alerts: all.filter(a => a.member_id === Number(owner)).map(a => ({ key: a.key, level: a.level, title: a.title, detail: sc(a.detail), reservation_id: a.reservation_id || null })) });
+  }
+
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
   if (b.action === "journee") {
     const oid = Number(owner);
     const since = parisDayStart();
-    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date").eq("id", oid).maybeSingle();
+    const { data: om } = oid === member.id ? { data: member as Record<string, any> } : await db.from("team_members").select("id,name,role,start_date,pay_terms").eq("id", oid).maybeSingle();
     const omRole = String((om as { role?: string } | null)?.role || "");
     const md = missionDay((om as { start_date?: string | null } | null)?.start_date || null, undefined, workdaysFor(omRole));
     const { data: objs } = await db.from("team_objectives").select("member_id,month,calls_per_day,sales_target,note");
@@ -154,14 +172,14 @@ export async function POST(req: Request) {
     const week1 = !md1 || md1.before || md1.day <= 5;
     const prosWeek1 = role === "pros" && week1;
     const role_day = roleDay(role, { supportFrom: sf && sf > parisDate(now) ? sf : null, prosWeek1, learnWeek: week1 });
-    return NextResponse.json({ ok: true, role, role_day, plage: plageFor(role), mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
+    return NextResponse.json({ ok: true, role, role_day, plage: plageFor(role, (om as { pay_terms?: { plage?: string } | null } | null)?.pay_terms?.plage), mission: md, training, objective: obj ? { month: obj.month, calls_per_day: training?.callsTarget || obj.calls_per_day, sales_target: obj.sales_target, note: obj.note } : null, today: { calls: calls.length, with_note: calls.filter(a => String((a.detail as { note?: string } | null)?.note || "").trim().length >= 30).length, report_sent: todayActs.some(a => a.action === "report") }, month: { sales }, contract });
   }
 
   // Compte rendu de prestation (5 minutes) : « matin » = sur le jour ouvré précédent, « soir » = sur aujourd'hui. Un par jour ouvré.
   if (b.action === "cr_submit") {
     const kind = b.kind === "soir" ? "soir" : "matin";
     const today = parisDate(now);
-    if (kind === "soir" && !isWorkdayFor(member.role, today)) return NextResponse.json({ ok: false, error: `Le compte rendu du soir se fait un jour de votre plage (${plageFor(member.role).split(", de")[0]}).` }, { status: 400 });
+    if (kind === "soir" && !isWorkdayFor(member.role, today)) return NextResponse.json({ ok: false, error: `Le compte rendu du soir se fait un jour de votre plage (${plageFor(member.role, (member as { pay_terms?: { plage?: string } | null }).pay_terms?.plage).split(", de")[0]}).` }, { status: 400 });
     const day = kind === "soir" ? today : prevWorkday(today, member.role);
     const f = { done: clean(b.done, 3000), objectives: clean(b.objectives, 2000), improve: clean(b.improve, 2000), question: clean(b.question, 1000), suggestion: clean(b.suggestion, 1500) };
     if (f.done.length < CR_MIN.done) return NextResponse.json({ ok: false, error: `« Ce que j'ai fait » : au moins ${CR_MIN.done} caractères (ici ${f.done.length}). Appels, résultats, clients prometteurs…` }, { status: 400 });
@@ -182,6 +200,12 @@ export async function POST(req: Request) {
 
   // Retours et suggestions (boîte permanente) et avis sur l'entreprise : lib/team-feedback.ts.
   if (String(b.action || "").startsWith("fb_")) { const r = await feedbackAction(db, member as Parameters<typeof feedbackAction>[1], b); return NextResponse.json(r.body, { status: r.status }); }
+
+  // « 🔴 Mes étapes du jour » : le dernier plan écrit par le fondateur pour ce membre (team_messages, source « etapes »), affiché en rouge tout en haut.
+  if (b.action === "etapes") {
+    const { data } = await db.from("team_messages").select("id,title,body,created_at").eq("member_id", Number(owner)).eq("direction", "fondateur").eq("source", "etapes").order("created_at", { ascending: false }).limit(1);
+    return NextResponse.json({ ok: true, etapes: data?.[0] || null });
+  }
 
   if (b.action === "messages") {
     const oid = Number(owner);
@@ -212,10 +236,102 @@ export async function POST(req: Request) {
         if (due) await db.from("team_messages").insert({ member_id: oid, direction: "fondateur", kind: "message", source: "systeme", title: `⏰ ${due} client${due > 1 ? "s" : ""} à rappeler aujourd'hui`, body: "Ils sont dans « 🎯 À appeler » et « ⏰ À rappeler ». Commencez par les rappels demandés : le client attend votre appel." });
       }
     }
+    // Logistique : une alerte par nouvelle réservation à livrer (3 derniers jours, sans transporteur), pour lancer les demandes de prix tout de suite.
+    if (real && ((member as { sections?: string[] }).sections || []).includes("logistique")) {
+      const since3 = new Date(now.getTime() - 3 * 86400e3).toISOString();
+      const { data: rs } = await db.from("reservations").select("id,prenom,ville,code_postal,modele").in("statut", ["Nouvelle", "Confirmée"]).is("livre_at", null).is("livraison_partner_id", null).gte("created_at", since3).order("id").limit(20);
+      if (rs?.length) {
+        const { data: had } = await db.from("team_messages").select("title").eq("member_id", oid).like("title", "🚚%").gte("created_at", new Date(now.getTime() - 10 * 86400e3).toISOString()).limit(200);
+        const seen = new Set((had || []).map(h => (String(h.title).match(/\[resa_(\d+)\]$/) || [])[1]));
+        for (const r of rs) if (!seen.has(String(r.id))) await db.from("team_messages").insert({ member_id: oid, direction: "fondateur", kind: "message", source: "systeme", title: `🚚 Nouvelle réservation à livrer : ${[r.code_postal, r.ville].filter(Boolean).join(" ") || "ville à préciser"} [resa_${r.id}]`, body: `Une nouvelle réservation attend son transport (${String(r.prenom || "client").split(/\s+/)[0]}, ${[r.code_postal, r.ville].filter(Boolean).join(" ")}${r.modele ? `, ${r.modele}` : ""}).\n\nÀ faire maintenant :\n1. Onglet « 🚚 Logistique » puis « 📨 Cotations ».\n2. Cochez cette réservation : le message se prépare tout seul.\n3. Envoyez la demande aux transporteurs.\n4. Sans réponse le lendemain : relancez par téléphone (le numéro est à côté de chaque transporteur).` });
+      }
+    }
     const { data, error } = await db.from("team_messages").select("id,member_id,kind,title,body,source,lead_id,created_at,read_at").in("member_id", ids).eq("direction", "fondateur").order("created_at", { ascending: false }).limit(60);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : `✉️ ${String(m.body || "").replace(/\s+/g, " ").slice(0, 80)}`), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
+    const items = (data || []).map(m => ({ id: m.id, title: String(m.title || "").replace(/\s*\[[a-z_0-9]+\]$/, "") || (m.kind === "contrat" ? "📄 Contrat" : `✉️ ${String(m.body || "").replace(/\s+/g, " ").slice(0, 80)}`), body: m.body, source: m.source || "fondateur", lead_id: m.lead_id, created_at: m.created_at, read_at: m.read_at, mine: Number(m.member_id) === member.id }));
     return NextResponse.json({ ok: true, items, unread: items.filter(m => !m.read_at).length });
+  }
+
+  // Destinataires proposés pour « ✉️ Écrire un mail » : prestataires (logistique) et clients d'une réservation en cours (adresse jamais affichée).
+  if (b.action === "mail_targets") {
+    const secs = ((member as { sections?: string[] }).sections || []);
+    const logi = secs.includes("logistique");
+    const [{ data: parts }, { data: cs }, { data: rs }] = await Promise.all([
+      logi ? db.from("logistics_partners").select("id,name,email,phone,city").neq("status", "doublon").order("name").limit(1000) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      logi ? db.from("partner_contacts").select("partner_id,name,email,phone,active").limit(2000) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      db.from("reservations").select("id,prenom,ville,code_postal,email,statut").in("statut", ["Nouvelle", "Confirmée", "Planifiée"]).is("livre_at", null).order("id", { ascending: false }).limit(100),
+    ]);
+    const okMail = (e: unknown) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || "").trim());
+    const partners = [] as { key: string; label: string; phone: string }[];
+    for (const p of parts || []) {
+      const mails = new Map<string, string>();
+      for (const e of String(p.email || "").split(/[\s,;]+/)) if (okMail(e)) mails.set(e.toLowerCase(), "");
+      for (const c of (cs || []).filter(c => Number(c.partner_id) === Number(p.id) && c.active !== false)) if (okMail(c.email)) mails.set(String(c.email).toLowerCase(), String(c.name || ""));
+      for (const [e, n] of mails) partners.push({ key: e, label: `${p.name}${n ? ` (${n})` : ""}${p.city ? ` · ${String(p.city).slice(0, 30)}` : ""}`, phone: String(p.phone || "") });
+    }
+    const clients = (rs || []).filter(r => okMail(r.email)).map(r => ({ id: r.id, label: `${String(r.prenom || "Client").split(/\s+/)[0]} · ${[r.code_postal, r.ville].filter(Boolean).join(" ")} · ${r.statut}` }));
+    const box = mailboxForRole(String((member as { role?: string }).role || ""));
+    return NextResponse.json({ ok: true, partners, clients, address: box ? `${box}@${INBOUND_DOMAIN()}` : null });
+  }
+
+  // Nouveau mail écrit depuis la messagerie (prestataire, client d'une réservation ou autre adresse) : part du système, fondateur en copie,
+  // « MERCI DE RÉPONDRE À TOUS » en tête, la réponse revient dans la messagerie du membre. 30 par jour et par membre.
+  if (b.action === "mail_new") {
+    const text = String(b.text || "").replace(/[<>]/g, "").trim().slice(0, 4000); const subject = clean(b.subject, 160);
+    if (subject.length < 4 || text.length < 10) return NextResponse.json({ ok: false, error: "Écrivez un objet et un message." }, { status: 400 });
+    let to = String(b.to || "").trim().toLowerCase(); let toName = ""; let shown = to; const rid = Number(b.reservation_id) || 0;
+    if (rid) {
+      const { data: r } = await db.from("reservations").select("id,prenom,email,ville").eq("id", rid).maybeSingle();
+      if (!r?.email) return NextResponse.json({ ok: false, error: "Pas d'adresse mail pour ce client." }, { status: 400 });
+      to = String(r.email).trim().toLowerCase(); toName = String(r.prenom || ""); shown = `client de la réservation n° ${r.id} (${String(r.prenom || "").split(/\s+/)[0]}, ${r.ville || ""})`;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return NextResponse.json({ ok: false, error: "Adresse mail invalide." }, { status: 400 });
+    const since = parisDayStart().toISOString();
+    const { count } = await db.from("team_activity").select("id", { count: "exact", head: true }).eq("member_id", member.id).eq("action", "mail_new").gte("at", since);
+    if ((count || 0) >= 30) return NextResponse.json({ ok: false, error: "Limite atteinte : 30 mails par jour. Reprenez demain ou demandez à Mansour." }, { status: 429 });
+    await applyStoredSecrets();
+    if (!brevoReady()) return NextResponse.json({ ok: false, error: "L'envoi de mails n'est pas disponible pour l'instant." }, { status: 503 });
+    const box = mailboxForRole(String((member as { role?: string }).role || ""));
+    const e = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5"><b>MERCI DE RÉPONDRE À TOUS</b><br><br>${e(text).replace(/\n/g, "<br>")}<br><br>L'équipe NeoDrive<br>06 89 78 17 10<br>www.easydrive-auto.fr</div>`;
+    try { await sendEmail(to, toName, subject, html, undefined, { cc: [OWNER_EMAIL], ...(box ? { replyTo: `${box}@${INBOUND_DOMAIN()}` } : {}), label: "mail-messagerie" }); }
+    catch (err) { return NextResponse.json({ ok: false, error: `Le mail n'est pas parti : ${(err as Error).message}` }, { status: 502 }); }
+    await logActivity(member.id, "mail_new", null, { to: rid ? `reservation ${rid}` : to, subject });
+    await db.from("team_messages").insert({ member_id: member.id, direction: "fondateur", kind: "message", source: "systeme", title: `📤 Mail envoyé : ${subject}`.slice(0, 200), body: `À : ${shown}\nCopie : Mansour\n\n${text}`, read_at: now.toISOString() });
+    if (!rid) {
+      const { data: pc } = await db.from("partner_contacts").select("partner_id").ilike("email", to).limit(1);
+      const { data: lp } = pc?.length ? { data: null } : await db.from("logistics_partners").select("id").ilike("email", `%${to}%`).limit(1);
+      const pid = pc?.[0]?.partner_id || lp?.[0]?.id || null;
+      if (pid) await db.from("logistics_journal").insert({ partner_id: pid, partner: to, kind: "mail", event_at: now.toISOString(), title: `Mail envoyé depuis la messagerie d'équipe : ${subject}`.slice(0, 250), summary: text.slice(0, 3000), note: `Envoyé par ${member.name}, copie fondateur` });
+    } else await db.from("logistics_journal").insert({ reservation_id: rid, kind: "mail", event_at: now.toISOString(), title: `Mail au client envoyé depuis la messagerie d'équipe : ${subject}`.slice(0, 250), summary: text.slice(0, 3000), note: `Envoyé par ${member.name}, copie fondateur` });
+    return NextResponse.json({ ok: true, message: "✅ Mail envoyé, Mansour est en copie. La réponse arrivera dans votre messagerie." });
+  }
+
+  // Réponse à un mail reçu dans la messagerie (boîte d'équipe ou réponse d'un prestataire) : part du système, copie au fondateur,
+  // la réponse du correspondant revient dans la messagerie. Le membre n'a jamais besoin d'une boîte mail personnelle.
+  if (b.action === "mail_reply") {
+    const text = String(b.text || "").trim().slice(0, 4000);
+    if (text.length < 5) return NextResponse.json({ ok: false, error: "Écrivez votre réponse." }, { status: 400 });
+    const { data: m } = await db.from("team_messages").select("id,member_id,title,body").eq("id", Number(b.id) || 0).eq("direction", "fondateur").maybeSingle();
+    if (!m || Number(m.member_id) !== member.id) return NextResponse.json({ ok: false, error: "Message introuvable." }, { status: 404 });
+    const to = (String(m.body || "").match(/^De : .*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/m) || [])[1];
+    if (!to) return NextResponse.json({ ok: false, error: "Ce message ne vient pas d'un mail : pas d'adresse pour répondre." }, { status: 400 });
+    await applyStoredSecrets();
+    if (!brevoReady()) return NextResponse.json({ ok: false, error: "L'envoi de mails n'est pas disponible pour l'instant." }, { status: 503 });
+    const box = mailboxForRole(String((member as { role?: string }).role || "")) || "logistique";
+    const title = String(m.title || "");
+    const subject = /^📧/.test(title) ? `Re: ${title.replace(/^📧 [^:]+ : /, "")}`.slice(0, 180) : "Votre proposition – NeoDrive";
+    const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5"><b>MERCI DE RÉPONDRE À TOUS</b><br><br>${e(text).replace(/\n/g, "<br>")}<br><br>Service ${box === "rh" ? "recrutement" : "logistique"} – NeoDrive<br>06 89 78 17 10</div>`;
+    try { await sendEmail(to, "", subject, html, undefined, { cc: [OWNER_EMAIL], replyTo: `${box}@${INBOUND_DOMAIN()}`, label: "reponse-messagerie" }); }
+    catch (err) { return NextResponse.json({ ok: false, error: `Le mail n'est pas parti : ${(err as Error).message}` }, { status: 502 }); }
+    const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+    await db.from("team_messages").update({ body: `${m.body}\n\n———\n↩️ Votre réponse du ${stamp} :\n${text}`.slice(0, 8000), read_at: now.toISOString() }).eq("id", m.id);
+    const { data: pc } = await db.from("partner_contacts").select("partner_id").ilike("email", to).limit(1);
+    const { data: lp } = pc?.length ? { data: null } : await db.from("logistics_partners").select("id").ilike("email", to).limit(1);
+    const pid = pc?.[0]?.partner_id || lp?.[0]?.id || null;
+    await db.from("logistics_journal").insert({ partner_id: pid, partner: to, kind: "mail", event_at: now.toISOString(), title: `Réponse envoyée depuis la messagerie d'équipe : ${subject}`.slice(0, 250), summary: text.slice(0, 3000), note: `Envoyé par ${member.name} (${box}@), copie fondateur` });
+    return NextResponse.json({ ok: true, to });
   }
 
   // Message au fondateur, rapport de la journée ou remarque sur le contrat (le contrat lui-même n'est jamais modifié ici).
@@ -553,7 +669,7 @@ export async function POST(req: Request) {
       recu = { from: fm ? roleLabel(fm.role) : "Mansour", reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
       if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
     }
-    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), qualif: lead.qualif || {}, historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.
@@ -594,6 +710,25 @@ export async function POST(req: Request) {
     if (b.action === "wa_chat") { const st = await waChatState(db, m, lead); for (const it of st.items || []) if (it.from === "equipe") it.who = sc(it.who); return NextResponse.json({ ok: true, ...st }); }
     const r = b.action === "wa_chat_send" ? await waChatSend(db, m, lead, { kind: b.kind, text: b.text }) : await waChatResume(db, m, lead);
     return NextResponse.json(r.body, { status: r.status });
+  }
+
+  // Qualification rapide (quelques touches) : une case à la fois.
+  if (b.action === "qualif") {
+    const field = String(b.field || ""); const value = String(b.value || "");
+    if (!isQualifValue(field, value)) return NextResponse.json({ ok: false, error: "Choix inconnu." }, { status: 400 });
+    const q: Qualif = { ...((lead.qualif || {}) as Qualif), at: now.toISOString(), by: member.name };
+    if (value) (q as Record<string, unknown>)[field] = value; else delete (q as Record<string, unknown>)[field];
+    const was = Boolean(q.non_solvable); q.non_solvable = isNonSolvable(q);
+    if (q.non_solvable && !was) q.non_solvable_at = now.toISOString();
+    if (!q.non_solvable) q.non_solvable_at = null;
+    // Sans budget : sorti de la liste d'appels (relance à 3 mois) ; budget revenu : remis dans la liste dès demain.
+    const patch: Record<string, unknown> = { qualif: q, updated_at: now.toISOString() };
+    if (q.non_solvable && !was) patch.next_followup_at = new Date(now.getTime() + 90 * 86400e3).toISOString();
+    if (!q.non_solvable && was) patch.next_followup_at = defaultNext("Injoignable", now);
+    const { error } = await db.from("leads").update(patch).eq("id", id);
+    if (error) return NextResponse.json({ ok: false, error: `Pas enregistré : ${error.message}` }, { status: 500 });
+    await logActivity(member.id, "qualif", id, { field, value });
+    return NextResponse.json({ ok: true, qualif: q, rappel: patch.next_followup_at ?? lead.next_followup_at });
   }
 
   // Numéro copié (pour appeler depuis QuickTalk) : tracé.
@@ -652,7 +787,8 @@ export async function POST(req: Request) {
     if (["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 3) return NextResponse.json({ ok: false, error: "Ajoutez un commentaire, même court (ex. : « sonne dans le vide », « messagerie, message laissé »)." }, { status: 400 });
     if (result === "Réservation" && note.trim().length < 15) return NextResponse.json({ ok: false, error: "Réservation / confirmation : décrivez ce qui s'est dit (15 caractères au moins) : modèle, couleur, date, paiement… C'est ce qui vous attribue la vente." }, { status: 400 });
     if (!["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 10) return NextResponse.json({ ok: false, error: "Écrivez au moins une courte phrase (10 caractères) : ce que le client a dit, la suite prévue." }, { status: 400 });
-    const next = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
+    const chosen = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
+    const next = chosen || (isNonSolvable(lead.qualif as Qualif | null) ? null : defaultNext(result, now));
     const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
     const line = `[${stamp}] ${member.name} – ${result}${note ? ` : ${note}` : ""}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
     const statut = STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut);

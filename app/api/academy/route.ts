@@ -6,7 +6,7 @@ import { REVIEW_PRIORITY, REVIEW_SESSION, baseQuestionId, findQuestion, isUnlock
 
 /**
  * NeoDrive Academy — progression et correction des QCM.
- * POST { passcode?, action, ... } — actions : me, read, submit, reviews, review_submit, admin (fondateur).
+ * POST { passcode?, action, ... } — actions : me, read, submit, module_feedback, reviews, review_submit, admin (fondateur).
  * Quatre parcours : « closer », « pros », « support » et « logistique », choisis par team_members.role du membre (le fondateur choisit l'aperçu avec `track`).
  * Parcours verrouillé pour les membres : un module s'ouvre quand le précédent est validé (le fondateur voit tout).
  * Révisions espacées : table academy_review (supabase/sql/2026-12-07-academy-revisions-ia.sql). Une question qui a des variantes
@@ -140,6 +140,28 @@ export async function POST(req: Request) {
       await logSection(who, firstPass ? "academy_module_passed" : "academy_quiz", { module: mod.key, title: mod.title, score, good, total: mod.quiz.length, attempt: attempts });
     }
     return NextResponse.json({ ok: true, score, good, total: mod.quiz.length, passed, best, attempts, firstPass, results });
+  }
+
+  /* Exercice guidé terminé (extraits de l'outil, lib/academy-practice.ts) : simple trace d'activité, visible dans le suivi du fondateur. */
+  if (b.action === "practice_done") {
+    const key = String(b.practice || "").slice(0, 60);
+    if (memberId != null && /^[a-z0-9-]+$/.test(key)) await logSection(who, "academy_practice", { practice: key, errors: Math.max(0, Math.min(99, Number(b.errors) || 0)) });
+    return NextResponse.json({ ok: true });
+  }
+
+  /* Retour du membre à la fin d'un module (ce qui n'est pas clair, un bug, une idée) : rangé dans les retours de l'équipe, lus et analysés pour le fondateur. */
+  if (b.action === "module_feedback") {
+    if (!mod) return fail("Module inconnu");
+    const txt = (v: unknown) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, 1200);
+    const learned = ["Oui, beaucoup", "Un peu", "Rien de nouveau"].includes(String(b.learned)) ? String(b.learned) : "";
+    const parts = [["A appris quelque chose", learned], ["Ce que j'en retiens", txt(b.kept)], ["Pas clair", txt(b.unclear)], ["Bug ou blocage", txt(b.bug)], ["Idée d'amélioration", txt(b.idea)]].filter(x => x[1].length >= 3);
+    if (!parts.length) return fail("Écrivez au moins quelques mots dans une des cases.");
+    if (memberId == null) return NextResponse.json({ ok: true, preview: true });
+    const body = `🎓 Retour sur le module « ${mod.title} »\n${parts.map(x => `${x[0]} : ${x[1]}`).join("\n")}`.slice(0, 3000);
+    const { error } = await db.from("team_feedback").insert({ member_id: memberId, category: "plateforme", body });
+    if (error) return fail(error.message, 500);
+    await logSection(who, "academy_feedback", { module: mod.key, title: mod.title });
+    return NextResponse.json({ ok: true });
   }
 
   if (b.action === "admin") {

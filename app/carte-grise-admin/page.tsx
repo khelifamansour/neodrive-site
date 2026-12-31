@@ -11,6 +11,7 @@ type D = {
   adresse: string | null; code_postal: string | null; ville: string | null; version: string | null; service_carte_grise: string | null;
   files: F[]; status: string; sent_to_provider_at: string | null; sent_to: string | null; notes: string | null;
   vin: string | null; vin_check_ok: boolean | null; vin_source: string | null; reservation_id: number | null; vehicle_id: number | null; match_note: string | null; analysed_at: string | null;
+  fields?: Record<string, string> | null;
   doc_check?: DocCheck | null; missing_token?: string | null; missing_request?: MissingRequest | null; auto_resend?: boolean | null;
   reservation: { id: number; name: string; statut: string; livre_at: string | null; vin: string | null; total: number | null; montant_du: number | null } | null; pay: PayState;
 };
@@ -32,6 +33,13 @@ async function api<T = Record<string, unknown>>(body: object, pc = code()): Prom
   const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" }));
   if (r.status === 401) throw new Unauthorized(j.error || "Code incorrect");
   if (!j.ok) throw new Error(j.error || "Erreur");
+  return j as T;
+}
+
+async function cpiApi<T = Record<string, unknown>>(body: object): Promise<T> {
+  const r = await fetch("/api/carte-grise/cpi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: code(), ...body }) });
+  const j = await r.json().catch(() => ({ ok: false, error: "Erreur réseau" }));
+  if (!r.ok || j.ok === false) throw new Error(j.error || j.reason || "Erreur");
   return j as T;
 }
 
@@ -75,6 +83,24 @@ export default function CarteGriseAdmin() {
       setMsg(`📨 Demande envoyée : SMS ${r.sms}, e-mail ${r.email}.${r.auto_resend ? " Renvoi automatique à NK Services activé." : ""} Lien client : ${r.url}`);
       setAsk(null); await load();
     } catch (e) { setMsg("❌ " + (e as Error).message); } finally { setBusy(null); }
+  };
+  const depositCpi = async (d: D, file?: File) => {
+    if (!file) return;
+    setBusy(d.id); setMsg("Lecture du CPI…");
+    try {
+      const up = await cpiApi<{ path: string; url: string }>({ action: "init", type: file.type });
+      const put = await fetch(up.url, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      if (!put.ok) throw new Error("Envoi du fichier impossible");
+      const r = await cpiApi<{ sent?: boolean; hold?: string; read?: { immatriculation?: string } }>({ action: "complete", path: up.path, id: d.id });
+      setMsg(r.sent ? `✅ CPI ${r.read?.immatriculation || ""} envoyé au client.` : `📄 CPI ${r.read?.immatriculation || ""} enregistré, pas encore envoyé : ${r.hold || "à vérifier"}.`);
+      await load();
+    } catch (e) { setMsg("❌ " + (e as Error).message); } finally { setBusy(null); }
+  };
+  const sendCpi = async (d: D) => {
+    if (!confirm(`${d.pay !== "payé" ? `⛔ ATTENTION : paiement ${d.pay.toUpperCase()}.\n\n` : ""}Envoyer le CPI ${d.fields?.immatriculation || ""} à ${[d.prenom, d.nom].filter(Boolean).join(" ")} (SMS + e-mail) ?`)) return;
+    setBusy(d.id); setMsg("");
+    try { const r = await cpiApi<{ sms: string; email: string }>({ action: "send", id: d.id }); setMsg(`✅ CPI envoyé : SMS ${r.sms}, e-mail ${r.email}.`); await load(); }
+    catch (e) { setMsg("❌ " + (e as Error).message); } finally { setBusy(null); }
   };
   const toggleAuto = async (d: D, value: boolean) => { try { await api({ action: "auto_resend", id: d.id, value }); await load(); } catch (e) { setMsg("❌ " + (e as Error).message); } };
   const showLinks = async (d: D) => { try { const j = await api<{ links: { label: string; url: string }[] }>({ action: "links", id: d.id }); setLinks(l => ({ ...l, [d.id]: j.links })); } catch (e) { setMsg("❌ " + (e as Error).message); } };
@@ -148,6 +174,7 @@ export default function CarteGriseAdmin() {
           </div> : null}
           {ready(d) && d.pay !== "payé" ? <div style={{ marginTop: 8, background: "#fde8e8", border: "1px solid #f5b5b5", color: "#b91c1c", borderRadius: 10, padding: "8px 10px", fontWeight: 700, fontSize: 14 }}>⛔ {d.pay === "réserve de propriété" ? `Remis avec réserve de propriété : paiement en attente${d.reservation?.montant_du ? ` (${Number(d.reservation.montant_du).toLocaleString("fr-FR")} € dus)` : ""}.` : d.pay === "inconnu" ? "Client non relié à une réservation : paiement non vérifié." : "Paiement non reçu."} Vérifiez avant d’envoyer à {provider.name}.</div> : null}
           {d.sent_to_provider_at ? <div className={c.small} style={{ marginTop: 4 }}>📤 Envoyé le {fmt(d.sent_to_provider_at)} à {d.sent_to}</div> : null}
+          {d.fields?.cpi_path ? <div className={c.small} style={{ marginTop: 4 }}>🚘 CPI reçu{d.fields.immatriculation ? <> · plaque <b>{d.fields.immatriculation}</b></> : null}{d.fields.cpi_sent_at ? ` · envoyé au client le ${fmt(d.fields.cpi_sent_at)}` : " · pas encore envoyé au client"}</div> : null}
           {d.notes ? <pre className={c.small} style={{ whiteSpace: "pre-wrap", margin: "6px 0 0", fontFamily: "inherit" }}>{d.notes}</pre> : null}
           {links[d.id] ? <ul className={c.small} style={{ margin: "6px 0 0" }}>{links[d.id].map(l => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></li>)}</ul> : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
@@ -158,6 +185,8 @@ export default function CarteGriseAdmin() {
             <button className={`${c.btn} ${c.btnGhost}`} disabled={busy !== null} onClick={() => reread(d)}>{busy === d.id ? "Lecture…" : "Relire le VIN"}</button>
             <button className={`${c.btn} ${c.btnGhost}`} disabled={busy !== null} onClick={() => stamp(d)} title="Appose le cachet et la signature MK HOLDING sur le mandat">{busy === d.id ? "…" : "🖋️ Cachet sur le mandat"}</button>
             <button className={`${c.btn} ${c.btnGhost}`} onClick={() => fix(d)}>Corriger VIN / client</button>
+            <label className={`${c.btn} ${c.btnGhost}`} style={{ cursor: "pointer" }}>📄 Déposer le CPI<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden disabled={busy !== null} onChange={e => { depositCpi(d, e.target.files?.[0]); e.target.value = ""; }} /></label>
+            {d.fields?.cpi_path && !d.fields.cpi_sent_at ? <button className={`${c.btn} ${c.btnBrand}`} disabled={busy !== null} onClick={() => sendCpi(d)}>Envoyer le CPI au client</button> : null}
             <select className={c.input} style={{ width: "auto" }} value={STATUSES.includes(d.status) ? d.status : ""} onChange={e => setStatus(d, e.target.value)}>
               {!STATUSES.includes(d.status) ? <option value="">{d.status}</option> : null}
               {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}

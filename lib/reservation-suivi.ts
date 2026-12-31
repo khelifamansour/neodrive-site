@@ -22,7 +22,7 @@ export const STEPS: StepDef[] = [
   { key: "paiement", label: "Paiement validé par Mansour", role: "fondateur", manual: false, help: "Seul Mansour valide le paiement. L'équipe ne peut pas cocher cette étape." },
   { key: "livree", label: "Livrée : clés remises", role: "logistique", manual: false, help: "Se coche tout seul quand la livraison est enregistrée." },
   { key: "cg_lance", label: "Carte grise lancée", role: "support", manual: true, afterDelivery: false, help: "Seulement après la validation du paiement par Mansour." },
-  { key: "avis", label: "Appel satisfaction + avis Google demandé", role: "support", manual: true, afterDelivery: true, help: "Après la livraison : appeler le client, vérifier que tout va bien, demander l'avis Google." },
+  { key: "avis", label: "Appel satisfaction + avis Google demandé", role: "support", manual: true, afterDelivery: true, help: "Une semaine après la carte grise : appeler le client. Content → « Beaucoup de gens pensent que c'est une arnaque parce que nos prix sont très bas. Votre avis nous aiderait énormément, si vous pouvez nous en mettre un. » Mécontent → ne pas demander d'avis : résoudre, rappeler une semaine puis deux semaines après." },
 ];
 export const STEP_KEYS = STEPS.map(s => s.key);
 export const isStepKey = (k: unknown): k is StepKey => typeof k === "string" && (STEP_KEYS as string[]).includes(k);

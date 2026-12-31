@@ -48,7 +48,7 @@ const CRITERIA: Record<string, string> = {
 - Les COC sont très souvent des photocopies ou des scans grisés, pâles ou de qualité moyenne : c'est NORMAL et ce n'est jamais un motif de refus.
 - Lis le numéro d'identification du véhicule (VIN, 17 caractères, rubrique 0.10 ou « numéro d'identification »), sans les lettres I, O, Q. Si tu n'es pas sûr de quelques caractères, donne ta meilleure lecture (le VIN attendu peut t'aider à lever un doute, mais ne l'invente pas).
 - ok dès que le document est bien un COC (ou certificat de conformité équivalent) et que le VIN lu est compatible avec le VIN attendu, même partiellement lu. Qualité moyenne : ok avec une "remarque".
-- a_refaire seulement si ce n'est clairement pas un COC, ou si le VIN est nettement lisible et différent du VIN attendu.`,
+- a_refaire seulement si ce n'est clairement pas un COC, si le VIN est nettement lisible et différent du VIN attendu, ou si le document est totalement illisible (flou, trop sombre ou coupé au point qu'on ne peut lire ni le numéro de série ni le texte) : dans ce dernier cas "raison" commence par « Document illisible ». Un scan seulement grisé ou pâle n'est pas illisible.`,
   cnit: `Document d'homologation / fiche CNIT du véhicule.
 - Doit être lisible et concerner un véhicule (type, marque, numéro de réception visibles).`,
   devis_signe: `Contrat de vente, bon de commande, facture de vente ou certificat de cession (cerfa 15776) du véhicule.
@@ -186,6 +186,7 @@ export function applyRules(d: Pick<CarteGriseDossier, "prenom" | "nom" | "vin">,
     else if (cmp?.kind === "confusion") okWith(`VIN lu ${vin} : écart de lecture (caractères proches) avec ${exp}, qualité moyenne`);
     else if (cmp?.kind === "partiel") okWith("VIN partiellement lu, compatible avec le VIN attendu");
     else if (cmp?.kind === "incompatible") { status = "à vérifier"; reason = `VIN partiellement lu (${vin}), à comparer au VIN attendu (${exp})`; }
+    else if (status === "à refaire" && !vin && /illisible/i.test(reason)) reason = "Le certificat de conformité (COC) n’est pas lisible : merci de le reprendre en photo, bien à plat et en pleine lumière";
     else if (status !== "ok") okWith("Qualité moyenne du scan" + (vin ? "" : " (VIN non lu automatiquement, à contrôler à l’œil)"));
   }
 
@@ -233,20 +234,20 @@ export function docCheckHtml(check: DocCheck | null | undefined) {
  * Demande au client les pièces manquantes ou à refaire : lien privé, SMS et e-mail.
  * Sur un dossier déjà envoyé à NK Services, active le renvoi automatique une fois le dossier complet.
  */
-export async function requestMissing(sb: DB, d: CarteGriseDossier, opts: { keys?: string[]; note?: string; sms?: boolean; email?: boolean; by?: string; auto_resend?: boolean } = {}) {
+export async function requestMissing(sb: DB, d: CarteGriseDossier, opts: { keys?: string[]; note?: string; sms?: boolean; email?: boolean; by?: string; auto_resend?: boolean; auto?: number; reminders?: number } = {}) {
   const valid = new Set(CARTE_GRISE_FILES.map(f => f.key as string));
   const keys = [...new Set((opts.keys?.length ? opts.keys : pendingKeys(null, d.doc_check)).filter(k => valid.has(k)))];
   if (!keys.length) throw new Error("Aucune pièce à demander : cochez au moins une pièce (ou lancez l'analyse).");
   const token = d.missing_token || randomBytes(24).toString("hex");
   const url = piecesUrl(token);
   const note = String(opts.note || "").trim().slice(0, 500);
-  const req: MissingRequest = { keys, ...(note ? { note } : {}), at: new Date().toISOString(), by: opts.by || "Mansour", received: [] };
+  const req: MissingRequest = { keys, ...(note ? { note } : {}), at: new Date().toISOString(), by: opts.by || "Mansour", received: [], auto: opts.auto ?? d.missing_request?.auto, reminders: opts.reminders ?? (opts.auto ? d.missing_request?.reminders : 0) };
   const auto = opts.auto_resend ?? (!!d.sent_to_provider_at || d.status === "envoyé");
   const labels = keys.map(k => CARTE_GRISE_FILE_LABEL[k] || k);
   const out: { sms: string; email: string } = { sms: "non envoyé", email: "non envoyé" };
   await applyStoredSecrets();
   if (opts.sms !== false && d.telephone && brevoReady()) {
-    try { await sendSms(d.telephone, missingSmsText(d.prenom, url), "transactional"); out.sms = "envoyé"; req.sms = true; } catch (e) { out.sms = `échec : ${(e as Error).message}`; }
+    try { await sendSms(d.telephone, missingSmsText(d.prenom, url, !!opts.reminders), "transactional"); out.sms = "envoyé"; req.sms = true; } catch (e) { out.sms = `échec : ${(e as Error).message}`; }
   } else if (opts.sms !== false) out.sms = d.telephone ? "Brevo non connecté" : "pas de téléphone";
   if (opts.email !== false && d.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && brevoReady()) {
     const items = keys.map(k => `<li style="margin-bottom:8px"><b>${esc(CARTE_GRISE_CLIENT_TEXT[k] || CARTE_GRISE_FILE_LABEL[k] || k)}</b>${d.doc_check?.pieces?.[k]?.reason && d.doc_check.pieces[k].status !== "ok" && d.doc_check.pieces[k].status !== "manquant" ? `<br><span style="color:#b45309">${esc(d.doc_check.pieces[k].reason)}</span>` : ""}</li>`).join("");
@@ -257,13 +258,39 @@ ${note ? `<p>${esc(note)}</p>` : ""}
 <p>Vous pouvez les envoyer en photo (depuis votre téléphone) ou en PDF, en cliquant ici :</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Envoyer mes documents</a></p>
 <p style="color:#666;font-size:13px">Ou copiez ce lien : ${esc(url)}</p>
+<p>Besoin d’aide pour les envoyer ? Appelez-nous au 06 89 78 17 10.</p>
 <p>Merci,<br>L’équipe NeoDrive</p></div>`;
-    try { await sendEmail(d.email, fullName(d), "Carte grise NeoDrive : document(s) à nous envoyer", html, undefined, { priority: true, label: "carte-grise-pieces-client" }); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
+    try { await sendEmail(d.email, fullName(d), `${opts.reminders ? "Rappel : " : ""}Carte grise NeoDrive : document(s) à nous envoyer`, html, undefined, { priority: true, label: "carte-grise-pieces-client" }); out.email = "envoyé"; req.email = true; } catch (e) { out.email = `échec : ${(e as Error).message}`; }
   } else if (opts.email !== false) out.email = d.email ? "Brevo non connecté" : "pas d'e-mail";
   const line = `📨 ${nowFr()} : pièces demandées au client (${labels.join(", ")}) – SMS ${out.sms}, e-mail ${out.email}${auto ? " – renvoi automatique à NK Services quand complet" : ""}`;
   const { error } = await sb.from("carte_grise_dossiers").update({ missing_token: token, missing_request: req, auto_resend: auto, notes: [d.notes, line].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }).eq("id", d.id);
   if (error) throw new Error(error.message);
   return { url, keys, labels, auto_resend: auto, wa: waLink(d.telephone, missingWaText(d.prenom, url, keys.map(k => CARTE_GRISE_CLIENT_TEXT[k] || k))), ...out };
+}
+
+/* ───────────── Demande automatique après un dépôt ───────────── */
+
+/** Pièces que le client peut reprendre lui-même (le certificat de vente est généré par NeoDrive). */
+const CLIENT_KEYS = ["cni", "justificatif_domicile", "mandat_carte_grise_signe", "coc", "devis_signe"];
+const MAX_AUTO_REQUESTS = 2;
+
+/**
+ * Juste après un dépôt : une pièce envoyée par le client et jugée « à refaire » lui est redemandée aussitôt (SMS + e-mail).
+ * Jamais plus de deux demandes automatiques par dossier : ensuite le fondateur reprend à la main.
+ * Les pièces « manquantes » ne sont pas réclamées ici (mandat et COC arrivent plus tard dans le parcours).
+ */
+export async function autoRequest(sb: DB, id: number, deposited: string[]) {
+  try {
+    const d = await findDossier(sb, { id });
+    if (!d || ["annulé", "traité"].includes(String(d.status))) return null;
+    const wasSent = !!d.sent_to_provider_at || d.status === "envoyé";
+    if (wasSent && !d.missing_request) return null;
+    const bad = CLIENT_KEYS.filter(k => deposited.includes(k) && d.doc_check?.pieces?.[k]?.status === "à refaire");
+    const count = d.missing_request?.auto || 0;
+    if (!bad.length || count >= MAX_AUTO_REQUESTS) return null;
+    const keys = [...new Set([...(d.missing_request ? pendingKeys(d.missing_request, d.doc_check) : []), ...bad])];
+    return await requestMissing(sb, d, { keys, by: "automatique", auto: count + 1, auto_resend: d.auto_resend ?? undefined });
+  } catch (e) { console.error("[carte-grise] demande automatique", e); return null; }
 }
 
 /* ───────────── Pièces déposées par le client ───────────── */

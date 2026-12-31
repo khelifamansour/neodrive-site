@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSeoCity, seoCities } from "../../../lib/seo-cities";
 import { pageMeta, graph, organizationLd, productLd, breadcrumbLd, faqLd, ldJson, SITE } from "../../../lib/seo-meta";
-import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, ZONE_LABEL, inDep, atCity } from "../../../lib/seo-local";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_PITCH, deliveryPriceForDepartment } from "../../../lib/neodrive-pricing";
+import { CONFORT_PRICE, CONFORT_STOCK, NOEL_NOTE, eur, totals, localFaq, departmentByCode, departmentPath, inDep, atCity } from "../../../lib/seo-local";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_PITCH, DELIVERY_FLAT_DETAIL, deliveryPriceForDepartment } from "../../../lib/neodrive-pricing";
 import SocialLinks from "../../_components/SocialLinks";
 import { CITY_DETAILS, distanceFromMuret } from "../../../lib/seo-city-details";
 
@@ -36,7 +36,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
   // Tarif en vigueur (lib/neodrive-pricing) ; aucune ville du référentiel n'est sur devis (Corse, outre-mer).
   const delivery = dep?.delivery ?? deliveryPriceForDepartment(city.departmentCode);
   if (delivery == null) notFound();
-  const rows = totals(delivery);
+  const rows = totals(delivery, dep ? deliveryPriceForDepartment(dep.code, new Date(), "essentielle") : null);
   const faq = localFaq(`${atCity(city.city)}`, delivery);
   const path = `/voiture-sans-permis/${city.slug}`;
   const detail = CITY_DETAILS[city.slug];
@@ -91,9 +91,9 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
 
       <section style={{marginBottom:44}}>
         <h2 style={h2}>Prix d&apos;une voiture sans permis livrée {atCity(city.city)}</h2>
-        <p style={{color:"#555"}}>{city.city} est en {dep ? ZONE_LABEL[dep.zone] : "zone de livraison standard"} de notre barème : la livraison à domicile coûte {eur(delivery)}. {REGISTRATION_LABEL} par nos soins : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} {REGISTRATION_PITCH}</p>
+        <p style={{color:"#555"}}>La livraison et la préparation de la Confort coûtent {eur(delivery)} à {city.city}, comme partout en France métropolitaine ({DELIVERY_FLAT_DETAIL.replace(/\.$/, "")}). {REGISTRATION_LABEL} par nos soins : {eur(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} {REGISTRATION_PITCH}</p>
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:560,fontSize:15}}>
-          <thead><tr>{["Version", "Prix", `Livrée ${atCity(city.city)}`, "Avec carte grise et mise à la route", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Version", "Prix", `Livrée ${atCity(city.city)}`, "Avec la carte grise", "Disponibilité"].map(h => <th key={h} style={{textAlign:"left",padding:"10px 8px",background:"#111",color:"#fff"}}>{h}</th>)}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.key} style={{background:r.key === "confort" ? "#fff7ed" : "#fff"}}>
             <td style={{padding:"9px 8px",borderBottom:"1px solid #eee",fontWeight:r.key === "confort" ? 800 : 400}}>{r.label}</td>
             <td style={{padding:"9px 8px",borderBottom:"1px solid #eee"}}>{eur(r.price)}</td>
@@ -110,7 +110,7 @@ export default async function CityPage({ params }: { params: Promise<{ ville: st
         <p style={{fontSize:17}}>{detail.local}</p>
         <ul style={{fontSize:16,paddingLeft:22}}>
           {km ? <li><strong>Distance :</strong> environ {km} km à vol d&apos;oiseau entre notre base de Muret (Haute-Garonne) et {city.city}. La voiture est préparée à Muret puis livrée sur remorque, sans rouler.</li> : <li><strong>Départ :</strong> {city.city} est livrée directement depuis notre base de Muret.</li>}
-          <li><strong>Tarif :</strong> {eur(delivery)} pour {city.city} comme pour {city.nearby.slice(0, 3).join(", ")}, {dep ? ZONE_LABEL[dep.zone] : "selon le département"}.</li>
+          <li><strong>Tarif :</strong> {eur(delivery)} pour {city.city} comme pour {city.nearby.slice(0, 3).join(", ")} : un seul tarif partout en France métropolitaine pour la Confort.</li>
           <li><strong>Délai :</strong> Confort en stock livrée en 1 à 4 semaines environ ; la date est fixée avec vous selon la tournée.</li>
           {detail.roads ? <li><strong>Sur la route :</strong> comme toute voiture sans permis (45 km/h), elle ne peut pas emprunter {detail.roads}. Prévoyez des itinéraires par les boulevards et routes départementales.</li> : null}
         </ul>

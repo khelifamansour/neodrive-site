@@ -57,6 +57,17 @@ async function notify(subject: string, html: string) {
   if (!brevoReady()) return false;
   try { return !!(await sendEmail(OWNER_EMAIL, "Mansour", subject, html)); } catch (e) { console.error("[RH] e-mail", e); return false; }
 }
+/** E-mail au membre (notification de signature, copie du contrat signé). Jamais bloquant. */
+async function mailMember(db: Db, mid: number, subject: string, html: string) {
+  try {
+    await applyStoredSecrets();
+    if (!brevoReady()) return;
+    const [{ data: m }, p] = await Promise.all([db.from("team_members").select("name,email").eq("id", mid).maybeSingle(), getProfile(db, mid)]);
+    const to = String(m?.email || p?.email || "");
+    if (to) await sendEmail(to, String(m?.name || ""), subject, html, undefined, { label: "contrat", replyTo: OWNER_EMAIL });
+  } catch (e) { console.error("[RH] e-mail membre", e); }
+}
+const signMail = (title: string) => `<p>Bonjour,</p><p>Votre contrat « ${esc(title)} » attend votre signature dans votre Espace RH.</p><ol><li>Ouvrez <a href="${SITE}/rh">${SITE}/rh</a> et connectez-vous avec votre code d'accès personnel.</li><li>Lisez le contrat en entier. Une question : écrivez-la sous le contrat, dans « Mes remarques sur le contrat ».</li><li>Signez : cochez la case, tapez votre prénom et votre nom, puis « J'ai lu et j'accepte ».</li></ol><p>Merci,<br/>L'équipe NeoDrive</p>`;
 /** Dossier complet (infos + pièces obligatoires) : un seul e-mail au fondateur. */
 async function maybeNotifyComplete(db: Db, mid: number, memberName: string) {
   const p = await getProfile(db, mid);
@@ -179,7 +190,8 @@ async function member(db: Db, b: Record<string, any>, who: Extract<Access, { who
     if (!done?.length) return fail("Le contrat a changé entre-temps : rechargez la page.", 409);
     await logSection(who, "rh_contract_accepted", { contract_id: c.id, version: c.version });
     const stamp = new Date(at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
-    await notify(`✍️ Espace RH : ${typed} a accepté son contrat`, `<p>Bonjour Mansour,</p><p><b>${esc(typed)}</b> a lu et accepté « ${esc(c.title)} » (version ${c.version}) le ${esc(stamp)} (heure de Paris)${ip ? `, adresse IP ${esc(ip)}` : ""}.</p><p>Empreinte du texte accepté (SHA-256) : <code>${sha256(text)}</code></p><p><a href="${SITE}/rh">Voir l'acceptation dans l'Espace RH</a></p>`);
+    await notify(`✍️ Espace RH : ${typed} a accepté son contrat`, `<p>Bonjour Mansour,</p><p><b>${esc(typed)}</b> a lu et accepté « ${esc(c.title)} » (version ${c.version}) le ${esc(stamp)} (heure de Paris)${ip ? `, adresse IP ${esc(ip)}` : ""}.</p><p>Empreinte du texte accepté (SHA-256) : <code>${sha256(text)}</code></p><p><a href="${SITE}/rh">Voir l'acceptation dans l'Espace RH</a></p><hr/><p style="white-space:pre-wrap">${esc(text)}</p>`);
+    await mailMember(db, mid, "Votre contrat signé : votre exemplaire", `<p>Bonjour,</p><p>Vous avez accepté « ${esc(c.title)} » le ${esc(stamp)} (heure de Paris). Conservez cet e-mail : il contient le texte signé. Vous le retrouvez aussi dans votre Espace RH.</p><p>L'équipe NeoDrive</p><hr/><p style="white-space:pre-wrap">${esc(text)}</p>`);
     return NextResponse.json({ ok: true, accepted_at: at });
   }
 
@@ -241,6 +253,7 @@ async function admin(db: Db, b: Record<string, any>) {
       const { error } = await db.from("team_contracts").insert({ member_id: mid, version: (cs[0]?.version || 0) + 1, ...patch, published_at: publish ? at : null });
       if (error) throw new Error(error.message);
     }
+    if (publish) await mailMember(db, mid, "Votre contrat à lire et à signer", signMail(title));
     return NextResponse.json({ ok: true });
   }
 

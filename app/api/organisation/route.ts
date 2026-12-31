@@ -22,10 +22,17 @@ async function whoIs(req: Request, passcode: unknown): Promise<Who | null> {
 const pub = (w: Who) => w.who === "owner" ? w : { who: w.who, name: w.name, role: w.role, roleLabel: w.roleLabel, sections: w.sections, expires_at: w.expires_at };
 const deny = () => NextResponse.json({ ok: false, error: "Non connecté" }, { status: 401 });
 
+/** Un contrat publié mais pas encore signé par le membre connecté : un rappel s'affiche dans ses outils. */
+async function toSign(w: Who) {
+  if (w.who !== "member") return false;
+  const { data } = await crmDatabase().from("team_contracts").select("id").eq("member_id", w.id).eq("status", "publie").limit(1);
+  return !!data?.length;
+}
+
 /** Page /organisation : qui est connecté et quelles sections sont ouvertes (cookie d'équipe). */
 export async function GET(req: Request) {
   const w = await whoIs(req, ""); if (!w) return deny();
-  return NextResponse.json({ ok: true, ...pub(w), labels: SECTIONS });
+  return NextResponse.json({ ok: true, ...pub(w), labels: SECTIONS, contrat_a_signer: await toSign(w) });
 }
 
 /** Même chose avec le code du fondateur, plus le tableau « Idées et développement ». */

@@ -32,7 +32,7 @@ const dfr = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("fr-FR"
 
 /** Semaine d'apprentissage (5 premiers jours ouvrés, règle fondateur 15/12) : le matin une petite formation, l'après-midi des appels pour s'entraîner. */
 const LEARN_AGENDA: AgendaItem[] = [
-  { h: "9 h – 12 h 30", t: "🎓 Formation du matin", d: "Les modules du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script » et une simulation d'appel avec l'IA." },
+  { h: "9 h – 12 h 30", t: "🎓 Formation du matin", d: "Le premier jour, commencez par « 🎯 Exercices guidés dans l'outil » (environ 20 minutes) : des extraits de votre espace où vous cliquez et où le système vous corrige. Ensuite les modules du jour sur la NeoDrive Academy, un exercice « ✍️ Mon script » et une simulation d'appel avec l'IA." },
   { h: "14 h – 14 h 30", t: "🆕 Nouveaux et reçus", d: "Filtres « 🎯 À appeler maintenant », « 🆕 Arrivés » et « 📥 Reçues » : un client qui vient d'appeler ou de demander ne doit pas attendre." },
   { h: "14 h 30 – 17 h 30", t: "📞 Appels pour s'entraîner", d: "Vos anciens contacts (ordre « Les plus anciens d'abord ») : appliquez ce que vous avez appris le matin. Un commentaire après chaque appel. Les particuliers : jamais entre 13 h et 14 h." },
   CR,

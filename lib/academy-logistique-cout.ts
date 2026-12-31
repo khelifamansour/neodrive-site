@@ -28,8 +28,8 @@ const COUT_LESSONS: Lesson[] = [
   {
     title: "Ce que le client paie",
     list: [
-      "Le client paie un forfait de livraison selon sa zone : 450 €, 690 €, 790 € ou 890 € TTC.",
-      "Hors taxes, cela fait environ 375 €, 575 €, 658 € et 742 €.",
+      "Depuis le 24 décembre 2026, pour une Confort ou une Confort Plus, le client paie un forfait unique « Livraison et préparation » de 350 € TTC, partout en France métropolitaine : environ 292 € hors taxes.",
+      "Pour une Essentielle, et pour les commandes passées avant le 24 décembre 2026, le forfait dépend de la zone : 450 €, 690 €, 790 € ou 890 € TTC, soit environ 375 €, 575 €, 658 € et 742 € hors taxes.",
       "C’est votre plafond : si le transport réel coûte plus que le forfait hors taxes, l’entreprise perd de l’argent sur cette livraison.",
       "Ce qui reste entre le forfait et le coût réel est une marge pour l’entreprise. Vous la protégez.",
     ],
@@ -175,7 +175,7 @@ const COUT_LESSONS: Lesson[] = [
   {
     title: "Exercice",
     text: [
-      "Un client à 250 km du dépôt de Gennevilliers paie un forfait de 690 € TTC. Un deuxième client, dans la même direction, à 280 km, attend aussi sa voiture.",
+      "Un client à 250 km du dépôt de Gennevilliers paie un forfait de 350 € TTC (livraison et préparation). Un deuxième client, dans la même direction, à 280 km, attend aussi sa voiture.",
       "Avec le simulateur, calculez le coût par voiture : transporteur pour une voiture seule, chauffeur pour une voiture, chauffeur pour deux voitures. Quelle solution proposez-vous, et combien reste-t-il sur le forfait ?",
       "Puis demandez un devis réel à deux transporteurs pour ce même trajet et comparez-les à l’estimation.",
     ],
@@ -253,7 +253,7 @@ export const LOGISTIQUE_COUT_MODULE: Module = {
   summary: "Le problème à résoudre pour 2027, ce que le client paie, le prix d’un transporteur au kilomètre, le groupage, le coût d’un chauffeur avec notre remorque, les questions à poser, et le simulateur de coût de l’espace équipe.",
   lessons: COUT_LESSONS,
   say: [
-    "Au fondateur : « Pour ce client à 310 km : transporteur environ … € HT, chauffeur avec la remorque environ … € HT, forfait client 575 € HT. Je propose … »",
+    "Au fondateur : « Pour ce client à 310 km : transporteur environ … € HT, chauffeur avec la remorque environ … € HT, forfait client 292 € HT. Je propose … »",
     "À un transporteur : « Pourriez-vous me donner une grille de prix par zone de distance, par voiture, au départ de nos trois dépôts, pour un volume annuel de 150 à 200 voitures ? »",
     "À un transporteur : « Votre chauffeur peut-il attendre l’essai et le virement du client avant de laisser la voiture ? »",
   ],

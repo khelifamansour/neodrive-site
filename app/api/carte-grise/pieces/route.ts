@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import { dataClient } from "../../../../lib/datastore";
 import { CARTE_GRISE_FILE_LABEL, CARTE_GRISE_MAX_FILE, pendingKeys, type CarteGriseFile } from "../../../../lib/carte-grise";
 import { CARTE_GRISE_BUCKET, type CarteGriseDossier } from "../../../../lib/carte-grise-server";
-import { afterPieces, receivePieces } from "../../../../lib/carte-grise-check";
+import { afterPieces, autoRequest, receivePieces } from "../../../../lib/carte-grise-check";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       }
       if (!got.length) return NextResponse.json({ ok: false, error: "Aucun document reçu : réessayez" }, { status: 400 });
       const out = await receivePieces(sb, d, got);
-      after(() => afterPieces(sb, d.id, out.keys).catch(e => console.error("[carte-grise] après dépôt", e)));
+      after(() => afterPieces(sb, d.id, out.keys).then(() => autoRequest(sb, d.id, out.keys)).then(() => undefined).catch(e => console.error("[carte-grise] après dépôt", e)));
       const pieces = Object.fromEntries(out.keys.map(k => [k, { status: out.check.pieces[k]?.status || "à vérifier", reason: out.check.pieces[k]?.reason || "" }]));
       return NextResponse.json({ ok: true, pieces, pending: pendingKeys(out.req, out.check) });
     }

@@ -163,7 +163,7 @@ export const SOCIAL_THEMES: SocialTheme[] = [
   {
     id: "ado-14-ans",
     hook: "Votre ado a 14 ans ? Il peut conduire une voiture sans permis.",
-    body: "Avec le permis AM, un jeune peut conduire une voiture sans permis dès 14 ans. Au chaud, au sec, avec une carrosserie en acier et une caméra de recul sur la version Confort : pour aller au lycée, c'est plus rassurant qu'un scooter. NeoDrive Confort à 4 990 € TTC, livrée chez vous, payée à la livraison.",
+    body: "Avec le permis AM, un jeune peut conduire une voiture sans permis dès 14 ans. Au chaud, au sec, avec une carrosserie en acier et une caméra de recul sur la version Confort : pour aller au lycée, c'est plus rassurant qu'un scooter. NeoDrive Confort à 5 990 € TTC, livrée chez vous, payée à la livraison.",
     tags: ["usage", "jeunes", "prix"],
   },
   {
@@ -175,13 +175,13 @@ export const SOCIAL_THEMES: SocialTheme[] = [
   {
     id: "trois-versions",
     hook: "3 versions, 3 budgets : laquelle est faite pour vous ?",
-    body: "Essentielle 3 990 € (sur commande) · Confort 4 990 € en stock, avec caméra de recul, chauffage, Bluetooth et alarme · Confort Plus+ 5 990 € avec charge rapide et plus d'autonomie. Toutes 100 % électriques, 2 places, carrosserie acier.",
+    body: "Essentielle 3 990 € (sur commande) · Confort 5 990 € en stock, avec caméra de recul, chauffage, Bluetooth et alarme, jusqu'à 70 km d'autonomie · Confort Plus+ 6 990 € avec charge rapide et jusqu'à 80 km d'autonomie. Toutes 100 % électriques, 2 places, carrosserie acier.",
     tags: ["prix", "produit"],
   },
   {
     id: "recharge-maison",
     hook: "Une prise de garage suffit pour recharger.",
-    body: "La NeoDrive se recharge sur une prise 220 V classique, en environ 6 heures, par exemple la nuit. Pas de borne à installer, pas de station-service. Jusqu'à 70 km d'autonomie pour les trajets du quotidien.",
+    body: "La NeoDrive se recharge sur une prise 220 V classique, en environ 6 heures, par exemple la nuit. Pas de borne à installer, pas de station-service. Jusqu'à 70 km d'autonomie avec la Confort, pour les trajets du quotidien.",
     tags: ["recharge", "usage"],
   },
   {
@@ -237,7 +237,7 @@ function contextTags(asset: SocialAssetLike) {
   if (/recharg|prise|220|batter/.test(text)) tags.add("recharge");
   if (/répar|repar|panne|sav|pi[eè]ce|atelier|contr[oô]leur|moteur|carross/.test(text)) tags.add("sav");
   if (/acier|ch[aâ]ssis|choc|bosse|aile/.test(text)) tags.add("reparabilite");
-  if (/prix|tarif|3990|4990|promo/.test(text)) tags.add("prix");
+  if (/prix|tarif|3990|4990|5990|6990|promo/.test(text)) tags.add("prix");
   if (/int[eé]rieur|si[eè]ge|tableau|habitacle/.test(text)) tags.add("produit");
   if (/route|essai|roul|trajet/.test(text)) tags.add("usage");
   return tags;

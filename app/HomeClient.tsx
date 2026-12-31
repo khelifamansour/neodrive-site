@@ -3,7 +3,7 @@
 import React from "react";
 import GoogleReviews from "./_components/GoogleReviews";
 import SocialLinks from "./_components/SocialLinks";
-import { FinanceHint, CreditNotice } from "./_components/FinanceHint";
+import { FinanceHint, CreditHero, CreditNotice } from "./_components/FinanceHint";
 
 export default function HomeClient() {
   return (
@@ -12,10 +12,10 @@ export default function HomeClient() {
         <div className="heroOverlay" />
         <div className="heroContent">
           <span className="badge">🇫🇷 Marque toulousaine</span>
-          <h1>La liberté de rouler, simplement.</h1>
+          <h1>Pourquoi acheter une voiture qui a déjà roulé ?</h1>
           <p className="price">Dès 3 990 €</p>
-          <FinanceHint price={3990} style={{ fontSize: 17, margin: "0 0 10px" }} />
-          <p className="subtitle">Une voiture électrique sans permis, neuve, rassurante et accessible.</p>
+          <CreditHero />
+          <p className="subtitle">La NeoDrive est une voiture électrique sans permis neuve, en acier et garantie 2 ans. Pas en plastique, pas déjà utilisée.</p>
           <div className="heroProof">
             <span>✓ 0 € d’acompte</span>
             <span>✓ Paiement à la livraison</span>
@@ -25,14 +25,31 @@ export default function HomeClient() {
             <a href="/reservation-devis" className="reserveBtn">Réserver</a>
             <a href="/videos" className="secondaryBtn">▶ Voir les vidéos</a>
           </div>
-          <CreditNotice price={3990} label="NeoDrive Essentielle" style={{ margin: "18px 0 0", maxWidth: 560, fontSize: 11.5 }} />
+        </div>
+      </section>
+
+      <section className="whySection" aria-label="Acheter ou louer">
+        <div className="whyHead">
+          <span className="miniBadge">Avant de signer un leasing</span>
+          <h2>Pourquoi rester locataire de votre voiture ?</h2>
+        </div>
+        <div className="whyGrid">
+          <article><b>01</b><h3>Elle n’est pas à vous</h3><p>En leasing, vous payez chaque mois une voiture qui appartient au loueur. Pour la garder, il faut encore payer.</p></article>
+          <article><b>02</b><h3>Des frais à la restitution</h3><p>Il faut la rendre, et la remise en état peut vous être facturée, parfois jusqu’à 3 000 €.</p></article>
+          <article><b>03</b><h3>Faites le calcul</h3><p>Exemple : 2 000 € au départ puis 35 loyers de 170 €, soit près de 8 000 €, et la voiture n’est toujours pas à vous.</p></article>
+        </div>
+        <div style={{ maxWidth: 900, margin: "22px auto 0", background: "#111", color: "#fff", border: "2px solid #ff8a4c", borderRadius: 20, padding: "22px 18px", textAlign: "center" }}>
+          <div style={{ fontSize: "clamp(24px,5.5vw,36px)", fontWeight: 900, lineHeight: 1.2 }}>Pourquoi nous ? Parce qu’elle est à vous.</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>NeoDrive Confort neuve : 5 990 € TTC, en stock. Livraison et préparation 350 €, carte grise 150 €.</div>
+          <div style={{ fontSize: 15, opacity: .85, marginTop: 8 }}>Carrosserie en acier, pas en plastique · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucun véhicule à rendre</div>
+          <a href="/reservation-devis?modele=confort" className="reserveBtn" style={{ display: "inline-block", marginTop: 16, padding: "14px 22px", borderRadius: 14, textDecoration: "none" }}>Réserver ma voiture neuve</a>
         </div>
       </section>
 
       <section className="trustBar">
-        <div><strong>6 ans</strong><span>d’expérience voiture sans permis</span></div>
-        <div><strong>Toulouse</strong><span>entreprise française · Muret (31)</span></div>
-        <div><strong>France</strong><span>livrée devant chez vous</span></div>
+        <div><strong>Des centaines</strong><span>de véhicules livrés en 6 ans</span></div>
+        <div><strong>35 départements</strong><span>déjà livrés, partout en France</span></div>
+        <div><strong>6 ans</strong><span>d’expérience · Muret (31), près de Toulouse</span></div>
       </section>
 
       <section className="clientMoments">
@@ -42,7 +59,7 @@ export default function HomeClient() {
         </div>
         <div className="clientGrid">
           <article>
-            <video controls preload="metadata" playsInline><source src="https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/site/temoignage-yonne.mp4" type="video/mp4" /></video>
+            <video controls preload="metadata" playsInline poster="/temoignage-yonne.jpg"><source src="https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/site/temoignage-yonne.mp4" type="video/mp4" /></video>
             <div><strong>Témoignage cliente</strong><span>Yonne</span></div>
           </article>
           <article>
@@ -56,14 +73,28 @@ export default function HomeClient() {
         </div>
       </section>
 
+
+      <section className="stepsSection">
+        <div className="sectionHeader compact">
+          <span className="miniBadge">Comment ça se passe</span>
+          <h2>Simple, du premier appel à la livraison.</h2>
+        </div>
+        <div className="stepsGrid">
+          <article><b>1</b><h3>Vous réservez</h3><p>En ligne ou par téléphone, en quelques minutes. Aucun acompte à verser.</p></article>
+          <article><b>2</b><h3>Nous préparons tout</h3><p>Préparation de la voiture et démarches de carte grise : nous nous en occupons pour vous.</p></article>
+          <article><b>3</b><h3>Livraison chez vous</h3><p>La voiture arrive devant votre domicile, avec une prise en main sur place.</p></article>
+          <article><b>4</b><h3>Vous payez à la livraison</h3><p>Par virement instantané, une fois la voiture devant vous. Pas avant.</p></article>
+        </div>
+      </section>
+
       <section className="realGallery" aria-label="Galerie photo NeoDrive">
         <div className="realGalleryIntro">
           <span className="miniBadge">NeoDrive en vrai</span>
           <h2>De vraies voitures en acier. Un vrai service. Une vraie qualité.</h2>
-          <p>Nos véhicules, leur intérieur, notre production et nos livraisons partout en France : le meilleur rapport qualité-prix, en images.</p>
+          <p>Nos véhicules, leur intérieur, notre stock et nos livraisons partout en France : le meilleur rapport qualité-prix, en images.</p>
         </div>
         <div className="realGalleryTrack" role="region" aria-label="Photos NeoDrive à faire défiler horizontalement" tabIndex={0}>
-          {[{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/137e8afd-9c45-425c-83bf-f68f5f9ef1eb-1000126021.jpg","alt":"Notre production"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/1842f1c0-2f85-449d-8183-93065c31f252-1000130728.jpg","alt":"L'habitacle NeoDrive"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/9784a94e-fb2c-42ba-b4f3-dcb0fcea11c8-1000126029.jpg","alt":"Notre parc de véhicules"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-09-01/18862335-61bc-4a0c-b60a-b456b94d9c13-1000160283.jpg","alt":"Transport des véhicules"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/0b4e7023-6f6a-4f46-95d5-90e13965e311-1000127389.jpg","alt":"Préparation des livraisons"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/b1c44b3d-265b-428f-ad91-10f2acabcc9a-1000127412.jpg","alt":"Chargement et livraison"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-09-01/beed26ba-f702-41f8-b813-49d2e8598cf0-1000160314.jpg","alt":"Nos voitures sur le transporteur"}].map((photo, index) => (
+          {[{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/137e8afd-9c45-425c-83bf-f68f5f9ef1eb-1000126021.jpg","alt":"Nos voitures en stock"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/1842f1c0-2f85-449d-8183-93065c31f252-1000130728.jpg","alt":"L'habitacle NeoDrive"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/9784a94e-fb2c-42ba-b4f3-dcb0fcea11c8-1000126029.jpg","alt":"Notre parc de véhicules"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-09-01/18862335-61bc-4a0c-b60a-b456b94d9c13-1000160283.jpg","alt":"Transport des véhicules"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/0b4e7023-6f6a-4f46-95d5-90e13965e311-1000127389.jpg","alt":"Préparation des livraisons"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-10-28/b1c44b3d-265b-428f-ad91-10f2acabcc9a-1000127412.jpg","alt":"Chargement et livraison"},{"src":"https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/2026-09-01/beed26ba-f702-41f8-b813-49d2e8598cf0-1000160314.jpg","alt":"Nos voitures sur le transporteur"}].map((photo, index) => (
             <figure className="realGalleryItem" key={photo.src}>
               <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" width="720" height="520" />
               <figcaption><strong>{photo.alt}</strong><span>{String(index + 1).padStart(2, "0")} / 7</span></figcaption>
@@ -80,19 +111,26 @@ export default function HomeClient() {
           <p>Trois versions selon votre budget, votre délai et votre besoin d’autonomie.</p>
         </div>
 
+        <div style={{ maxWidth: 900, margin: "0 auto 22px", background: "#111", color: "#fff", borderRadius: 20, padding: "20px 18px", textAlign: "center" }}>
+          <div style={{ fontSize: 14, letterSpacing: 1, fontWeight: 800, color: "#ff8a4c" }}>NEODRIVE CONFORT · EN STOCK</div>
+          <div style={{ fontSize: "clamp(30px,7vw,48px)", fontWeight: 900, lineHeight: 1.1, margin: "6px 0" }}>5 990 € TTC</div>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>6 490 € livrée chez vous, partout en France, carte grise comprise</div>
+          <div style={{ fontSize: 15, opacity: .85, marginTop: 6 }}>Jusqu’à 70 km d’autonomie · caméra de recul · chauffage · Bluetooth · alarme · livrée en 1 à 4 semaines</div>
+        </div>
+
         <div className="versions">
           <article className="card simple">
-            <span className="tag green">ESSENTIEL</span>
+            <span className="tag green">VERSION D’APPEL</span>
             <h3>Essentiel</h3>
             <p className="cardPrice">3 990 € TTC</p>
             <FinanceHint price={3990} />
-            <p className="cardText">Pour accéder à une voiture électrique neuve au prix le plus bas.</p>
-            <div className="infoBox"><strong>⏳ Délai</strong><span>6 à 8 mois environ</span></div>
+            <p className="cardText">La version d’appel : le prix le plus bas, une petite batterie pour les petits déplacements, sans équipement.</p>
+            <div className="infoBox"><strong>⏳ Sur commande</strong><span>6 à 8 mois environ</span></div>
             <ul>
               <li>Voiture neuve</li>
               <li>100% électrique</li>
-              <li>Grand coffre</li>
-              <li>Batterie incluse</li>
+              <li>Petite batterie : jusqu’à 15 km, pour les tout petits trajets</li>
+              <li>Sans les équipements de la Confort (caméra, chauffage, Bluetooth, alarme)</li>
             </ul>
             <a className="chooseBtn darkBtn" href="/reservation-devis?modele=essentielle">Réserver l’Essentiel</a>
           </article>
@@ -100,20 +138,24 @@ export default function HomeClient() {
           <article className="card featured">
             <span className="tag orange">LA PLUS CHOISIE</span>
             <h3>Confort</h3>
-            <p className="cardPrice">4 990 € TTC</p>
-            <FinanceHint price={4990} />
-            <p className="cardText">Le meilleur équilibre entre prix, équipement, délai et tranquillité.</p>
-            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livrée chez vous en 1 à 4 semaines</span></div>
+            <p className="cardPrice">5 990 € TTC</p>
+            <FinanceHint price={5990} />
+            <p className="cardText">Tout équipée, en stock, livrée vite : 6 490 € chez vous, carte grise comprise.</p>
+            <div className="infoBox darkInfo"><strong>✅ Disponibilité</strong><span>En stock — livraison rapide : chez vous en 1 à 4 semaines</span></div>
             <div className="warranty">
               <strong>🛡️ Garantie 2 ans</strong>
-              <span>Garantie légale de conformité pendant 2 ans à compter de la livraison.</span>
-              <small>Une protection simple et claire, selon les conditions légales applicables.</small>
+              <span>Garantie 2 ans à compter de la livraison. En cas de panne, nous intervenons chez vous.</span>
+              <small>Garantie légale de conformité. Assistance par téléphone et WhatsApp.</small>
             </div>
             <ul>
-              <li>Caméra de recul</li>
-              <li>Chauffage & ventilation</li>
-              <li>Bluetooth / USB</li>
-              <li>Alarme antivol</li>
+              <li>Jusqu’à 70 km d’autonomie</li>
+              <li>Caméra et radar de recul</li>
+              <li>Chauffage, toit ouvrant avec ventilateur</li>
+              <li>Radio, Bluetooth, prise USB</li>
+              <li>Alarme antivol, alerte au siège</li>
+              <li>Maintien automatique en côte : elle ne recule pas au feu rouge</li>
+              <li>Pare-soleil, rétroviseur intérieur, rétroviseurs réglables</li>
+              <li>Tout en acier, enjoliveurs de roues intégrés</li>
             </ul>
             <a className="chooseBtn orangeBtn" href="/reservation-devis?modele=confort">Réserver la Confort</a>
           </article>
@@ -121,20 +163,21 @@ export default function HomeClient() {
           <article className="card premium">
             <span className="tag purple">CONFORT PLUS+</span>
             <h3>Confort Plus+</h3>
-            <p className="cardPrice">5 990 € TTC</p>
-            <FinanceHint price={5990} />
+            <p className="cardPrice">6 990 € TTC</p>
+            <FinanceHint price={6990} />
             <p className="cardText">Pour ceux qui veulent plus d’autonomie et une expérience plus complète.</p>
-            <div className="infoBox"><strong>⚡ Plus+</strong><span>Charge rapide et autonomie renforcée</span></div>
+            <div className="infoBox"><strong>⚡ Plus+</strong><span>Charge rapide et jusqu’à 80 km d’autonomie</span></div>
             <ul>
               <li>Pack Confort inclus</li>
               <li>Charge rapide</li>
-              <li>Plus d’autonomie</li>
+              <li>Jusqu’à 80 km d’autonomie</li>
               <li>Accompagnement renforcé</li>
             </ul>
             <a className="chooseBtn darkBtn" href="/reservation-devis?modele=confortPlus">Réserver la Plus+</a>
           </article>
         </div>
-        <CreditNotice price={4990} label="NeoDrive Confort" style={{ textAlign: "center", color: "#555" }} />
+        <p style={{ textAlign: "center", color: "#666", fontSize: 14, margin: "14px 0 6px" }}>Nouveaux tarifs à partir du 24 décembre 2026. Confort et Confort Plus+ : livraison et préparation 350 € partout en France métropolitaine, carte grise 150 €.</p>
+        <CreditNotice style={{ textAlign: "center", color: "#555" }} />
       </section>
 
       <section className="whySection">
@@ -144,13 +187,32 @@ export default function HomeClient() {
         </div>
         <div className="whyGrid">
           <article><b>01</b><h3>Carrosserie acier</h3><p>Une structure et des panneaux en acier, là où beaucoup de voitures sans permis sont en plastique.</p></article>
-          <article><b>02</b><h3>3 200 € de moins</h3><p>NeoDrive Confort à 4 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
+          <article><b>02</b><h3>2 200 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
           <article><b>03</b><h3>Vraiment équipée</h3><p>Chauffage, caméra de recul, Bluetooth / USB et alarme antivol sur la version Confort.</p></article>
           <article><b>04</b><h3>0 € d’acompte</h3><p>Livraison jusqu’à votre domicile. Vous payez tout le jour de la livraison.</p></article>
           <article><b>05</b><h3>Un vrai service, réactif</h3><p>Partout en France, un ingénieur échange directement avec vous. Pièces détachées disponibles sous 48 h et assistance technique dédiée.</p></article>
           <article><b>06</b><h3>Véhicule fiable et simple</h3><p>Un véhicule fiable et simple, conçu de façon modulaire pour un entretien facile au quotidien.</p></article>
         </div>
         <p className="whyNote">* Tarif constructeur Citroën Ami relevé sur citroen.fr en août 2026, version d’entrée de gamme. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
+      </section>
+
+
+      <section className="companySection">
+        <div className="companyHead">
+          <span className="miniBadge">Qui sommes-nous</span>
+          <h2>Une entreprise française, joignable et engagée.</h2>
+          <p>NeoDrive est une marque toulousaine de voitures électriques sans permis. Nous vendons en direct, sans intermédiaire, et nous restons à vos côtés après la livraison.</p>
+        </div>
+        <div className="companyGrid">
+          <article><h3>Une société établie</h3><p>Siège à Muret (Haute-Garonne), SIREN 908 645 393. Six ans d’expérience dans la voiture sans permis.</p></article>
+          <article><h3>Un interlocuteur direct</h3><p>Vous parlez à une vraie personne, par téléphone ou WhatsApp, avant et après votre achat.</p></article>
+          <article><h3>Garantie 2 ans</h3><p>En cas de panne, nous intervenons chez vous. Pièces détachées disponibles.</p></article>
+          <article><h3>Nous faisons votre carte grise</h3><p>Voitures homologuées en Europe et immatriculées en France : nous préparons votre dossier.</p></article>
+        </div>
+        <div className="companyActions">
+          <a href="tel:+33689781710" className="companyCall">📞 06 89 78 17 10</a>
+          <a href="/sav" className="companyLink">Voir notre service après-vente →</a>
+        </div>
       </section>
 
       <section className="emotionSection">
@@ -211,6 +273,26 @@ export default function HomeClient() {
 
       <style jsx>{`
         .page{width:100%;overflow:hidden;background:#fff;color:#101010;font-family:Arial,sans-serif}
+        .stepsSection{width:min(1180px,calc(100% - 48px));margin:0 auto 90px}
+        .stepsGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+        .stepsGrid article{background:#faf7f2;border:1px solid #f0e8dc;border-radius:22px;padding:24px 20px}
+        .stepsGrid b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#f97316;color:#fff;font-size:18px;font-weight:950}
+        .stepsGrid h3{font-size:20px;line-height:1.15;margin:14px 0 8px;font-weight:950;letter-spacing:-.3px}
+        .stepsGrid p{margin:0;color:#5c5c5c;font-size:15.5px;line-height:1.55}
+        .companySection{width:min(1180px,calc(100% - 48px));margin:0 auto 100px;background:#faf7f2;border:1px solid #f0e8dc;border-radius:34px;padding:52px 48px}
+        .companyHead{max-width:780px;margin-bottom:30px}
+        .companyHead h2{font-size:clamp(32px,4.6vw,50px);line-height:1.06;letter-spacing:-1.6px;margin:14px 0 12px;font-weight:950}
+        .companyHead p{margin:0;font-size:18px;line-height:1.6;color:#555}
+        .companyGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+        .companyGrid article{background:#fff;border:1px solid #eee;border-radius:20px;padding:22px 20px}
+        .companyGrid h3{font-size:18px;line-height:1.2;margin:0 0 8px;font-weight:950}
+        .companyGrid p{margin:0;color:#5c5c5c;font-size:15px;line-height:1.55}
+        .companyActions{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:28px}
+        .companyCall{background:#111;color:#fff;text-decoration:none;font-weight:900;font-size:18px;padding:15px 24px;border-radius:999px}
+        .companyLink{color:#c2410c;font-weight:800;text-decoration:none;font-size:16px}
+        @media(max-width:900px){.stepsSection{width:calc(100% - 28px);margin-bottom:56px}.stepsGrid{grid-template-columns:1fr 1fr;gap:12px}.stepsGrid article{padding:18px 16px;border-radius:18px}.stepsGrid h3{font-size:17px}.stepsGrid p{font-size:14.5px}.companySection{width:calc(100% - 28px);margin-bottom:62px;padding:30px 22px;border-radius:26px}.companyGrid{grid-template-columns:1fr 1fr;gap:12px}.companyHead p{font-size:16px}.companyCall{width:100%;text-align:center}}
+        @media(max-width:520px){.companyGrid{grid-template-columns:1fr}.companyHead h2{font-size:30px;letter-spacing:-1.2px}}
+
         .hero{position:relative;min-height:700px;background:url('/hero-reel.jpg') center 65%/cover no-repeat;display:flex;align-items:center;padding:80px 8%;color:#fff}
         .heroOverlay{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.46) 45%,rgba(0,0,0,.12) 100%)}
         .heroContent{position:relative;z-index:1;max-width:760px}

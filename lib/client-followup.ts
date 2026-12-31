@@ -52,7 +52,7 @@ export type SendKind = TemplateKey | "suivi";
  */
 export function suiviText(first: string, channel: "sms" | "email"): string {
   const f = prettyFirst(first);
-  const t = `Bonjour${f ? " " + f : ""}, c'est NeoDrive. Nous vous contactons pour savoir comment ${channel === "sms" ? "cela" : "ça"} se passe avec votre véhicule. Tout va bien ? Répondez-nous simplement sur WhatsApp (${HANA_WA}) : notre équipe vous répond rapidement.\nL'équipe NeoDrive`;
+  const t = `Bonjour${f ? " " + f : ""}, c'est NeoDrive. Nous vous contactons pour savoir comment ${channel === "sms" ? "cela" : "ça"} se passe avec votre véhicule. Tout va bien ? Répondez-nous simplement sur WhatsApp (${HANA_WA}) : notre équipe vous répond rapidement. Batterie : rechargez chaque soir, jamais sous 60 V.\nL'équipe NeoDrive`;
   return channel === "sms" ? toGsm(t) : t;
 }
 

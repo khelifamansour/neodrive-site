@@ -3,7 +3,7 @@
 import { useState } from "react";
 import styles from "./produit.module.css";
 import SocialLinks from "../_components/SocialLinks";
-import { FinanceHint, CreditNotice } from "../_components/FinanceHint";
+import { FinanceHint, CreditHero, CreditNotice } from "../_components/FinanceHint";
 
 const BASE = "/neodrive-switch";
 
@@ -23,7 +23,7 @@ const photos: Photo[] = [
 const specs = [
   ["Moteur", "3 kW électrique"],
   ["Vitesse", "45 km/h"],
-  ["Autonomie", "Jusqu’à 70 km"],
+  ["Autonomie", "Essentielle jusqu’à 15 km · Confort jusqu’à 70 km · Confort Plus jusqu’à 80 km"],
   ["Recharge", "220 V · env. 6 h"],
   ["Places", "2"],
   ["Dimensions", "2,50 × 1,30 × 1,65 m"],
@@ -53,14 +53,13 @@ export default function Produit() {
             <span>À partir de</span>
             <strong>3 990 € TTC</strong>
           </div>
-          <FinanceHint price={3990} />
+          <CreditHero />
           <div className={styles.actions}>
             <a href="https://wa.me/33676192234?text=Bonjour%2C%20je%20souhaite%20recevoir%20une%20vid%C3%A9o%20de%20la%20NeoDrive%20SWITCH" target="_blank" rel="noreferrer">Recevoir une vidéo</a>
             <a className={styles.secondary} href="#galerie">Voir les photos réelles</a>
             <a className={styles.secondary} href="/catalogue">📖 Voir le catalogue</a>
           </div>
-          <small>Prix selon version, équipement et disponibilité. Confort en stock à 4 990 € TTC.</small>
-          <CreditNotice price={3990} label="NeoDrive Essentielle" style={{ margin: "10px 0 0", fontSize: 11.5 }} />
+          <small>Prix selon version, équipement et disponibilité. Confort en stock à 5 990 € TTC. Nouveaux tarifs à partir du 24 décembre 2026.</small>
         </div>
 
         <div className={styles.heroPhoto}>
@@ -119,8 +118,11 @@ export default function Produit() {
           <h2>Deux vraies places. Un habitacle simple et pratique.</h2>
           <p>Une position de conduite dégagée, des commandes accessibles et les équipements utiles pour les déplacements du quotidien.</p>
           <div className={styles.featureGrid}>
-            <span>✓ Autoradio</span><span>✓ Bluetooth & USB</span><span>✓ Chauffage</span>
-            <span>✓ Caméra de recul</span><span>✓ Aide au stationnement</span><span>✓ Ventilation</span>
+            <span>✓ Caméra de recul</span><span>✓ Radar de recul sonore</span><span>✓ Chauffage</span>
+            <span>✓ Radio</span><span>✓ Bluetooth</span><span>✓ Prise USB</span>
+            <span>✓ Toit ouvrant avec ventilateur</span><span>✓ Alarme antivol</span><span>✓ Alerte au siège</span>
+            <span>✓ Maintien automatique en côte</span><span>✓ Pare-soleil</span><span>✓ Rétroviseur intérieur</span>
+            <span>✓ Rétroviseurs réglables</span><span>✓ Enjoliveurs de roues intégrés</span><span>✓ Carrosserie tout en acier</span>
           </div>
         </div>
       </section>
@@ -141,10 +143,11 @@ export default function Produit() {
       <section className={styles.versions}>
         <div className={styles.heading}><span className={styles.eyebrow}>CHOISISSEZ VOTRE VERSION</span><h2>Un prix clair. Des équipements selon vos besoins.</h2></div>
         <div className={styles.versionGrid}>
-          <article><span>VERSION ESSENTIELLE</span><h3>3 990 € TTC</h3><FinanceHint price={3990} /><p>Pour aller à l’essentiel avec une voiture électrique neuve.</p><ul><li>Véhicule électrique neuf</li><li>Batterie incluse</li><li>Chargeur 220 V inclus</li><li>Deux places</li></ul><p><b>⏳ Sur commande : délai de 6 à 8 mois environ.</b></p></article>
-          <article className={styles.comfort}><span>VERSION CONFORT</span><h3>4 990 € TTC</h3><FinanceHint price={4990} /><p>Davantage d’équipements pour une utilisation quotidienne plus agréable.</p><ul><li>Caméra et aide au stationnement</li><li>Chauffage et ventilation de toit</li><li>Autoradio, Bluetooth et USB</li><li>Alarme antivol et assistance en côte</li></ul><p><b>✅ En stock : livrée chez vous en 1 à 4 semaines.</b></p></article>
+          <article><span>VERSION ESSENTIELLE</span><h3>3 990 € TTC</h3><FinanceHint price={3990} /><p>Pour aller à l’essentiel avec une voiture électrique neuve.</p><ul><li>Véhicule électrique neuf</li><li>Batterie plus petite : jusqu’à 15 km, pour les tout petits trajets</li><li>Chargeur 220 V inclus</li><li>Deux places</li></ul><p><b>⏳ Sur commande : délai de 6 à 8 mois environ.</b></p></article>
+          <article className={styles.comfort}><span>VERSION CONFORT</span><h3>5 990 € TTC</h3><FinanceHint price={5990} /><p>Davantage d’équipements pour une utilisation quotidienne plus agréable.</p><ul><li>Jusqu’à 70 km d’autonomie</li><li>Caméra et aide au stationnement</li><li>Chauffage et ventilation de toit</li><li>Autoradio, Bluetooth et USB</li><li>Alarme antivol et assistance en côte</li></ul><p><b>✅ En stock : livrée chez vous en 1 à 4 semaines.</b></p></article>
         </div>
-        <CreditNotice price={4990} label="NeoDrive Confort" style={{ margin: "14px 0 18px" }} />
+        <p className={styles.note}>Nouveaux tarifs à partir du 24 décembre 2026. Confort : livraison et préparation 350 € partout en France métropolitaine, carte grise 150 €, soit 6 490 € livrée avec la carte grise.</p>
+        <CreditNotice style={{ margin: "14px 0 18px" }} />
         <div className={styles.catalogue}>
           <div><b>📄 Catalogue NeoDrive 2026</b><span>Toutes les versions, équipements, caractéristiques et photos, à feuilleter en ligne.</span></div>
           <a href="/catalogue">Feuilleter le catalogue</a>

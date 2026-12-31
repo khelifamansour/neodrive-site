@@ -8,12 +8,12 @@
 import { crmDatabase, normalizePhone } from "./crm-agent";
 import { isOffTopic as isOffTopicLead } from "./welcome-package";
 import { brevoReady, marketingEmailGate, sendEmail, sendSms, unsubscribeUrl, SITE, OWNER_EMAIL } from "./brevo";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, DELIVERY_FLAT_PRICE, DELIVERY_FLAT_LABEL, CONFORT_DELIVERED_TOTAL } from "./neodrive-pricing";
 
-/** Exemple de prix livré (Confort à Bordeaux) calculé avec le barème en vigueur. */
+/** Exemple de prix livré (Confort, le même partout en France métropolitaine) calculé avec le barème en vigueur. */
 const eurTxt = (n: number) => `${n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")} €`;
-const EX_LIV = deliveryPriceForDepartment("33") ?? 0;
-const EX_TOTAL = VEHICLES.confort.price + EX_LIV + REGISTRATION_PRICE;
+const EX_LIV = DELIVERY_FLAT_PRICE;
+const EX_TOTAL = CONFORT_DELIVERED_TOTAL;
 
 const hist = (l: any) => (Array.isArray(l?.history) ? l.history : []);
 const prenomOf = (nom: string | null) => { const f = String(nom || "").trim().split(/\s+/)[0] || ""; return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : ""; };
@@ -39,8 +39,8 @@ export function emailContent(step: 1 | 2 | 3 | 4, lead: any) {
     subject: "Votre NeoDrive en vidéo + notre catalogue 2026",
     html: layout(`<p>${hello}</p><p>Merci pour votre message sur Leboncoin ! Comme promis, voici tout ce qu'il faut pour découvrir la <b>NeoDrive SWITCH</b>, voiture sans permis 100 % électrique, <b>carrosserie en acier</b>, livrée chez vous partout en France.</p>
 <p><a href="${SITE}/videos"><img src="${SITE}/voiture.jpg" alt="NeoDrive SWITCH" width="512" style="width:100%;max-width:512px;border-radius:10px;display:block"></a></p>
-<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:14px;margin:8px 0 4px"><tr style="background:#fff7ed"><td><b>Essentielle</b> (sur commande)</td><td align="right"><b>3 990 €</b></td></tr><tr><td><b>Confort</b> ✅ en stock — la plus choisie</td><td align="right"><b>4 990 €</b></td></tr><tr style="background:#fff7ed"><td><b>Confort Plus+</b> (plus d'autonomie)</td><td align="right"><b>5 990 €</b></td></tr></table>
-<p>✔ <b>0 € d'acompte</b> : vous payez à la livraison, après avoir vu la voiture<br>✔ Jusqu'à 70 km d'autonomie, recharge sur une prise classique<br>✔ Conception simple et modulaire : peu de composants, entretien facile<br>✔ Garantie 2 ans, pièces disponibles</p>
+<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:14px;margin:8px 0 4px"><tr style="background:#fff7ed"><td><b>Essentielle</b> (sur commande)</td><td align="right"><b>3 990 €</b></td></tr><tr><td><b>Confort</b> ✅ en stock — la plus choisie</td><td align="right"><b>5 990 €</b></td></tr><tr style="background:#fff7ed"><td><b>Confort Plus+</b> (jusqu'à 80 km d'autonomie)</td><td align="right"><b>6 990 €</b></td></tr></table>
+<p>✔ <b>0 € d'acompte</b> : vous payez à la livraison, après avoir vu la voiture<br>✔ Jusqu'à 70 km d'autonomie avec la Confort, recharge sur une prise classique<br>✔ Conception simple et modulaire : peu de composants, entretien facile<br>✔ Garantie 2 ans, pièces disponibles</p>
 <p>📖 <a href="${SITE}/catalogue"><b>Feuilleter le catalogue 2026</b></a><br>🎬 <a href="${SITE}/videos"><b>Voir toutes les vidéos</b></a> (intérieur, essai sur route, vraies livraisons)</p>
 ${btn(`${SITE}/reservation-devis`, "Voir mon prix livré et réserver")}
 <p>Dites-moi simplement <b>pour qui</b> est la voiture et votre <b>code postal</b> en répondant à cet e-mail : je vous donne le prix tout compris livré chez vous.</p><p>À très vite,<br><b>L'équipe NeoDrive</b></p>`, lead.id),
@@ -50,7 +50,7 @@ ${btn(`${SITE}/reservation-devis`, "Voir mon prix livré et réserver")}
     html: layout(`<p>${hello}</p><p>Beaucoup de nos clients hésitaient entre l'achat et la <b>location avec option d'achat (LOA)</b>. Avec la LOA, vous payez chaque mois… et la voiture ne vous appartient pas à la fin du contrat, sauf à payer encore l'option d'achat.</p>
 <p>Chez NeoDrive, la voiture est <b>à vous</b>, avec deux possibilités :</p>
 <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse;font-size:14px;margin:6px 0 10px"><tr style="background:#fff7ed"><td>💶 <b>Paiement comptant</b></td><td>à la livraison, après avoir vu votre voiture</td></tr><tr><td>📝 <b>Financement</b></td><td>déposez votre dossier en ligne en quelques minutes, nous recherchons une solution adaptée à votre budget</td></tr></table>
-<p>✔ Modèles neufs de <b>3 990 € à 5 990 €</b>, la Confort (4 990 €) disponible de suite<br>✔ Garantie 2 ans et service après-vente national<br>✔ Livraison chez vous partout en France</p>
+<p>✔ Modèles neufs de <b>3 990 € à 6 990 €</b>, la Confort (5 990 €) disponible de suite<br>✔ Garantie 2 ans et service après-vente national<br>✔ Livraison chez vous partout en France</p>
 ${btn(`${SITE}/financement`, "Simuler et déposer mon dossier")}
 <p>Une question ? Répondez simplement à cet e-mail.</p><p>Bonne journée,<br><b>L'équipe NeoDrive</b></p>
 <p style="font-size:12px;color:#64748b"><b>Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager.</b> Financement sous réserve d'étude et d'acceptation de votre dossier par l'organisme prêteur. Vous disposez d'un délai de rétractation de 14 jours.</p>`, lead.id),
@@ -67,7 +67,7 @@ ${btn(`${SITE}/videos`, "Voir les livraisons de nos clients")}
   return {
     subject: "Votre prix livré en 1 minute (0 € d'acompte)",
     html: layout(`<p>${hello}</p><p>Je reviens vers vous suite à votre demande sur Leboncoin. Pour connaître le <b>prix exact livré chez vous</b>, il suffit de votre code postal :</p>
-<p style="background:#fff7ed;border-radius:10px;padding:14px">Exemple : <b>Confort livrée à Bordeaux</b> = ${eurTxt(VEHICLES.confort.price)} + ${eurTxt(EX_LIV)} de livraison + ${eurTxt(REGISTRATION_PRICE)} de ${REGISTRATION_LABEL.toLowerCase()} (${REGISTRATION_DETAIL.replace(/\.$/, "")}) = <b>${eurTxt(EX_TOTAL)} tout compris</b>, payés à la livraison.</p>
+<p style="background:#fff7ed;border-radius:10px;padding:14px">Exemple : <b>Confort livrée partout en France métropolitaine</b> = ${eurTxt(VEHICLES.confort.price)} + ${eurTxt(EX_LIV)} de ${DELIVERY_FLAT_LABEL.toLowerCase()} + ${eurTxt(REGISTRATION_PRICE)} de ${REGISTRATION_LABEL.toLowerCase()} (${REGISTRATION_DETAIL.replace(/\.$/, "")}) = <b>${eurTxt(EX_TOTAL)} tout compris</b>, payés à la livraison.</p>
 ${btn(`${SITE}/reservation-devis`, "Calculer mon prix livré")}
 <p>Vous préférez en parler ? Répondez simplement à cet e-mail, nous vous rappelons.</p><p>Bonne journée,<br><b>L'équipe NeoDrive</b></p>`, lead.id),
   };
@@ -87,7 +87,7 @@ export function smsRelanceText(nom: string | null) {
 
 export function smsMidText(nom: string | null) {
   void nom; const W = "www.easydrive-auto.fr";
-  return `Bonjour, c'est NeoDrive. Avez-vous pu découvrir nos voitures sans permis neuves ? Voici notre catalogue 2026 : ${W}/catalogue La Confort à 4990 € est disponible de suite, livrée chez vous. Nos clients livrés en vidéo : ${W}/videos`;
+  return `Bonjour, c'est NeoDrive. Avez-vous pu découvrir nos voitures sans permis neuves ? Voici notre catalogue 2026 : ${W}/catalogue La Confort à 5990 € est disponible de suite, livrée chez vous. Nos clients livrés en vidéo : ${W}/videos`;
 }
 
 /** Campagne de rappel (une seule fois) pour les anciens contacts jamais relancés par SMS. */

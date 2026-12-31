@@ -230,6 +230,9 @@ function Remarks() {
 
 function ContractBlock({ api, c, infoOk, onDone }: { api: Api; c: MemberContract; infoOk: boolean; onDone: () => void }) {
   const [name, setName] = useState(""); const [read, setRead] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  // La case de signature ne s'ouvre qu'après avoir fait défiler le contrat jusqu'en bas.
+  const [end, setEnd] = useState(false);
+  const atEnd = (el: HTMLDivElement | null) => { if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 40) setEnd(true); };
   const accept = async () => {
     setBusy(true); setErr("");
     try { await api({ action: "accept", contract_id: c.id, sha: c.sha, name, read }); onDone(); } catch (e) { setErr((e as Error).message); if (/mis à jour|changé/.test((e as Error).message)) onDone(); } finally { setBusy(false); }
@@ -241,11 +244,12 @@ function ContractBlock({ api, c, infoOk, onDone }: { api: Api; c: MemberContract
   return <section id="etape-3" style={{ ...card, borderColor: c.status === "accepte" ? "#bbf7d0" : "#f8c8b0" }}>
     <h2 style={{ fontSize: 20, margin: 0 }}>📝 Mon contrat</h2>
     <p style={hint}>{c.title}{c.status === "publie" && c.published_at ? ` · publié le ${fmt(c.published_at)}` : ""}</p>
-    <div style={{ ...contractBox, marginTop: 10 }}>{c.text}</div>
+    <div ref={atEnd} onScroll={e => atEnd(e.currentTarget)} style={{ ...contractBox, marginTop: 10 }}>{c.text}</div>
     {c.status === "publie" ? <Remarks /> : null}
     {c.status === "accepte" ? <p style={{ background: C.greenBg, color: C.green, borderRadius: 12, padding: 12, fontWeight: 600, marginBottom: 0 }}>✅ Vous avez accepté ce contrat le {fmt(c.accepted_at, true)} (nom saisi : {c.accepted_name}).</p> : <div style={{ marginTop: 12 }}>
       {c.incomplete || !infoOk ? <p style={{ background: C.amberBg, borderRadius: 12, padding: 12, margin: 0 }}>Avant d’accepter, complétez « Mes informations » : certaines mentions du contrat sont encore marquées « [à compléter] ».</p> : <>
-        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 15, lineHeight: 1.45 }}><input type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />J’ai lu le contrat en entier et j’en accepte toutes les conditions.</label>
+        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 15, lineHeight: 1.45 }}><input type="checkbox" checked={read} disabled={!end} onChange={e => setRead(e.target.checked)} style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />J’ai lu le contrat en entier et j’en accepte toutes les conditions.</label>
+        {!end ? <p style={{ ...hint, color: C.red }}>Faites défiler le contrat jusqu’à la fin pour pouvoir cocher la case.</p> : null}
         <label style={lab}>Tapez votre prénom et votre nom</label>
         <input style={input} value={name} onChange={e => setName(e.target.value)} autoComplete="name" placeholder="Prénom Nom" />
         <p style={hint}>La date, l’heure et l’adresse IP de votre acceptation sont enregistrées. Personne ne peut accepter ce contrat à votre place.</p>

@@ -6,6 +6,7 @@ Deno.test("clôtures", () => {
   for (const t of ["Oui", "oui merci", "Ok", "d'accord"]) eq(isClosing(t, "Souhaitez-vous être rappelé ?"), false, "réponse à question : " + t);
   for (const t of ["Combien ça coûte ?", "Je suis à Toulouse", "merci, et pour le 33 ?", "ok pour la confort", "Non merci", "31000", "Le soir"]) eq(isClosing(t, "Je reste à votre disposition."), false, t);
   eq(isClosing("Merci", "Souhaitez-vous être rappelé ?"), true, "merci seul = clôture");
+  for (const t of ["السلام عليكم", "كم سعر إلى جنوب فرنسا", "شكرا"]) eq(isClosing(t, "Je reste à votre disposition."), false, "autre alphabet : " + t);
 });
 Deno.test("répétition", () => {
   const w = "Bonjour 👋 Merci d'avoir contacté NeoDrive ! NeoDrive est une marque toulousaine…";

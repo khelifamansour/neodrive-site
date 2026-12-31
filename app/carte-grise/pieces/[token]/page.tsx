@@ -7,6 +7,13 @@ import Upload, { type Item } from "./Upload";
 import s from "./pieces.module.css";
 
 export const dynamic = "force-dynamic";
+/** Conseils pour réussir la photo du premier coup (les motifs de refus les plus fréquents). */
+const TIPS: Record<string, string> = {
+  cni: "Posez la carte sur une table, à la lumière du jour, sans flash. Photographiez le recto puis le verso, avec les quatre coins visibles.",
+  justificatif_domicile: "Une facture récente en PDF depuis votre espace client est le plus simple. Sur une photo, la date, votre nom et votre adresse doivent se lire.",
+  mandat_carte_grise_signe: "Signez à la main, puis photographiez chaque page en entier, bien à plat.",
+  coc: "Toutes les pages, à plat et en pleine lumière : le numéro de série doit se lire.",
+};
 export const metadata: Metadata = { title: "Documents carte grise - NeoDrive", robots: { index: false, follow: false } };
 
 /** Page client : liste des documents qui manquent pour la carte grise, et dépôt en photo ou PDF depuis le téléphone. */
@@ -20,7 +27,7 @@ export default async function PiecesCarteGrise({ params }: { params: Promise<{ t
   if (!d || d.status === "annulé") notFound();
   const items: Item[] = pendingKeys(d.missing_request, d.doc_check).map(k => {
     const p = d.doc_check?.pieces?.[k];
-    return { key: k, label: CARTE_GRISE_FILE_LABEL[k] || k, text: CARTE_GRISE_CLIENT_TEXT[k] || "", reason: p && p.status === "à refaire" ? p.reason : "" };
+    return { key: k, label: CARTE_GRISE_FILE_LABEL[k] || k, text: CARTE_GRISE_CLIENT_TEXT[k] || "", reason: p && p.status === "à refaire" ? p.reason : "", tip: TIPS[k] || "" };
   });
   return <main className={s.page}>
     <span className={s.kicker}>CARTE GRISE NEODRIVE</span>

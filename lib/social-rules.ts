@@ -1,17 +1,17 @@
 /** Règles communes aux textes publics des réseaux sociaux (Fabrique TikTok, publications automatiques Facebook / Instagram) :
  * mots interdits, écriture des prix, familles d'accroches (dont les accroches « débat ») et thèmes d'accroche pour l'anti-répétition. */
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_SHORT, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_SHORT, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX, DELIVERY_FLAT_PRICE } from "./neodrive-pricing";
 
 /** Prix public : toujours écrit « dès 3 990 € ». */
 export const PRICE_FROM = "dès 3 990 €";
 
 /** Angle « prix total » (chiffres donnés par le fondateur) : NeoDrive neuve livrée et immatriculée, à comparer au prix d'une
  * voiture sans permis neuve en concession (souvent plus de 8 000 €, hors frais de mise à la route). */
-export const TOTAL_PRICE = { vehicle: VEHICLES.essentielle.price, registration: REGISTRATION_PRICE, deliveryMin: DELIVERY_PRICE_MIN, deliveryMax: DELIVERY_PRICE_MAX, market: 8000 } as const;
-/** Total le plus bas : véhicule + carte grise et mise à la route + livraison de la zone la moins chère. Toujours écrit « dès 4 789 € ». */
+export const TOTAL_PRICE = { vehicle: VEHICLES.essentielle.price, registration: REGISTRATION_PRICE, deliveryMin: DELIVERY_PRICE_MIN, deliveryMax: DELIVERY_PRICE_MAX, deliveryFlat: DELIVERY_FLAT_PRICE, market: 8000 } as const;
+/** Total le plus bas (tarif 3) : Essentielle + carte grise (150 €) + livraison de la zone la moins chère (l'Essentielle garde la grille par zone). Toujours écrit « dès 4 590 € ». */
 export const TOTAL_FROM = TOTAL_PRICE.vehicle + TOTAL_PRICE.registration + TOTAL_PRICE.deliveryMin;
 const fr = (n: number) => n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
-export const TOTAL_FACT = `Prix total NeoDrive, neuve, livrée et immatriculée : véhicule ${PRICE_FROM} + carte grise et mise à la route ${TOTAL_PRICE.registration} € + livraison ${TOTAL_PRICE.deliveryMin} à ${TOTAL_PRICE.deliveryMax} € selon la zone, soit dès ${fr(TOTAL_FROM)} € tout compris. En concession, une voiture sans permis électrique neuve est souvent à plus de ${fr(TOTAL_PRICE.market)} € hors frais de mise à la route (jamais de marque citée). La carte grise et la mise à la route comprennent : ${REGISTRATION_SHORT} (le client n'a aucune démarche à faire, la voiture lui est remise prête à rouler).`;
+export const TOTAL_FACT = `Prix total NeoDrive, neuve, livrée et immatriculée : véhicule ${PRICE_FROM} (version Essentielle, sur commande) + carte grise ${TOTAL_PRICE.registration} € + livraison ${TOTAL_PRICE.deliveryMin} à ${TOTAL_PRICE.deliveryMax} € selon la zone pour l'Essentielle, soit dès ${fr(TOTAL_FROM)} € tout compris. Pour la Confort et la Confort Plus : livraison et préparation ${TOTAL_PRICE.deliveryFlat} € partout en France métropolitaine (environ 2 heures de préparation par un technicien et essai routier avant la remise de la voiture). En concession, une voiture sans permis électrique neuve est souvent à plus de ${fr(TOTAL_PRICE.market)} € hors frais de mise à la route (jamais de marque citée). La carte grise comprend : ${REGISTRATION_SHORT} (le client n'a aucune démarche à faire).`;
 
 /** Comparaisons de prix « surprenantes » : chiffres génériques, toujours nuancés (« souvent », « environ », « plus de »). */
 export const COMPARISONS = [
@@ -26,7 +26,7 @@ export const COMPARISONS = [
 /** Montants autorisés seulement nuancés (« souvent », « environ », « plus de ») : comparaisons ci-dessus. */
 const MARKET_AMOUNTS = new Set([TOTAL_PRICE.market, 1500, 2000, 300, 800, 1000]);
 /** Frais réels NeoDrive (angle prix total). */
-const FEE_AMOUNTS = new Set<number>([TOTAL_PRICE.registration, TOTAL_PRICE.deliveryMin, TOTAL_PRICE.deliveryMax]);
+const FEE_AMOUNTS = new Set<number>([TOTAL_PRICE.registration, TOTAL_PRICE.deliveryMin, TOTAL_PRICE.deliveryMax, TOTAL_PRICE.deliveryFlat]);
 /** Chiffres de l'angle prix total et des comparaisons (pour les contrôles de chiffres des textes). */
 export const PRICE_FIGURES = [TOTAL_FROM, ...FEE_AMOUNTS, ...MARKET_AMOUNTS];
 
@@ -108,7 +108,7 @@ export function bannedPublic(text: string): string | null {
   return null;
 }
 
-/** Montants en euros : « dès 3 990 € » (et « dès 4 789 € » pour le total), les frais réels NeoDrive (349 €, 450 à 890 €) et
+/** Montants en euros : « dès 3 990 € » (et « dès 4 590 € » pour le total), les frais réels NeoDrive (carte grise 150 €, livraison et préparation 350 €, livraison de l'Essentielle 450 à 890 €) et
  * les chiffres de comparaison nuancés (« souvent plus de 8 000 € »…). Pas de prix de modèle, pas de mensualité, rien d'autre. */
 export function priceRule(text: string): string | null {
   const re = /(\S+\s+)?(\d[\d\s\u202f\u00a0.]*\d|\d)\s*(?:€|euros?\b)/gi;
@@ -158,7 +158,7 @@ export const HOOK_FAMILIES: HookFamily[] = [
   { id: "fondateur", label: "Message du fondateur", debate: false, how: "ton conversationnel, comme un message du fondateur" },
   { id: "curiosite", label: "Curiosité / phrase ambiguë", debate: false, how: "1re phrase ambiguë qui crée un manque et oblige à regarder la suite (ex. « Pourquoi personne ne vous dit le vrai prix ? », « Il y a un chiffre que les vendeurs oublient souvent… »), la réponse arrive plus loin dans la vidéo et elle est VRAIE : pas de piège, pas de promesse non tenue" },
   { id: "comparaison_choc", label: "Comparaison de prix surprenante", debate: true, how: "compare le prix à quelque chose d'inattendu (permis B, scooter + assurance, trottinette, smartphone haut de gamme, voiture d'occasion avec ses réparations, abonnement de transport) avec UNIQUEMENT les chiffres nuancés de la liste « Comparaisons » (« souvent », « environ », « plus de »), puis donne le prix « dès 3 990 € »" },
-  { id: "prix_total", label: "Prix total vs marché", debate: false, how: "pour les acheteurs sérieux qui comparent : le prix TOTAL d'une NeoDrive neuve livrée et immatriculée (véhicule dès 3 990 € + carte grise et mise à la route 349 € + livraison 450 à 890 € selon la zone, soit dès 4 789 €) face à « en concession, souvent plus de 8 000 € hors frais de mise à la route » ; ton posé, factuel, vérifiable, aucune marque citée" },
+  { id: "prix_total", label: "Prix total vs marché", debate: false, how: "pour les acheteurs sérieux qui comparent : le prix TOTAL d'une NeoDrive neuve livrée et immatriculée (véhicule dès 3 990 € + carte grise 150 € + livraison 450 à 890 € selon la zone pour l'Essentielle, soit dès 4 590 € ; pour la Confort et la Confort Plus, livraison et préparation 350 € partout en France métropolitaine) face à « en concession, souvent plus de 8 000 € hors frais de mise à la route » ; ton posé, factuel, vérifiable, aucune marque citée" },
   { id: "societe", label: "Sujet de société", debate: true, how: "part d'un sujet du quotidien (coût et attente du permis, ados dès 14 ans, seniors, campagne sans bus, prix du carburant, ZFE, parents taxis, budget serré) et montre en quoi la voiture sans permis répond ; respectueux, sans politique ni peur" },
 ];
 export const FAMILY_IDS = HOOK_FAMILIES.map(f => f.id);

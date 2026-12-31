@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
  * réponses reçues ici avec le prix lu automatiquement, comparaison et décision. */
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Need = { kind: string; from_hub: string; destination: string; vehicles: number; period: string; details: string };
-type Data = { requests: Row[]; todo: Row[]; partners: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number; ranking?: Row[] };
+type Data = { requests: Row[]; todo: Row[]; partners: Row[]; classement?: Row[]; hubs: { id: string; name: string }[]; kinds: Record<string, string>; sent_today: number; daily_limit: number; max_partners: number };
 
 const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c", blue: "#2563eb", amber: "#d97706", soft: "#f6f4f0" };
 const box: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
@@ -46,12 +46,28 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
   };
   const read = (i: Row) => { const o = open === i.id ? null : Number(i.id); setOpen(o); if (o && i.reply_at && !i.read_at) call({ action: "quote_item", item_id: i.id, read: true }).then(reload).catch(() => {}); };
   const startEdit = (i: Row) => { setEdit(Number(i.id)); setF({ price_ht: i.price_ht != null ? String(i.price_ht) : "", price_unit: i.price_unit === "par voiture" ? "par voiture" : "total", delay: i.delay || "", conditions: i.conditions || "" }); };
-  const closed = r.status !== "envoyée";
-  const canRelance = !closed && items.some(i => i.status === "envoyé" && !i.reply_at && !i.relance_at && Date.now() - new Date(i.sent_at).getTime() > 36 * 3600e3);
-  return <div style={{ ...box, borderLeft: `5px solid ${r.status === "décidée" ? C.ok : r.status === "annulée" ? "#bbb" : C.blue}` }}>
+  const [plan, setPlan] = useState<Row | null>(null); const [mail, setMail] = useState<{ item_id: number; partner: string; subject: string; body: string } | null>(null);
+  const askPlan = async () => {
+    setBusy("plan"); setMsg("");
+    try { const j = await call<{ plan: Row }>({ action: "quote_plan", request_id: r.id }); setPlan(j.plan); setMail(j.plan.mail || null); } catch (e) { onErr(e); setMsg(`❌ ${(e as Error).message}`); } finally { setBusy(""); }
+  };
+  const sendMail = async () => { if (!mail) return; await run("mail", { action: "quote_mail", ...mail }, `Envoyer cet e-mail à ${mail.partner} ? Mansour est en copie.`); setMail(null); };
+  const practice = r.status === "entraînement";
+  const closed = !practice && r.status !== "envoyée";
+  const canRelance = !closed && !practice && items.some(i => i.status === "envoyé" && !i.reply_at && !i.relance_at && Date.now() - new Date(i.sent_at).getTime() > 36 * 3600e3);
+  return <div style={{ ...box, borderLeft: `5px solid ${practice ? C.amber : r.status === "décidée" ? C.ok : r.status === "annulée" ? "#bbb" : C.blue}`, background: practice ? "#fffbeb" : C.card }}>
+    {practice ? <div style={{ marginBottom: 8, fontSize: 14 }}>
+      <b>🎓 ENTRAÎNEMENT : aucun e-mail n&apos;est parti, les réponses sont des exemples.</b>
+      <ol style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+        <li>Ouvrez chaque réponse avec « 📩 Lire ».</li>
+        <li>Une réponse n&apos;a pas de prix lu : notez-le vous-même avec « ✏️ Noter le prix » (attention au supplément).</li>
+        <li>Un prestataire ne répond pas : dans une vraie demande, vous l&apos;appelez.</li>
+        <li>Choisissez le meilleur avec « ✅ Retenir » : le corrigé s&apos;affiche.</li>
+      </ol>
+    </div> : null}
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
       <b>Demande n° {r.id} · {nb} voiture{nb > 1 ? "s" : ""} · {r.from_label || "?"} → {r.destination || "?"}</b>
-      <span style={{ color: C.mute, fontSize: 13 }}>{dt(r.created_at)} · {r.created_by} · {r.status === "envoyée" ? `${answered} réponse${answered > 1 ? "s" : ""} sur ${sent}` : r.status}</span>
+      <span style={{ color: C.mute, fontSize: 13 }}>{dt(r.created_at)} · {r.created_by} · {r.status === "envoyée" || practice ? `${answered} réponse${answered > 1 ? "s" : ""} sur ${sent}` : r.status}</span>
     </div>
     {r.period ? <div style={{ color: C.mute, fontSize: 13 }}>Date souhaitée : {r.period}</div> : null}
     {best && !closed ? <p style={{ margin: "8px 0", fontWeight: 700, color: C.ok }}>Meilleur prix pour l&apos;instant : {best.partner_name}, {eur(prices(best, nb)!.total)} HT{nb > 1 ? ` (${eur(prices(best, nb)!.car)} par voiture)` : ""}</p> : null}
@@ -73,9 +89,10 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
               {p && i.price_source === "ia" ? <div style={{ fontSize: 11, color: C.amber }}>lu automatiquement, à vérifier</div> : null}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {i.phone && String(i.phone).replace(/[^\d]/g, "").length >= 9 ? <a href={`tel:${String(i.phone).split(/[·(]/)[0].replace(/[^\d+]/g, "")}`} title="Relancer par téléphone" style={{ ...small(i.reply_at ? "#fff" : C.ok, i.reply_at ? C.ink : "#fff"), textDecoration: "none" }}>📞 {String(i.phone).split(/[·(]/)[0].trim()}</a> : null}
               {i.reply_text ? <button onClick={() => read(i)} style={small()}>{open === i.id ? "Fermer" : "📩 Lire"}</button> : null}
               {!closed ? <button onClick={() => edit === i.id ? setEdit(null) : startEdit(i)} style={small()}>✏️ {p ? "Corriger" : "Noter le prix"}</button> : null}
-              {!closed && p && !i.refused ? <button disabled={!!busy} onClick={() => run(`d${i.id}`, { action: "quote_decide", item_id: i.id }, `Retenir ${i.partner_name} pour ${eur(p.total)} HT ? Mansour validera votre choix.`)} style={small(C.ok, "#fff")}>{busy === `d${i.id}` ? "…" : "✅ Retenir"}</button> : null}
+              {!closed && p && !i.refused ? <button disabled={!!busy} onClick={() => run(`d${i.id}`, { action: "quote_decide", item_id: i.id }, practice ? `Entraînement : retenir ${i.partner_name} pour ${eur(p.total)} HT ?` : `Retenir ${i.partner_name} pour ${eur(p.total)} HT ? Mansour validera votre choix.`)} style={small(C.ok, "#fff")}>{busy === `d${i.id}` ? "…" : "✅ Retenir"}</button> : null}
             </div>
           </div>
           {open === i.id ? <div style={{ background: C.soft, borderRadius: 10, padding: 10, marginTop: 8, fontSize: 14, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -93,45 +110,55 @@ function RequestCard({ r, onErr, reload }: { r: Row; onErr: (e: unknown) => void
         </div>;
       })}
     </div>
-    {!closed ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-      {canRelance ? <button disabled={!!busy} onClick={() => run("rel", { action: "quote_relance", request_id: r.id }, "Relancer ceux qui n'ont pas répondu ?")} style={small(C.blue, "#fff")}>{busy === "rel" ? "…" : "🔔 Relancer les silencieux"}</button> : null}
-      <button disabled={!!busy} onClick={() => run("cancel", { action: "quote_decide", request_id: r.id, cancel: true }, "Classer cette demande sans suite ?")} style={small()}>Classer sans suite</button>
+    {plan ? <div style={{ border: `1px solid ${C.blue}`, borderRadius: 12, padding: 12, marginTop: 10, background: "#f5f9ff" }}>
+      <b>🤖 Plan proposé : {String(plan.recommandation || "")}</b>
+      <p style={{ margin: "6px 0", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{String(plan.pourquoi || "")}</p>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.5 }}>{((plan.etapes as Row[]) || []).map((e, k) => <li key={k}><b>{String(e.prestataire)}</b> : {String(e.action)}. {String(e.raison)}</li>)}</ul>
+      {mail ? <div style={{ marginTop: 10 }}>
+        <b>✉️ E-mail proposé pour {mail.partner} (vous pouvez le corriger avant l&apos;envoi)</b>
+        <input value={mail.subject} onChange={e => setMail({ ...mail, subject: e.target.value })} style={{ ...input, width: "100%", marginTop: 6, boxSizing: "border-box" }} />
+        <textarea rows={9} value={mail.body} onChange={e => setMail({ ...mail, body: e.target.value })} style={{ ...input, width: "100%", marginTop: 6, boxSizing: "border-box", fontFamily: "inherit" }} />
+        {!closed && !practice ? <button disabled={!!busy} onClick={sendMail} style={{ ...small(C.blue, "#fff"), marginTop: 6 }}>{busy === "mail" ? "Envoi…" : "Envoyer cet e-mail"}</button> : null}
+      </div> : null}
+      <p style={{ margin: "8px 0 0", fontSize: 13, color: "#666" }}>Ce plan est une proposition. Vérifiez les prix dans les réponses, appelez le prestataire pour confirmer, puis « ✅ Retenir » : Mansour valide avant toute confirmation.</p>
     </div> : null}
-    {msg ? <p style={{ fontWeight: 600, margin: "8px 0 0", color: msg.startsWith("❌") ? C.bad : C.ok }}>{msg}</p> : null}
+    {!closed ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+      <button disabled={!!busy} onClick={askPlan} title="À lancer une fois le client appelé et d'accord sur la période" style={small(C.ink, "#fff")}>{busy === "plan" ? "Analyse des réponses…" : "🤖 Proposer le plan logistique"}</button>
+      {canRelance ? <button disabled={!!busy} onClick={() => run("rel", { action: "quote_relance", request_id: r.id }, "Relancer ceux qui n'ont pas répondu ?")} style={small(C.blue, "#fff")}>{busy === "rel" ? "…" : "🔔 Relancer les silencieux"}</button> : null}
+      <button disabled={!!busy} onClick={() => run("cancel", { action: "quote_decide", request_id: r.id, cancel: true }, practice ? "Effacer cet entraînement ?" : "Classer cette demande sans suite ?")} style={small()}>{practice ? "🗑 Effacer l'entraînement" : "Classer sans suite"}</button>
+    </div> : null}
+    {msg ? <p style={{ fontWeight: 600, margin: "8px 0 0", color: msg.startsWith("❌") && !practice ? C.bad : practice ? C.ink : C.ok, whiteSpace: "pre-wrap" }}>{msg}</p> : null}
   </div>;
 }
 
-/** Classement des transporteurs (vue v_transporteurs_classement_v2) : qui appeler en premier selon la distance, avec numéro et e-mail cliquables. */
-function Ranking({ rows }: { rows: Row[] }) {
+/** « Qui contacter en premier » : classement des transporteurs par distance et type d'envoi, d'après tous les prix déjà reçus. */
+function Classement({ rows }: { rows: Row[] }) {
+  const [open, setOpen] = useState(false);
   if (!rows.length) return null;
-  const groups = new Map<string, Row[]>();
-  for (const r of rows) { const k = `${r.distance_band} · ${r.type_envoi}`; groups.set(k, [...(groups.get(k) || []), r]); }
-  const eur = (n: unknown) => n == null ? "—" : `${Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} €`;
-  return <details style={box} open>
-    <summary style={{ cursor: "pointer", fontWeight: 800 }}>🏆 Classement transporteurs : qui contacter en premier</summary>
-    <p style={{ color: C.mute, fontSize: 13, margin: "6px 0" }}>Rang 1 = le moins cher au km sur cette distance (prix HT par voiture, d&apos;après les devis passés). Chaque nouveau prix reçu s&apos;ajoute tout seul.</p>
-    {[...groups.entries()].map(([k, list]) => <div key={k} style={{ marginTop: 10 }}>
-      <div style={{ fontWeight: 700, fontSize: 14 }}>{k}</div>
-      {list.map(r => <div key={`${k}-${r.partner_id}-${r.rang}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "6px 0", borderTop: `1px solid ${C.line}`, fontSize: 14 }}>
-        <b style={{ minWidth: 26, color: Number(r.rang) === 1 ? C.ok : C.ink }}>{Number(r.rang) === 1 ? "🥇" : `${r.rang}.`}</b>
-        <span style={{ fontWeight: 600, flex: "1 1 160px" }}>{r.partner_name}{r.deja_livre ? " ✅" : ""}</span>
-        <span>{eur(r.prix_moyen_ht_voiture)} HT/voiture · {r.eur_km_moyen != null ? `${Number(r.eur_km_moyen).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €/km` : "—"} · {r.nb_devis} devis</span>
-        {r.delais ? <span style={{ color: C.mute, fontSize: 13 }}>{r.delais}</span> : null}
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {r.contact ? <span style={{ color: C.mute, fontSize: 13 }}>{r.contact}</span> : null}
-          {r.phone ? <a href={`tel:${String(r.phone).split("·")[0].replace(/[^\d+]/g, "")}`} style={{ ...small(C.ok, "#fff"), textDecoration: "none" }}>📞 {String(r.phone).split("·")[0].trim()}</a> : null}
-          {r.email ? <a href={`mailto:${r.email}`} style={{ ...small(), textDecoration: "none" }}>✉️ E-mail</a> : null}
-        </span>
+  const groups = [...new Set(rows.map(r => `${r.distance_band} · ${r.type_envoi}`))];
+  const tel = (p: unknown) => String(p || "").split(/[·(]/)[0].replace(/[^\d+]/g, "");
+  return <div style={box}>
+    <button onClick={() => setOpen(!open)} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", fontWeight: 800, fontSize: 17, color: C.ink, width: "100%", textAlign: "left" }}>🏆 Qui contacter en premier (prix déjà reçus) {open ? "▾" : "▸"}</button>
+    {open ? <>
+      <p style={{ color: C.mute, fontSize: 13, margin: "6px 0" }}>Le moins cher en premier, pour chaque distance. Appelez le premier ; s'il ne peut pas, passez au suivant. Prix hors taxes par voiture.</p>
+      {groups.map(g => <div key={g} style={{ marginTop: 10 }}>
+        <div style={{ fontWeight: 800, fontSize: 14, background: C.soft, borderRadius: 8, padding: "5px 9px" }}>{g.replace(/^\d\. /, "")}</div>
+        {rows.filter(r => `${r.distance_band} · ${r.type_envoi}` === g).map(r => <div key={`${g}${r.rang}${r.partner_name}`} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderBottom: `1px solid ${C.line}`, padding: "7px 2px", fontSize: 14 }}>
+          <b style={{ color: Number(r.rang) === 1 ? C.ok : C.ink, minWidth: 22 }}>{r.rang}.</b>
+          <span style={{ flex: "1 1 170px", minWidth: 0 }}><b>{r.partner_name}</b>{r.deja_livre ? <span style={{ color: C.ok, fontSize: 12 }}> · a déjà livré pour nous</span> : null}<br /><span style={{ color: C.mute, fontSize: 12 }}>{[r.contact, r.delais, `${r.nb_devis} prix reçu${Number(r.nb_devis) > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span></span>
+          <span style={{ fontWeight: 800, whiteSpace: "nowrap" }}>{eur(r.prix_moyen_ht_voiture)}{r.eur_km_moyen ? <span style={{ color: C.mute, fontWeight: 500, fontSize: 12 }}> · {String(r.eur_km_moyen).replace(".", ",")} €/km</span> : null}</span>
+          {tel(r.phone) ? <a href={`tel:${tel(r.phone)}`} style={{ ...small(C.ok, "#fff"), textDecoration: "none" }}>📞 {String(r.phone).split(/[·(]/)[0].trim()}</a> : null}
+        </div>)}
       </div>)}
-    </div>)}
-  </details>;
+    </> : null}
+  </div>;
 }
 
 export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
   const [d, setD] = useState<Data | null>(null); const [need, setNeed] = useState<Need>(EMPTY); const [phrase, setPhrase] = useState("");
   const [resIds, setResIds] = useState<number[]>([]); const [sel, setSel] = useState<number[] | null>(null); const [all, setAll] = useState(false);
   const [subject, setSubject] = useState(""); const [body, setBody] = useState(""); const [showMail, setShowMail] = useState(false); const [edited, setEdited] = useState(false);
-  const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [showNew, setShowNew] = useState(true);
+  const [busy, setBusy] = useState(""); const [msg, setMsg] = useState(""); const [showNew, setShowNew] = useState(true); const [training, setTraining] = useState(false);
   const load = useCallback(async () => { try { setD(await call<Data>({ action: "quotes" })); } catch (e) { onErr(e); } }, [onErr]);
   useEffect(() => { load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
   // Transporteurs cochés par défaut (les autres prestataires restent disponibles avec « Voir tous »).
@@ -157,6 +184,12 @@ export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
     try { const j = await call<{ need: Need }>({ action: "quote_parse", text: phrase }); setNeed(j.need); setEdited(false); } catch (e) { onErr(e); setMsg(`❌ ${(e as Error).message}`); } finally { setBusy(""); }
   };
   const send = async () => {
+    if (training) {
+      setBusy("send"); setMsg("");
+      try { const j = await call({ action: "quote_practice", need, subject, body }); setMsg(String(j.message)); setTraining(false); setNeed(EMPTY); setResIds([]); setPhrase(""); setEdited(false); setSubject(""); setBody(""); setShowMail(false); setShowNew(false); load(); }
+      catch (e) { onErr(e); setMsg(`❌ ${(e as Error).message}`); } finally { setBusy(""); }
+      return;
+    }
     if (!window.confirm(`Envoyer la demande à ${picked.length} prestataire${picked.length > 1 ? "s" : ""} (copie à Mansour) ?`)) return;
     setBusy("send"); setMsg("");
     try {
@@ -167,15 +200,21 @@ export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
   const shown = d.partners.filter(p => all || p.carrier || picked.includes(Number(p.id)));
   const left = d.daily_limit - d.sent_today;
   const ready = need.destination.trim().length >= 3 && picked.length > 0 && picked.length <= d.max_partners && body.length > 40 && left >= picked.length;
-  const waiting = d.requests.filter(r => r.status === "envoyée"); const done = d.requests.filter(r => r.status !== "envoyée");
+  const waiting = d.requests.filter(r => r.status === "envoyée" || r.status === "entraînement"); const done = d.requests.filter(r => r.status !== "envoyée" && r.status !== "entraînement");
+  const canSend = training ? need.destination.trim().length >= 3 : ready;
   const todo = d.todo.filter(r => !r.partner);
 
   return <>
+    <Classement rows={d.classement || []} />
     <div style={box}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <b style={{ fontSize: 17 }}>📨 Demander des prix aux transporteurs</b>
-        <button onClick={() => setShowNew(s => !s)} style={small()}>{showNew ? "Replier" : "➕ Nouvelle demande"}</button>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button onClick={() => { setTraining(t => !t); setShowNew(true); setMsg(""); }} style={small(training ? C.amber : "#fff", training ? "#fff" : C.ink)}>{training ? "🎓 Entraînement activé" : "🎓 S'entraîner"}</button>
+          <button onClick={() => setShowNew(s => !s)} style={small()}>{showNew ? "Replier" : "➕ Nouvelle demande"}</button>
+        </span>
       </div>
+      {training ? <p style={{ background: "#fffbeb", border: `1px solid ${C.amber}`, borderRadius: 10, padding: 10, margin: "8px 0 0", fontSize: 14 }}><b>Mode entraînement : rien ne sera envoyé.</b> Remplissez la demande comme une vraie (par exemple « 1 voiture de Gennevilliers vers Lyon »), regardez le message, puis cliquez sur « Simuler l&apos;envoi ». Des réponses d&apos;exemple arrivent tout de suite : à vous de les lire, de noter les prix et de choisir.</p> : null}
       <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 0" }}>Vous décrivez le besoin une seule fois : le message part à tous les prestataires cochés, les réponses reviennent ici et le prix est lu automatiquement. Il vous reste à appeler, comparer et décider.</p>
       {showNew ? <>
         <p style={{ margin: "14px 0 6px", fontWeight: 700 }}><span style={step}>1</span>Le besoin</p>
@@ -219,14 +258,13 @@ export default function Cotations({ onErr }: { onErr: (e: unknown) => void }) {
           </> : null}
         </> : <p style={{ color: C.mute, fontSize: 13, margin: 0 }}>Indiquez l&apos;arrivée : le message se prépare tout seul.</p>}
         <div style={{ marginTop: 10 }}>
-          <button onClick={send} disabled={!ready || !!busy} style={{ ...btn(ready ? C.ok : "#aaa"), fontSize: 16, padding: "12px 18px" }}>{busy === "send" ? "Envoi en cours…" : `📨 Envoyer à ${picked.length} prestataire${picked.length > 1 ? "s" : ""}`}</button>
+          <button onClick={send} disabled={!canSend || !!busy} style={{ ...btn(canSend ? (training ? C.amber : C.ok) : "#aaa"), fontSize: 16, padding: "12px 18px" }}>{busy === "send" ? "Envoi en cours…" : training ? "🎓 Simuler l'envoi (rien ne part)" : `📨 Envoyer à ${picked.length} prestataire${picked.length > 1 ? "s" : ""}`}</button>
           <span style={{ color: C.mute, fontSize: 12, marginLeft: 10 }}>Mansour est en copie de chaque message. Encore {Math.max(0, left)} envoi{left > 1 ? "s" : ""} possible{left > 1 ? "s" : ""} aujourd&apos;hui.</span>
         </div>
       </> : null}
       {msg ? <p style={{ fontWeight: 600, color: msg.startsWith("❌") ? C.bad : C.ok }}>{msg}</p> : null}
     </div>
 
-    <Ranking rows={d?.ranking || []} />
     <h3 style={{ margin: "16px 0 4px" }}>Demandes en cours ({waiting.length})</h3>
     {waiting.length ? waiting.map(r => <RequestCard key={r.id} r={r} onErr={onErr} reload={load} />) : <div style={{ ...box, color: C.mute }}>Aucune demande en attente.</div>}
     {done.length ? <details style={{ marginTop: 12 }}><summary style={{ cursor: "pointer", fontWeight: 700 }}>Demandes terminées ({done.length})</summary>{done.map(r => <RequestCard key={r.id} r={r} onErr={onErr} reload={load} />)}</details> : null}

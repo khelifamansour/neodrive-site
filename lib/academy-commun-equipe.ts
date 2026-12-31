@@ -28,7 +28,7 @@ const SITE_LESSONS: Lesson[] = [
     title: "Découvrir la voiture : accueil, Confort, catalogue, vidéos",
     list: [
       `Accueil — ${SITE}/ : la page d’entrée, la gamme dès 3 990 €. À envoyer à un contact qui découvre NeoDrive.`,
-      `La Confort — ${SITE}/produit : la version en stock à 4 990 €, avec photos réelles, équipements, livraison en 1 à 4 semaines, paiement à la livraison, garantie 2 ans. C’est LA page à envoyer à un client intéressé.`,
+      `La Confort — ${SITE}/produit : la version en stock à 5 990 €, avec photos réelles, équipements, livraison en 1 à 4 semaines, paiement à la livraison, garantie 2 ans. C’est LA page à envoyer à un client intéressé.`,
       `Le catalogue — ${SITE}/catalogue : les 3 versions, les équipements et le déroulement de la commande à la livraison, à feuilleter ou en PDF. Pour un client qui veut « une brochure » ou qui veut montrer la voiture à un proche.`,
       `Les vidéos — ${SITE}/videos : de vraies vidéos de livraisons et d’essais. Pour un client qui a peur de l’arnaque ou qui veut « voir » la voiture.`,
       `Le témoignage — ${SITE}/temoignage : une cliente raconte sa livraison. Une page courte, parfaite à envoyer par WhatsApp ou SMS à un client qui hésite.`,
@@ -37,9 +37,9 @@ const SITE_LESSONS: Lesson[] = [
     ],
   },
   {
-    title: "Réserver et financer : /reservation et /financement",
+    title: "Réserver et financer : /reservation-devis et /financement",
     list: [
-      `La réservation — ${SITE}/reservation : le client choisit la version, la couleur, la livraison et la carte grise, et obtient son devis de réservation. Gratuit, sans paiement, sans acompte. À envoyer quand le client a dit oui (« je vous envoie le lien, vous la faites ce soir ») ou à remplir ensemble au téléphone.`,
+      `La réservation — ${SITE}/reservation-devis : le client choisit la version, la couleur, la livraison et la carte grise, et obtient son devis de réservation. Gratuit, sans paiement, sans acompte. À envoyer quand le client a dit oui (« je vous envoie le lien, vous la faites ce soir ») ou à remplir ensemble au téléphone.`,
       `Le financement — ${SITE}/financement : pour un client qui veut payer avec un crédit. Il y télécharge son devis NeoDrive, puis il fait lui-même sa demande auprès de la Macif, qui est indépendante de NeoDrive et qui décide. NeoDrive n’est pas intermédiaire en crédit : on ne promet jamais l’accord, on ne donne ni taux ni mensualité.`,
       `Être rappelé — ${SITE}/etre-rappele : le client choisit le moment où on le rappelle. Pratique pour un client pressé qui ne peut pas parler maintenant.`,
     ],
@@ -47,7 +47,7 @@ const SITE_LESSONS: Lesson[] = [
   {
     title: "Préparer la livraison : /livraison et /preparer-ma-livraison",
     list: [
-      `Le prix de la livraison — ${SITE}/livraison : le client entre sa ville et voit le prix de la livraison selon son département (450, 690, 790 ou 890 € ; Corse et outre-mer sur devis). À envoyer à un client qui trouve la livraison chère ou qui veut calculer son total.`,
+      `Le prix de la livraison — ${SITE}/livraison : le client entre sa ville et voit le prix de la livraison : 350 € (livraison et préparation) partout en France métropolitaine pour la Confort et la Confort Plus ; pour l’Essentielle, 450, 690, 790 ou 890 € selon son département ; Corse et outre-mer sur devis. À envoyer à un client qui trouve la livraison chère ou qui veut calculer son total.`,
       `Préparer ma livraison — ${SITE}/preparer-ma-livraison : paiement par virement instantané à la livraison (RIB à ajouter en bénéficiaire, plafond à vérifier), prise en main, carte grise. À envoyer dès que la livraison approche : 5 minutes de lecture.`,
       "Le bon de livraison signé : le jour de la remise, le client signe un bon de livraison, une seule fois. Il le reçoit par un lien personnel (SMS ou e-mail), ou le signe sur le téléphone du chauffeur ou du transporteur. Le lien ne se devine pas : on ne le recopie jamais pour un autre client. Une fois signé, la page affiche « Bon de livraison déjà signé » avec le PDF.",
     ],
@@ -55,7 +55,7 @@ const SITE_LESSONS: Lesson[] = [
   {
     title: "La carte grise : /carte-grise",
     list: [
-      `La carte grise — ${SITE}/carte-grise : comment se fait l’immatriculation chez NeoDrive (ligne « Carte grise et mise à la route », 349 € pour une nouvelle commande, démarches faites pour le client), avec le certificat de conformité (COC).`,
+      `La carte grise — ${SITE}/carte-grise : comment se fait l’immatriculation chez NeoDrive (ligne « Carte grise », 150 € pour une nouvelle commande, démarches faites pour le client), avec le certificat de conformité (COC).`,
       `Demande de carte grise — ${SITE}/carte-grise/demande : pour un client qui a déjà sa NeoDrive et doit déposer ses documents (COC, pièce d’identité, justificatif de domicile) et signer son mandat en ligne.`,
       "La préparation du dossier : chaque client reçoit aussi un lien personnel « Préparer ma carte grise » (les pièces avant la livraison, puis la plaque VIN et le mandat signé après), et, s’il manque quelque chose, un lien « Documents carte grise » qui liste ce qui manque et permet d’envoyer une photo ou un PDF depuis le téléphone.",
       "On ne promet jamais de délai pour la carte grise définitive : c’est l’administration qui l’envoie.",
@@ -86,7 +86,7 @@ const SITE_LESSONS: Lesson[] = [
     list: [
       "1. Le contact : le client voit une annonce, une vidéo ou le site, et nous contacte (téléphone, Leboncoin, WhatsApp où Hana lui répond, formulaire du site). Il arrive dans le CRM avec sa source.",
       "2. L’appel : le commercial l’appelle, découvre son besoin, présente la Confort et le total tout compris.",
-      "3. La réservation : le client réserve sur /reservation (gratuit, sans acompte) et signe lui-même. À crédit, il fait sa demande à la Macif via /financement.",
+      "3. La réservation : le client réserve sur /reservation-devis (gratuit, sans acompte) et signe lui-même. À crédit, il fait sa demande à la Macif via /financement.",
       "4. La confirmation ferme : modèle et total acceptés, présence le jour J, virement instantané prêt (ou crédit accepté).",
       "5. La préparation : la coordination logistique choisit le point de départ et le transport ; le client reçoit le lien « Préparer ma livraison » et son lien carte grise.",
       "6. La livraison : avec la remorque de l’entreprise (2 voitures au maximum par trajet) ou un transporteur partenaire (camion porte-voitures). Vérification avec le client, prise en main, essai, puis virement instantané vérifié avant la remise des clés.",
@@ -112,13 +112,13 @@ const SITE_LESSONS: Lesson[] = [
 
 const SITE_QUIZ: Question[] = [
   { q: "Un client intéressé veut voir la voiture en stock, ses photos et son prix. Quelle page lui envoyer ?", options: [`${SITE}/produit`, `${SITE}/espace-revendeur`, `${SITE}/cgv`, `${SITE}/devenir-partenaire`], answer: 0, why: "La page de la Confort : photos réelles, équipements, prix, délai, paiement à la livraison." },
-  { q: "Un client a dit oui et veut faire sa réservation ce soir. Quel lien lui envoyer ?", options: [`${SITE}/reservation`, `${SITE}/pieces`, `${SITE}/neodiag`, `${SITE}/catalogue-pro`], answer: 0, why: "La réservation est gratuite, sans paiement ni acompte." },
+  { q: "Un client a dit oui et veut faire sa réservation ce soir. Quel lien lui envoyer ?", options: [`${SITE}/reservation-devis`, `${SITE}/pieces`, `${SITE}/neodiag`, `${SITE}/catalogue-pro`], answer: 0, why: "La réservation est gratuite, sans paiement ni acompte." },
   { q: "Un client veut payer avec un crédit. Que lui expliquez-vous ?", options: ["Il fait lui-même sa demande auprès de la Macif en passant par /financement ; c’est la Macif qui décide", "NeoDrive fait la demande et garantit l’accord", "Il paie en 10 fois chez NeoDrive", "Il donne un acompte et paie le reste plus tard"], answer: 0, why: "NeoDrive n’est pas intermédiaire en crédit : on ne promet jamais l’accord." },
   { q: "La livraison approche. Quelle page envoyer pour que le client prépare son paiement ?", options: [`${SITE}/preparer-ma-livraison`, `${SITE}/videos`, `${SITE}/catalogue`, `${SITE}/faq`], answer: 0, why: "Paiement par virement instantané (RIB, plafond), prise en main, carte grise." },
-  { q: "Un client a un souci technique sur sa voiture livrée. Par où passe-t-il ?", options: [`Le SAV, ${SITE}/sav (et l’assistant de diagnostic ${SITE}/neodiag)`, "Il rapporte la voiture à Toulouse", "Il appelle un garage au hasard", `La page ${SITE}/reservation`], answer: 0, why: "Le SAV en ligne avec photo ou vidéo ; NeoDiag aide à décrire les symptômes. La solution est décidée par l’équipe." },
+  { q: "Un client a un souci technique sur sa voiture livrée. Par où passe-t-il ?", options: [`Le SAV, ${SITE}/sav (et l’assistant de diagnostic ${SITE}/neodiag)`, "Il rapporte la voiture à Toulouse", "Il appelle un garage au hasard", `La page ${SITE}/reservation-devis`], answer: 0, why: "Le SAV en ligne avec photo ou vidéo ; NeoDiag aide à décrire les symptômes. La solution est décidée par l’équipe." },
   { q: "Un client sait quelle pièce il lui faut (une ampoule, un rétroviseur). Quelle page ?", options: [`${SITE}/pieces`, `${SITE}/financement`, `${SITE}/livraison`, `${SITE}/temoignage`], answer: 0, why: "Catalogue des pièces d’origine avec photo, référence, prix et envoi en colis." },
   { q: "Comment le client signe-t-il son bon de livraison ?", options: ["Une seule fois, à la remise, par son lien personnel ou sur le téléphone du chauffeur ou du transporteur", "Il n’y a pas de bon de livraison", "Il l’envoie par courrier un mois après", "Le commercial signe à sa place"], answer: 0, why: "Le bon de livraison est signé une fois ; le lien est personnel." },
-  { q: "Un garage veut revendre nos voitures. Quelle page lui envoyer ?", options: [`${SITE}/devenir-partenaire`, `${SITE}/reservation`, `${SITE}/avis`, `${SITE}/mon-espace`], answer: 0, why: "Pour les professionnels : devenir partenaire et le catalogue partenaires. Jamais de prix revendeur à un particulier." },
+  { q: "Un garage veut revendre nos voitures. Quelle page lui envoyer ?", options: [`${SITE}/devenir-partenaire`, `${SITE}/reservation-devis`, `${SITE}/avis`, `${SITE}/mon-espace`], answer: 0, why: "Pour les professionnels : devenir partenaire et le catalogue partenaires. Jamais de prix revendeur à un particulier." },
   { q: "Dans quel ordre se passe la vente, de A à Z ?", options: ["Contact, appel, réservation, confirmation ferme, livraison et paiement, bon de livraison signé, carte grise, suivi et SAV", "Paiement, réservation, appel, livraison", "Livraison, puis appel, puis réservation", "Acompte, carte grise, livraison"], answer: 0, why: "Le parcours du client de bout en bout." },
   { q: "Qui est Hana ?", options: ["L’assistante WhatsApp automatique : elle répond jour et nuit et fait le SAV simple ; l’équipe reprend les clients chauds et les cas compliqués", "La livreuse", "La comptable", "Une cliente fidèle"], answer: 0, why: "C’est l’équipe qui conclut, au téléphone." },
   { q: "Qui décide d’une prise en charge SAV ou d’un geste commercial ?", options: ["Le fondateur, Mansour", "Le commercial, seul", "Hana", "Le transporteur"], answer: 0, why: "On ne promet jamais soi-même une prise en charge, une remise ou une date exceptionnelle." },
@@ -135,7 +135,7 @@ const SITE_MODULE: Module = {
   lessons: SITE_LESSONS,
   say: [
     `« Je vous envoie le lien de la Confort : ${SITE}/produit. Vous verrez les vraies photos. »`,
-    `« Pour réserver, c’est ici : ${SITE}/reservation. C’est gratuit, vous ne payez qu’à la livraison. »`,
+    `« Pour réserver, c’est ici : ${SITE}/reservation-devis. C’est gratuit, vous ne payez qu’à la livraison. »`,
     `« Pour le crédit, vous faites votre demande à la Macif depuis ${SITE}/financement : c’est elle qui décide. »`,
     `« Avant la livraison, lisez cette page, ça prend 5 minutes : ${SITE}/preparer-ma-livraison. »`,
     `« Pour un souci technique, décrivez-le ici avec une photo : ${SITE}/sav. Un technicien vous répond. »`,
@@ -318,4 +318,114 @@ const SAVOIR_MODULE: Module = {
   quiz: SAVOIR_QUIZ,
 };
 
-export const EQUIPE_COMMUN_MODULES: Module[] = [SITE_MODULE, SAVOIR_MODULE];
+
+/* ───────────────────────────── C9 : travailler dans le système (où trouver, où noter) */
+const SYSTEME_LESSONS: Lesson[] = [
+  {
+    title: "Le principe : chacun sa mission, tout passe par le système",
+    text: [
+      "Chez NeoDrive, chaque personne travaille de façon indépendante, sur sa mission. Vous n’avez pas besoin de connaître vos collègues ni d’avoir leurs coordonnées : le système fait le lien entre vous. Quand vous notez une information au bon endroit, la personne qui en a besoin la retrouve.",
+      "Dans votre espace, un collègue n’apparaît jamais par son nom : vous voyez sa fonction (« Vente », « Logistique », « Service client »). C’est voulu. Votre seul interlocuteur direct est Mansour.",
+      "La règle qui tient tout : ce qui n’est pas noté dans le système n’existe pas. Un appel sans note, c’est un appel perdu pour l’entreprise.",
+    ],
+  },
+  {
+    title: "Où trouver quoi",
+    list: [
+      "« 📬 Messagerie », tout en haut : les messages de Mansour, les alertes (nouveau client, rappel du jour, nouvelle réservation à livrer) et les mails reçus sur votre adresse NeoDrive.",
+      "« Mes clients » : vos fiches clients, la liste à appeler et les rappels du jour.",
+      "« 🚚 Logistique » (si elle est ouverte pour vous) : les demandes de prix aux transporteurs, le classement des meilleurs prix, les prestataires avec leur téléphone, les concessionnaires, le stock.",
+      "« 🎓 Academy » : votre formation. Revenez-y dès que vous avez un doute.",
+      "Le compte rendu de fin de journée : quelques lignes pour Mansour sur ce que vous avez fait et ce qui bloque.",
+    ],
+  },
+  {
+    title: "Où noter, à chaque fois",
+    list: [
+      "Après chaque appel à un client : dans sa fiche, le résultat de l’appel et une note courte (ce qu’il veut, ce qui le bloque, la date du prochain rappel). Tout de suite, pas en fin de journée.",
+      "Un client doit être repris par une autre fonction (par exemple un client prêt à réserver) : bouton « ➡️ Passer à… » dans la fiche, avec la raison et une note. Vous choisissez une fonction, jamais une personne.",
+      "Un prix reçu d’un transporteur par téléphone : « 🚚 Logistique », « 📨 Cotations », bouton « ✏️ Noter le prix » sur la ligne du transporteur.",
+      "Une information sur un prestataire (nouveau contact, tarif, remarque) : « 🤝 Prestataires & tarifs ». Elle est marquée « à valider par Mansour ».",
+      "Une question, un doute, un problème : un message à Mansour depuis votre espace. Jamais un message personnel à un collègue.",
+    ],
+  },
+  {
+    title: "Écrire un mail : toujours depuis la messagerie",
+    list: [
+      "« 📬 Messagerie », bouton « ✉️ Écrire un mail » : vous choisissez un prestataire, le client d’une réservation ou une autre adresse.",
+      "Le mail part de NeoDrive. Mansour est en copie de tout, et « MERCI DE RÉPONDRE À TOUS » est ajouté automatiquement.",
+      "La réponse arrive dans votre messagerie : vous l’ouvrez et vous répondez avec « ↩️ Répondre par mail ».",
+      "Vous n’utilisez jamais votre adresse mail personnelle, ni votre WhatsApp personnel, pour un client ou un prestataire.",
+      "Pas de réponse à un mail le lendemain : on relance par téléphone. Le numéro du prestataire est affiché à côté de son nom.",
+    ],
+  },
+  {
+    title: "Une nouvelle réservation arrive : les gestes dans l’ordre",
+    list: [
+      "1. L’alerte « 🚚 Nouvelle réservation à livrer » arrive dans la messagerie de la logistique.",
+      "2. « 🚚 Logistique », « 📨 Cotations » : cocher la réservation. Le message aux transporteurs se prépare tout seul, sans le nom ni l’adresse du client.",
+      "3. Envoyer la demande aux transporteurs cochés.",
+      "4. Les réponses reviennent dans « Cotations », le prix est lu automatiquement et classé du moins cher au plus cher.",
+      "5. Ceux qui ne répondent pas : les appeler avec le bouton 📞, puis noter leur prix.",
+      "6. Choisir avec « ✅ Retenir » : Mansour valide. On ne confirme rien à un transporteur et on ne promet aucune date à un client avant sa validation.",
+    ],
+  },
+  {
+    title: "Les données restent dans le système",
+    list: [
+      "Aucune copie, aucune capture d’écran, aucun export des fiches clients ou des contacts des prestataires.",
+      "Les numéros et les adresses servent à travailler depuis le système, pas à être enregistrés dans votre téléphone.",
+      "Si votre mission s’arrête, votre accès est coupé et tout reste en place pour la suite : c’est aussi ce qui protège votre travail.",
+    ],
+  },
+];
+
+SYSTEME_LESSONS.push({
+  title: "Aucun client perdu : rappels, alertes et qualification",
+  list: [
+    "Chaque client ouvert a toujours une prochaine date d’appel. Vous la choisissez après l’appel ; sinon le système met : demain à 10 h s’il n’a pas répondu, dans 2 jours dans les autres cas.",
+    "On le suit jusqu’à l’achat, un « non » clair ou un STOP. Après un « non » ou un STOP, on ne le rappelle pas.",
+    "« 🧩 Le client, en 10 secondes » dans la fiche : situation, paiement, budget, quand, frein. Une touche par ligne, seulement ce que le client a dit. Jamais rien sur la santé, un handicap ou des allocations.",
+    "Budget « Non » ou paiement « Pas pour l’instant » : le client sort de la liste d’appels et reçoit un e-mail à 3 puis à 6 mois.",
+    "« 🚨 À traiter » en haut de votre espace : vos points en retard. Commencez par là. Une ligne disparaît toute seule quand le travail est fait.",
+    "Carte grise : le bouton d’envoi au prestataire n’apparaît qu’après la validation du paiement par Mansour, et il refuse un dossier incomplet.",
+    "La qualité des appels et des comptes rendus est vérifiée ; un client qui n’avance pas peut être repris par un second opérateur.",
+  ],
+});
+
+const SYSTEME_QUIZ: Question[] = [
+  { q: "Vous venez de raccrocher avec un client. Que faites-vous ?", options: ["Je note tout de suite le résultat et une courte note dans sa fiche", "Je note tout en fin de journée", "Je garde l’information en tête", "J’envoie un message à un collègue"], answer: 0, why: "Ce qui n’est pas noté dans le système n’existe pas." },
+  { q: "Un client est prêt à réserver et ce n’est pas votre mission. Que faites-vous ?", options: ["Bouton « ➡️ Passer à… » dans la fiche, avec la raison et une note", "Je cherche le numéro du commercial", "Je donne mon numéro personnel au client", "Je ne fais rien"], answer: 0, why: "On passe la fiche à une fonction, dans le système, avec une note." },
+  { q: "Comment écrire à un transporteur ?", options: ["Depuis « 📬 Messagerie », « ✉️ Écrire un mail », ou depuis « Cotations »", "Depuis mon adresse mail personnelle", "Par mon WhatsApp personnel", "Je demande à Mansour de le faire"], answer: 0, why: "Tout part du système : Mansour est en copie et la réponse revient dans votre messagerie." },
+  { q: "Un transporteur n’a pas répondu à votre mail depuis hier. Que faites-vous ?", options: ["Je l’appelle avec le numéro affiché à côté de son nom, puis je note son prix", "J’attends une semaine", "Je lui renvoie cinq mails", "J’abandonne ce transporteur"], answer: 0, why: "Mail d’abord, téléphone ensuite, et on note le résultat." },
+  { q: "Où arrivent les réponses à vos mails ?", options: ["Dans ma messagerie de l’espace équipe", "Sur mon adresse personnelle", "Nulle part", "Chez un collègue"], answer: 0, why: "La réponse revient dans votre messagerie, et Mansour en a une copie." },
+  { q: "Qui valide le choix d’un transporteur ?", options: ["Mansour, après que j’ai cliqué sur « ✅ Retenir »", "Moi, seul(e)", "Le client", "Le transporteur"], answer: 0, why: "On ne confirme rien à un transporteur avant la validation de Mansour." },
+  { q: "Pouvez-vous enregistrer le numéro d’un client dans votre téléphone ?", options: ["Non : les données restent dans le système", "Oui, c’est plus pratique", "Oui, s’il est sympathique", "Oui, pour le rappeler le soir"], answer: 0, why: "Aucune copie des données des clients ni des prestataires." },
+  { q: "Un client dit « je n’ai pas le budget pour le moment ». Que faites-vous ?", options: ["Je touche « Budget : Non » : il sort de la liste d’appels et sera relancé par e-mail à 3 puis 6 mois", "Je le rappelle tous les jours", "Je supprime sa fiche", "Je ne note rien"], answer: 0, why: "Le système le garde et le relance au bon moment, sans le harceler." },
+  { q: "Vous voyez « 🚨 À traiter » en haut de votre espace. Que faites-vous ?", options: ["Je commence par ces points : la ligne disparaît quand le travail est fait", "Je l’ignore jusqu’au soir", "J’attends que Mansour m’appelle", "Je ferme la page"], answer: 0, why: "Ce sont les clients et les dossiers qui risquent d’être perdus." },
+  { q: "À qui posez-vous une question sur votre travail ?", options: ["À Mansour, par un message depuis mon espace", "À un collègue, sur son téléphone", "Au client", "À personne"], answer: 0, why: "Chacun travaille sur sa mission ; votre interlocuteur est Mansour." },
+];
+
+const ESPACE_MODULE: Module = {
+  key: "commun-espace-equipe",
+  part: "B",
+  audience: "both",
+  icon: "🧩",
+  title: "Travailler dans le système : où trouver, où noter",
+  summary: "Chacun sa mission, tout passe par le système : la messagerie, où noter après chaque appel, passer une fiche, écrire un mail, traiter une nouvelle réservation, et garder les données dans le système.",
+  lessons: SYSTEME_LESSONS,
+  say: [
+    "« Je note cela dans votre dossier tout de suite. »",
+    "« Je transmets votre demande au service concerné, vous serez rappelé. »",
+  ],
+  never: [
+    "Passer un appel sans rien noter.",
+    "Écrire à un client ou à un prestataire depuis une adresse ou un téléphone personnel.",
+    "Chercher à contacter un collègue en dehors du système.",
+    "Copier ou enregistrer les coordonnées d’un client ou d’un prestataire.",
+    "Confirmer un transporteur ou promettre une date sans la validation de Mansour.",
+  ],
+  quiz: SYSTEME_QUIZ,
+};
+
+export const EQUIPE_COMMUN_MODULES: Module[] = [SITE_MODULE, SAVOIR_MODULE, ESPACE_MODULE];

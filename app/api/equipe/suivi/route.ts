@@ -5,6 +5,8 @@ import { TEAM_COOKIE, logActivity, maskPhone, teamSession } from "../../../../li
 import { normalizePhone } from "../../../../lib/crm-agent";
 import { parisDate } from "../../../../lib/team-day";
 import { prepMessage } from "../../../../lib/carte-grise";
+import { dossierPayState, findDossier, sendDossierToProvider } from "../../../../lib/carte-grise-server";
+import { applyStoredSecrets } from "../../../../lib/integrations";
 import { SITE } from "../../../../lib/brevo";
 import { BLOCKED_DAYS, NEED_PAYMENT, READ_ONLY, STEPS, canTick, isStepKey, memberSuiviRoles, nextStep, stepStates, suiviAllowed, type Dossier, type ResaForSuivi, type Suivi } from "../../../../lib/reservation-suivi";
 
@@ -15,7 +17,7 @@ import { BLOCKED_DAYS, NEED_PAYMENT, READ_ONLY, STEPS, canTick, isStepKey, membe
  * Les coches vont dans reservations.suivi et une ligne est ajoutée aux notes de la réservation.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 type DB = SupabaseClient;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -87,12 +89,15 @@ async function load(db: DB, member: Row) {
     const wa = member.can_see_numbers ? normalizePhone(tel) : "";
     const cgLink = r.cg_prep_token ? `${SITE}/carte-grise/preparer/${r.cg_prep_token}` : null;
     const notes = String(r.notes || "").trim().split("\n").filter(Boolean).slice(-4).map(l => l.slice(0, 300));
+    // Bouton « envoyer au prestataire » : seulement après validation du paiement par Mansour, sur un dossier pas encore parti.
+    const dos = dossierBy.get(id);
+    const cg_send = !readOnly && Boolean(r.paiement_confirme_at) && !!dos && !dos.sent_to_provider_at && !["envoyé", "traité"].includes(dos.status);
     return {
-      id, statut: r.statut, prenom: cap(first(r.prenom) || first(r.nom)) || "Client", ville: r.ville || "", dep: r.departement || String(r.code_postal || "").slice(0, 2),
+      id, cg_send, statut: r.statut, prenom: cap(first(r.prenom) || first(r.nom)) || "Client", ville: r.ville || "", dep: r.departement || String(r.code_postal || "").slice(0, 2),
       modele: r.modele || "", couleur: r.couleur || "", seller, created_at: r.created_at,
       tel: member.can_see_numbers ? tel : maskPhone(tel), wa, adresse: member.can_see_numbers ? [r.adresse, r.code_postal, r.ville].filter(Boolean).join(" ") : "",
       cg_link: cgLink, cg_message: cgLink ? prepMessage(cap(first(r.prenom)), cgLink) : null,
-      steps, next: nx.key, waiting_since: nx.since, waiting_days: nx.days, blocked: !!nx.key && nx.days > BLOCKED_DAYS && nx.key !== "paiement", mine, notes,
+      steps, next: nx.key, waiting_since: nx.since, waiting_days: nx.days, blocked: !!nx.key && nx.days > BLOCKED_DAYS && nx.key !== "paiement", mine: mine || cg_send, notes,
     };
   });
   // En cours d'abord (les plus anciennes en premier), puis les livrées récentes.
@@ -108,6 +113,32 @@ export async function POST(req: Request) {
   const db = ctx.db as DB; const who = first(member.name) || member.name;
 
   if (b.action === "list") return NextResponse.json({ ok: true, ...(await load(db, member)) });
+
+  // Envoi du dossier carte grise au prestataire (NK Services), copie au fondateur. Verrous : paiement validé par Mansour,
+  // réservation réellement payée, pièces obligatoires présentes et analyse non « incomplet ». Aucun forçage possible d'ici.
+  if (b.action === "cg_send") {
+    if (member.view_as || member.is_test) return fail("Compte de test : rien n'est envoyé.", 403);
+    const id = Number(b.id); if (!Number.isInteger(id) || id <= 0) return fail("Réservation inconnue.");
+    const { data: r } = await db.from("reservations").select("id,statut,suivi,paiement_confirme_at").eq("id", id).maybeSingle();
+    if (!r || !(OPEN.includes(r.statut) || r.statut === "Livrée")) return fail("Réservation introuvable ou annulée.", 404);
+    if (!r.paiement_confirme_at) return fail("Impossible : Mansour n'a pas encore validé le paiement.", 403);
+    const { data: ds } = await db.from("carte_grise_dossiers").select("id").eq("reservation_id", id).neq("status", "annulé").order("created_at", { ascending: false }).limit(1);
+    if (!ds?.length) return fail("Aucun dossier carte grise pour cette réservation : envoyez d'abord le lien au client.", 404);
+    const d = await findDossier(db, { dossier_id: ds[0].id });
+    if (!d) return fail("Dossier introuvable.", 404);
+    const pay = await dossierPayState(db, d);
+    if (pay.state !== "payé") return fail(`Impossible : paiement « ${pay.state} » sur la réservation. Voir avec Mansour.`, 403);
+    if (!d.doc_check || d.doc_check.overall === "incomplet") return fail("Le dossier n'est pas complet (pièce manquante, à refaire ou pas encore analysée) : voir avec Mansour.", 409);
+    await applyStoredSecrets();
+    try { await sendDossierToProvider(db, d); }
+    catch (e) { const err = e as Error & { status?: number }; return fail(err.message || "Envoi impossible.", err.status || 502); }
+    const suivi: Suivi = { ...((r.suivi || {}) as Suivi) };
+    suivi.cg_lance = { at: new Date().toISOString(), by: who, by_id: Number(member.id), detail: "Envoyé au prestataire (copie Mansour)" };
+    await db.from("reservations").update({ suivi }).eq("id", id);
+    await appendNote(db, id, `[${dayFr()}] ${who} – 🪪 Dossier carte grise envoyé au prestataire`);
+    await logActivity(member.id, "cg_envoi", null, { reservation_id: id, dossier: d.ref });
+    return NextResponse.json({ ok: true });
+  }
 
   if (b.action === "tick" || b.action === "untick" || b.action === "note") {
     if (member.view_as || member.is_test) return fail("Compte de test : lecture seule (rien n'est modifié).", 403);

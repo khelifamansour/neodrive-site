@@ -1,5 +1,5 @@
 /** Stock par VIN et factures de vente : règles partagées navigateur / serveur (page « Stock et facturation »). */
-import { deliveryPriceForDepartment, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_INVOICE_DETAIL, REGISTRATION_STATE_TAX, registrationPriceForOrder, VEHICLES } from "./neodrive-pricing";
+import { deliveryPriceForDepartment, REGISTRATION_PRICE_349, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL_349, REGISTRATION_INVOICE_DETAIL_349, REGISTRATION_STATE_TAX, registrationPriceForOrder, VEHICLES, vehiclePriceAt, deliveryLabel } from "./neodrive-pricing";
 import { modelFromLabel } from "./rentabilite";
 import { vehicleStage } from "./shipments";
 
@@ -90,20 +90,20 @@ type ResForInvoice = { created_at?: string | null; order_created_at?: string | n
 export function suggestLines(r: ResForInvoice): { lines: InvoiceLine[]; suggested: number; fromGrid: boolean } {
   const key = modelFromLabel(r.modele) || "confort";
   const dept = String(r.departement || "").trim() || String(r.code_postal || "").slice(0, 2);
-  const liv = r.delivery_price != null && r.delivery_price !== "" ? Number(r.delivery_price) : deliveryPriceForDepartment(dept, r.created_at || new Date()) ?? 0;
+  const liv = r.delivery_price != null && r.delivery_price !== "" ? Number(r.delivery_price) : deliveryPriceForDepartment(dept, r.created_at || new Date(), key) ?? 0;
   // Montant carte grise de CETTE commande (150 € ou 349 € selon sa date), jamais le tarif du jour.
   // order_created_at : date de commande lue à part (lib/stock.ts) sans changer le calcul de livraison ci-dessus.
   let cg = registrationPriceForOrder({ created_at: r.order_created_at ?? r.created_at ?? null, raw: r.raw ?? (r.cg_stored != null ? { carte_grise: r.cg_stored } : null) });
   const total = r.total != null && r.total !== "" ? Number(r.total) : null;
   // Garde-fou : un total enregistré qui contient exactement l'ancien montant (véhicule + livraison + 150 €) reste à l'ancien tarif.
-  if (cg === REGISTRATION_PRICE && total != null && Math.round(total - liv - VEHICLES[key].price) === REGISTRATION_PRICE_OLD) cg = REGISTRATION_PRICE_OLD;
-  const veh = total != null && total - liv - cg > 0 ? total - liv - cg : VEHICLES[key].price;
+  if (cg === REGISTRATION_PRICE_349 && total != null && Math.round(total - liv - vehiclePriceAt(key, r.order_created_at ?? r.created_at ?? null)) === REGISTRATION_PRICE_OLD) cg = REGISTRATION_PRICE_OLD;
+  const veh = total != null && total - liv - cg > 0 ? total - liv - cg : vehiclePriceAt(key, r.order_created_at ?? r.created_at ?? null);
   const lines: InvoiceLine[] = [
     { key: "vehicule", label: `Véhicule ${String(r.modele || "").trim() || VEHICLES[key].label}`, ttc: veh },
-    { key: "livraison", label: "Livraison à domicile", ttc: liv },
-    ...(cg === REGISTRATION_PRICE ? [
-      { key: DEBOURS_KEY, label: `${REGISTRATION_LABEL} : taxes d'immatriculation reversées à l'État (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
-      { key: "frais_gestion", label: `${REGISTRATION_LABEL} : prestation NeoDrive (${REGISTRATION_INVOICE_DETAIL.replace(/\.$/, "")})`, ttc: REGISTRATION_PRICE - CG_DEBOURS },
+    { key: "livraison", label: deliveryLabel(key, r.order_created_at ?? r.created_at ?? null), ttc: liv },
+    ...(cg === REGISTRATION_PRICE_349 ? [
+      { key: DEBOURS_KEY, label: `${REGISTRATION_LABEL_349} : taxes d'immatriculation reversées à l'État (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
+      { key: "frais_gestion", label: `${REGISTRATION_LABEL_349} : prestation NeoDrive (${REGISTRATION_INVOICE_DETAIL_349.replace(/\.$/, "")})`, ttc: REGISTRATION_PRICE_349 - CG_DEBOURS },
     ] : [
       { key: DEBOURS_KEY, label: `Carte grise : frais d'immatriculation refacturés à l'euro près (${DEBOURS_MENTION})`, ttc: CG_DEBOURS, debours: true },
       { key: "frais_gestion", label: "Frais de mise en route et de gestion du dossier carte grise", ttc: CG_FRAIS },

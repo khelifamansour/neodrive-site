@@ -42,7 +42,7 @@ export const MON_SCRIPT_EXERCISES: MonScriptExercise[] = [
     key: "leboncoin",
     title: "« Vous êtes où ? La voiture est à [ville] sur Leboncoin ? »",
     consigne: "Le client a vu une de nos annonces Leboncoin dans sa ville et croit que la voiture s’y trouve, ou il demande pourquoi il y a autant d’annonces. Écrivez votre réponse, puis la question qui relance l’appel.",
-    reperes: ["Accueillir la question calmement (« Bonne question », « Je comprends »)", "Nous publions une annonce dans chaque ville parce que nous livrons à domicile, partout en France", "NeoDrive est une marque toulousaine, nationale", "La voiture arrive sur une remorque jusqu’à sa porte, il ne paie que la livraison de sa zone", "Paiement par virement instantané à la livraison, après l’avoir vue et essayée", "Une question pour continuer (département, total exact, trajets)"],
+    reperes: ["Accueillir la question calmement (« Bonne question », « Je comprends »)", "Nous publions une annonce dans chaque ville parce que nous livrons à domicile, partout en France", "NeoDrive est une marque toulousaine, nationale", "La voiture arrive sur une remorque jusqu’à sa porte, le prix est le même partout en France métropolitaine", "Paiement par virement instantané à la livraison, après l’avoir vue et essayée", "Une question pour continuer (département, total exact, trajets)"],
     placeholder: "« Bonne question, beaucoup de clients me la posent… »",
     day: 1,
     tracks: ["closer", "pros", "support", "logistique"],

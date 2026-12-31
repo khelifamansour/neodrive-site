@@ -319,17 +319,39 @@ function PartsTab({ onErr }: { onErr: (e: unknown) => void }) {
   </div>;
 }
 
+/* ───────────── Concessionnaires et revendeurs en discussion ───────────── */
+
+function DealersTab({ onErr }: { onErr: (e: unknown) => void }) {
+  const [list, setList] = useState<Row[] | null>(null);
+  useEffect(() => { call<{ dealers: Row[] }>({ action: "dealers" }).then(j => setList(j.dealers)).catch(onErr); }, [onErr]);
+  if (!list) return <div style={box}>Chargement…</div>;
+  const tel = (p: unknown) => String(p || "").split(/[·(/]/)[0].replace(/[^\d+]/g, "");
+  return <div style={box}>
+    <b>🏪 Concessionnaires et revendeurs en discussion</b> <span style={{ color: C.mute, fontSize: 12 }}>· {list.length} · pour préparer les livraisons de lots (3 voitures minimum)</span>
+    <p style={{ color: C.mute, fontSize: 13, margin: "4px 0 8px" }}>Quand un revendeur confirme sa commande : faites une demande de prix dans « 📨 Cotations » vers sa ville, avec le nombre de voitures. Les prix et conditions se discutent avec Mansour, pas ici.</p>
+    {list.length ? list.map(d => <div key={d.id} style={{ borderTop: `1px solid ${C.line}`, padding: "8px 0", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+        <b>{d.name}</b> {badge(String(d.status || ""))}
+        <div style={{ fontSize: 13, color: C.mute }}>{[d.postal_code, d.city].filter(Boolean).join(" ") || "ville à préciser"}{d.kind ? ` · ${d.kind}` : ""}</div>
+        {d.last_result || d.notes ? <div style={{ fontSize: 13, marginTop: 2 }}>{d.last_result || d.notes}</div> : null}
+      </div>
+      {tel(d.phone) ? <a href={`tel:${tel(d.phone)}`} style={{ ...chip(true), background: C.ok, borderColor: C.ok, textDecoration: "none" }}>📞 {String(d.phone).split("/")[0].trim()}</a> : null}
+      {d.email ? <a href={`mailto:${d.email}`} style={{ ...chip(false), textDecoration: "none" }} onClick={e => { e.preventDefault(); navigator.clipboard?.writeText(String(d.email)); alert(`Adresse copiée : ${d.email}\nÉcrivez-lui depuis « 📬 Messagerie » → « ✉️ Écrire un mail » → « Une autre adresse » (Mansour sera en copie).`); }}>✉️ {d.email}</a> : null}
+    </div>) : <p style={{ color: C.mute }}>Aucun revendeur en discussion pour l&apos;instant.</p>}
+  </div>;
+}
+
 /* ───────────── Onglet ───────────── */
 
 export default function Logistique({ onLogout }: { onLogout: (e: unknown) => void }) {
-  const [sub, setSub] = useState<"cotations" | "carte" | "prestataires" | "simulateur" | "email" | "stock" | "pieces">("cotations");
+  const [sub, setSub] = useState<"cotations" | "carte" | "prestataires" | "revendeurs" | "simulateur" | "email" | "stock" | "pieces">("cotations");
   const [pdata, setPdata] = useState<PData | null>(null); const [err, setErr] = useState(""); const [emailFor, setEmailFor] = useState<number | null>(null);
   const onErr = useCallback((e: unknown) => { if ((e as { logout?: boolean }).logout) onLogout(e); else setErr((e as Error).message); }, [onLogout]);
   const loadP = useCallback(async () => { try { setPdata(await call<PData>({ action: "partners" })); } catch (e) { onErr(e); } }, [onErr]);
-  const tabs: [typeof sub, string][] = [["cotations", "📨 Cotations"], ["carte", "🗺️ Carte"], ["prestataires", "🤝 Prestataires & tarifs"], ["simulateur", "🧮 Simulateur de coût"], ["email", "✉️ E-mail à un seul"], ["stock", "📦 Conteneurs & stock"], ["pieces", "🔧 Pièces"]];
+  const tabs: [typeof sub, string][] = [["cotations", "📨 Cotations"], ["carte", "🗺️ Carte"], ["prestataires", "🤝 Prestataires & tarifs"], ["revendeurs", "🏪 Concessionnaires"], ["simulateur", "🧮 Simulateur de coût"], ["email", "✉️ E-mail à un seul"], ["stock", "📦 Conteneurs & stock"], ["pieces", "🔧 Pièces"]];
   return <section>
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>{tabs.map(([k, l]) => <button key={k} onClick={() => { setSub(k); setErr(""); if ((k === "prestataires" || k === "email") && !pdata) loadP(); }} style={chip(sub === k)}>{l}</button>)}</div>
     {err ? <p style={{ color: C.bad, fontWeight: 600 }}>{err}</p> : null}
-    {sub === "cotations" ? <Cotations onErr={onErr} /> : sub === "carte" ? <MapTab onErr={onErr} /> : sub === "simulateur" ? <SimulateurCout /> : sub === "prestataires" ? <PartnersTab onErr={onErr} data={pdata} reload={loadP} onEmail={pid => { setEmailFor(pid); setSub("email"); window.scrollTo({ top: 0 }); }} /> : sub === "email" ? <EmailTab onErr={onErr} data={pdata} partnerId={emailFor} reload={loadP} /> : sub === "stock" ? <StockTab onErr={onErr} /> : <PartsTab onErr={onErr} />}
+    {sub === "cotations" ? <Cotations onErr={onErr} /> : sub === "carte" ? <MapTab onErr={onErr} /> : sub === "simulateur" ? <SimulateurCout /> : sub === "revendeurs" ? <DealersTab onErr={onErr} /> : sub === "prestataires" ? <PartnersTab onErr={onErr} data={pdata} reload={loadP} onEmail={pid => { setEmailFor(pid); setSub("email"); window.scrollTo({ top: 0 }); }} /> : sub === "email" ? <EmailTab onErr={onErr} data={pdata} partnerId={emailFor} reload={loadP} /> : sub === "stock" ? <StockTab onErr={onErr} /> : <PartsTab onErr={onErr} />}
   </section>;
 }

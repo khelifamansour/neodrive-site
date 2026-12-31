@@ -4,22 +4,22 @@ import { DEFAULT_HUBS, type Hub, type PlanClient, type PlanTour } from "../../li
 type Store = { clients: PlanClient[]; tours: PlanTour[]; hubs: Hub[] };
 const KEY = "nd_demo_planif_v1";
 const DEMO: [string, string, string, string, string, number, number, number][] = [
-  ["Martin", "Julie", "12 rue Alsace Lorraine", "31000", "Toulouse", 43.6045, 1.4440, 450],
-  ["Dubois", "Karim", "10 cours de l'Intendance", "33000", "Bordeaux", 44.8420, -0.5760, 590],
-  ["Bernard", "Sophie", "5 rue Foch", "34000", "Montpellier", 43.6110, 3.8770, 590],
-  ["Petit", "Nadia", "20 La Canebière", "13001", "Marseille", 43.2975, 5.3810, 690],
-  ["Robert", "Paul", "3 rue de la République", "69001", "Lyon", 45.7660, 4.8360, 690],
-  ["Richard", "Emma", "8 rue Crébillon", "44000", "Nantes", 47.2130, -1.5600, 790],
-  ["Durand", "Hugo", "15 rue Nationale", "37000", "Tours", 47.3920, 0.6870, 790],
-  ["Leroy", "Inès", "2 rue Faidherbe", "59000", "Lille", 50.6370, 3.0680, 790],
-  ["Moreau", "Lucas", "1 place Kléber", "67000", "Strasbourg", 48.5835, 7.7458, 790],
-  ["Simon", "Léa", "30 rue du Gros Horloge", "76000", "Rouen", 49.4410, 1.0910, 790],
+  ["Martin", "Julie", "12 rue Alsace Lorraine", "31000", "Toulouse", 43.6045, 1.4440, 350],
+  ["Dubois", "Karim", "10 cours de l'Intendance", "33000", "Bordeaux", 44.8420, -0.5760, 350],
+  ["Bernard", "Sophie", "5 rue Foch", "34000", "Montpellier", 43.6110, 3.8770, 350],
+  ["Petit", "Nadia", "20 La Canebière", "13001", "Marseille", 43.2975, 5.3810, 350],
+  ["Robert", "Paul", "3 rue de la République", "69001", "Lyon", 45.7660, 4.8360, 350],
+  ["Richard", "Emma", "8 rue Crébillon", "44000", "Nantes", 47.2130, -1.5600, 350],
+  ["Durand", "Hugo", "15 rue Nationale", "37000", "Tours", 47.3920, 0.6870, 350],
+  ["Leroy", "Inès", "2 rue Faidherbe", "59000", "Lille", 50.6370, 3.0680, 350],
+  ["Moreau", "Lucas", "1 place Kléber", "67000", "Strasbourg", 48.5835, 7.7458, 350],
+  ["Simon", "Léa", "30 rue du Gros Horloge", "76000", "Rouen", 49.4410, 1.0910, 350],
 ];
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const demoClients = (): PlanClient[] => DEMO.map(([nom, prenom, adresse, code_postal, ville, lat, lng, fee], i) => ({
   id: `demo-${i}-${uid()}`, token: uid(), created_at: new Date().toISOString(), source: "reservation", prenom, nom,
   telephone: `06 12 34 56 ${10 + i}`, email: `demo${i + 1}@exemple.fr`, adresse, code_postal, ville, modele: "NeoDrive Confort", couleur: "",
-  note: "TEST démonstration", total: 4990 + fee, status: "a_planifier", tour_id: null, lat, lng,
+  note: "TEST démonstration", total: 5990 + fee, status: "a_planifier", tour_id: null, lat, lng,
 }));
 const fresh = (): Store => ({ clients: demoClients(), tours: [], hubs: DEFAULT_HUBS.map(h => ({ ...h, stock: 20 })) });
 function read(): Store { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s?.hubs) return s; } catch { /* vide */ } const s = fresh(); write(s); return s; }

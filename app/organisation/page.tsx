@@ -35,7 +35,9 @@ const TILES: Tile[] = [
   { href: "/equipe", icon: "📞", title: "Prospects", text: "Vos clients à rappeler, les appels et les messages WhatsApp.", section: "crm" },
   { href: "/prospection", icon: "🤝", title: "Prospection revendeurs", text: "Ma liste de la semaine : garages et magasins à appeler, résultats et e-mails de présentation.", section: "prospection" },
   { href: "/clients", icon: "⭐", title: "Clients et avis", text: "Prendre des nouvelles des clients livrés et leur demander un avis Google.", section: "clients" },
+  { href: "/credit", icon: "💳", title: "Dossiers de crédit", text: "Les clients qui demandent un crédit : pièces reçues, ce qui manque, relances.", section: "financement" },
   { href: "/stock", icon: "🔧", title: "Ancien stock", text: "Les voitures d’occasion à remettre en état et à vendre.", section: "stock" },
+  { href: "/assistant", icon: "✨", title: "Assistant d’écriture", text: "Rédiger un e-mail, un SMS ou un vocal : dictez, l’IA écrit, vous relisez et vous envoyez.", section: "any" },
   { href: "/idees", icon: "💡", title: "Idées et développement", text: "Proposez une idée pour améliorer NeoDrive, suivez son avancement.", section: "any" },
   { href: "/academy", icon: "🎓", title: "NeoDrive Academy", text: "La formation closer : 10 modules, QCM et argumentaire.", section: "academy" },
   { href: "/rh", icon: "🗂️", title: "Espace RH", text: "Mes informations, mes documents et mon contrat. Fondateur : dossiers et contrats de l’équipe.", section: "rh" },
@@ -45,6 +47,7 @@ const TILES: Tile[] = [
   { href: "/rentabilite", icon: "💰", title: "Rentabilité (estimation)", text: "Coût de revient, marge par voiture et résultat du mois.", section: "rentabilite" },
   { href: "/giga", icon: "🧠", title: "Giga Analyse", text: "Toutes les 2 semaines : opportunités, menaces et pistes de croissance.", section: "giga" },
   { href: "/conformite", icon: "🛡️", title: "Conformité", text: "Les demandes des banques et organismes, les documents justificatifs et la présentation de l’activité.", section: "conformite" },
+  { href: "/revolut", icon: "🏦", title: "Revolut", text: "La réponse à copier et les pièces à joindre, sur une seule page.", section: "owner" },
 ];
 type Me = { who: "owner" | "member"; name: string; role: string; roleLabel?: string; sections: string[]; expires_at?: string | null };
 

@@ -78,8 +78,8 @@ const MARCHE_VSP_LESSONS: Lesson[] = [
       "Fiat Topolino : la version Dolcevita est à partir de 10 490 € (commandes ouvertes le 15 septembre 2026), la version Sport à partir de 11 490 € (source : motorsactu.com, 2026).",
       "Ligier Myli : lancée en 2023 à 12 499 €, une version « LAB » est proposée à 10 999 € depuis début 2026 (sources : Cleanrider ; L’Automobiliste, 14/01/2026).",
       "Aixam (e-City, Minauto…) et Chatenet : prix neufs généralement au-dessus de 10 000 € selon les versions ; nous n’avons pas de tarif officiel vérifié à citer : « je vous laisse vérifier sur leur site ».",
-      "NeoDrive : dès 3 990 € (Essentielle) ; la Confort, la plus vendue, à 4 990 €. Livrée chez le client avec la carte grise et la mise à la route, la Confort revient de 5 789 € à 6 229 € selon la zone.",
-      "Comparaison honnête : une Confort livrée et immatriculée (environ 6 000 €) coûte moins que le seul prix catalogue d’une Ami (8 190 €), et environ moitié moins qu’une Myli LAB (10 999 €) ou qu’une Topolino (dès 10 490 €). On dit « nettement moins cher », pas « 3 fois moins cher ».",
+      "NeoDrive : dès 3 990 € (Essentielle) ; la Confort, la plus vendue, à 5 990 €. Livrée chez le client, préparation et carte grise comprises, la Confort revient à 6 490 € partout en France métropolitaine.",
+      "Comparaison honnête : une Confort livrée, carte grise comprise (6 490 €), coûte moins que le seul prix catalogue d’une Ami (8 190 €), et nettement moins qu’une Myli LAB (10 999 €) ou qu’une Topolino (dès 10 490 €). On dit « nettement moins cher », pas « 3 fois moins cher ».",
     ],
   },
   {
@@ -127,7 +127,7 @@ const MARCHE_VSP_LESSONS: Lesson[] = [
   {
     title: "Comment le dire au téléphone",
     list: [
-      "Le client compare avec l’Ami : « Vous avez raison de comparer. L’Ami est une bonne voiture connue, son prix catalogue est de 8 190 € en 2026. Chez nous, la Confort est à 4 990 €, et livrée chez vous avec la carte grise, c’est autour de 6 000 € selon votre zone. »",
+      "Le client compare avec l’Ami : « Vous avez raison de comparer. L’Ami est une bonne voiture connue, son prix catalogue est de 8 190 € en 2026. Chez nous, la Confort est à 5 990 €, et livrée chez vous avec la carte grise, c’est 6 490 €, partout en France métropolitaine. »",
       "Le client parle d’une Ami en location à … € par mois : « C’est une location : sur 3 ans, selon les offres, on paie en général entre 2 000 et 3 000 € de loyers, et à la fin on rend la voiture. Avec nous, vous l’achetez une fois, elle est à vous, vous pouvez la garder ou la revendre, et vous choisissez votre assurance. »",
       "Le client demande pourquoi c’est moins cher : « Parce que c’est de la vente directe de la marque au particulier, sans intermédiaire : pas de concession, pas de showroom, pas de loyer de magasin. Vous payez la voiture, pas la concession. »",
       "Le parent d’un adolescent : « Dès 14 ans avec le permis AM, votre enfant va au lycée ou en apprentissage au chaud, au sec, dans une voiture neuve garantie 2 ans. »",
@@ -145,7 +145,7 @@ const MARCHE_VSP_QUIZ: Question[] = [
   { q: "Qui peut conduire une voiture sans permis sans aucun permis ?", options: ["Les personnes nées avant le 1er janvier 1988", "Tout le monde, à tout âge", "Personne", "Seulement les plus de 70 ans"], answer: 0, why: "Les autres ont besoin du permis AM (ancien BSR), dès 14 ans." },
   { q: "Comment la clientèle a-t-elle évolué ?", options: ["D’abord surtout des seniors ruraux et des personnes privées de permis, aujourd’hui aussi beaucoup de parents pour leurs adolescents", "Uniquement des retraités, comme toujours", "Uniquement des entreprises", "Elle n’a jamais changé"], answer: 0, why: "Sur le 1er semestre 2025, plus d’un tiers des conducteurs étaient mineurs (Yespark)." },
   { q: "Quel est le prix catalogue de la Citroën Ami relevé en 2026 ?", options: ["À partir de 8 190 €", "3 990 €", "25 000 €", "Elle est gratuite"], answer: 0, why: "Prix catalogue, hors livraison et immatriculation ; on cite toujours la date." },
-  { q: "Comment compare-t-on honnêtement la Confort livrée et l’Ami ?", options: ["Environ 6 000 € livrée et immatriculée, contre 8 190 € de prix catalogue pour l’Ami : « nettement moins cher », sans exagérer", "« Trois fois moins cher que l’Ami »", "« L’Ami est une mauvaise voiture »", "On ne compare jamais"], answer: 0, why: "Une comparaison doit être exacte et vérifiable ; on ne dénigre pas." },
+  { q: "Comment compare-t-on honnêtement la Confort livrée et l’Ami ?", options: ["6 490 € livrée, carte grise comprise, contre 8 190 € de prix catalogue pour l’Ami : « nettement moins cher », sans exagérer", "« Trois fois moins cher que l’Ami »", "« L’Ami est une mauvaise voiture »", "On ne compare jamais"], answer: 0, why: "Une comparaison doit être exacte et vérifiable ; on ne dénigre pas." },
   { q: "Pourquoi NeoDrive est-elle moins chère ?", options: ["Vente directe de la marque au particulier, sans intermédiaire : pas de concession, pas de showroom ni de loyer de magasin, le volume plutôt que la marge", "Parce que c’est du bas de gamme", "Parce que c’est importé", "Parce que ce sont des voitures qui ont déjà roulé"], answer: 0, why: "Vous payez la voiture, pas la concession." },
   { q: "En décembre 2026, combien représentent environ les loyers d’une LLD d’Ami sur 36 mois ?", options: ["Environ 2 000 à 3 000 € selon l’offre, et on rend la voiture à la fin", "0 €", "Environ 20 000 €", "8 190 €, et la voiture est à vous"], answer: 0, why: "Offres relevées en décembre 2026 : de 54 € à 72 € par mois, avec ou sans premier loyer." },
   { q: "Quelle phrase sur la location est juste et loyale ?", options: ["« Avec une location, vous payez des loyers et vous rendez la voiture à la fin ; avec nous, vous l’achetez, elle est à vous et vous pouvez la revendre »", "« La location, c’est une arnaque »", "« En location, l’assurance n’est pas obligatoire »", "« En location, vous ne payez rien »"], answer: 0, why: "On explique la différence sans dénigrer." },
@@ -167,7 +167,7 @@ const MARCHE_VSP_MODULE: Module = {
   summary: "L’histoire des voiturettes (Ligier, Aixam, Microcar, Chatenet) et du permis AM, les chiffres 2025 sourcés, la clientèle qui rajeunit, les prix des concurrents relevés en 2026, pourquoi NeoDrive est moins chère, la location longue durée d’une Ami comparée à l’achat, garantie, entretien et recharge, et comment le dire au téléphone.",
   lessons: MARCHE_VSP_LESSONS,
   say: [
-    "« L’Ami est une voiture connue, à partir de 8 190 € au catalogue en 2026. La Confort, c’est 4 990 €, et livrée chez vous avec la carte grise, autour de 6 000 € selon votre zone. »",
+    "« L’Ami est une voiture connue, à partir de 8 190 € au catalogue en 2026. La Confort, c’est 5 990 €, et livrée chez vous avec la carte grise, 6 490 €, partout en France métropolitaine. »",
     "« Une location, c’est des loyers pendant 3 ans, puis on rend la voiture. Avec nous, vous l’achetez une fois : elle est à vous, vous pouvez la revendre, et vous choisissez votre assurance. »",
     "« C’est de la vente directe de la marque au particulier, sans intermédiaire : pas de concession, pas de showroom. Vous payez la voiture, pas la concession. »",
     "« Pas d’entretien lourd : pas de vidange, pas de révision chaque année, seulement les pièces d’usure. »",
@@ -204,7 +204,7 @@ const LIVRAISON_LESSONS: Lesson[] = [
   {
     title: "Ce que coûte vraiment une livraison",
     text: [
-      "Un client trouve parfois la livraison chère (450 à 890 € selon la zone). Il faut savoir expliquer, calmement et avec des ordres de grandeur, ce qu’elle coûte vraiment. Ces chiffres sont des ordres de grandeur : on dit « au moins », « environ », jamais un montant précis inventé.",
+      "Un client trouve parfois la livraison chère (350 € de livraison et préparation pour la Confort et la Confort Plus, partout en France métropolitaine ; 450 à 890 € selon la zone pour l’Essentielle). Il faut savoir expliquer, calmement et avec des ordres de grandeur, ce qu’elle coûte vraiment. Ces chiffres sont des ordres de grandeur : on dit « au moins », « environ », jamais un montant précis inventé.",
     ],
     list: [
       "Le chauffeur : un salaire d’au moins 12 € de l’heure environ, plus les cotisations sociales que l’entreprise paie en plus du salaire. Une livraison loin, c’est souvent une journée entière, parfois deux.",
@@ -212,15 +212,15 @@ const LIVRAISON_LESSONS: Lesson[] = [
       "Le matériel : la remorque ou le plateau, sa location ou son entretien, l’assurance du transport.",
       "Les péages, et parfois une nuit d’hôtel.",
       "Le retour à vide : le chauffeur doit revenir, et ce trajet-là ne rapporte rien.",
-      "Repère interne (ne jamais citer un tarif de partenaire au client) : un transporteur professionnel nous facture couramment plus de 400 € HT pour une seule voiture sur quelques centaines de kilomètres (tarifs reçus en décembre 2026). Le forfait payé par le client couvre à peine ce coût : notre prix est juste, nous ne gagnons pas d’argent sur la livraison.",
+      "Repère interne (ne jamais citer un tarif de partenaire au client) : un transporteur professionnel nous facture couramment plus de 400 € HT pour une seule voiture sur quelques centaines de kilomètres (tarifs reçus en décembre 2026). Le prix payé par le client ne couvre pas plus que ce coût : notre prix est juste, nous ne gagnons pas d’argent sur la livraison.",
     ],
   },
   {
     title: "Les objections « Vous êtes à Toulouse ? » et « La livraison est chère »",
     list: [
       "« Vous êtes à Toulouse ? L’annonce est dans ma ville… » : « Oui, NeoDrive est une marque toulousaine, et nous livrons partout en France. L’annonce est dans votre ville parce que nous venons jusqu’à chez vous : la voiture part de chez nous, de notre centre logistique, et arrive sur une remorque jusqu’à votre porte. C’est ce trajet que couvre la livraison. »",
-      "« La livraison est chère » : « Je comprends. Une livraison, c’est un chauffeur pendant une journée ou plus, avec ses charges, le carburant, la remorque, les péages, et le trajet du retour. Un transporteur facture couramment plus de 400 € pour une seule voiture. Notre forfait couvre ce coût réel, sans marge cachée. Et vous n’avez pas à vous déplacer : la voiture arrive chez vous, vous l’essayez, et vous ne payez qu’à ce moment-là. »",
-      "Puis on revient au total : « Avec la livraison et la carte grise, la Confort revient à [total] € chez vous. Ça reste nettement moins cher qu’une voiture neuve en concession. »",
+      "« La livraison est chère » : « Je comprends. Une livraison, c’est un chauffeur pendant une journée ou plus, avec ses charges, le carburant, la remorque, les péages, et le trajet du retour. Un transporteur facture couramment plus de 400 € pour une seule voiture. Chez nous, la livraison et la préparation de la Confort sont à 350 €, partout en France métropolitaine, sans marge cachée. Et vous n’avez pas à vous déplacer : la voiture arrive chez vous, vous l’essayez, et vous ne payez qu’à ce moment-là. »",
+      "Puis on revient au total : « Avec la livraison et la carte grise, la Confort revient à 6 490 € chez vous. Ça reste nettement moins cher qu’une voiture neuve en concession. »",
       "Le ton : calme et transparent. On ne s’excuse pas du prix de la livraison : on l’explique.",
       "Pour aller plus loin sur le prix et le modèle de vente directe : le Démarrage express (« Pourquoi vous êtes moins chers ? ») et le module « Le marché de la voiture sans permis ».",
     ],

@@ -6,7 +6,7 @@
  */
 import type { Landing } from "./seo-landing";
 import { S, DATE, COMMON_FAQ } from "./seo-pillars";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_DETAIL, deliveryPriceForDepartment } from "./neodrive-pricing";
+import { VEHICLES, AUTONOMY, REGISTRATION_PRICE, REGISTRATION_DETAIL, DELIVERY_FLAT_PRICE, CONFORT_DELIVERED_TOTAL, DELIVERY_PRICE_MIN, DELIVERY_PRICE_MAX } from "./neodrive-pricing";
 import { CREDIT_WARNING } from "./neodrive-finance";
 
 const eur = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " €";
@@ -14,13 +14,14 @@ const E = eur(VEHICLES.essentielle.price);
 const C = eur(VEHICLES.confort.price);
 const P = eur(VEHICLES.confortPlus.price);
 const CG = eur(REGISTRATION_PRICE);
-/** Contenu de la ligne « Carte grise et mise à la route ». */
+/** Contenu de la ligne « Carte grise ». */
 const CG_DETAIL = REGISTRATION_DETAIL.replace(/\.$/, "");
-/** Prix livré d'une Confort (véhicule + carte grise + livraison du département). */
-const livree = (dept: string) => VEHICLES.confort.price + REGISTRATION_PRICE + (deliveryPriceForDepartment(dept) ?? 0);
-const LIV_MIN = livree("31");
-const LIV_MAX = livree("59");
-const DELIVERY = `${eur(deliveryPriceForDepartment("31")!)} à ${eur(deliveryPriceForDepartment("59")!)} selon le département`;
+/** Prix livré d'une Confort (véhicule + livraison et préparation + carte grise), le même partout en France métropolitaine. */
+const LIV = CONFORT_DELIVERED_TOTAL;
+/** Livraison : tarif unique pour la Confort et la Confort Plus, grille par zone pour l'Essentielle seulement. */
+const DELIVERY = `livraison et préparation ${eur(DELIVERY_FLAT_PRICE)} partout en France métropolitaine pour la Confort et la Confort Plus (${eur(DELIVERY_PRICE_MIN)} à ${eur(DELIVERY_PRICE_MAX)} selon le département pour l'Essentielle)`;
+/** Autonomie par version (source : AUTONOMY). */
+const AUTONOMIE = `jusqu'à ${AUTONOMY.confort.km} km pour la Confort, jusqu'à ${AUTONOMY.confortPlus.km} km pour la Confort Plus, jusqu'à ${AUTONOMY.essentielle.km} km pour l'Essentielle (batterie plus petite, pour les tout petits trajets)`;
 
 const COMPARE_CRUMB = [{ name: "Comparatifs", path: "/comparatif" }];
 const GUIDE_CRUMB = [{ name: "Guide", path: "/guide-voiture-sans-permis" }];
@@ -29,10 +30,10 @@ const FINANCE_FAQ = { q: "Peut-on payer une NeoDrive en plusieurs mensualités ?
 
 const NEO_COLUMN = {
   prix: `${C} TTC (Confort, en stock) · ${E} (Essentielle, sur commande) · ${P} (Confort Plus)`,
-  autonomie: "50 à 70 km selon la version et les conditions (indicatif)",
+  autonomie: `Confort : jusqu'à ${AUTONOMY.confort.km} km · Confort Plus : jusqu'à ${AUTONOMY.confortPlus.km} km · Essentielle : jusqu'à ${AUTONOMY.essentielle.km} km (tout petits trajets)`,
   recharge: "Prise domestique 220 V, environ 6 h",
   garantie: "2 ans (garantie légale de conformité)",
-  livraison: `À domicile partout en France : ${DELIVERY}, ou retrait gratuit à Muret (31)`,
+  livraison: `À domicile : ${DELIVERY}, ou retrait à Muret (31)`,
   paiement: "0 € d'acompte, paiement à la livraison",
   delai: "Confort en stock : livrée en 1 à 4 semaines",
 };
@@ -63,23 +64,23 @@ export const GUIDES: Record<string, Landing> = {
       note: `${DATE} Caractéristiques de l'Ami : annonces du constructeur. Citroën et Ami sont des marques de leurs propriétaires respectifs.`,
     },
     sections: [
-      { h2: "Le prix : environ 3 000 € d'écart", paras: [
+      { h2: "Le prix : environ 2 000 € d'écart", paras: [
         `La Citroën Ami neuve démarre autour de 7 990 à 8 190 € selon les sources. La NeoDrive Confort, en stock, coûte ${C} TTC ; l'Essentielle ${E} TTC, fabriquée sur commande (6 à 8 mois).`,
-        `Même en ajoutant la carte grise et la mise à la route (${CG}) et la livraison la plus chère, une NeoDrive Confort livrée chez vous revient à ${eur(LIV_MAX)} au maximum en France continentale, soit environ 2 000 € de moins qu'une Ami avant ses propres frais de mise à la route.`,
+        `Même en ajoutant la carte grise (${CG}) et la livraison et la préparation (${eur(DELIVERY_FLAT_PRICE)}), une NeoDrive Confort livrée chez vous revient à ${eur(LIV)} partout en France métropolitaine, soit environ 1 500 € de moins qu'une Ami avant ses propres frais de mise à la route.`,
       ] },
       { h2: "Autonomie et recharge", paras: [
-        "L'Ami annonce 75 km d'autonomie. La NeoDrive annonce 50 à 70 km selon la version, la température, le relief et la conduite. Si vous roulez souvent plus de 50 km par jour sans pouvoir recharger, l'Ami a l'avantage sur le papier.",
+        `L'Ami annonce 75 km d'autonomie. La NeoDrive annonce ${AUTONOMIE}. L'autonomie réelle varie avec la température, le relief et la conduite. Si vous roulez souvent plus de 50 km par jour sans pouvoir recharger, comparez avec soin l'autonomie de chaque version.`,
         "Pour les trajets locaux (courses, travail, rendez-vous à moins de 20 km), les deux conviennent : elles se rechargent la nuit sur une prise classique, sans borne.",
       ] },
       { h2: "Équipement et confort au quotidien", paras: ["L'Ami est volontairement simple, avec des accessoires proposés en option. La NeoDrive Confort est livrée de série avec chauffage, ventilation de toit, caméra de recul et aide au stationnement, autoradio Bluetooth / USB, alarme antivol et assistance en côte. Comparez version par version, options comprises."] },
-      { h2: "Quand choisir la Citroën Ami", bullets: ["Vous avez un point de vente Citroën près de chez vous et voulez l'essayer sur place", "Vous privilégiez une marque très connue", "Vous avez besoin de l'autonomie annoncée la plus élevée"] },
+      { h2: "Quand choisir la Citroën Ami", bullets: ["Vous avez un point de vente Citroën près de chez vous et voulez l'essayer sur place", "Vous privilégiez une marque très connue", "Vous voulez 75 km d'autonomie annoncée (la NeoDrive Confort annonce jusqu'à 70 km)"] },
       { h2: "Quand choisir NeoDrive", bullets: [`Votre budget : ${C} TTC pour la Confort en stock`, "Vous voulez le chauffage et la caméra de recul de série", "Vous préférez être livré chez vous et payer à la livraison, sans acompte", "Vous préférez une carrosserie en acier"] },
     ],
     faq: [
-      { q: "Quelle est la différence de prix entre une Citroën Ami et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Citroën Ami démarre autour de 7 990 à 8 190 €. La NeoDrive Confort, en stock, coûte ${C} TTC et l'Essentielle ${E} TTC sur commande : environ 3 000 € d'écart à l'achat.` },
-      { q: "Quelle autonomie pour la Citroën Ami et la NeoDrive ?", a: "Citroën annonce 75 km pour l'Ami. NeoDrive annonce 50 à 70 km selon la version et les conditions d'utilisation. Dans les deux cas, l'autonomie réelle baisse par temps froid et en côte." },
+      { q: "Quelle est la différence de prix entre une Citroën Ami et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Citroën Ami démarre autour de 7 990 à 8 190 €. La NeoDrive Confort, en stock, coûte ${C} TTC et l'Essentielle ${E} TTC sur commande : environ 2 000 € d'écart à l'achat avec la Confort.` },
+      { q: "Quelle autonomie pour la Citroën Ami et la NeoDrive ?", a: `Citroën annonce 75 km pour l'Ami. NeoDrive annonce ${AUTONOMIE}. Dans les deux cas, l'autonomie réelle baisse par temps froid et en côte.` },
       { q: "La NeoDrive se conduit-elle avec le même permis que l'Ami ?", a: "Oui. Ce sont deux quadricycles légers L6e limités à 45 km/h : accessibles dès 14 ans avec le permis AM (ou sans, pour les personnes nées avant 1988)." },
-      { q: "Peut-on se faire livrer une NeoDrive à domicile ?", a: `Oui, partout en France : ${DELIVERY}. Le prix exact s'affiche sur la page de réservation avec votre code postal.` },
+      { q: "Peut-on se faire livrer une NeoDrive à domicile ?", a: `Oui : ${DELIVERY}. Corse et outre-mer : sur devis. Le prix exact s'affiche sur la page de réservation avec votre code postal.` },
       FINANCE_FAQ,
       ...COMMON_FAQ,
     ],
@@ -112,18 +113,18 @@ export const GUIDES: Record<string, Landing> = {
       note: `${DATE} Caractéristiques de la Topolino : annonces du constructeur. Fiat et Topolino sont des marques de leurs propriétaires respectifs.`,
     },
     sections: [
-      { h2: "Le prix : presque le double", paras: [
-        `La Fiat Topolino démarre autour de 9 890 €. La NeoDrive Confort coûte ${C} TTC : la Topolino coûte presque deux fois plus cher, pour le même usage (2 places, 45 km/h, recharge sur prise).`,
-        `Une NeoDrive Confort livrée, carte grise comprise, revient à ${eur(LIV_MIN)} (Haute-Garonne) à ${eur(LIV_MAX)} selon le département.`,
+      { h2: "Le prix : environ 3 900 € d'écart", paras: [
+        `La Fiat Topolino démarre autour de 9 890 €. La NeoDrive Confort coûte ${C} TTC : la Topolino coûte environ 3 900 € de plus, pour le même usage (2 places, 45 km/h, recharge sur prise).`,
+        `Une NeoDrive Confort livrée, carte grise comprise, revient à ${eur(LIV)} partout en France métropolitaine.`,
       ] },
-      { h2: "Autonomie et usage", paras: ["La Topolino annonce 75 km, la NeoDrive 50 à 70 km selon la version et les conditions. Pour des trajets quotidiens de quelques kilomètres à quelques dizaines de kilomètres avec recharge la nuit, la différence se ressent peu. Pour de longs trajets sans recharge, comparez l'autonomie réelle de chaque version."] },
+      { h2: "Autonomie et usage", paras: [`La Topolino annonce 75 km, la NeoDrive ${AUTONOMIE}. Pour des trajets quotidiens de quelques kilomètres à quelques dizaines de kilomètres avec recharge la nuit, la différence se ressent peu. Pour de longs trajets sans recharge, comparez l'autonomie réelle de chaque version.`] },
       { h2: "Style ou équipement ?", paras: ["La Topolino plaît pour son design et son image. La NeoDrive Confort privilégie l'équipement de série : chauffage, ventilation, caméra de recul, Bluetooth / USB, alarme antivol, et une carrosserie en acier."] },
-      { h2: "Quand choisir la Fiat Topolino", bullets: ["Le design est votre premier critère", "Vous voulez acheter et entretenir en concession", "Vous avez besoin de l'autonomie annoncée la plus élevée"] },
+      { h2: "Quand choisir la Fiat Topolino", bullets: ["Le design est votre premier critère", "Vous voulez acheter et entretenir en concession", "Vous voulez 75 km d'autonomie annoncée (la NeoDrive Confort annonce jusqu'à 70 km)"] },
       { h2: "Quand choisir NeoDrive", bullets: [`Un budget autour de ${C} au lieu de près de 10 000 €`, "Le chauffage et la caméra de recul de série", "Une livraison chez vous et un paiement à la livraison", "Une voiture en stock, livrée en 1 à 4 semaines"] },
     ],
     faq: [
-      { q: "Quelle est la différence de prix entre une Fiat Topolino et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Fiat Topolino démarre autour de 9 890 €. La NeoDrive Confort coûte ${C} TTC (en stock) et l'Essentielle ${E} TTC (sur commande), soit près de 5 000 € d'écart avec la Confort.` },
-      { q: "La Topolino et la NeoDrive ont-elles la même autonomie ?", a: "Fiat annonce 75 km pour la Topolino, NeoDrive 50 à 70 km selon la version. L'autonomie réelle dépend de la température, du relief et de la conduite." },
+      { q: "Quelle est la différence de prix entre une Fiat Topolino et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Fiat Topolino démarre autour de 9 890 €. La NeoDrive Confort coûte ${C} TTC (en stock) et l'Essentielle ${E} TTC (sur commande), soit environ 3 900 € d'écart avec la Confort.` },
+      { q: "La Topolino et la NeoDrive ont-elles la même autonomie ?", a: `Fiat annonce 75 km pour la Topolino, NeoDrive ${AUTONOMIE}. L'autonomie réelle dépend de la température, du relief et de la conduite.` },
       { q: "Peut-on essayer une NeoDrive avant de payer ?", a: "Vous voyez la voiture en photos et vidéos réelles, et vous la contrôlez à la livraison avant de payer. Le retrait sur place à Muret (31) est aussi possible." },
       FINANCE_FAQ,
       ...COMMON_FAQ,
@@ -154,13 +155,13 @@ export const GUIDES: Record<string, Landing> = {
     },
     sections: [
       { h2: "Ce qui fait varier le prix", bullets: ["La marque et le réseau de vente (concession ou vente directe)", "L'énergie : électrique ou diesel", "Les équipements de série et les options", "La garantie et la disponibilité des pièces", "Les frais annexes : livraison, carte grise, préparation"] },
-      { h2: "Le prix livré d'une NeoDrive", paras: [`Le prix affiché est celui du véhicule. Pour connaître le prix complet, ajoutez la carte grise et la mise à la route (${CG} : ${CG_DETAIL}) et la livraison à domicile (${DELIVERY}). Exemple : une NeoDrive Confort livrée en Haute-Garonne revient à ${eur(LIV_MIN)}, et à ${eur(LIV_MAX)} au maximum en France continentale.`, "Votre prix exact s'affiche en direct sur la page de réservation avec votre code postal, sans acompte."] },
+      { h2: "Le prix livré d'une NeoDrive", paras: [`Le prix affiché est celui du véhicule. Pour connaître le prix complet, ajoutez la carte grise (${CG} : ${CG_DETAIL}) et la livraison à domicile : ${DELIVERY}. La ligne « Livraison et préparation » comprend environ 2 heures de préparation par un technicien et un essai routier avant de vous remettre la voiture. Exemple : une NeoDrive Confort livrée avec sa carte grise revient à ${eur(LIV)} partout en France métropolitaine.`, "Votre prix exact s'affiche en direct sur la page de réservation avec votre code postal, sans acompte."] },
       { h2: "Neuve ou d'occasion ?", paras: ["Une occasion paraît moins chère au départ, mais une batterie fatiguée, des pièces d'usure à changer ou l'absence de garantie peuvent vite effacer l'écart. Comparez toujours une occasion au prix d'une neuve garantie, livrée et immatriculée."] },
       { h2: "Et le coût sur la durée ?", paras: ["Assurance, recharge et entretien s'ajoutent au prix d'achat. Nous avons détaillé chaque poste dans notre guide du budget 2026."] },
     ],
     faq: [
       { q: "Combien coûte une voiture sans permis neuve en 2026 ?", a: `Chez les grandes marques, une voiture sans permis électrique neuve coûte en général entre 8 000 et 12 500 € environ ; les diesels dépassent souvent 12 000 €. NeoDrive démarre à ${E} TTC (Essentielle, sur commande) et ${C} TTC pour la Confort en stock.` },
-      { q: "Quel est le prix d'une NeoDrive livrée chez moi ?", a: `Véhicule + carte grise et mise à la route (${CG}) + livraison (${DELIVERY}). Pour une NeoDrive Confort : ${eur(LIV_MIN)} à ${eur(LIV_MAX)} en France continentale. Corse et outre-mer : sur devis.` },
+      { q: "Quel est le prix d'une NeoDrive livrée chez moi ?", a: `Véhicule + carte grise (${CG}) + livraison : ${DELIVERY}. Pour une NeoDrive Confort : ${eur(LIV)} partout en France métropolitaine. Corse et outre-mer : sur devis.` },
       { q: "Pourquoi une voiture sans permis coûte-t-elle si cher en concession ?", a: "Le prix intègre plusieurs intermédiaires (importateur, distributeur, concession) et les frais d'un réseau physique. NeoDrive vend en direct, ce qui explique une partie de l'écart." },
       FINANCE_FAQ,
       ...COMMON_FAQ,
@@ -184,7 +185,7 @@ export const GUIDES: Record<string, Landing> = {
       rows: [
         ["Le plus petit budget", "Prix livré complet, acompte, délai", `NeoDrive Essentielle (${E}) ou Confort en stock (${C})`],
         ["L'équipement de série", "Chauffage, caméra de recul, Bluetooth", "NeoDrive Confort, versions hautes des marques historiques"],
-        ["L'autonomie annoncée", "Autonomie constructeur et réelle en hiver", "Citroën Ami et Fiat Topolino (75 km annoncés), NeoDrive Confort Plus"],
+        ["L'autonomie annoncée", "Autonomie constructeur et réelle en hiver", "Citroën Ami et Fiat Topolino (75 km annoncés), NeoDrive Confort Plus (jusqu'à 80 km annoncés)"],
         ["Une concession près de chez soi", "Atelier, essai, reprise", "Aixam, Ligier, Microcar, Citroën, Fiat"],
         ["Être livré à domicile", "Prix et délai de livraison", "NeoDrive (livraison partout en France)"],
       ],
@@ -192,7 +193,7 @@ export const GUIDES: Record<string, Landing> = {
     },
     sections: [
       { h2: "Les 6 critères qui comptent", bullets: ["Le prix livré et immatriculé, pas seulement le prix affiché", "L'autonomie réelle par rapport à vos trajets quotidiens", "Les équipements de série (chauffage pour l'hiver, caméra de recul en ville)", "La garantie écrite et la disponibilité des pièces en France", "Le délai : en stock ou sur commande", "Les conditions de paiement : acompte ou paiement à la livraison"] },
-      { h2: "Où se place NeoDrive", paras: [`NeoDrive fait partie des voitures sans permis électriques neuves les moins chères du marché : ${C} TTC pour la Confort en stock, bien équipée, avec carrosserie en acier et garantie 2 ans. Son point faible : une autonomie annoncée de 50 à 70 km, inférieure à certains modèles de grandes marques. Pour la plupart des trajets locaux, elle suffit.`] },
+      { h2: "Où se place NeoDrive", paras: [`NeoDrive fait partie des voitures sans permis électriques neuves les moins chères du marché : ${C} TTC pour la Confort en stock, bien équipée, avec carrosserie en acier et garantie 2 ans. Son point faible : une autonomie annoncée jusqu'à ${AUTONOMY.confort.km} km, inférieure à certains modèles de grandes marques. Pour la plupart des trajets locaux, elle suffit.`] },
       { h2: "Comparer modèle par modèle", paras: ["Nous avons publié un comparatif détaillé face à chaque modèle courant : Citroën Ami, Fiat Topolino, Mobilize Duo, Aixam, Ligier, Microcar et d'autres. Retrouvez-les tous sur la page Comparatifs."] },
     ],
     faq: [
@@ -222,7 +223,7 @@ export const GUIDES: Record<string, Landing> = {
         ["Jeune dès 14 ans", "Permis AM, assurance, sécurité", "Une électrique neuve, simple à recharger ; faites simuler l'assurance avant"],
         ["Senior", "Accès à bord, chauffage, stationnement", "Une voiture compacte avec chauffage et caméra de recul"],
         ["Trajets en ville", "Gabarit, recharge la nuit", "Une électrique de 2,50 m environ suffit largement"],
-        ["Zone rurale, trajets plus longs", "Autonomie réelle, côtes, hiver", "Vérifiez l'autonomie réelle ; envisagez une version à autonomie renforcée"],
+        ["Zone rurale, trajets plus longs", "Autonomie réelle, côtes, hiver", `Vérifiez l'autonomie réelle ; regardez la Confort (jusqu'à ${AUTONOMY.confort.km} km) ou la Confort Plus (jusqu'à ${AUTONOMY.confortPlus.km} km)`],
         ["Petit budget", "Prix livré complet", `Une neuve dès ${E} plutôt qu'une occasion sans garantie`],
       ],
     },
@@ -258,8 +259,8 @@ export const GUIDES: Record<string, Landing> = {
       head: ["Poste", "Combien", "À savoir"],
       rows: [
         ["Prix d'achat", `${C} TTC`, `Essentielle ${E} (sur commande), Confort Plus ${P}`],
-        ["Carte grise et mise à la route", `${CG}`, `${CG_DETAIL.charAt(0).toUpperCase()}${CG_DETAIL.slice(1)}`],
-        ["Livraison", DELIVERY, "Gratuite en retrait à Muret (31) ; Corse et outre-mer sur devis"],
+        ["Carte grise", `${CG}`, `${CG_DETAIL.charAt(0).toUpperCase()}${CG_DETAIL.slice(1)}`],
+        ["Livraison et préparation", eur(DELIVERY_FLAT_PRICE), `Partout en France métropolitaine pour la Confort et la Confort Plus, avec environ 2 heures de préparation par un technicien ; Essentielle : ${eur(DELIVERY_PRICE_MIN)} à ${eur(DELIVERY_PRICE_MAX)} selon le département ; Corse et outre-mer sur devis`],
         ["Assurance", "Selon votre profil", "Obligatoire ; plus chère pour un jeune conducteur : faites-la simuler avant l'achat"],
         ["Recharge", "Environ 1 € pour 5 kWh", "Au tarif Base d'environ 0,20 €/kWh ; moins en heures creuses"],
         ["Entretien", "Faible", "Pas de vidange ni de carburant ; pneus, freins et pièces d'usure"],
@@ -269,7 +270,7 @@ export const GUIDES: Record<string, Landing> = {
       note: "Tarif du kWh : exemple au tarif réglementé Base 2026 ; utilisez le prix de votre contrat. Assurance : prix variable, demandez des devis.",
     },
     sections: [
-      { h2: "Le prix d'une NeoDrive Confort livrée chez vous", paras: [`Véhicule + carte grise + livraison : ${eur(LIV_MIN)} en Haute-Garonne, ${eur(livree("33"))} en Gironde, ${eur(livree("75"))} à Paris, ${eur(LIV_MAX)} dans le Nord. Pour comparaison, une Citroën Ami démarre autour de 8 000 € avant ses propres frais.`, "Votre total exact s'affiche sur la page de réservation avec votre code postal. Vous réservez sans acompte et payez à la livraison."] },
+      { h2: "Le prix d'une NeoDrive Confort livrée chez vous", paras: [`Véhicule (${C}) + livraison et préparation (${eur(DELIVERY_FLAT_PRICE)}) + carte grise (${CG}) : ${eur(LIV)}, le même prix en Haute-Garonne, en Gironde, à Paris ou dans le Nord. Pour comparaison, une Citroën Ami démarre autour de 8 000 € avant ses propres frais.`, "Votre total exact s'affiche sur la page de réservation avec votre code postal. Vous réservez sans acompte et payez à la livraison."] },
       { h2: "L'assurance : le poste qui varie le plus", paras: ["L'assurance est obligatoire (au minimum la responsabilité civile). Son prix dépend surtout de l'âge du conducteur, de son historique, du lieu de stationnement et des garanties choisies (vol, incendie, tous risques). Pour une voiture neuve, comparez plusieurs devis avant l'achat."] },
       { h2: "La recharge : quelques euros par semaine", paras: ["Le calcul est simple : énergie mesurée à la prise (kWh) × prix du kWh de votre contrat. Avec 5 kWh au tarif Base d'environ 0,20 €, une recharge coûte environ 1 €. Une NeoDrive se recharge sur une prise 220 V classique en 6 heures environ, sans borne."] },
       { h2: "L'entretien : simple et peu coûteux", paras: ["Pas de vidange, pas de filtre à gasoil, pas d'embrayage. Il reste les pneus, les freins, l'éclairage et la batterie à surveiller. NeoDrive tient un catalogue de pièces en ligne et un service après-vente avec diagnostic à distance."] },
@@ -277,9 +278,9 @@ export const GUIDES: Record<string, Landing> = {
       { h2: "Les coûts cachés à vérifier partout", bullets: ["Les frais de préparation ou de mise à la route", "La livraison non incluse dans le prix affiché", "Une batterie vendue à part ou en location", "Les options payantes (chauffage, caméra…)", "Un acompte élevé à verser avant d'avoir vu la voiture"] },
     ],
     faq: [
-      { q: "Quel budget prévoir pour une voiture sans permis électrique neuve ?", a: `Pour une NeoDrive Confort livrée et immatriculée : ${eur(LIV_MIN)} à ${eur(LIV_MAX)} en France continentale. Chez les grandes marques, comptez environ 8 000 à 12 500 € avant frais. Ajoutez ensuite l'assurance, propre à votre profil.` },
+      { q: "Quel budget prévoir pour une voiture sans permis électrique neuve ?", a: `Pour une NeoDrive Confort livrée et immatriculée : ${eur(LIV)} partout en France métropolitaine. Chez les grandes marques, comptez environ 8 000 à 12 500 € avant frais. Ajoutez ensuite l'assurance, propre à votre profil.` },
       { q: "Combien coûte une voiture sans permis par mois ?", a: "Hors crédit : l'assurance (selon votre profil), quelques euros de recharge par semaine et un entretien léger. Avec un crédit, la mensualité dépend de la durée et du taux accordés : faites une simulation sur la page Financement." },
-      { q: "Combien coûte la carte grise d'une voiture sans permis NeoDrive ?", a: `${CG} avec la ligne « Carte grise et mise à la route » de NeoDrive : ${CG_DETAIL}.` },
+      { q: "Combien coûte la carte grise d'une voiture sans permis NeoDrive ?", a: `${CG} avec la ligne « Carte grise » de NeoDrive : ${CG_DETAIL}.` },
       { q: "Existe-t-il une aide à l'achat en 2026 ?", a: "Le bonus écologique ne concerne plus les quadricycles depuis fin 2024 selon les sources disponibles. Certaines collectivités proposent des aides locales : renseignez-vous auprès de votre mairie ou de votre région." },
       { q: "Faut-il installer une borne de recharge ?", a: "Non. Une prise domestique 220 V en bon état suffit. Si votre installation est ancienne, faites-la vérifier par un électricien." },
       ...COMMON_FAQ,
@@ -295,7 +296,7 @@ export const GUIDES: Record<string, Landing> = {
     metaTitle: "Voiture sans permis chinoise : jusqu'à 2 fois moins chère en direct",
     description: `Des voitures sans permis fabriquées en Chine sont vendues près de 10 000 € en réseau. NeoDrive, fabriquée en Chine et vendue en direct : ${C} TTC. Comparatif honnête.`,
     eyebrow: "VENTE DIRECTE OU CONCESSION",
-    h1: "NeoDrive ou une voiture sans permis chinoise vendue 2 fois plus cher en concession ?",
+    h1: "NeoDrive ou une voiture sans permis chinoise vendue jusqu'à 2 fois plus cher en concession ?",
     intro: `Plusieurs voitures sans permis électriques vendues en France sont fabriquées en Chine. NeoDrive aussi, et nous ne le cachons pas. La différence se joue entre l'usine et vous : certains modèles chinois sont vendus en réseau autour de 9 000 à 10 000 €, la NeoDrive Confort, vendue en direct, coûte ${C} TTC.`,
     table: {
       caption: "Fabrication, prix et mode de vente",
@@ -313,11 +314,11 @@ export const GUIDES: Record<string, Landing> = {
     sections: [
       { h2: "Pourquoi le même type de voiture peut coûter deux fois plus cher", paras: [
         "Dans la distribution automobile classique, plusieurs intermédiaires se rémunèrent entre l'usine et le client : importateur, distributeur national, puis concession ou revendeur. Chacun a ses frais : showroom, stock, personnel, publicité, financement du stock.",
-        "NeoDrive importe ses voitures par conteneurs entiers, les stocke et les prépare à Muret (31), puis les vend en direct et les livre chez le client. Moins d'étapes, donc un prix plus bas : une Linktour Alumi à environ 9 990 € coûte environ deux fois le prix d'une NeoDrive Confort.",
+        "NeoDrive importe ses voitures par conteneurs entiers, les stocke et les prépare à Muret (31), puis les vend en direct et les livre chez le client. Moins d'étapes, donc un prix plus bas : une Linktour Alumi à environ 9 990 € coûte environ 4 000 € de plus qu'une NeoDrive Confort.",
       ] },
       { h2: "Ce que vous payez en concession… et ce que vous obtenez", paras: ["Être honnête, c'est aussi dire ce que le réseau apporte : un essai sur place, un interlocuteur près de chez vous, un atelier local et parfois une reprise de votre ancien véhicule. Si ces services comptent plus que le prix pour vous, la concession reste une bonne option."] },
-      { h2: "Ce que NeoDrive propose à la place", bullets: [`Un prix de ${C} TTC pour la Confort en stock, livrée en 1 à 4 semaines`, "0 € d'acompte et paiement à la livraison, après avoir vu la voiture", `Livraison partout en France (${DELIVERY}) ou retrait à Muret`, "Garantie 2 ans, catalogue de pièces en ligne et diagnostic à distance", "Des vidéos de livraisons réelles et des avis clients publics"] },
-      { h2: "Les limites de NeoDrive, à connaître", bullets: ["Une autonomie annoncée de 50 à 70 km, inférieure à certains modèles", "L'Essentielle est fabriquée sur commande : 6 à 8 mois de délai", "Pas de réseau de concessions : l'accompagnement se fait à distance et à la livraison", "Une marque récente, basée près de Toulouse"] },
+      { h2: "Ce que NeoDrive propose à la place", bullets: [`Un prix de ${C} TTC pour la Confort en stock, livrée en 1 à 4 semaines`, "0 € d'acompte et paiement à la livraison, après avoir vu la voiture", `Livraison à domicile (${DELIVERY}) ou retrait à Muret`, "Garantie 2 ans, catalogue de pièces en ligne et diagnostic à distance", "Des vidéos de livraisons réelles et des avis clients publics"] },
+      { h2: "Les limites de NeoDrive, à connaître", bullets: [`Une autonomie annoncée jusqu'à ${AUTONOMY.confort.km} km pour la Confort (jusqu'à ${AUTONOMY.essentielle.km} km pour l'Essentielle), inférieure à certains modèles`, "L'Essentielle est fabriquée sur commande : 6 à 8 mois de délai", "Pas de réseau de concessions : l'accompagnement se fait à distance et à la livraison", "Une marque récente, basée près de Toulouse"] },
       { h2: "Comment vérifier une voiture sans permis chinoise, où qu'elle soit vendue", bullets: ["L'homologation L6e et le certificat de conformité (COC), indispensable pour la carte grise", "Un vendeur identifié en France (adresse, SIREN)", "Une garantie écrite et des pièces disponibles en France", "Des preuves : livraisons réelles, avis vérifiables", "Les conditions de paiement : méfiez-vous des gros acomptes"] },
     ],
     faq: [

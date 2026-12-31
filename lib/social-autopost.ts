@@ -36,8 +36,8 @@ const FAILED_DAYS = 3;
 /** Un même sujet n'est pas repris sur un réseau pendant ce nombre de jours (sauf s'il ne reste aucun autre sujet avec un média neuf). */
 export const PILLAR_GAP_DAYS = 2;
 /** Publications automatiques par jour et par réseau, et écart minimal entre deux (évite un doublon si la tâche repasse). */
-export const PER_DAY = 4;
-const MIN_GAP_MS = 150 * 60000; // créneaux 8 h 30, 12 h 30, 16 h 30, 19 h 30 (Paris, hiver) : 3 h au moins entre deux
+export const PER_DAY = 6;
+const MIN_GAP_MS = 100 * 60000; // créneaux 8 h 30, 10 h 30, 12 h 30, 14 h 30, 16 h 30, 19 h 30 (Paris, hiver) : 1 h 40 au moins entre deux
 const SITE = "https://www.easydrive-auto.fr";
 
 export type Media = {
@@ -72,7 +72,7 @@ function facts() {
     `Prix : toujours écrit « ${PRICE_FROM} » (prix de départ TTC), aucun autre montant. La Confort est ${AVAILABILITY.confort.short.toLowerCase()}.`,
     `Confort : caméra de recul, chauffage, Bluetooth, alarme.`,
     `Livraison à domicile partout en France. 0 € d'acompte : on paie à la livraison. Garantie 2 ans.`,
-    `Recharge sur une prise 220 V classique (environ 6 heures). Autonomie indicative jusqu'à 70 km selon conditions.`,
+    `Recharge sur une prise 220 V classique (environ 6 heures). Autonomie jusqu'à 70 km avec la Confort, selon conditions.`,
   ].join("\n");
 }
 
@@ -102,7 +102,7 @@ const pillars = (): Pillar[] => [
     match: null, angles: ["faq", "permis_am", "electrique", "face_voiture", "remix"], bank: ["faq", "objection/réponse", "permis_am", "electrique"],
     brief: "Réponds à UNE question fréquente de futurs clients, au choix parmi : permis AM dès 14 ans, qui peut conduire sans permis, recharge sur prise 220 V, autonomie, paiement à la livraison sans acompte, garantie 2 ans, carte grise, livraison partout en France. Pose la question puis réponds clairement avec les faits.",
     fallback: [
-      { hook: "« Il faut une borne pour la recharger ? » Non.", body: "Une prise 220 V classique suffit, environ 6 heures, par exemple la nuit. Autonomie indicative jusqu'à 70 km selon conditions." },
+      { hook: "« Il faut une borne pour la recharger ? » Non.", body: "Une prise 220 V classique suffit, environ 6 heures, par exemple la nuit. Autonomie jusqu'à 70 km avec la Confort, selon conditions." },
       { hook: "Dès 14 ans ? Oui, avec le permis AM.", body: "La voiture sans permis est accessible dès 14 ans avec le permis AM. 2 places, 45 km/h, au sec et au chaud pour aller au lycée." },
       { hook: "Faut-il payer avant d'être livré ? Non.", body: "0 € d'acompte : vous réservez, on livre chez vous, vous voyez la voiture et vous payez à la livraison." },
     ],
@@ -207,7 +207,7 @@ const HASHTAGS: Record<PillarId, string[]> = {
 // ───────────── contrôle des textes ─────────────
 const COMPETITORS = /\b(aixam|ligier|microcar|chatenet|bellier|jdm|casalini|citro[eë]n|topolino|fiat|twizy|mobilize|opel|rocks-e|renault|dacia|tesla|silence\s*s0[14])\b/i;
 const BATTERY = /lithium|li-?ion|lifepo|plomb|\bagm\b|\bgel\b|\bkwh\b/i;
-const ALLOWED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 45, 50, 70, 100, 150, 220, 10000, ...PRICE_FIGURES,
+const ALLOWED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 15, 45, 50, 70, 80, 100, 150, 220, 350, 10000, ...PRICE_FIGURES,
   VEHICLES.essentielle.price, VEHICLES.confort.price, VEHICLES.confortPlus.price, new Date().getFullYear()]);
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const words = (s: string) => new Set(norm(s).split(" ").filter(w => w.length > 3));
@@ -412,7 +412,7 @@ export type Choice = { pillar: Pillar; media: Media; style: number };
 export const STUDIO_PER_DAY = 3;
 
 /** Rushes bruts jamais publiés sur le réseau : jusqu'à RAW_PER_DAY par jour tant qu'il en reste au moins RAW_PLENTY, puis 1 par jour. */
-export const RAW_PER_DAY = 3;
+export const RAW_PER_DAY = 5;
 export const RAW_PLENTY = 20;
 
 /** Rushes bruts jamais publiés sur ce réseau (ni eux, ni la même vidéo envoyée dans la bibliothèque réseaux sociaux). */
@@ -579,7 +579,7 @@ export async function planAutoPost(platform: Platform, opts: { manual?: boolean 
   const h = await loadHistory(db, platform);
   h.perf = await socialInsights(db).catch(() => undefined);
   if (!opts.manual && h.today >= PER_DAY) return { skip: `Déjà ${h.today} publications aujourd'hui sur ${platform} (${PER_DAY} par jour maximum).` };
-  if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 2 h 30 : on attend le prochain créneau.` };
+  if (!opts.manual && h.lastAt && Date.now() - h.lastAt < MIN_GAP_MS) return { skip: `Dernière publication sur ${platform} il y a moins de 1 h 40 : on attend le prochain créneau.` };
   const media = await loadMedia(db);
   if (!media.length) return { skip: "Aucune vraie photo ou vidéo dans la bibliothèque." };
   const choice = choose(media, h, platform);

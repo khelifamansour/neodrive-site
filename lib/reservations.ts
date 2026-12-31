@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { normalizePhone } from "./crm-agent";
 import { confirmReservation } from "./reservation-confirm";
+import { sendProforma } from "./client-docs";
 
 export const RES_STATUTS = ["Nouvelle", "Confirmée", "Planifiée", "Livrée", "Annulée"] as const;
 export const RES_PRIORITES = ["Urgente", "Haute", "Normale", "Basse"] as const;
@@ -125,7 +126,7 @@ async function storeSignedOrder(sb: SupabaseClient, r: Reservation, so: SignedOr
 }
 
 /** Enregistre une réservation et la relie au prospect. */
-export async function saveReservation(sb: SupabaseClient, b: Record<string, unknown>, source: string, extra: { plan_client_id?: string | null; signed?: SignedOrder | null; docs?: ClientDocs | null } = {}) {
+export async function saveReservation(sb: SupabaseClient, b: Record<string, unknown>, source: string, extra: { plan_client_id?: string | null; signed?: SignedOrder | null; docs?: ClientDocs | null; reprise?: boolean } = {}) {
   const r = cleanReservation(b);
   const parrain = s(r.raw.parrain, 120);
   if (parrain) r.notes = `${r.notes ? r.notes + "\n" : ""}[${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}] PARRAINAGE : recommandé par « ${parrain} » — 150 € à verser au parrain après livraison et paiement.`;
@@ -145,8 +146,13 @@ export async function saveReservation(sb: SupabaseClient, b: Record<string, unkn
   if (extra.signed) { try { await storeSignedOrder(sb, data as Reservation, extra.signed); } catch (e) { console.error("[RESERVATIONS] pdf signé", e); } }
   if (extra.docs) { try { await storeClientDocs(sb, data as Reservation, extra.docs); } catch (e) { console.error("[RESERVATIONS] pièces client", e); } }
   // Confirmation immédiate au client (SMS, e-mail, WhatsApp) + alerte fondateur, après la réponse : ne bloque jamais la réservation.
-  if (PUBLIC_SOURCES.has(source)) {
-    const run = () => confirmReservation(sb, data as Reservation, { signed: extra.signed }).catch(e => console.error("[RESERVATIONS] confirmation", e));
+  // Puis le bon de commande / facture pro forma, aussi pour une réservation saisie à la main (jamais pour une reprise d'anciennes fiches).
+  const confirme = PUBLIC_SOURCES.has(source);
+  if (confirme || (source === "manuel" && !extra.reprise)) {
+    const run = async () => {
+      if (confirme) await confirmReservation(sb, data as Reservation, { signed: extra.signed }).catch(e => console.error("[RESERVATIONS] confirmation", e));
+      if (!extra.reprise) await sendProforma(sb, Number((data as Reservation).id)).catch(e => console.error("[RESERVATIONS] pro forma", e));
+    };
     try { after(run); } catch { await run(); }
   }
   return data as Reservation;

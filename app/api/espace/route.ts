@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyStoredSecrets } from "../../../lib/integrations";
-import { brevoReady, sendSms } from "../../../lib/brevo";
+import { brevoReady, sendEmail, sendSms } from "../../../lib/brevo";
+import { PAY_LABEL, SELLER_FIELDS, cleanClient, cleanDelivery, cleanSeller, cleanTerms, cleanVehicle, defaultLines, deliveryNumber, deliveryPdf, orderNumber, orderPdf, sellerMissing, signatureBytes, totalOf, DELIVERY_CHECKS, type Client, type Seller, type Terms, type Vehicle } from "../../../lib/dealer-orders";
 import {
   COOKIE, DOC_BUCKET, DOC_MAX, DOC_TYPES, EspaceError, audit, clean, cookieOpts, docLabel, endAllSessions, endSession, espaceDb, fileKind, founderOk,
   isKind, lookup, magicOk, reqMeta, requestCode, verifyCode, viewer, type Account, type Viewer,
@@ -161,6 +162,119 @@ async function proOverview(db: SupabaseClient, v: Viewer) {
     parts_discount: { rapide: DEALER_UNIT_DISCOUNT, stock: DEALER_STOCK_DISCOUNT, stock_min_ttc: DEALER_STOCK_MIN_TTC },
     news_unread: (await newsFor(db, v.account, [], [])).filter(n => !n.read).length,
   };
+}
+
+/** Espace de gestion du revendeur : fiche société, bons de commande et bons de livraison de ses clients. Tout est filtré sur le compte connecté. */
+async function dealerSpace(db: SupabaseClient, v: Viewer, b: Record<string, unknown>, meta: { ip: string; ua: string }) {
+  const acc = v.account.id; const folder = `revendeurs/${acc}`;
+  const profile = async () => { const { data } = await db.from("dealer_profiles").select("legal").eq("account_id", acc).maybeSingle(); return cleanSeller(data?.legal || { company: v.account.company || "" }); };
+  const one = async (id: unknown) => {
+    const { data } = await db.from("dealer_client_orders").select("*").eq("id", Number(id) || 0).eq("account_id", acc).maybeSingle();
+    if (!data) throw new EspaceError("Bon introuvable.", 404);
+    return data as Record<string, unknown>;
+  };
+  const view = (o: Record<string, unknown>) => {
+    const t = cleanTerms(o.terms);
+    return { id: o.id, number: orderNumber(Number(o.id), String(o.created_at)), created_at: o.created_at, status: o.status, client: cleanClient(o.client), vehicle: cleanVehicle(o.vehicle), terms: t, total_ttc: totalOf(t), signed_at: o.signed_at, delivered_at: o.delivered_at, has_pdf: !!o.pdf_path, has_delivery_pdf: !!o.delivery_pdf_path };
+  };
+  const put = async (path: string, bytes: Buffer, type: string) => { const { error } = await db.storage.from(DOC_BUCKET).upload(path, bytes, { contentType: type, upsert: true }); if (error) throw new Error(error.message); };
+  const mail = async (to: string, name: string, subject: string, lines: string[], file: { name: string; bytes: Buffer }, replyTo?: string) => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return false;
+    try { await sendEmail(to, name, subject, lines.map(l => `<p>${l}</p>`).join(""), [{ name: file.name, content: file.bytes.toString("base64") }], { replyTo: replyTo || undefined, priority: true, label: "revendeur-bon" }); return true; }
+    catch (e) { console.error("[ESPACE] mail bon revendeur", e); return false; }
+  };
+
+  if (b.action === "dealer_space") {
+    const { data } = await db.from("dealer_client_orders").select("*").eq("account_id", acc).order("created_at", { ascending: false }).limit(300);
+    const seller = await profile();
+    return ok({ seller, seller_fields: SELLER_FIELDS, seller_missing: sellerMissing(seller), orders: (data || []).map(view), defaults: { lines: defaultLines() }, pay: PAY_LABEL, checks: DELIVERY_CHECKS });
+  }
+  if (b.action === "dealer_doc_url") {
+    const o = await one(b.id); const which = b.doc === "livraison" ? "delivery_pdf_path" : "pdf_path";
+    if (!o[which]) return fail("Document pas encore disponible.", 404);
+    await audit(db, acc, v.support ? "fondateur" : "titulaire", "revendeur_bon_ouvert", { id: o.id, doc: which }, meta.ip);
+    return ok({ url: await signed(db, DOC_BUCKET, String(o[which]), `${which === "pdf_path" ? orderNumber(Number(o.id), String(o.created_at)) : deliveryNumber(Number(o.id), String(o.created_at))}.pdf`) });
+  }
+  if (v.support) return fail("Mode support : modification désactivée.", 403);
+
+  if (b.action === "dealer_profile_save") {
+    const legal = cleanSeller(b.seller);
+    const { error } = await db.from("dealer_profiles").upsert({ account_id: acc, legal, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    return ok({ seller: legal, seller_missing: sellerMissing(legal) });
+  }
+  if (b.action === "dealer_order_save") {
+    const client: Client = cleanClient(b.client); const vehicle: Vehicle = cleanVehicle(b.vehicle); const terms: Terms = cleanTerms(b.terms);
+    if (!client.nom) return fail("Indiquez au moins le nom du client.");
+    const row = { client, vehicle, terms, total_ttc: totalOf(terms), updated_at: new Date().toISOString() };
+    if (b.id) {
+      const o = await one(b.id);
+      if (o.status !== "brouillon") return fail("Ce bon est déjà signé : il ne peut plus être modifié. Annulez-le et refaites-en un si besoin.");
+      const { error } = await db.from("dealer_client_orders").update(row).eq("id", o.id).eq("account_id", acc);
+      if (error) throw new Error(error.message);
+      return ok({ order: view({ ...o, ...row }) });
+    }
+    const { data, error } = await db.from("dealer_client_orders").insert({ ...row, account_id: acc, status: "brouillon" }).select("*").single();
+    if (error || !data) throw new Error(error?.message || "insert");
+    await audit(db, acc, "titulaire", "revendeur_bon_cree", { id: data.id }, meta.ip);
+    return ok({ order: view(data) });
+  }
+  if (b.action === "dealer_order_sign") {
+    const o = await one(b.id);
+    if (o.status !== "brouillon") return fail("Ce bon est déjà signé.");
+    const seller: Seller = await profile(); const miss = sellerMissing(seller);
+    if (miss.length) return fail(`Complétez d'abord la fiche de votre société : ${miss.join(", ")}.`);
+    const client = cleanClient(o.client); const vehicle = cleanVehicle(o.vehicle); const terms = cleanTerms(o.terms);
+    if (!client.nom || !client.adresse || !client.cp || !client.ville) return fail("Le nom et l'adresse complète du client sont obligatoires sur un bon de commande.");
+    if (!terms.delivery_limit) return fail("La date limite de livraison est obligatoire.");
+    if (totalOf(terms) <= 0) return fail("Le prix total doit être supérieur à zéro.");
+    if (terms.acompte > totalOf(terms)) return fail("L'acompte ne peut pas dépasser le prix total.");
+    if (b.accept !== true) return fail("Le client doit cocher qu'il a lu le bon et les conditions générales.");
+    const png = signatureBytes(b.signature);
+    if (!png) return fail("La signature du client est obligatoire.");
+    const at = new Date().toISOString(); const num = orderNumber(Number(o.id), String(o.created_at));
+    const bytes = await orderPdf({ id: Number(o.id), created_at: String(o.created_at), seller, client, vehicle, terms, signed_at: at, sign_ip: meta.ip, signature: png });
+    const sigPath = `${folder}/signatures/${num}.png`; const pdfPath = `${folder}/commandes/${num}.pdf`;
+    await put(sigPath, png, "image/png"); await put(pdfPath, bytes, "application/pdf");
+    const { error } = await db.from("dealer_client_orders").update({ status: "signé", seller, signed_at: at, sign_ip: meta.ip || null, sign_ua: meta.ua || null, signature_path: sigPath, pdf_path: pdfPath, total_ttc: totalOf(terms), updated_at: at }).eq("id", o.id).eq("account_id", acc).eq("status", "brouillon");
+    if (error) throw new Error(error.message);
+    await audit(db, acc, "titulaire", "revendeur_bon_signe", { id: o.id, total: totalOf(terms) }, meta.ip);
+    const file = { name: `${num}.pdf`, bytes };
+    const toClient = await mail(client.email, `${client.prenom} ${client.nom}`.trim(), `Votre bon de commande ${num} – ${seller.company}`, [`Bonjour ${client.prenom || ""},`.replace(" ,", ","), `Vous trouverez en pièce jointe votre bon de commande signé chez ${seller.company}, avec les conditions générales de vente.`, `Pour toute question, contactez ${seller.company}${seller.phone ? ` au ${seller.phone}` : ""}.`, "Cordialement,", seller.company], file, seller.email);
+    const toSeller = await mail(seller.email, seller.company, `Bon de commande ${num} signé – ${client.prenom} ${client.nom}`.trim(), [`Le bon de commande ${num} vient d'être signé par ${client.prenom} ${client.nom}.`, "Il est en pièce jointe et reste disponible dans votre espace NeoDrive Pro, onglet « Mes clients »."], file);
+    return ok({ order: view({ ...o, status: "signé", signed_at: at, pdf_path: pdfPath }), mailed: { client: toClient, seller: toSeller } });
+  }
+  if (b.action === "dealer_order_deliver") {
+    const o = await one(b.id);
+    if (o.status !== "signé") return fail(o.status === "livré" ? "Ce véhicule est déjà livré." : "Faites d'abord signer le bon de commande.");
+    const seller = cleanSeller(o.seller); const client = cleanClient(o.client); const terms = cleanTerms(o.terms);
+    const vehicle = cleanVehicle({ ...(o.vehicle as object), vin: b.vin });
+    if (vehicle.vin.length !== 17) return fail("Le numéro de série (VIN) fait 17 caractères : recopiez-le depuis la plaque du véhicule.");
+    const delivery = cleanDelivery(b.delivery);
+    if (!delivery.checks.conforme || !delivery.checks.etat) return fail("Le client doit confirmer que le véhicule correspond à sa commande et qu'il en a fait le tour.");
+    const png = signatureBytes(b.signature);
+    if (!png) return fail("La signature du client est obligatoire.");
+    const at = new Date().toISOString(); const num = deliveryNumber(Number(o.id), String(o.created_at));
+    const bytes = await deliveryPdf({ id: Number(o.id), created_at: String(o.created_at), seller, client, vehicle, total: totalOf(terms), delivery, delivered_at: at, sign_ip: meta.ip, signature: png });
+    const sigPath = `${folder}/signatures/${num}.png`; const pdfPath = `${folder}/livraisons/${num}.pdf`;
+    await put(sigPath, png, "image/png"); await put(pdfPath, bytes, "application/pdf");
+    const { error } = await db.from("dealer_client_orders").update({ status: "livré", vehicle, delivery, delivered_at: at, delivery_signature_path: sigPath, delivery_pdf_path: pdfPath, updated_at: at }).eq("id", o.id).eq("account_id", acc).eq("status", "signé");
+    if (error) throw new Error(error.message);
+    await audit(db, acc, "titulaire", "revendeur_livraison_signee", { id: o.id, vin: vehicle.vin }, meta.ip);
+    const file = { name: `${num}.pdf`, bytes };
+    const toClient = await mail(client.email, `${client.prenom} ${client.nom}`.trim(), `Votre bon de livraison ${num} – ${seller.company}`, [`Bonjour ${client.prenom || ""},`.replace(" ,", ","), `Vous trouverez en pièce jointe le bon de livraison de votre véhicule, signé ce jour chez ${seller.company}.`, "Bonne route,", seller.company], file, seller.email);
+    const toSeller = await mail(seller.email, seller.company, `Bon de livraison ${num} signé – ${client.prenom} ${client.nom}`.trim(), [`Le véhicule ${vehicle.vin} a été remis à ${client.prenom} ${client.nom}. Le bon de livraison signé est en pièce jointe.`], file);
+    return ok({ order: view({ ...o, status: "livré", vehicle, delivered_at: at, delivery_pdf_path: pdfPath }), mailed: { client: toClient, seller: toSeller } });
+  }
+  if (b.action === "dealer_order_cancel") {
+    const o = await one(b.id);
+    if (o.status === "brouillon") { await db.from("dealer_client_orders").delete().eq("id", o.id).eq("account_id", acc); return ok({ deleted: true }); }
+    if (o.status === "livré") return fail("Un véhicule livré ne peut pas être annulé ici.");
+    await db.from("dealer_client_orders").update({ status: "annulé", updated_at: new Date().toISOString() }).eq("id", o.id).eq("account_id", acc);
+    await audit(db, acc, "titulaire", "revendeur_bon_annule", { id: o.id }, meta.ip);
+    return ok({ order: view({ ...o, status: "annulé" }) });
+  }
+  return fail("Action inconnue.");
 }
 
 /** Alerte interne NeoDrive (même canal que le formulaire SAV du site). Rien n'est envoyé au client. */
@@ -539,6 +653,8 @@ export async function POST(req: Request) {
       await audit(db, v.account.id, "titulaire", "devis_pieces", { id: data.id }, meta.ip);
       return ok({ number: devisNumber(data.id, data.created_at), total_ttc: totalTtc });
     }
+    // ── Pro : « Mes clients » — le revendeur fait signer SON bon de commande et SON bon de livraison (vendeur = sa société).
+    if (kind === "pro" && typeof b.action === "string" && b.action.startsWith("dealer_")) return await dealerSpace(db, v, b, meta);
     return fail("Action inconnue.");
   } catch (e) {
     if (e instanceof EspaceError) return fail(e.message, e.status);

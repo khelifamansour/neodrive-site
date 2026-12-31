@@ -16,7 +16,7 @@ export const HANDOVER_TEXT = "Merci pour vos messages 🙏 Je transmets à l'éq
 export const FAILURE_TEXT = "Merci pour votre message 🙏 Je transmets à l'équipe NeoDrive, qui revient vers vous rapidement.";
 export const CLIENT_ESCALADE_TEXT = "Merci pour votre message 🙏 Je transmets à l'équipe NeoDrive, qui revient vers vous rapidement.";
 
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ");
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2019']/g, " ");
 
 const CLOSING_WORDS = new Set(["ok", "okay", "oki", "okk", "okey", "d", "accord", "dac", "daccord", "merci", "mercii", "merciii", "beaucoup", "bien", "infiniment", "a", "vous", "toi", "super", "parfait", "top", "genial", "cool", "nickel", "entendu", "note", "recu", "bonne", "bon", "journee", "soiree", "nuit", "week", "end", "weekend", "fin", "de", "bientot", "tres", "ca", "marche", "c", "est", "au", "revoir", "aurevoir", "bisous", "cordialement", "thanks", "thank", "you", "et", "encore", "madame", "monsieur", "hana", "oui", "voila", "impeccable", "excellent"]);
 const ANSWER = new Set(["ok", "okay", "oki", "okk", "okey", "accord", "dac", "daccord", "entendu", "oui"]);
@@ -29,9 +29,12 @@ const POLITE = new Set(["merci", "mercii", "merciii", "bonne", "journee", "soire
 export function isClosing(text: string, lastBot = ""): boolean {
   const raw = String(text || "").trim();
   if (!raw) return true;
-  if (raw.length > 80 || /\?/.test(raw)) return false;
-  if (/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\s‍️!.]+$/u.test(raw) && !/\d/.test(raw)) return true;
-  const words = norm(raw).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️]/gu, " ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+  if (raw.length > 80 || /[?؟]/.test(raw)) return false;
+  // Texte écrit dans un autre alphabet (arabe, etc.) : jamais une clôture. La liste des mots de clôture est en français, et un
+  // « السلام عليكم » est un bonjour (audit du 25/12/2026 : deux messages en arabe étaient restés sans réponse).
+  if (/\p{L}/u.test(raw) && /[^\p{Script=Latin}\P{L}]/u.test(raw)) return false;
+  if (/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\s\u200D\uFE0F!.]+$/u.test(raw) && !/\d/.test(raw)) return true;
+  const words = norm(raw).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200D\uFE0F]/gu, " ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   if (!words.every(w => CLOSING_WORDS.has(w))) return false;
   // « oui », « ok », « d'accord » après une question de Hana : c'est une réponse (ex. « Souhaitez-vous être rappelé ? »).

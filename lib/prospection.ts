@@ -17,6 +17,8 @@ export const POOL_ALERT = 60;
 export const RECENT_DAYS = 21;
 
 export const SITE_URL = "https://www.easydrive-auto.fr";
+/** Photo réelle de la Confort, affichée dans les e-mails aux revendeurs. */
+export const PHOTO_URL = `${SITE_URL}/neodrive-switch/photos/confort-exterieur-avant.jpg`;
 export const CATALOGUE_URL = `${SITE_URL}/catalogue-revendeurs-neodrive.pdf`;
 export const PRO_PAGE_URL = `${SITE_URL}/devenir-partenaire`;
 export const FOUNDER_EMAIL = "khelifamansour@hotmail.fr";
@@ -46,6 +48,26 @@ export const QUALIF_FIELDS = [
   { key: "interet", label: "Intérêt", ph: "Ex. : vend déjà des scooters électriques, veut le catalogue, rappel jeudi" },
 ] as const;
 export const QUALIF_STATUS = "qualifié";
+
+/** Campagne « le mail d'abord, l'appel ensuite » (règle du fondateur, 25/12/2026) : le mail de présentation part en campagne,
+ *  puis le prospect entre en tête de la liste d'appels CALL_AFTER_MAIL_DAYS jours plus tard. L'appel s'ouvre sur ce mail. */
+export const MAIL_STATUS = "contacté (mail marge)";
+export const CALL_AFTER_MAIL_DAYS = 2;
+/** Fichiers pas encore ouverts aux appels (à valider par le fondateur, presse, financement, doublons, exclus) : jamais dans une liste. */
+export const isParked = (status: unknown) => /à valider|doublon|ne pas |^financement|^presse|e-mail invalide|^refus$|leboncoin/i.test(String(status || ""));
+
+/** Trois cercles de prospection : le cœur de métier, les métiers voisins, puis l'élargissement (entrepreneurs qui cherchent une opportunité). */
+export const CIRCLES = ["cœur", "connexe", "périphérique"] as const;
+export type Circle = typeof CIRCLES[number];
+export const CIRCLE_LABEL: Record<Circle, string> = { "cœur": "🎯 Dans le domaine", "connexe": "🔗 Domaine connexe", "périphérique": "🌍 Domaine périphérique" };
+export function circleOf(kind: unknown): Circle {
+  const k = String(kind ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/moto|scoot|quad|vsp|multimarque|^vo$|garage|marchand|mobilit|location|reseau|sans permis|electrique leger/.test(k)) return "cœur";
+  if (/motoculture|velo|camping|depot-vente auto|carrosserie|agricole/.test(k)) return "connexe";
+  return "périphérique";
+}
+/** Phrase d'ouverture de l'appel quand le mail de présentation est déjà parti. */
+export const openingLine = (sentAt: string) => `Bonjour, c'est NeoDrive. Nous vous avons envoyé un mail le ${new Date(sentAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" })} pour un partenariat sur les voitures sans permis. L'avez-vous vu ?`;
 
 export const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -113,7 +135,7 @@ export const TEMPLATE_LABEL: Record<EmailTemplate, string> = { presentation: "Pr
 const CLOSING = "MERCI DE RÉPONDRE À TOUS ET DE M'ÉCRIRE SUR KHELIFAMANSOUR@HOTMAIL.FR";
 
 /** E-mail B2B prêt à envoyer (sujet, HTML, texte brut pour l'aperçu). Aucun prix d'achat usine : uniquement le barème revendeur. */
-export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "city" | "postal_code" | "department">, firstSentAt?: string | null) {
+export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "city" | "postal_code" | "department">, firstSentAt?: string | null, intro?: string | null) {
   const name = String(p.name || "").trim();
   const city = String(p.city || "").trim();
   const N = esc(name), Ci = esc(city);
@@ -121,32 +143,39 @@ export function buildEmail(template: EmailTemplate, p: Pick<Prospect, "name" | "
   void transportZone; void dept; // règle du fondateur : pas de prix de transport dans les messages aux revendeurs (enlèvement gratuit au dépôt)
   const lot3 = PRO_OFFERS[0];
   const lots = PRO_OFFERS.map(o => `${o.label} : ${eur(o.priceHT)} HT par voiture${o.note ? ` (${o.note.toLowerCase()})` : ""}`);
+  const resaleHT = RESALE.lowTTC / (1 + TVA);
+  const margin = (o: { priceHT: number }) => resaleHT - o.priceHT;
   let subject: string; let paras: (string | string[])[];
   if (template === "presentation") {
-    subject = `Voitures sans permis électriques neuves pour ${name} : offre revendeur NeoDrive`;
+    // Règle du fondateur (24/12/2026) : commencer par la marge, avec le calcul par voiture et des simulations de ventes par mois.
+    subject = `Un produit à forte marge pour ${name} : ${eur(margin(lot3))} HT par voiture`;
+    // Règle du fondateur (24/12/2026) : court, visuel, la marge d'abord. Photo, tableau par lot, une simulation, une question.
+    const td = 'style="padding:8px 10px;border-bottom:1px solid #eee"';
     paras = [
       "Bonjour,",
-      `Nous contactons ${N}${city ? `, à ${Ci},` : ""} car nous recherchons des revendeurs pour la NeoDrive Confort, une voiture sans permis électrique neuve, dès 14 ans avec le permis AM.`,
-      "NeoDrive pratique la vente directe de la marque, sans intermédiaire : vous achetez à un prix revendeur clair et vous gardez une belle marge.",
-      ["<b>Prix revendeur, par lot</b>", ...lots],
-      `<b>Revente conseillée</b> : ${eur(RESALE.lowTTC)} à ${eur(RESALE.highTTC)} TTC, soit une marge d'environ ${eur(RESALE.lowTTC / (1 + TVA) - lot3.priceHT)} à ${eur(RESALE.highTTC / (1 + TVA) - lot3.priceHT)} HT par voiture.`,
-      "<b>Voitures en stock</b> : enlèvement gratuit à notre dépôt de Gennevilliers (Hauts-de-Seine).",
-      `<b>Commande</b> : acompte de ${Math.round(DEPOSIT_RATE * 100)} % à la commande, solde avant le départ du camion.`,
-      `<b>SAV et pièces</b> : pièces détachées à −${Math.round(PARTS_DISCOUNT * 100)} % pour nos revendeurs, et pièces défectueuses à −${Math.round(DEFECT_PARTS_DISCOUNT * 100)} % pendant 2 ans après la vente au client final. Notre équipe vous accompagne pour l'entretien et les réparations.`,
-      `Le catalogue revendeurs (PDF) : <a href="${CATALOGUE_URL}">${CATALOGUE_URL}</a><br>La page revendeurs : <a href="${PRO_PAGE_URL}">${PRO_PAGE_URL}</a>`,
-      "Seriez-vous disponible pour un court échange téléphonique cette semaine ? Répondez à cet e-mail avec un créneau et un numéro, ou appelez-nous au 06 89 78 17 10.",
+      `<b style="font-size:19px">Vous cherchez un produit à forte marge, qui se vend en volume ?</b>`,
+      `<img src="${PHOTO_URL}" alt="NeoDrive Confort, voiture sans permis électrique neuve" width="560" style="max-width:100%;height:auto;border-radius:10px;display:block">`,
+      `NeoDrive Confort : voiture sans permis électrique neuve, dès 14 ans. Vos clients la paient ${eur(RESALE.lowTTC)} TTC, comme en vente directe chez nous.`,
+      `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:15px"><tr style="background:#111;color:#fff"><td ${td}>Lot</td><td ${td}>Achat HT</td><td ${td}><b>Votre marge par voiture</b></td></tr>${PRO_OFFERS.map(o => `<tr><td ${td}>${o.qty} voitures</td><td ${td}>${eur(o.priceHT)}</td><td ${td}><b>${eur(margin(o))} HT (+${Math.round(margin(o) / o.priceHT * 100)} %)</b></td></tr>`).join("")}</table>`,
+      `<b>${[3, 7, 10].map(n => `${n} ventes par mois = ${eur(n * margin(lot3))} HT`).join(" · ")}</b>`,
+      `Voitures en stock, à enlever à notre dépôt de Gennevilliers (92). Acompte ${Math.round(DEPOSIT_RATE * 100)} %. Pièces à −${Math.round(PARTS_DISCOUNT * 100)} %.`,
+      `<a href="${CATALOGUE_URL}">Voir le catalogue revendeurs (PDF)</a> · <a href="${PRO_PAGE_URL}">Demander un devis</a>`,
+      "<b>Combien pourriez-vous en vendre par mois ?</b> Répondez à ce mail ou appelez le 06 89 78 17 10.",
     ];
   } else {
     const when = firstSentAt ? ` le ${new Date(firstSentAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : "";
-    subject = `Offre revendeur NeoDrive pour ${name} : avez-vous pu regarder ?`;
+    subject = `${eur(margin(lot3))} HT de marge par voiture : avez-vous pu regarder, ${name} ?`;
     paras = [
       "Bonjour,",
       `Nous revenons vers vous au sujet de l'offre revendeur NeoDrive envoyée${when} à ${N}${city ? ` (${Ci})` : ""}.`,
-      `En résumé : la NeoDrive Confort, voiture sans permis électrique neuve, en lots dès ${eur(lot3.priceHT)} HT par voiture, revente conseillée ${eur(RESALE.lowTTC)} à ${eur(RESALE.highTTC)} TTC, pièces à −${Math.round(PARTS_DISCOUNT * 100)} %.`,
+      `En résumé : la NeoDrive Confort, voiture sans permis électrique neuve, en lots dès ${eur(lot3.priceHT)} HT par voiture, revente conseillée ${eur(RESALE.lowTTC)} TTC, soit ${eur(margin(lot3))} HT de marge par voiture. À 7 ventes par mois, cela fait ${eur(7 * margin(lot3))} HT de marge. Pièces à −${Math.round(PARTS_DISCOUNT * 100)} %.`,
       `Le catalogue revendeurs : <a href="${CATALOGUE_URL}">${CATALOGUE_URL}</a><br>La page revendeurs : <a href="${PRO_PAGE_URL}">${PRO_PAGE_URL}</a>`,
       "Un appel de 10 minutes vous conviendrait-il ? Répondez simplement à cet e-mail avec un créneau qui vous arrange.",
     ];
   }
+  // Phrase personnelle du membre (facultative), juste après « Bonjour, » : texte simple, échappé, soumis aux mêmes règles de marque.
+  const personal = String(intro || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (personal) paras.splice(1, 0, esc(personal));
   paras.push("Bien cordialement,<br>L'équipe NeoDrive");
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:620px">${paras.map(x => Array.isArray(x) ? `<p style="margin:0 0 6px">${x[0]}</p><ul style="margin:0 0 14px;padding-left:20px">${x.slice(1).map(li => `<li>${esc(li)}</li>`).join("")}</ul>` : `<p style="margin:0 0 14px">${x}</p>`).join("")}<p style="margin:18px 0 0;font-weight:700">${CLOSING}</p></div>`;
   const text = html.replace(/<br>/g, "\n").replace(/<\/(p|li)>/g, "\n").replace(/<li>/g, "• ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\n{3,}/g, "\n\n").trim();

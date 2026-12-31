@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Script from "next/script";
-import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_INVOICE_DETAIL, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, type VehicleKey } from "../../lib/neodrive-pricing";
+import { VEHICLES, REGISTRATION_PRICE, REGISTRATION_PRICE_OLD, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_INVOICE_DETAIL, DELIVERY_FLAT_PRICE, DELIVERY_FLAT_LABEL, DELIVERY_FLAT_DETAIL, isFlatDelivery, calculateQuote, AVAILABILITY, MISE_A_LA_ROUTE_LABEL, type VehicleKey } from "../../lib/neodrive-pricing";
 import s from "../reservation-devis/reservation.module.css";
 import c from "./carte-grise.module.css";
 import SignOnScreen, { type Signature } from "./SignOnScreen";
@@ -122,7 +122,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
   const transport: number | null = noDelivery ? 0 : manualAmount !== null ? manualAmount : quote.delivery.status === "estimated" ? quote.delivery.price : null;
   const vehiclesTotal = quote.vehiclePrice * quantity;
   // Client existant (« déjà client » / page /carte-grise/demande) : son contrat reprend une commande passée avant le
-  // changement de tarif → ligne et montant inchangés (150 €). Nouvelle commande : « Carte grise et mise à la route » (349 €).
+  // changement de tarif → ligne et montant inchangés (150 €). Nouvelle commande (tarif du 24/12/2026) : « Carte grise » (150 €) ; la préparation est dans la ligne « Livraison et préparation ».
   // ⚠ Quand des clients ayant commandé au nouveau tarif utiliseront ce parcours, il faudra relire le montant de LEUR réservation.
   const cgNew = !dejaClient;
   const registrationTotal = (wantsCarteGrise ? (cgNew ? quote.registrationPrice : REGISTRATION_PRICE_OLD) : 0) * quantity;
@@ -132,6 +132,9 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
   const totalTTC = transport === null ? null : vehiclesTotal + transport + registrationTotal + miseALaRouteTotal - discount;
 
   const postalComplete = /^[0-9]{5}$/.test(postal);
+  // Confort et Confort Plus : ligne « Livraison et préparation » au tarif unique ; Essentielle (ou transport personnalisé) : « Livraison à domicile ».
+  const flatDelivery = isFlatDelivery(model) && manualAmount === null;
+  const deliveryLineName = flatDelivery ? DELIVERY_FLAT_LABEL : "Livraison à domicile";
   const departementLivraison = quote.delivery.department ?? "";
   const livraisonValue = noDelivery ? "retrait sur place" : manualAmount !== null ? String(manualAmount) : quote.delivery.status === "estimated" ? String(quote.delivery.price) : "sur devis";
   const deliveryLabel = noDelivery ? "Retrait sur place" : manualAmount !== null ? euro(manualAmount) : !postalComplete ? "—" : postalLoading ? "Calcul…" : quote.delivery.status === "estimated" ? euro(quote.delivery.price) : "Sur devis";
@@ -341,7 +344,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     const read = cocRef.current ? await Promise.race([cocRef.current, new Promise<null>(res => setTimeout(() => res(null), 15000))]) : null;
     const vin = read?.ok && vinValid(read.vin) ? read.vin : manualVin.length === 17 && !/[IOQ]/.test(manualVin) ? manualVin : "";
     const prices: [string, string][] = [[`${VERSION_FORM[model].devis} x${quantity}`, pdfEuros(vehiclesTotal)]];
-    prices.push(noDelivery ? ["Retrait sur place", pdfEuros(0)] : [`Livraison à domicile${postalComplete ? ` (code postal ${postal})` : ""}`, transport === null ? "sur devis" : pdfEuros(transport)]);
+    prices.push(noDelivery ? ["Retrait sur place", pdfEuros(0)] : [`${deliveryLineName}${postalComplete ? ` (code postal ${postal})` : ""}`, transport === null ? "sur devis" : pdfEuros(transport)]);
     if (wantsCarteGrise) prices.push([cgNew ? `${REGISTRATION_LABEL} x${quantity} : ${REGISTRATION_INVOICE_DETAIL}` : `${cgLineLabel} x${quantity}`, pdfEuros(registrationTotal)]);
     if (miseALaRouteTotal > 0) prices.push([`${MISE_A_LA_ROUTE_LABEL} x${quantity}`, pdfEuros(miseALaRouteTotal)]);
     if (discount > 0) prices.push(["Remise commerciale", `- ${pdfEuros(discount)}`]);
@@ -408,7 +411,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
     <div className={s.summaryHead}><img src={MODELS[model].img} alt="" /><div><small>Votre véhicule</small><strong>{VEHICLES[model].label}{quantity > 1 ? ` × ${quantity}` : ""}</strong></div></div>
     <dl>
       <div><dt>Véhicule</dt><dd>{euro(vehiclesTotal)}</dd></div>
-      <div><dt>{noDelivery ? "Retrait sur place" : "Livraison à domicile"}{!noDelivery && quote.delivery.status === "estimated" ? <small> · {postal}</small> : null}</dt><dd className={deliveryOk ? "" : s.muted}>{noDelivery ? euro(0) : deliveryLabel}</dd></div>
+      <div><dt>{noDelivery ? "Retrait sur place" : deliveryLineName}{!noDelivery && quote.delivery.status === "estimated" ? <small> · {postal}</small> : null}</dt><dd className={deliveryOk ? "" : s.muted}>{noDelivery ? euro(0) : deliveryLabel}</dd></div>
       <div><dt>{cgNew ? <>{REGISTRATION_LABEL}{wantsCarteGrise ? <small> · {REGISTRATION_DETAIL}</small> : null}</> : "Carte grise (formalités)"}</dt><dd className={wantsCarteGrise ? "" : s.muted}>{wantsCarteGrise ? euro(registrationTotal) : "Non demandée"}</dd></div>
       {miseALaRouteTotal > 0 ? <div><dt>{MISE_A_LA_ROUTE_LABEL}</dt><dd>{euro(miseALaRouteTotal)}</dd></div> : null}
       {discount > 0 ? <div><dt>Remise</dt><dd>- {euro(discount)}</dd></div> : null}
@@ -452,7 +455,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
       </section>
 
       <ul className={s.trust}>
-        <li><span>{Icon.truck}</span><div><b>Livraison à domicile</b><small>Prix selon votre code postal</small></div></li>
+        <li><span>{Icon.truck}</span><div><b>Livraison à domicile</b><small>Confort : {euro(DELIVERY_FLAT_PRICE)} partout en France métropolitaine, préparation comprise</small></div></li>
         <li><span>{Icon.doc}</span><div>{dossierOnly ? <><b>Carte grise gérée</b><small>Formalités {euro(REGISTRATION_PRICE_OLD)}</small></> : <><b>{REGISTRATION_LABEL}</b><small>{euro(REGISTRATION_PRICE)} : {REGISTRATION_DETAIL}</small></>}</div></li>
         <li><span>{Icon.upload}</span><div><b>Documents en ligne</b><small>Photo ou PDF acceptés</small></div></li>
         <li><span>{Icon.shield}</span><div><b>Garantie 2 ans</b><small>Selon conditions de garantie</small></div></li>
@@ -518,7 +521,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
               <div className={`${s.deliveryBox} ${deliveryOk && (postalComplete || noDelivery) ? s.deliveryOk : ""}`} aria-live="polite" data-testid="delivery-price">
                 <small>{noDelivery ? "Remise du véhicule" : "Livraison à votre porte"}</small>
                 <strong>{deliveryLabel}</strong>
-                <span>{noDelivery ? "Aucun frais de livraison" : manualAmount !== null ? "Transport personnalisé" : !postalComplete ? "Saisissez vos 5 chiffres" : quote.delivery.status === "estimated" ? (postalVerified ? postalCities.slice(0, 2).join(", ") + (postalCities.length > 2 ? "…" : "") : "Tarif forfaitaire de la zone") : "Tarif personnalisé avant confirmation"}</span>
+                <span>{noDelivery ? "Aucun frais de livraison" : manualAmount !== null ? "Transport personnalisé" : !postalComplete ? "Saisissez vos 5 chiffres" : quote.delivery.status === "estimated" ? (postalVerified ? postalCities.slice(0, 2).join(", ") + (postalCities.length > 2 ? "…" : "") : (flatDelivery ? "Tarif unique en France métropolitaine" : "Tarif forfaitaire de la zone")) : "Tarif personnalisé avant confirmation"}</span>
               </div>
             </div>
             {!noDelivery && manualAmount === null && quote.delivery.status === "manual" && postalComplete ? <p className={s.note}>{quote.delivery.reason}. Nous vous communiquerons un tarif personnalisé avant toute confirmation — ou <a href={WHATSAPP} target="_blank" rel="noreferrer">demandez-le sur WhatsApp</a>.</p> : null}
@@ -544,7 +547,7 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
             <div className={c.choices}>
               <label className={`${c.choice} ${wantsCarteGrise ? c.choiceOn : ""}`}>
                 <input type="radio" name="service_carte_grise" value="oui" checked={wantsCarteGrise} onChange={() => setWantsCarteGrise(true)} />
-                <span><b>Oui, je confie la carte grise et la mise à la route à Neodrive</b><small>{REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} Démarches réalisées avec votre mandat signé.</small><strong>{euro(REGISTRATION_PRICE)}</strong></span>
+                <span><b>Oui, je confie la carte grise à Neodrive</b><small>{REGISTRATION_LABEL} : {euro(REGISTRATION_PRICE)} — {REGISTRATION_DETAIL} Démarches réalisées avec votre mandat signé.</small><strong>{euro(REGISTRATION_PRICE)}</strong></span>
               </label>
               <label className={`${c.choice} ${!wantsCarteGrise ? c.choiceOn : ""}`}>
                 <input type="radio" name="service_carte_grise" value="non" checked={!wantsCarteGrise} onChange={() => setWantsCarteGrise(false)} />
@@ -638,9 +641,9 @@ export default function ReservationCarteGrise({ dossierOnly = false }: { dossier
                     {!noDelivery && (
                       <tr>
                         <td>
-                          Livraison à domicile{postalComplete ? ` (code postal ${postal})` : ""}
+                          {deliveryLineName}{postalComplete ? ` (code postal ${postal})` : ""}
                           <div style={{ fontSize: 12, color: "#555" }}>
-                            {manualAmount !== null ? "Transport personnalisé" : "Prix automatique selon votre code postal"}
+                            {manualAmount !== null ? "Transport personnalisé" : flatDelivery ? DELIVERY_FLAT_DETAIL : "Prix automatique selon votre code postal"}
                           </div>
                         </td>
                         <td style={right}>{transport === null ? "Sur devis" : `${transport} €`}</td>

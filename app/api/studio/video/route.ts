@@ -21,7 +21,7 @@ type Body = Record<string, unknown>;
 type Db = ReturnType<typeof crmDatabase>;
 const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 const MODEL = () => process.env.OPENAI_STUDIO_MODEL || "gpt-4.1";
-const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine. Prix TTC : Essentielle 3 990 €, Confort 4 990 €, Confort Plus 5 990 €. Réservation sans acompte, paiement à la livraison, livraison à domicile partout en France. 45 km/h, 2 places, dès 14 ans avec le permis AM. Vente directe usine : en direct de l'usine, sans intermédiaire, sans concession.`;
+const FACTS = `NeoDrive : voiture sans permis 100 % électrique, neuve, marque toulousaine. Prix TTC : Essentielle 3 990 €, Confort 5 990 €, Confort Plus 6 990 €. Réservation sans acompte, paiement à la livraison, livraison à domicile partout en France. 45 km/h, 2 places, dès 14 ans avec le permis AM. Vente directe usine : en direct de l'usine, sans intermédiaire, sans concession.`;
 const SCENARIOS: Record<string, string> = {
   livraison: "Livraison client : raconter la livraison du jour chez un client, la remise des clés, le plaisir du client.",
   temoignage: "Témoignage : mettre en valeur ce que le client vit et ressent avec sa voiture (sans inventer de citation).",

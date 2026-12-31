@@ -3,7 +3,7 @@
 
 import React, { useRef, useState } from "react";
 import Script from "next/script";
-import { quoteDelivery, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
+import { quoteDelivery, isFlatDelivery, VEHICLES, DELIVERY_FLAT_LABEL, DELIVERY_FLAT_DETAIL, REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL } from "../../lib/neodrive-pricing";
 import { savePdf } from "../../lib/save-pdf";
 
 export default function Reservation() {
@@ -16,18 +16,18 @@ const versions = {
   },
   confort: {
     label: "VSP Version Confort",
-    prix: 4990,
+    prix: VEHICLES.confort.price,
   },
   confortPlus: {
     label: " VSP Version Confort Plus+",
-    prix: 5990,
+    prix: VEHICLES.confortPlus.price,
   },
 };
 
 const [version, setVersion] = useState<keyof typeof versions>("confort");
 
 const prixVehicule = versions[version].prix;
-  // Nouvelle commande : « Carte grise et mise à la route » (lib/neodrive-pricing).
+  // Nouvelle commande : « Carte grise » (lib/neodrive-pricing).
   const carteGrise = REGISTRATION_PRICE;
   const [client, setClient] = useState({
     nom: "",
@@ -46,7 +46,10 @@ const [discount, setDiscount] = useState(0);
   
 
   // Barème commun avec la page /reservation-devis (lib/neodrive-pricing.ts)
-  const delivery = quoteDelivery(client.code_postal || "");
+  // Confort et Confort Plus : « Livraison et préparation » au tarif unique ; Essentielle : grille par zone.
+  const vehicleKey = version === "essentiel" ? "essentielle" as const : version;
+  const flatDelivery = isFlatDelivery(vehicleKey);
+  const delivery = quoteDelivery(client.code_postal || "", new Date(), vehicleKey);
   const autoTransport = delivery.status === "estimated" ? delivery.price : 0;
   const transport = noDelivery
     ? 0
@@ -58,7 +61,7 @@ const [discount, setDiscount] = useState(0);
     : manualTransport
         ? "Tarif personnalisé"
         : delivery.status === "estimated"
-            ? `Zone ${delivery.zone} · département ${delivery.department}`
+            ? (flatDelivery ? `${DELIVERY_FLAT_LABEL} · France métropolitaine` : `Zone ${delivery.zone} · département ${delivery.department}`)
             : (client.code_postal || "").length === 5 ? delivery.reason : "Saisir le code postal";
 const totalTTC =
   (prixVehicule * quantity)
@@ -178,8 +181,8 @@ const totalTTC =
   required
 >
   <option value="essentiel">Version Essentiel — 3 990 € TTC</option>
-  <option value="confort">Version Confort — 4 990 € TTC</option>
-  <option value="confortPlus">Version Confort Plus+ — 5 990 € TTC</option>
+  <option value="confort">Version Confort — 5 990 € TTC</option>
+  <option value="confortPlus">Version Confort Plus+ — 6 990 € TTC</option>
 </select>
 
           <input name="nom" placeholder="Nom" style={input} onChange={handleChange} required />
@@ -190,7 +193,7 @@ const totalTTC =
           <input name="adresse" placeholder="Adresse" style={input} onChange={handleChange} required />
           <input name="code_postal" placeholder="Code postal (5 chiffres)" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" style={input} value={client.code_postal} onChange={(e) => setClient({ ...client, code_postal: e.target.value.replace(/[^0-9]/g, "").slice(0, 5) })} required />
 <div style={{ padding: "12px 14px", borderRadius: 12, margin: "6px 0 10px", background: delivery.status === "estimated" || noDelivery || manualTransport ? "#eaf6ef" : "#fff6e8", color: delivery.status === "estimated" || noDelivery || manualTransport ? "#1d7a4c" : "#7a4a12", fontWeight: 700 }}>
-  Livraison : {noDelivery ? "0 €" : manualTransport ? `${Number(manualTransport)} €` : delivery.status === "estimated" ? `${delivery.price} €` : "sur devis"} <span style={{ fontWeight: 500 }}>— {transportLabel}</span>
+  {flatDelivery && !noDelivery ? DELIVERY_FLAT_LABEL : "Livraison"} : {noDelivery ? "0 €" : manualTransport ? `${Number(manualTransport)} €` : delivery.status === "estimated" ? `${delivery.price} €` : "sur devis"} <span style={{ fontWeight: 500 }}>— {transportLabel}</span>
 </div>
 
 <p style={label}>Nombre de véhicules</p>
@@ -298,9 +301,9 @@ const totalTTC =
   {!noDelivery && (
     <tr>
       <td>
-        Livraison (calculée selon département)
+        {flatDelivery ? DELIVERY_FLAT_LABEL : "Livraison (calculée selon département)"}
         <div style={{ fontSize: 12, color: "#555" }}>
-          Prix automatique selon votre localisation
+          {flatDelivery ? DELIVERY_FLAT_DETAIL : "Prix automatique selon votre localisation"}
         </div>
       </td>
       <td style={right}>{transport} €</td>

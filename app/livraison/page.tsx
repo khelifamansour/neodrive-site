@@ -2,29 +2,30 @@
 
 import RegistrationIncludes from "../_components/RegistrationIncludes";
 import { FormEvent, useMemo, useState } from "react";
-import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, VEHICLES, CURRENT_DELIVERY_GRID, quoteDelivery } from "../../lib/neodrive-pricing";
+import { REGISTRATION_PRICE, REGISTRATION_LABEL, REGISTRATION_DETAIL, REGISTRATION_TAX_NOTE, VEHICLES, CURRENT_DELIVERY_GRID, DELIVERY_FLAT_PRICE, DELIVERY_FLAT_LABEL, DELIVERY_FLAT_DETAIL, isFlatDelivery, quoteDelivery, type VehicleKey } from "../../lib/neodrive-pricing";
 
-type Model = { id: string; name: string; price: number };
+type Model = { id: string; key: VehicleKey; name: string; price: number };
 type Simulation = {
   city: string;
   department: string;
   distanceOneWay: number;
   roundTripDistance: number;
   totalMissionHours: number;
-  /** null = sur devis (Corse, outre-mer). */
-  deliveryPrice: number | null;
+  /** Code postal simulé : le tarif de livraison est recalculé selon la version choisie. */
+  postalCode: string;
 };
 
 const MODELS: Model[] = [
-  { id: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
-  { id: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
-  { id: "lithium", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
+  { id: "confort", key: "confort", name: VEHICLES.confort.label, price: VEHICLES.confort.price },
+  { id: "essentielle", key: "essentielle", name: VEHICLES.essentielle.label, price: VEHICLES.essentielle.price },
+  { id: "lithium", key: "confortPlus", name: VEHICLES.confortPlus.label, price: VEHICLES.confortPlus.price },
 ];
 
-// Ligne « Carte grise et mise à la route » des nouvelles commandes (lib/neodrive-pricing).
+// Ligne « Carte grise » des nouvelles commandes (lib/neodrive-pricing).
 const REGISTRATION_PACKAGE_PRICE = REGISTRATION_PRICE;
 const ORIGIN = { lat: 43.4607, lon: 1.3256, label: "Muret (31)" };
-// Grille en vigueur (lib/neodrive-pricing) : ne jamais recopier les montants ici.
+// Grille par zone en vigueur (lib/neodrive-pricing), valable pour l'Essentielle seulement : ne jamais recopier les montants ici.
+// Confort et Confort Plus : « Livraison et préparation » au tarif unique DELIVERY_FLAT_PRICE.
 const ZONES = [
   { title: "Zone 1", price: CURRENT_DELIVERY_GRID[0], text: "Haute-Garonne, Tarn, Tarn-et-Garonne, Gers, Ariège" },
   { title: "Zone 2", price: CURRENT_DELIVERY_GRID[1], text: "Sud-Ouest et départements proches : Aude, Aveyron, Lot, Lot-et-Garonne, Gironde, Hautes-Pyrénées, Pyrénées-Orientales, Hérault, Gard, Landes, Dordogne, Corrèze, Haute-Vienne, Cantal" },
@@ -36,9 +37,9 @@ function money(value: number) {
   return `${Math.round(value).toLocaleString("fr-FR")} €`;
 }
 
-/** Tarif de livraison en vigueur pour un code postal (null = sur devis). */
-function deliveryPriceFor(postalCode: string): number | null {
-  const quote = quoteDelivery(postalCode);
+/** Tarif de livraison en vigueur pour un code postal et une version (null = sur devis : Corse, outre-mer). */
+function deliveryPriceFor(postalCode: string, vehicle: VehicleKey): number | null {
+  const quote = quoteDelivery(postalCode, new Date(), vehicle);
   return quote.status === "estimated" ? quote.price : null;
 }
 
@@ -123,7 +124,6 @@ export default function LivraisonFusionPage() {
     setLoading(true);
     try {
       const route = await getRouteForPostalCode(clean);
-      const deliveryPrice = deliveryPriceFor(clean);
       const roundTripDistance = route.distanceKm * 2;
       const drivingHours = route.durationHours * 2;
       const pauseHours = Math.floor(drivingHours / 4.5) * 0.5;
@@ -134,7 +134,7 @@ export default function LivraisonFusionPage() {
         distanceOneWay: route.distanceKm,
         roundTripDistance,
         totalMissionHours,
-        deliveryPrice,
+        postalCode: clean,
       });
     } catch (caught) {
       setSimulation(null);
@@ -144,8 +144,10 @@ export default function LivraisonFusionPage() {
     }
   }
 
-  const total = simulation && simulation.deliveryPrice != null
-    ? selectedModel.price + simulation.deliveryPrice + REGISTRATION_PACKAGE_PRICE
+  const flatDelivery = isFlatDelivery(selectedModel.key);
+  const deliveryPrice = simulation ? deliveryPriceFor(simulation.postalCode, selectedModel.key) : null;
+  const total = simulation && deliveryPrice != null
+    ? selectedModel.price + deliveryPrice + REGISTRATION_PACKAGE_PRICE
     : null;
 
   const shortTrip = simulation ? simulation.distanceOneWay < 120 : false;
@@ -214,9 +216,9 @@ export default function LivraisonFusionPage() {
                 <strong>{money(selectedModel.price)}</strong>
               </article>
               <article>
-                <span>Livraison à domicile</span>
-                <strong>{simulation.deliveryPrice != null ? money(simulation.deliveryPrice) : "Sur devis"}</strong>
-                <small>Transport, déchargement, remise des clés et prise en main.</small>
+                <span>{flatDelivery ? DELIVERY_FLAT_LABEL : "Livraison à domicile"}</span>
+                <strong>{deliveryPrice != null ? money(deliveryPrice) : "Sur devis"}</strong>
+                <small>{flatDelivery ? DELIVERY_FLAT_DETAIL.charAt(0).toUpperCase() + DELIVERY_FLAT_DETAIL.slice(1) : "Transport, déchargement, remise des clés et prise en main. Pour l’Essentielle, le tarif dépend de votre département."}</small>
               </article>
               <article>
                 <span>{REGISTRATION_LABEL}</span>
@@ -232,7 +234,7 @@ export default function LivraisonFusionPage() {
             </div>
 
             <div className={shortTrip ? "contextNote short" : "contextNote"}>
-              <b>{shortTrip ? "Pourquoi un forfait minimum, même à proximité ?" : "Un forfait pour une mission complète"}</b>
+              <b>{shortTrip ? "Pourquoi un forfait, même à proximité ?" : "Un forfait pour une mission complète"}</b>
               <p>
                 {shortTrip
                   ? "Même pour une courte distance, une livraison nécessite un créneau dédié, un conducteur, un véhicule tracteur et une remorque, ainsi que le chargement et l’arrimage du véhicule, le déchargement, la remise des clés, l’inspection et la prise en main. Le tarif ne correspond donc pas à un simple prix au kilomètre."
@@ -280,9 +282,16 @@ export default function LivraisonFusionPage() {
       <section className="section prices">
         <div className="heading">
           <span className="eyebrow">FORFAITS DE LIVRAISON</span>
-          <h2>Des tarifs simples selon votre zone.</h2>
-          <p>Le tarif exact est confirmé avant la réservation. Vous savez ainsi à l’avance combien vous coûtera la livraison de votre NeoDrive.</p>
+          <h2>Remise livraison sur la Confort : {money(DELIVERY_FLAT_PRICE)} partout en France métropolitaine, au lieu de {money(CURRENT_DELIVERY_GRID[0])} à {money(CURRENT_DELIVERY_GRID[3])}.</h2>
+          <p>Pour la Confort et la Confort Plus, la ligne « {DELIVERY_FLAT_LABEL} » coûte {money(DELIVERY_FLAT_PRICE)}, quelle que soit votre adresse en France métropolitaine. Une Confort livrée avec sa carte grise revient ainsi à {money(VEHICLES.confort.price + DELIVERY_FLAT_PRICE + REGISTRATION_PRICE)} TTC. Corse et outre-mer : sur devis.</p>
         </div>
+        <div className="zones">
+          <article>
+            <div className="zoneTop"><span>Confort et Confort Plus</span><strong>{money(DELIVERY_FLAT_PRICE)}</strong></div>
+            <p>{DELIVERY_FLAT_LABEL} : {DELIVERY_FLAT_DETAIL}</p>
+          </article>
+        </div>
+        <p className="fine"><b>Pour l’Essentielle seulement</b>, la livraison dépend de votre zone :</p>
         <div className="zones">
           {ZONES.map((zone) => (
             <article key={zone.title}>
@@ -291,7 +300,7 @@ export default function LivraisonFusionPage() {
             </article>
           ))}
         </div>
-        <p className="fine">Les forfaits de livraison incluent le chargement et l’arrimage, le transport, le déchargement, la remise des clés et la prise en main. La préparation et les contrôles techniques du véhicule font partie de la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PRICE)}) : {REGISTRATION_DETAIL}</p>
+        <p className="fine">La livraison comprend le chargement et l’arrimage, le transport, le déchargement, la remise des clés et la prise en main. Pour la Confort et la Confort Plus, la préparation et les contrôles du véhicule par un technicien (environ 2 heures) et l’essai routier font partie de la ligne « {DELIVERY_FLAT_LABEL} » ({money(DELIVERY_FLAT_PRICE)}). La carte grise est une ligne à part, « {REGISTRATION_LABEL} » ({money(REGISTRATION_PRICE)}) : {REGISTRATION_DETAIL}</p>
       </section>
 
       <section className="section included">
@@ -340,7 +349,7 @@ export default function LivraisonFusionPage() {
         <div className="faqList">
           <details><summary>Puis-je venir chercher le véhicule sur place ?</summary><p>Non. Nos sites logistiques, avec circulation de véhicules, remorques et opérations de manutention, ne sont pas conçus pour recevoir le public. Une remise sur un point adapté peut être proposée selon la région.</p></details>
           <details><summary>Pourquoi le tarif ne dépend-il pas uniquement des kilomètres ?</summary><p>Parce que chaque livraison mobilise une personne, du matériel de transport et un créneau dédié, avec chargement et arrimage du véhicule, transport, déchargement, remise des clés, inspection et prise en main.</p></details>
-          <details><summary>Que comprend la ligne « {REGISTRATION_LABEL} » ({money(REGISTRATION_PACKAGE_PRICE)}) ?</summary><RegistrationIncludes /><p>{money(REGISTRATION_PACKAGE_PRICE)}, compris dans le budget global.</p></details>
+          <details><summary>Que comprennent les lignes « {REGISTRATION_LABEL} » ({money(REGISTRATION_PACKAGE_PRICE)}) et « {DELIVERY_FLAT_LABEL} » ({money(DELIVERY_FLAT_PRICE)}) ?</summary><RegistrationIncludes /><p>Ces deux montants sont compris dans le budget global.</p></details>
           <details><summary>Puis-je voir le véhicule avant l’achat ?</summary><p>Oui. Selon les disponibilités, nous pouvons organiser une présentation en visio, envoyer des photos et vidéos, ou proposer une démonstration locale sur rendez-vous.</p></details>
           <details><summary>Quand est-ce que je paie ?</summary><p>Selon les modalités prévues sur votre commande, le paiement peut être finalisé au moment de la remise du véhicule.</p></details>
         </div>

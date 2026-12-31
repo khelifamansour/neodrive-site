@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { applyStoredSecrets, isAuthorized } from "../../../lib/integrations";
+import { computeAlerts, opsMembers, weeklyAnalysis } from "../../../lib/surveillance";
 import { crmDatabase } from "../../../lib/crm-agent";
 import { brevoReady, sendEmail, OWNER_EMAIL } from "../../../lib/brevo";
 import { ACTION_FR, ROLES, endSessions, newCode, sha } from "../../../lib/team";
@@ -54,6 +55,20 @@ export async function PUT(req: Request) {
   const b = await req.json().catch(() => ({})) as Record<string, any>;
   if (!isAuthorized(req, String(b.passcode || ""))) return NextResponse.json({ ok: false, error: "Code incorrect" }, { status: 401 });
   const db = crmDatabase(); const id = Number(b.id) || 0;
+
+  // « 🚨 Opérations bloquées » : points en retard, analyse de la semaine et réglage du second opérateur.
+  if (b.action === "ops") {
+    const members = await opsMembers(db);
+    const [alerts, week, { data: st }] = await Promise.all([computeAlerts(db, members), weeklyAnalysis(db, members), db.from("marketing_settings").select("value").eq("key", "crm_second_operateur").maybeSingle()]);
+    const who = (m: number | null) => m === null ? "à vous" : members.find(x => x.id === m)?.name || "équipe";
+    return NextResponse.json({ ok: true, alerts: alerts.map(a => ({ key: a.key, level: a.level, title: a.title, detail: a.detail, who: who(a.member_id) })), week, second: Boolean((st?.value as { enabled?: boolean } | undefined)?.enabled) });
+  }
+  if (b.action === "second_operator") {
+    const enabled = b.enabled === true; const at = new Date().toISOString();
+    const { error } = await db.from("marketing_settings").upsert({ key: "crm_second_operateur", value: { enabled, since: at }, description: "Passage automatique d'une fiche sans réponse à un second opérateur (activé par le fondateur)", updated_at: at });
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, enabled });
+  }
 
   if (b.action === "list") {
     const { data: members } = await db.from("team_members").select("id,name,role,phone,email,active,expires_at,revoked_at,last_seen_at,can_see_numbers,ringover_number,max_views_per_hour,note,created_at,sections").order("created_at", { ascending: false });

@@ -44,7 +44,8 @@ export const DEFAULT_SIM: SimHyp = {
   equipe_mois: 1, equipe_gain: 20,
   reseau_mois: 4, reseau_par_mois: 2, reseau_max: 16,
   // Coûts réels (nov. 2026) : usine 1 771 $ à 1 € = 1,10 $ ; fret ≈ 530 $, droits 10 %, transitaire, dépotage, stockage ≈ 1 030 €.
-  // Net HT : Confort 4 990 € TTC + livraison moyenne 550 € TTC + 50 € gagnés sur la carte grise.
+  // Net HT de départ (avant le tarif 3) : Confort 4 990 € TTC + livraison moyenne 550 € TTC + 50 € gagnés sur la carte grise, soit 5 690 € TTC payés par le client.
+  // Tarif 3 (24/12/2026) : Confort 5 990 € + livraison et préparation 350 € + carte grise 150 € = 6 490 € TTC, soit une hausse de 800 € TTC par rapport à ce départ.
   // Livraison : Serge (≈ 5 000 €) + déplacements (≈ 5 000 €) pour ≈ 24 voitures, soit ≈ 420 € par voiture.
   part_sud: 55, prix_ttc: 5690, net_direct: 4666, usine: 1611, arrivee: 1030, livraison: 420, net_revendeur: 3800,
   cap_livreur: 14, par_conteneur: 9, fixes: 4500, livreur_nord: 1500,

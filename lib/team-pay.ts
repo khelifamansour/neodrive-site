@@ -138,7 +138,7 @@ export function assignItems(t: PayTerms, months: string[], items: PayItem[], fro
 }
 
 /** Dossier : champs obligatoires pour envoyer une facture. */
-export type Profile = { full_name?: string | null; address?: string | null; ae_number?: string | null; email?: string | null; bank_holder?: string | null; bank_name?: string | null; iban?: string | null; rib?: string | null; bic?: string | null; docs?: Record<string, { path: string; filename?: string | null; uploaded_at: string }> | null };
+export type Profile = { full_name?: string | null; address?: string | null; ae_number?: string | null; email?: string | null; bank_holder?: string | null; bank_name?: string | null; iban?: string | null; rib?: string | null; bic?: string | null; rip_dzd?: string | null; docs?: Record<string, { path: string; filename?: string | null; uploaded_at: string }> | null };
 export const DOSSIER_DOCS = [
   { id: "identite", label: "Carte d'identité ou passeport", hint: "Photo lisible (recto et verso) ou PDF." },
   { id: "domicile", label: "Justificatif de domicile", hint: "Facture, attestation de résidence… de moins de 3 mois." },
