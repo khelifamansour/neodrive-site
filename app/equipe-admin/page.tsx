@@ -47,6 +47,7 @@ export default function EquipeAdmin() {
   const [rapports, setRapports] = useState<RMember[] | null>(null); const [showRap, setShowRap] = useState(false); const [showSuivi, setShowSuivi] = useState(false);
   const [fbUnread, setFbUnread] = useState(0); const [fb, setFb] = useState<FB[] | null>(null); const [fbLabels, setFbLabels] = useState<Record<string, string>>({}); const [showFb, setShowFb] = useState(false); const [openRep, setOpenRep] = useState<string | null>(null);
   const [chat, setChat] = useState<number | null>(null); const [thread, setThread] = useState<TM[] | null>(null); const [reply, setReply] = useState("");
+  const [showOld, setShowOld] = useState(false);
 
   const call = async (body: object, pc = code) => { const r = await fetch("/api/equipe-admin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc, ...body }) }); const j = await r.json().catch(() => ({ ok: false })); if (r.status === 401) setAuthed(false); if (!j.ok) throw new Error(j.error || "Erreur"); return j; };
   const [showAff, setShowAff] = useState(false);
@@ -65,7 +66,10 @@ export default function EquipeAdmin() {
   const toggleRap = async () => { if (showRap) { setShowRap(false); return; } setShowRap(true); setRapports(null); await loadRap(); };
   const toggleSuivi = async () => { if (showSuivi) { setShowSuivi(false); return; } setShowSuivi(true); if (!rapports) await loadRap(); };
   const toggleFb = async () => { if (showFb) { setShowFb(false); return; } setShowFb(true); setFb(null); try { const j = await call({ action: "feedback" }); setFb(j.items); setFbLabels(j.labels || {}); setFbUnread(0); } catch (e) { setMsg((e as Error).message); } };
-  const totalUnread = members.reduce((n, m) => n + (m.unread || 0), 0);
+  // Les accès coupés (anciens recrutés) restent en base avec leur historique, mais sont masqués par défaut.
+  const oldCount = members.filter(m => m.revoked_at).length;
+  const shown = showOld ? members : members.filter(m => !m.revoked_at);
+  const totalUnread = shown.reduce((n, m) => n + (m.unread || 0), 0);
   const access = typeof window !== "undefined" ? `${window.location.origin}/equipe` : "/equipe";
 
   if (!authed) return <main style={{ background: "#f6f4f0", minHeight: "100vh", fontFamily: "system-ui, Arial, sans-serif" }}><form onSubmit={e => { e.preventDefault(); load(); }} style={{ maxWidth: 380, margin: "0 auto", padding: "80px 16px" }}>
@@ -121,14 +125,14 @@ export default function EquipeAdmin() {
         </table></div>
       </div>)}
     </section> : null}
-    {totalUnread ? <p style={{ ...box, borderColor: "#f05a28", background: "#fff7f3", fontWeight: 700 }}>💬 {totalUnread} message{totalUnread > 1 ? "s" : ""} non lu{totalUnread > 1 ? "s" : ""} de l'équipe : {members.filter(m => m.unread).map(m => `${m.name} (${m.unread})`).join(" · ")}</p> : null}
+    {totalUnread ? <p style={{ ...box, borderColor: "#f05a28", background: "#fff7f3", fontWeight: 700 }}>💬 {totalUnread} message{totalUnread > 1 ? "s" : ""} non lu{totalUnread > 1 ? "s" : ""} de l'équipe : {shown.filter(m => m.unread).map(m => `${m.name} (${m.unread})`).join(" · ")}</p> : null}
     {newCode ? <div style={{ ...box, borderColor: "#f05a28", background: "#fff7f3" }}>
       <b>Code de {newCode.name} : <span style={{ fontSize: 22, letterSpacing: 2 }}>{newCode.code}</span></b>
       <p style={{ margin: "6px 0" }}>Il ne sera plus affiché : transmettez-le maintenant, en main propre ou par message privé, avec le lien {access}. Si vous le perdez, générez un nouveau code.</p>
       <button onClick={() => setNewCode(null)} style={btn("#777")}>J'ai noté le code</button>
     </div> : null}
 
-    {members.map(m => {
+    {shown.map(m => {
       const expired = m.expires_at && new Date(m.expires_at).getTime() < Date.now(); const on = m.active && !expired;
       return <section key={m.id} style={box}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -195,6 +199,8 @@ export default function EquipeAdmin() {
         </div> : null}
       </section>;
     })}
+
+    {oldCount ? <p style={{ margin: "8px 0" }}><button type="button" onClick={() => setShowOld(!showOld)} style={btn("#777")}>{showOld ? "Masquer les anciens" : `Voir les anciens (${oldCount})`}</button></p> : null}
 
     <form onSubmit={create} style={box}>
       <b>Créer un accès</b>
