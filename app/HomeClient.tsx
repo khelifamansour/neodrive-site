@@ -13,18 +13,47 @@ export default function HomeClient() {
         <div className="heroContent">
           <span className="badge">🇫🇷 Marque toulousaine</span>
           <h1>Pourquoi acheter une voiture qui a déjà roulé ?</h1>
-          <p className="price">Dès 3 990 €</p>
+          <p className="price">6 490 €<small>livrée chez vous, carte grise comprise</small></p>
+          <p className="priceSub">NeoDrive Confort neuve, en stock · Essentielle dès 3 990 €</p>
           <CreditHero />
           <p className="subtitle">La NeoDrive est une voiture électrique sans permis neuve, en acier et garantie 2 ans. Pas en plastique, pas déjà utilisée.</p>
-          <div className="heroProof">
-            <span>✓ 0 € d’acompte</span>
-            <span>✓ Paiement à la livraison</span>
-            <span>✓ Garantie 2 ans</span>
-          </div>
+          <ul className="heroArgs">
+            <li><b>2 500 €</b> de moins qu’une Citroën Ami neuve</li>
+            <li><b>0 € d’acompte</b> : vous payez à la livraison</li>
+            <li><b>Garantie 2 ans</b>, intervention chez vous</li>
+            <li><b>Carrosserie acier</b>, chauffage, caméra de recul</li>
+          </ul>
           <div className="heroActions">
             <a href="/reservation-devis" className="reserveBtn">Réserver</a>
             <a href="/videos" className="secondaryBtn">▶ Voir les vidéos</a>
           </div>
+        </div>
+      </section>
+
+      <section className="trustBar">
+        <div><strong>Des centaines</strong><span>de véhicules livrés en 6 ans</span></div>
+        <div><strong>41 départements</strong><span>déjà livrés, partout en France</span></div>
+        <div><strong>6 ans</strong><span>d’expérience · Muret (31), près de Toulouse</span></div>
+      </section>
+
+      <section className="clientMoments">
+        <div className="sectionHeader compact">
+          <span className="miniBadge">La confiance en images</span>
+          <h2>Ils l’ont reçue. Ils en parlent.</h2>
+        </div>
+        <div className="clientGrid">
+          <article>
+            <video controls preload="metadata" playsInline poster="/temoignage-yonne.jpg"><source src="https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/site/temoignage-yonne.mp4" type="video/mp4" /></video>
+            <div><strong>Témoignage cliente</strong><span>Yonne</span></div>
+          </article>
+          <article>
+            <video controls preload="metadata" playsInline><source src="/client2.mp4#t=8" type="video/mp4" /></video>
+            <div><strong>Livraison & prise en main</strong><span>Brest</span></div>
+          </article>
+          <article>
+            <video controls preload="metadata" playsInline><source src="/client1.mp4#t=2" type="video/mp4" /></video>
+            <div><strong>Livraison client</strong><span>Région de Strasbourg</span></div>
+          </article>
         </div>
       </section>
 
@@ -50,14 +79,15 @@ export default function HomeClient() {
             <p className="cmpEnd bad">À la fin : vous rendez la voiture. Tout cet argent est perdu.</p>
           </article>
           <article className="cmpCard">
-            <span className="cmpTag">Occasion</span>
-            <h3>Moins chère au départ, plus chère à l’usage</h3>
+            <span className="cmpTag">Occasion entre particuliers</span>
+            <h3>Pas forcément moins chère, et beaucoup plus risquée</h3>
             <ul>
-              <li><span>Batterie et pièces déjà usées</span><b>pannes</b></li>
-              <li><span>Garantie courte, voire aucune</span><b>réparations à vos frais</b></li>
-              <li><span>Historique souvent inconnu</span><b>risque</b></li>
+              <li><span>Contrôle technique à passer, réparations à prévoir</span><b>frais</b></li>
+              <li><span>Batterie souvent fatiguée : moins d’autonomie</span><b>usure</b></li>
+              <li><span>Pannes et mauvaises surprises après l’achat</span><b>risque</b></li>
+              <li><span>Vendue en l’état, sans garantie</span><b>0 garantie</b></li>
             </ul>
-            <p className="cmpEnd bad">Une seule grosse panne et l’économie disparaît.</p>
+            <p className="cmpEnd bad">Une seule panne et l’économie disparaît. Chez NeoDrive : voiture neuve, garantie 2 ans.</p>
           </article>
           <article className="cmpCard best">
             <span className="cmpTag">NeoDrive neuve</span>
@@ -78,32 +108,7 @@ export default function HomeClient() {
         </div>
       </section>
 
-      <section className="trustBar">
-        <div><strong>Des centaines</strong><span>de véhicules livrés en 6 ans</span></div>
-        <div><strong>35 départements</strong><span>déjà livrés, partout en France</span></div>
-        <div><strong>6 ans</strong><span>d’expérience · Muret (31), près de Toulouse</span></div>
-      </section>
 
-      <section className="clientMoments">
-        <div className="sectionHeader compact">
-          <span className="miniBadge">La confiance en images</span>
-          <h2>Ils l’ont reçue. Ils en parlent.</h2>
-        </div>
-        <div className="clientGrid">
-          <article>
-            <video controls preload="metadata" playsInline poster="/temoignage-yonne.jpg"><source src="https://tzlsdjzcxdjaatcpwqwn.supabase.co/storage/v1/object/public/social-media/site/temoignage-yonne.mp4" type="video/mp4" /></video>
-            <div><strong>Témoignage cliente</strong><span>Yonne</span></div>
-          </article>
-          <article>
-            <video controls preload="metadata" playsInline><source src="/client2.mp4" type="video/mp4" /></video>
-            <div><strong>Livraison & prise en main</strong><span>Brest</span></div>
-          </article>
-          <article>
-            <video controls preload="metadata" playsInline><source src="/client1.mp4" type="video/mp4" /></video>
-            <div><strong>Livraison client</strong><span>Région de Strasbourg</span></div>
-          </article>
-        </div>
-      </section>
 
 
       <section className="stepsSection">
@@ -143,20 +148,14 @@ export default function HomeClient() {
           <p>Trois versions selon votre budget, votre délai et votre besoin d’autonomie.</p>
         </div>
 
-        <div style={{ maxWidth: 900, margin: "0 auto 22px", background: "#111", color: "#fff", borderRadius: 20, padding: "20px 18px", textAlign: "center" }}>
-          <div style={{ fontSize: 14, letterSpacing: 1, fontWeight: 800, color: "#ff8a4c" }}>NEODRIVE CONFORT · EN STOCK</div>
-          <div style={{ fontSize: "clamp(30px,7vw,48px)", fontWeight: 900, lineHeight: 1.1, margin: "6px 0" }}>5 990 € TTC</div>
-          <div style={{ fontSize: 17, fontWeight: 700 }}>6 490 € livrée chez vous, partout en France, carte grise comprise</div>
-          <div style={{ fontSize: 15, opacity: .85, marginTop: 6 }}>Jusqu’à 70 km d’autonomie · caméra de recul · chauffage · Bluetooth · alarme · livrée en 1 à 4 semaines</div>
-        </div>
 
         <div className="versions">
           <article className="card simple">
-            <span className="tag green">VERSION D’APPEL</span>
+            <span className="tag green">PETIT BUDGET</span>
             <h3>Essentiel</h3>
             <p className="cardPrice">3 990 € TTC</p>
             <FinanceHint price={3990} />
-            <p className="cardText">La version d’appel : le prix le plus bas, une petite batterie pour les petits déplacements, sans équipement.</p>
+            <p className="cardText">Le prix le plus bas : une petite batterie pour les petits trajets du quotidien, sans les équipements de la Confort.</p>
             <div className="infoBox"><strong>⏳ Sur commande</strong><span>6 à 8 mois environ</span></div>
             <ul>
               <li>Voiture neuve</li>
@@ -219,13 +218,13 @@ export default function HomeClient() {
         </div>
         <div className="whyGrid">
           <article><b>01</b><h3>Carrosserie acier</h3><p>Une structure et des panneaux en acier, là où beaucoup de voitures sans permis sont en plastique.</p></article>
-          <article><b>02</b><h3>2 200 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
+          <article><b>02</b><h3>2 500 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 490 € pour une Citroën Ami de base.*</p></article>
           <article><b>03</b><h3>Vraiment équipée</h3><p>Chauffage, caméra de recul, Bluetooth / USB et alarme antivol sur la version Confort.</p></article>
           <article><b>04</b><h3>0 € d’acompte</h3><p>Livraison jusqu’à votre domicile. Vous payez tout le jour de la livraison.</p></article>
           <article><b>05</b><h3>Un vrai service, réactif</h3><p>Partout en France, un ingénieur échange directement avec vous. Pièces détachées disponibles sous 48 h et assistance technique dédiée.</p></article>
           <article><b>06</b><h3>Véhicule fiable et simple</h3><p>Un véhicule fiable et simple, conçu de façon modulaire pour un entretien facile au quotidien.</p></article>
         </div>
-        <p className="whyNote">* Tarif constructeur Citroën Ami relevé sur citroen.fr en août 2026, version d’entrée de gamme. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
+        <p className="whyNote">* Tarif constructeur Citroën Ami relevé sur citroen.fr le 31 décembre 2026, version d’entrée de gamme. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
       </section>
 
 
@@ -385,6 +384,12 @@ export default function HomeClient() {
         .cmpCtaTitle{font-size:clamp(24px,5.5vw,36px);font-weight:900;line-height:1.2}.cmpCtaSub{font-size:15px;opacity:.85;margin-top:10px;line-height:1.5}
         .cmpBtn{display:inline-block;margin-top:16px;padding:14px 22px;border-radius:14px;text-decoration:none}
         @media(max-width:900px){.cmpGrid{grid-template-columns:1fr}.cmpCard h3{font-size:20px}}
+        .price small{display:block;font-size:clamp(15px,3.6vw,19px);font-weight:800;letter-spacing:0;color:#fff;margin-top:6px;opacity:.95}
+        .priceSub{margin:8px 0 0;color:#e8e8e8;font-weight:700;font-size:15px}
+        .heroArgs{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:640px}
+        .heroArgs li{background:rgba(0,0,0,.45);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);color:#f2f2f2;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35}
+        .heroArgs b{color:#ffb070;font-weight:900}
+        @media(max-width:520px){.subtitle{display:none}.heroArgs{grid-template-columns:1fr}.stepsGrid{grid-template-columns:1fr!important}}
         @media(max-width:900px){.whySection{width:calc(100% - 28px);margin-bottom:62px;padding:30px 24px;border-radius:26px}.whyGrid{grid-template-columns:1fr 1fr;gap:22px}.whyGrid h3{font-size:21px}.whyGrid p{font-size:15px}}
         @media(max-width:520px){.whyGrid{grid-template-columns:1fr}.whyHead h2{font-size:34px;letter-spacing:-1.4px}}
         @media(max-width:480px){.hero{min-height:610px;padding:34px 16px}.badge{font-size:12px;padding:8px 12px}h1{font-size:41px}.price{font-size:40px;margin-top:16px}.subtitle{font-size:17px}.heroProof span:nth-child(3){display:none}.heroActions{margin-top:20px}.trustBar{grid-template-columns:repeat(3,1fr)}.trustBar strong{font-size:16px}.modelsSection,.clientMoments{padding-left:12px;padding-right:12px}.sectionHeader h2,.emotionText h2,.finalCta h2{font-size:30px}.card{padding:21px}.featured .warranty span:nth-of-type(2){font-size:12.5px}.emotionSection{width:calc(100% - 20px)}.clientGrid article div{flex-direction:column;gap:4px}}
