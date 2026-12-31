@@ -14,15 +14,15 @@ export type Suivi = Partial<Record<StepKey, SuiviEntry>>;
 export type StepDef = { key: StepKey; label: string; role: StepRole; manual: boolean; afterDelivery?: boolean; help: string };
 export const STEPS: StepDef[] = [
   { key: "vente", label: "Vente conclue", role: "vendeur", manual: false, help: "La réservation existe : le vendeur passe le client au service client." },
-  { key: "appel", label: "Appel de reprise : adresse confirmée + contrôle de sécurité expliqué", role: "support", manual: true, help: "Appeler le client juste après la vente : confirmer l'adresse de livraison et expliquer que la livraison comprend un contrôle de sécurité." },
-  { key: "cg_lien", label: "Lien carte grise envoyé (pièce d'identité + justificatif de domicile)", role: "support", manual: true, help: "Copier le message ci-dessous et l'envoyer vous-même au client (WhatsApp ou SMS)." },
-  { key: "rib", label: "RIB transmis au client (virement instantané le jour de la livraison)", role: "support", manual: true, help: "Le client doit avoir le RIB et savoir faire un virement instantané le jour J." },
+  { key: "appel", label: "Appel de reprise (par la direction)", role: "fondateur", manual: true, help: "La direction s'en charge. L'équipe n'appelle pas un client qui a réservé." },
+  { key: "cg_lien", label: "Lien carte grise envoyé (pièce d'identité + justificatif de domicile)", role: "fondateur", manual: true, help: "La direction l'envoie au client." },
+  { key: "rib", label: "RIB transmis au client (virement instantané le jour de la livraison)", role: "fondateur", manual: true, help: "La direction le transmet au client." },
   { key: "transport", label: "Transporteur trouvé / plan logistique", role: "logistique", manual: true, help: "Qui livre et à quel prix (onglet 🚚 Logistique)." },
-  { key: "planif", label: "Livraison planifiée (date et créneau)", role: "logistique", manual: true, help: "Date et créneau fixés avec le client." },
+  { key: "planif", label: "Livraison planifiée (date et créneau)", role: "logistique", manual: true, help: "Date et créneau : la direction les fixe avec le client." },
   { key: "paiement", label: "Paiement validé par Mansour", role: "fondateur", manual: false, help: "Seul Mansour valide le paiement. L'équipe ne peut pas cocher cette étape." },
   { key: "livree", label: "Livrée : clés remises", role: "logistique", manual: false, help: "Se coche tout seul quand la livraison est enregistrée." },
   { key: "cg_lance", label: "Carte grise lancée", role: "support", manual: true, afterDelivery: false, help: "Seulement après la validation du paiement par Mansour." },
-  { key: "avis", label: "Appel satisfaction + avis Google demandé", role: "support", manual: true, afterDelivery: true, help: "Une semaine après la carte grise : appeler le client. Content → « Beaucoup de gens pensent que c'est une arnaque parce que nos prix sont très bas. Votre avis nous aiderait énormément, si vous pouvez nous en mettre un. » Mécontent → ne pas demander d'avis : résoudre, rappeler une semaine puis deux semaines après." },
+  { key: "avis", label: "Appel satisfaction + avis Google demandé (direction)", role: "fondateur", manual: true, afterDelivery: true, help: "Une semaine après la carte grise : appeler le client. Content → « Beaucoup de gens pensent que c'est une arnaque parce que nos prix sont très bas. Votre avis nous aiderait énormément, si vous pouvez nous en mettre un. » Mécontent → ne pas demander d'avis : résoudre, rappeler une semaine puis deux semaines après." },
 ];
 export const STEP_KEYS = STEPS.map(s => s.key);
 export const isStepKey = (k: unknown): k is StepKey => typeof k === "string" && (STEP_KEYS as string[]).includes(k);
@@ -106,6 +106,8 @@ export function memberSuiviRoles(m: { role: string; sections?: string[] | null }
 export function canTick(m: { role: string; sections?: string[] | null }, key: StepKey) {
   if (READ_ONLY.includes(key)) return false;
   const def = STEPS.find(s => s.key === key)!; const roles = memberSuiviRoles(m);
+  // Ce qui demande de contacter le client est fait par la direction (règle du 31/12).
+  if (def.role === "fondateur") return false;
   if (roles.includes("support")) return true;
   return roles.includes(def.role);
 }

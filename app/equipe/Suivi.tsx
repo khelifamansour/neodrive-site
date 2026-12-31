@@ -1,4 +1,5 @@
 "use client";
+import NePasAppeler from "./NePasAppeler";
 import { useCallback, useEffect, useState } from "react";
 
 /* Espace équipe – onglet « 📋 Suivi des réservations » : chaque client réservé, étape par étape, de la vente à l'avis Google.
@@ -79,10 +80,8 @@ function ResaCard({ card, readOnly, onChanged, onErr }: { card: Card; readOnly: 
       <span style={{ background: STATUT_COLOR[card.statut] || "#888", color: "#fff", borderRadius: 999, padding: "3px 10px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>{card.statut}</span>
     </div>
     <div style={{ fontSize: 13, marginTop: 6, fontWeight: 700, color: card.blocked ? C.bad : card.next ? C.amber : C.ok }}>{card.next ? `${done} / ${total} étapes faites${card.blocked ? ` · ⚠️ bloquée depuis ${card.waiting_days} jours` : ""}` : "🎉 Tout est fait"}</div>
-    {card.tel || card.adresse ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-      {card.wa ? <><a href={`tel:+${card.wa}`} style={ghost}>📞 {card.tel}</a><a href={`https://wa.me/${card.wa}`} target="_blank" rel="noreferrer" style={ghost}>💬 WhatsApp</a></> : <span style={{ fontSize: 13, color: C.mute }}>📞 {card.tel}</span>}
-      {card.adresse ? <div style={{ fontSize: 13, width: "100%" }}>📍 {card.adresse}</div> : null}
-    </div> : null}
+    <div style={{ marginTop: 8 }}><NePasAppeler small /></div>
+    {card.adresse ? <div style={{ fontSize: 13, marginTop: 6 }}>📍 {card.adresse}</div> : null}
     <div style={{ marginTop: 8 }}>{card.steps.map(s => <StepRow onSendCg={sendCg} key={s.key} s={s} card={card} isNext={card.next === s.key} readOnly={readOnly} busy={busy} onTick={tick} onUntick={untick} />)}</div>
     {ok ? <div style={{ color: C.ok, fontWeight: 700, marginTop: 8 }}>{ok}</div> : null}
     {ko ? <div role="alert" style={{ color: C.bad, fontWeight: 700, marginTop: 8 }}>⛔ {ko}</div> : null}

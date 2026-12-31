@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { colleagueWho, roleLabel } from "../../../../lib/team-anon";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { TEAM_COOKIE, logActivity, maskPhone, teamSession } from "../../../../lib/team";
-import { normalizePhone } from "../../../../lib/crm-agent";
+import { NE_PAS_APPELER, scrubResponse } from "../../../../lib/team-reserved";
+import { crmDatabase } from "../../../../lib/crm-agent";
+import { TEAM_COOKIE, logActivity, teamSession } from "../../../../lib/team";
 import { parisDate } from "../../../../lib/team-day";
 import { suiviAllowed } from "../../../../lib/reservation-suivi";
 
@@ -25,7 +26,6 @@ const DOCS = ["identite", "domicile", "mandat"] as const;
 const DOC_LABEL: Record<string, string> = { identite: "Pièce d'identité", domicile: "Justificatif de domicile", mandat: "Mandat signé" };
 const FIAB = ["fiable", "moyen", "douteux"];
 const FIAB_LABEL: Record<string, string> = { fiable: "Fiable", moyen: "À surveiller", douteux: "Douteux" };
-const CALL_RESULTS: Record<string, string> = { joint: "joint", messagerie: "messagerie", injoignable: "injoignable" };
 const VALIDATION = "à valider par Mansour";
 const COLS = "id,created_at,updated_at,statut,prenom,nom,telephone,adresse,code_postal,ville,departement,modele,couleur,total,date_promise,creneau,livre_at,vin,paiement_confirme_at,pack_confirmed_at,livraison_partner_id,livraison_cout_ht,livraison_mode,logi,notes,lead_id";
 
@@ -98,12 +98,12 @@ async function load(db: DB, member: Row) {
       if (missingDocs.length) alerts.push({ level: "amber", text: `Papiers manquants : ${missingDocs.map(k => DOC_LABEL[k].toLowerCase()).join(", ")}` });
       if (logi.fiabilite === "douteux") alerts.push({ level: "red", text: "Client noté douteux" });
     }
-    const tel = String(r.telephone || "");
     return {
       id, statut: r.statut, client: [cap(first(r.prenom)), String(r.nom || "").trim().toUpperCase()].filter(Boolean).join(" ") || "Client",
       ville: r.ville || "", dep: r.departement || String(r.code_postal || "").slice(0, 2), modele: r.modele || "", couleur: r.couleur || "",
       total: r.total === null || r.total === undefined ? null : Number(r.total), created_at: r.created_at,
-      tel: member.can_see_numbers ? tel : maskPhone(tel), wa: member.can_see_numbers ? normalizePhone(tel) : "",
+      // Toute réservation en vie : la direction s'occupe du client, aucun numéro ne part vers l'équipe.
+      tel: "", wa: "", reserve: true,
       adresse: member.can_see_numbers ? [r.adresse, r.code_postal, r.ville].filter(Boolean).join(" ") : "",
       paid: Boolean(r.paiement_confirme_at), pack: Boolean(r.pack_confirmed_at), cg: cg.get(id) || null, vin: r.vin || "",
       mode: r.livraison_mode || null, partner_id: r.livraison_partner_id ? Number(r.livraison_partner_id) : null,
@@ -121,6 +121,10 @@ async function load(db: DB, member: Row) {
 }
 
 export async function POST(req: Request) {
+  return scrubResponse(await handle(req), crmDatabase());
+}
+
+async function handle(req: Request): Promise<Response> {
   const b = await req.json().catch(() => ({})) as Row;
   const ctx = await teamSession(req); if (!ctx) return deny();
   const member = ctx.member as typeof ctx.member & { sections?: string[]; view_as?: number | null; is_test?: boolean | null };
@@ -146,14 +150,8 @@ export async function POST(req: Request) {
   if (!r) return fail("Réservation introuvable.", 404);
   const logi: Logi = { ...((r.logi || {}) as Logi) };
 
-  if (b.action === "call") {
-    const result = CALL_RESULTS[String(b.result)]; if (!result) return fail("Résultat d'appel inconnu.");
-    logi.appel = { at: new Date().toISOString(), by: who, by_id: Number(member.id), result };
-    await db.from("reservations").update({ logi }).eq("id", id);
-    await appendNote(db, id, `${stamp} 📞 Appel au client : ${result}`);
-    await logActivity(member.id, "tableau_appel", null, { reservation_id: id, result });
-    return NextResponse.json({ ok: true });
-  }
+  // Les clients qui ont réservé ne sont pas appelés par l'équipe (règle du 31/12).
+  if (b.action === "call") return fail(NE_PAS_APPELER, 409);
 
   if (b.action === "save") {
     const p = (b.patch || {}) as Row; const patch: Row = {}; const lines: string[] = []; let touchedLogi = false;

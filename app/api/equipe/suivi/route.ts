@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { colleagueWho, roleLabel } from "../../../../lib/team-anon";
+import { scrubResponse } from "../../../../lib/team-reserved";
+import { crmDatabase } from "../../../../lib/crm-agent";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { TEAM_COOKIE, logActivity, maskPhone, teamSession } from "../../../../lib/team";
-import { normalizePhone } from "../../../../lib/crm-agent";
+import { TEAM_COOKIE, logActivity, teamSession } from "../../../../lib/team";
 import { parisDate } from "../../../../lib/team-day";
 import { prepMessage } from "../../../../lib/carte-grise";
 import { dossierPayState, findDossier, sendDossierToProvider } from "../../../../lib/carte-grise-server";
@@ -85,8 +86,6 @@ async function load(db: DB, member: Row) {
       return { key: st.key, label: def.label, help: def.help, role: def.role, owner, done: st.done, at: st.at, by: st.by ? who(st.by) : st.by, auto: st.auto, detail: st.detail, skipped: st.skipped, tickable, untickable };
     });
     const mine = steps.some(s => !s.done && !s.skipped && (myRoles as string[]).includes(s.role) && !READ_ONLY.includes(s.key));
-    const tel = String(r.telephone || "");
-    const wa = member.can_see_numbers ? normalizePhone(tel) : "";
     const cgLink = r.cg_prep_token ? `${SITE}/carte-grise/preparer/${r.cg_prep_token}` : null;
     const notes = String(r.notes || "").trim().split("\n").filter(Boolean).slice(-4).map(l => l.slice(0, 300));
     // Bouton « envoyer au prestataire » : seulement après validation du paiement par Mansour, sur un dossier pas encore parti.
@@ -95,7 +94,8 @@ async function load(db: DB, member: Row) {
     return {
       id, cg_send, statut: r.statut, prenom: cap(first(r.prenom) || first(r.nom)) || "Client", ville: r.ville || "", dep: r.departement || String(r.code_postal || "").slice(0, 2),
       modele: r.modele || "", couleur: r.couleur || "", seller, created_at: r.created_at,
-      tel: member.can_see_numbers ? tel : maskPhone(tel), wa, adresse: member.can_see_numbers ? [r.adresse, r.code_postal, r.ville].filter(Boolean).join(" ") : "",
+      // Toute réservation en vie : la direction s'occupe du client, aucun numéro ne part vers l'équipe.
+      tel: "", wa: "", reserve: true, adresse: member.can_see_numbers ? [r.adresse, r.code_postal, r.ville].filter(Boolean).join(" ") : "",
       cg_link: cgLink, cg_message: cgLink ? prepMessage(cap(first(r.prenom)), cgLink) : null,
       steps, next: nx.key, waiting_since: nx.since, waiting_days: nx.days, blocked: !!nx.key && nx.days > BLOCKED_DAYS && nx.key !== "paiement", mine: mine || cg_send, notes,
     };
@@ -106,6 +106,10 @@ async function load(db: DB, member: Row) {
 }
 
 export async function POST(req: Request) {
+  return scrubResponse(await handle(req), crmDatabase());
+}
+
+async function handle(req: Request): Promise<Response> {
   const b = await req.json().catch(() => ({})) as Row;
   const ctx = await teamSession(req); if (!ctx) return deny();
   const member = ctx.member as typeof ctx.member & { sections?: string[]; view_as?: number | null; is_test?: boolean | null };

@@ -1,3 +1,5 @@
+import { scrubResponse } from "../../../../lib/team-reserved";
+import { crmDatabase } from "../../../../lib/crm-agent";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -178,6 +180,10 @@ async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Prom
 /* ───────────── Route ───────────── */
 
 export async function POST(req: Request) {
+  return scrubResponse(await handle(req), crmDatabase());
+}
+
+async function handle(req: Request): Promise<Response> {
   const b = await req.json().catch(() => ({})) as Row;
   const ctx = await teamSession(req); if (!ctx) return deny();
   const member = ctx.member as typeof ctx.member & { sections?: string[]; view_as?: number | null; email?: string | null };

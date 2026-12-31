@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parisDate, parisDayStart } from "./team-day";
+import { reservedIndex } from "./team-reserved";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -70,9 +71,10 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
     const add = (kind: string, level: OpsAlert["level"], member_id: number | null, title: string, detail: string, since: string) =>
       out.push({ key: `${kind}:${rid}`, level, member_id, title, detail, since, reservation_id: rid });
     if (!delivered) {
-      if (!s.appel && hoursAgo(r.created_at) > 24) add("appel", "rouge", support?.id ?? null, "Appel de confirmation à faire", `${who} : réservé le ${dfr(r.created_at)}, pas encore rappelé.`, r.created_at);
+      // Règle du 31/12 : l'équipe n'appelle pas un client qui a réservé ; cette alerte ne va qu'au fondateur.
+      if (!s.appel && hoursAgo(r.created_at) > 24) add("appel", "rouge", null, "Client à rappeler par la direction", `${who} : réservé le ${dfr(r.created_at)}, pas encore rappelé.`, r.created_at);
       if (!r.livraison_partner_id && !s.transport && hoursAgo(r.created_at) > 48) add("transport", "orange", logistique?.id ?? null, "Transport à trouver", `${who} : aucun transporteur noté.`, r.created_at);
-      if (r.date_promise && String(r.date_promise) < today) add("date", "rouge", logistique?.id ?? null, "Date de livraison dépassée", `${who} : promise le ${dfr(String(r.date_promise))}. Prévenir le client et refixer une date.`, `${r.date_promise}T12:00:00Z`);
+      if (r.date_promise && String(r.date_promise) < today) add("date", "rouge", logistique?.id ?? null, "Date de livraison dépassée", `${who} : promise le ${dfr(String(r.date_promise))}. La direction prévient le client et refixe une date.`, `${r.date_promise}T12:00:00Z`);
       continue;
     }
     const livre = String(r.livre_at || "");
@@ -83,12 +85,13 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
     if (r.paiement_confirme_at && live.length && !sent && hoursAgo(r.paiement_confirme_at) > 48) add("cg", "rouge", logistique?.id ?? null, "Carte grise à envoyer", `${who} : payé, dossier pas encore parti.`, r.paiement_confirme_at);
     const sentAt = String(sent?.sent_to_provider_at || "");
     if (sentAt && livre.slice(0, 10) >= AVIS_DEPUIS && !s.avis && !r.avis_demande_at && !r.avis_google && !r.avis_at && hoursAgo(sentAt) > 7 * 24)
-      add("avis", "orange", support?.id ?? null, "Appel satisfaction à faire (une semaine après la carte grise)", `${who} : content → demander un avis Google ; mécontent → résoudre et rappeler dans une semaine.`, new Date(new Date(sentAt).getTime() + 7 * DAY).toISOString());
+      add("avis", "orange", null, "Appel satisfaction à faire (une semaine après la carte grise)", `${who} : content → demander un avis Google ; mécontent → résoudre et rappeler dans une semaine.`, new Date(new Date(sentAt).getTime() + 7 * DAY).toISOString());
   }
 
   // ── Demandes de crédit sans appel ──
   const { data: fs } = await db.from("financement_etudes").select("id,created_at,prenom,ville,telephone,statut,journal").gte("created_at", CREDIT_DEPUIS).neq("statut", "abandon").order("id", { ascending: true }).limit(200);
   if (fs?.length) {
+    const reserved = await reservedIndex(db);
     const { data: acts } = await db.from("team_activity").select("lead_id,at").in("action", ["call_result", "note"]).gte("at", CREDIT_DEPUIS).limit(5000);
     const calledIds = [...new Set((acts || []).map(a => Number(a.lead_id)).filter(Boolean))];
     const { data: ls } = calledIds.length ? await db.from("leads").select("id,telephone").in("id", calledIds.slice(0, 1000)) : { data: [] as Row[] };
@@ -98,7 +101,7 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
       const called = p.length === 9 && (acts || []).some(a => phoneOf.get(Number(a.lead_id)) === p && a.at >= f.created_at);
       // Une note d'un membre sur la demande elle-même (page Crédit) vaut aussi compte rendu.
       const noted = ((f.journal || []) as Row[]).some(j => j.by && j.by !== "Site" && j.by !== "Client" && Date.parse(String(j.at)) >= Date.parse(String(f.created_at)));
-      if (called || noted || hoursAgo(f.created_at) < 2) continue;
+      if (called || noted || hoursAgo(f.created_at) < 2 || reserved.phone(f.telephone)) continue;
       out.push({ key: `credit:${f.id}`, level: "rouge", member_id: finance?.id ?? null, title: "Demande de crédit : appeler vite", detail: `${prenom(f)}${f.ville ? ` (${f.ville})` : ""}, demande du ${dfr(f.created_at)}, pas encore de compte rendu d'appel.`, since: f.created_at });
     }
   }

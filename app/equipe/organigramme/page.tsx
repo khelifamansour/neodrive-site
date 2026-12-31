@@ -20,10 +20,10 @@ const ROLES: Role[] = [
     key: "coord", who: "Service client", title: "Coordinatrice générale & relation client", color: "#e8592a", icon: "🎯",
     resume: "Gère chaque client de A à Z une fois la vente conclue, et coordonne toute l'équipe.",
     missions: [
-      "Reprend chaque client juste après la vente : adresse confirmée, livraison expliquée (contrôle de sécurité), lien carte grise, RIB pour le virement à la livraison",
+      "Après la vente, la direction s'occupe du client qui a réservé : la coordinatrice organise le dossier et la logistique, sans l'appeler",
       "Dossier complet : confie la livraison à la logistique et suit jusqu'à la remise des clés ; carte grise lancée uniquement après validation du paiement",
       "Service après-vente et litiges : seule personne qui parle au client, jusqu'à la solution",
-      "Appelle les clients livrés (satisfaction) et leur demande un avis Google",
+      "Note les retours des clients livrés ; les appels aux clients qui ont réservé sont faits par la direction",
       "Coordination : suit les ventes et l'activité de l'équipe, propose les objectifs, gère les imprévus, point chaque semaine avec Mansour",
     ],
     plus: ["Annonces Leboncoin", "Réponses TikTok, Facebook, Instagram", "Analyse marketing", "Relance des anciens contacts et ambassadeurs", "Recrutement et RH après le premier mois"],
@@ -31,7 +31,7 @@ const ROLES: Role[] = [
   {
     key: "chakib", who: "Vente", title: "Ventes particuliers & professionnels", color: "#2563eb", icon: "📞",
     resume: "Son rôle : vendre. D'abord aux particuliers, ensuite aux professionnels.",
-    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main au service client", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
+    missions: ["Appels entrants et demandes du site, de Leboncoin et des réseaux", "Rappels des prospects à la date prévue", "Devis et réservation : conclut la vente puis passe la main à la direction", "Note tout dans le CRM (résultat d'appel, prochain rappel)"],
     plus: ["Ensuite : démarchage de revendeurs (garages, magasins de mobilité), offre par lots", "Nouveaux réseaux : agences, collectivités, partenaires"],
   },
   {

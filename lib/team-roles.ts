@@ -73,7 +73,7 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
     title: "Conseiller particuliers : rappeler vite et conclure",
     mission: [
       "Rappeler très vite chaque nouveau client : les demandes vous sont attribuées automatiquement, c'est dans les premières heures que la vente se joue.",
-      "Conclure une réservation au comptant, puis faire la confirmation ferme (les 3 questions sur la fiche).",
+      "Conclure une réservation au comptant, puis passer la main : la direction s'occupe du client qui a réservé.",
       before ? `${arrive} : d'ici là, vous faites vous-même la confirmation ferme et le suivi de vos réservations.` : "Passer au service client les clients qui hésitent, attendent leur crédit ou ont réservé : il les suit jusqu'à la livraison.",
       "Reprendre en priorité les fiches « 📥 Reçues » : clients Leboncoin ou contacts de l'équipe qui veulent acheter.",
     ],
@@ -89,7 +89,7 @@ function roleDayBase(role: string, o: RoleOpts): RoleDay | null {
       { h: "10 h 30 – 13 h", t: "📞 Appels", d: "Ordre « 🔀 Mélange récents + anciens »." },
       PAUSE_CLOSER,
       { h: "14 h – 14 h 30", t: "🎓 Formation", d: "Le module du jour sur la NeoDrive Academy, puis un exercice « ✍️ Mon script »." },
-      { h: "14 h 30 – 18 h 30", t: before ? "📞 Rappels, confirmations et appels" : "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis la confirmation ferme de vos réservations du jour, puis reprise du mélange." : "« ⏰ À rappeler », puis reprise du mélange. Les réservés et les hésitants : ➡️ au service client." },
+      { h: "14 h 30 – 18 h 30", t: "📞 Rappels et appels", d: before ? "« ⏰ À rappeler », puis reprise du mélange. Un client qui a réservé n'est plus appelé : la direction s'en occupe." : "« ⏰ À rappeler », puis reprise du mélange. Les hésitants : ➡️ au service client. Les réservés : la direction." },
       CR_CLOSER,
     ],
     oldContacts: "Nouveaux, reçus et rappels du jour faits ? Vos anciens contacts : filtre « Tous », ordre « Les plus anciens d'abord ».",

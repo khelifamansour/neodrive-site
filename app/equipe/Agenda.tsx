@@ -13,7 +13,7 @@ import { TempBadge } from "./CrmDashboard";
 import { leadVisual } from "../../lib/lead-visual";
 
 type Api = (b: object) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Client = { nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string; optout?: boolean; rappel?: string | null };
+type Client = { reserve?: boolean; nom: string; ville: string; tel: string; temp: string | null; last_note: string; statut: string; phase: string; optout?: boolean; rappel?: string | null };
 type Callback = Client & { id: number; at: string };
 type Entry = { id: number; title: string; starts_at: string; ends_at: string | null; note: string | null; lead_id: number | null; client: Client | null; reminder: boolean; done_at: string | null };
 type Item = { k: string; s: number; e: number; cb: Callback | null; en: Entry | null };
@@ -237,7 +237,8 @@ export default function Agenda({ api, crm, onOpenLead, onFait, onCopy, copied, s
       {e?.note ? <div className="ag-clamp" style={{ fontSize: 14, marginTop: 3 }}>🗒 {e.note}</div> : null}
       {c?.last_note ? <div className="ag-clamp" style={{ fontSize: 13, color: K.mute, marginTop: 3 }}>🕘 {noStamp(c.last_note)}</div> : null}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-        {c && lid ? (isNum(c.tel) ? <button onClick={() => onCopy(lid, c.tel)} title="Copier le numéro" style={{ ...gh, padding: "6px 11px", fontWeight: 900, fontSize: 15, borderColor: copied === lid ? K.ok : K.resaLine, color: copied === lid ? K.ok : K.ink, background: copied === lid ? "#effaf2" : K.resa, cursor: "copy" }}>{copied === lid ? "✅ Copié" : `📋 ${c.tel}`}</button> : <span style={{ color: K.mute, fontSize: 14 }}>📞 {c.tel}</span>) : null}
+        {c?.reserve ? <span style={{ background: "#c0392b", color: "#fff", borderRadius: 10, padding: "6px 11px", fontWeight: 900, fontSize: 15 }}>⛔ NE PAS APPELER</span> : null}
+        {c && lid && !c.reserve ? (isNum(c.tel) ? <button onClick={() => onCopy(lid, c.tel)} title="Copier le numéro" style={{ ...gh, padding: "6px 11px", fontWeight: 900, fontSize: 15, borderColor: copied === lid ? K.ok : K.resaLine, color: copied === lid ? K.ok : K.ink, background: copied === lid ? "#effaf2" : K.resa, cursor: "copy" }}>{copied === lid ? "✅ Copié" : `📋 ${c.tel}`}</button> : <span style={{ color: K.mute, fontSize: 14 }}>📞 {c.tel}</span>) : null}
         {it.cb ? <button onClick={() => { setDlg(null); onFait(it.cb!.id); }} style={{ ...bt(K.ok), padding: "7px 12px", fontSize: 14 }}>✅ Fait : noter l&apos;appel</button> : null}
         {e ? <button onClick={() => toggleDone(e)} style={{ ...gh, padding: "6px 11px" }}>{e.done_at ? "↩️ Pas fait" : "✅ Fait"}</button> : null}
         {c && lid ? <button onClick={() => { setDlg(null); onOpenLead(lid); }} style={{ ...gh, padding: "6px 11px" }}>👤 Fiche ›</button> : null}

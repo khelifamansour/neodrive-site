@@ -35,9 +35,9 @@ export const TEMP_RULES = [
 
 /** Raisons de priorité dans la file « 🎯 À appeler maintenant », dans l'ordre. */
 export const QUEUE_KINDS = {
-  rappel: { rank: 0, emoji: "📞", label: "Rappel demandé / appel manqué" },
-  recue: { rank: 1, emoji: "📥", label: "Reçue d'un collègue" },
-  nouveau: { rank: 2, emoji: "🆕", label: "Arrivé il y a moins d'1 h" },
+  nouveau: { rank: 0, emoji: "🆕", label: "Nouveau, jamais appelé" },
+  rappel: { rank: 1, emoji: "📞", label: "Rappel demandé / appel manqué" },
+  recue: { rank: 2, emoji: "📥", label: "Reçue d'un collègue" },
   chaud: { rank: 3, emoji: "🔥", label: "Chaud, pas encore appelé aujourd'hui" },
   du: { rank: 4, emoji: "⏰", label: "Rappel prévu" },
   tiede: { rank: 5, emoji: "🌤", label: "Tiède" },

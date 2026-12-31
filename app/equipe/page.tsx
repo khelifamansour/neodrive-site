@@ -1,4 +1,5 @@
 "use client";
+import NePasAppeler from "./NePasAppeler";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
@@ -24,7 +25,7 @@ import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
-type Card = { urgent_at?: string; urgent_note?: string; msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
+type Card = { reserve?: boolean; urgent_at?: string; urgent_note?: string; msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
 type Lead = Card & { historique: string; commentaire: string; msg_full?: string; qualif?: Qualif };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
@@ -168,7 +169,9 @@ const PHASES = ["À contacter", "Attente réponse", "Rappel demandé", "À rappe
 const SOURCES: [string, string][] = [["leboncoin", "Leboncoin"], ["whatsapp", "WhatsApp"], ["pub", "Pub Facebook / Instagram / TikTok"], ["appel", "Appel / SMS"], ["revendeur", "Revendeur"]];
 const SORTS: [string, string][] = [["", "✨ Ordre conseillé"], ["recents", "🆕 Arrivée : plus récents d'abord"], ["anciens", "📜 Arrivée : plus anciens d'abord"], ["rappel", "⏰ Prochain rappel"], ["contact", "📞 Dernier contact : récent d'abord"], ["contact_old", "🕰 Dernier contact : le plus ancien d'abord"], ["nom", "🔤 Nom A → Z"], ["chaleur", "🔥 Plus chaud d'abord"], ["melange", "🔀 Mélange récents + anciens"]];
 /** Onglets : un seul affiché à la fois, avec son nombre de clients (action counts). */
-const TABS: [string, string][] = [["transmis", "🔥 Transmis par Mansour"], ["rappel", "⏰ À rappeler aujourd'hui"], ["hana", "🤖 A écrit à l'agent IA"], ["jamais", "🆕 Jamais contactés"], ["contactes", "📞 Déjà contactés"], ["perdus", "❌ Perdus"], ["tous", "📋 Tous"]];
+/** Anciens clients : repliés derrière « 📁 Anciens clients », sans gros chiffre décourageant. */
+const OLD_TABS = new Set(["rappel", "jamais", "contactes", "perdus", "tous"]);
+const TABS: [string, string][] = [["file", "🎯 À appeler"], ["transmis", "🔥 Transmis par Mansour"], ["rappel", "⏰ À rappeler aujourd'hui"], ["hana", "🤖 A écrit à l'agent IA"], ["jamais", "🆕 Jamais contactés"], ["contactes", "📞 Déjà contactés"], ["perdus", "❌ Perdus"], ["tous", "📋 Tous"]];
 const VIEW_HINT: Record<string, string> = { transmis: "Clients qui ont appelé Mansour, et fiches qu'un collègue vous a passées (14 derniers jours).", rappel: "Rappel prévu aujourd'hui ou en retard (le plus en retard d'abord), et rappels demandés.", hana: "Ont écrit à l'agent commercial IA (intelligence artificielle) ces 3 derniers jours.", jamais: "Jamais appelés (statut Nouveau).", contactes: "Déjà appelés, toujours en cours.", perdus: "Perdus ou désinscrits : ils n'apparaissent plus dans les autres onglets.", file: "🎯 File du plus urgent au moins urgent." };
 const VIEW_NAME: Record<string, string> = { file: "🎯 À appeler maintenant", chauds: "🔥 Chauds", tiedes: "🌤 Tièdes", froids: "❄️ Froids", arrives: "🆕 Arrivés (3 j)", a_rappeler: "⏰ À rappeler", nouveaux: "📭 Jamais contactés", recues: "📥 Reçues" };
 const srcLabel = (s: string) => { const x = String(s || "").toLowerCase(); return !x ? "" : x === "appel_fondateur" ? "Appel à Mansour" : x.includes("appel") || x === "telephone" ? "Appel" : x.includes("leboncoin") ? "Leboncoin" : x === "whatsapp" ? "WhatsApp" : x === "pub_meta" ? "Pub Facebook" : x === "revendeur" ? "Revendeur" : x === "tiktok" ? "TikTok" : x === "sms" ? "SMS" : ""; };
@@ -296,7 +299,7 @@ export default function Equipe() {
   const [state, setState] = useState<"load" | "login" | "in">("load");
   const [code, setCode] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   // Onglet affiché ("" = pas encore choisi : « Transmis par Mansour » s'il y en a, sinon « À rappeler aujourd'hui »).
-  const [filter, setFilter] = useState(""); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
+  const [filter, setFilter] = useState(""); const [showOld, setShowOld] = useState(false); const [page, setPage] = useState(0); const [list, setList] = useState<Card[]>([]); const [more, setMore] = useState(false);
   // Tri (vide = ordre conseillé de la vue) et filtres en plus : statut, dernier appel, source. Total = nombre de clients de la liste.
   // Tri choisi par le membre : `sort` pour tous les onglets, `sortR` pour « ⏰ À rappeler » (qui garde « le plus en retard d'abord » tant qu'on n'y touche pas).
   const [sortR, setSortR] = useState(""); const [sort, setSort] = useState(""); const [fTemp, setFTemp] = useState(""); const [showF, setShowF] = useState(false); const [counts, setCounts] = useState<Record<string, number> | null>(null); const [moreOpen, setMoreOpen] = useState(false); const [fStatut, setFStatut] = useState(""); const [fPhase, setFPhase] = useState(""); const [fSource, setFSource] = useState(""); const [total, setTotal] = useState<number | null>(null);
@@ -345,8 +348,8 @@ export default function Equipe() {
   const loadAlerts = useCallback(async () => { try { const j = await api({ action: "alerts" }); setAlerts(j.alerts || []); setAlertTotal(j.total || 0); } catch (e) { fail(e); } }, [fail]);
   /** Nombre de clients de chaque onglet ; au premier chargement, choisit l'onglet par défaut. */
   const loadCounts = useCallback(async () => {
-    try { const j = await api({ action: "counts" }); setCounts(j.counts); setFilter(f => f || (j.counts?.transmis ? "transmis" : "rappel")); }
-    catch (e) { setFilter(f => f || "rappel"); if ((e as { logout?: boolean }).logout) fail(e); }
+    try { const j = await api({ action: "counts" }); setCounts(j.counts); setFilter(f => f || "file"); }
+    catch (e) { setFilter(f => f || "file"); if ((e as { logout?: boolean }).logout) fail(e); }
   }, [fail]);
   const loadDash = useCallback(async () => { try { const j = await api({ action: "dashboard" }); setDash(j); } catch (e) { if ((e as { logout?: boolean }).logout) fail(e); } }, [fail]);
   const seenAll = async () => { setBusy("seen"); try { await api({ action: "seen_all" }); setAlerts([]); setAlertTotal(0); } catch (e) { fail(e); } finally { setBusy(""); } };
@@ -410,6 +413,8 @@ export default function Equipe() {
       setSaved({ id: lead.id, text: `✅ Enregistré à ${at} : ${over?.label || RESULT_OPTIONS.find(o => o.key === opt)?.label || r0}` });
       say("✅ Compte rendu enregistré");
       loadMe(); loadDash(); loadCounts(); setAgKey(k => k + 1);
+      // La liste se remplit toute seule : la fiche traitée sort, la suivante prend sa place.
+      if (filter === "file") loadList();
       return true;
     } catch (e) {
       const x = e as Error & { logout?: boolean };
@@ -627,7 +632,7 @@ export default function Equipe() {
             <input value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} placeholder="Chercher un client : nom ou numéro (ex. « 0650 »)" inputMode="search" style={{ ...input, fontSize: 18, padding: "14px 44px 14px 46px", borderRadius: 16, border: `2px solid ${search ? C.brand : C.resaLine}`, background: "#fff", boxShadow: "0 6px 18px rgba(232,89,42,.10)" }} />
             {search ? <button onClick={() => setSearch("")} aria-label="Effacer la recherche" style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", border: 0, background: C.soft, borderRadius: 999, width: 30, height: 30, cursor: "pointer", fontSize: 15 }}>✕</button> : null}
           </div>
-          <div className="crm-views" role="tablist" style={{ opacity: q ? 0.45 : 1 }}>{TABS.map(([f, l]) => { const on = filter === f && !q; const n = counts?.[f]; return <button key={f} role="tab" aria-selected={on} onClick={() => setF(f)} className={`crm-tab${on ? " on" : ""}`}>{l}{n !== undefined ? <span className="crm-n">{n}</span> : null}</button>; })}</div>
+          <div className="crm-views" role="tablist" style={{ opacity: q ? 0.45 : 1 }}>{TABS.filter(([f]) => showOld || !OLD_TABS.has(f) || filter === f).map(([f, l]) => { const on = filter === f && !q; const n = OLD_TABS.has(f) ? undefined : counts?.[f]; return <button key={f} role="tab" aria-selected={on} onClick={() => setF(f)} className={`crm-tab${on ? " on" : ""}`}>{l}{n !== undefined ? <span className="crm-n">{n}</span> : null}</button>; })}<button onClick={() => setShowOld(!showOld)} className="crm-tab" aria-expanded={showOld}>📁 Anciens clients {showOld ? "▴" : "▾"}</button></div>
           {!q && filter && !TABS.some(([f]) => f === filter) ? <div style={{ marginTop: 8, fontSize: 14 }}>Vue du tableau de bord : <b>{VIEW_NAME[filter] || filter}</b> <button onClick={() => setF(counts?.transmis ? "transmis" : "rappel")} style={{ ...ghost, padding: "3px 9px", fontSize: 13 }}>✕ Revenir aux onglets</button></div> : null}
           {filter === "file" ? <div style={{ color: C.mute, fontSize: 14, marginTop: 10 }}>🎯 La file « À appeler » a son propre ordre (du plus urgent au moins urgent).</div>
           : <><div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10, opacity: q ? 0.45 : 1 }}>
@@ -657,6 +662,7 @@ export default function Equipe() {
         <div id="resultats" {...noCopy} style={{ ...noCopy.style, scrollMarginTop: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "4px 0 10px" }}>
             {q ? <span style={{ fontSize: 15 }}>🔎 {listBusy ? "Recherche…" : <><b>{list.length} résultat{list.length > 1 ? "s" : ""}</b> pour « {q} »</>} · <button onClick={() => setSearch("")} style={{ border: 0, background: "none", color: C.brand, fontWeight: 700, cursor: "pointer", font: "inherit", padding: 0 }}>Effacer</button></span>
+            : filter === "file" ? <span style={{ fontSize: 17, fontWeight: 900 }}>📞 Appels notés aujourd&apos;hui : {dash?.game.today.calls ?? 0} <span style={{ fontWeight: 400, color: C.mute, fontSize: 14 }}>/ objectif indicatif {dash?.game.repere.min ?? 40} · les nouveaux d&apos;abord, la liste se remplit toute seule</span></span>
             : <span style={{ fontSize: 15 }}>{total !== null ? <b style={{ fontSize: 17 }}>{total} client{total > 1 ? "s" : ""}</b> : null}<span style={{ color: C.mute }}>{total !== null ? " dans cette liste" : ""}{total !== null && total > PER ? ` · page ${page + 1} sur ${Math.ceil(total / PER)}` : ""}{listBusy ? " · chargement…" : ""}</span></span>}
             {!q && filter !== "file" ? <div className="crm-sortbar" role="group" aria-label="Ordre d'arrivée">
               <span className="crm-sortk">Arrivée :</span>
@@ -689,15 +695,15 @@ export default function Equipe() {
                 {rp ? <div className="cc-rap" style={{ color: late ? C.bad : rToday ? C.brand : C.ink }}>⏰ Rappel : {late ? "en retard, " : ""}{sday(l.rappel, true)}</div> : null}
               </div>
               <div className="cc-meta">{[`Arrivé ${sday(l.arrive).toLowerCase()}`, l.dernier ? `contacté ${sday(l.dernier).toLowerCase()}` : "jamais contacté", srcLabel(l.source)].filter(Boolean).join(" · ")}</div>
-              {num ? <button onClick={stop(() => copyNum(l.id, l.tel))} title="Copie le numéro, à coller dans votre téléphone pro" className={`cc-call${copied === l.id ? " ok" : ""}`}>{copied === l.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ fontWeight: 700, opacity: 0.95 }}>{l.tel}</span></>}</button>
+              {l.reserve ? <div style={{ margin: "8px 0" }}><NePasAppeler small /></div> : num ? <button onClick={stop(() => copyNum(l.id, l.tel))} title="Copie le numéro, à coller dans votre téléphone pro" className={`cc-call${copied === l.id ? " ok" : ""}`}>{copied === l.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ fontWeight: 700, opacity: 0.95 }}>{l.tel}</span></>}</button>
               : <button onClick={stop(() => open(l.id))} className="cc-call off">📞 {l.tel === "—" ? "Pas de numéro" : `${l.tel} (masqué)`}</button>}
               {open1 ? <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                 <textarea autoFocus value={qc.text} onChange={e => setQc({ id: l.id, text: e.target.value })} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); quickNote(); } if (e.key === "Escape") setQc(null); }} rows={2} maxLength={1500} placeholder="Ex. : rappeler après 18 h ; attend la réponse de sa banque…" style={{ ...input, fontSize: 16, padding: 10, userSelect: "text", WebkitUserSelect: "text" }} />
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button onClick={quickNote} disabled={qcBusy || qc.text.trim().length < 3} style={{ ...btn(C.brand), padding: "11px 16px", opacity: qcBusy || qc.text.trim().length < 3 ? 0.55 : 1 }}>{qcBusy ? "Enregistrement…" : "💾 Enregistrer"}</button><button onClick={() => setQc(null)} style={{ ...ghost, padding: "10px 14px" }}>Annuler</button></div>
               </div> : <div className="cc-acts">
-                <button onClick={stop(() => { setQc(null); setCt({ id: l.id, nom: l.nom }); })}><i>✉️</i>Contacter</button>
+                {l.reserve ? null : <button onClick={stop(() => { setQc(null); setCt({ id: l.id, nom: l.nom }); })}><i>✉️</i>Contacter</button>}
                 <button onClick={stop(() => { setQc(null); setAg({ id: l.id, nom: l.nom, ville: l.ville, rappel: l.rappel }); })}><i>📅</i>Agenda</button>
-                <button onClick={stop(() => openChat(l.id))} title="Conversation WhatsApp avec le client (numéro NeoDrive)"><i>💬</i>WhatsApp</button>
+                {l.reserve ? null : <button onClick={stop(() => openChat(l.id))} title="Conversation WhatsApp avec le client (numéro NeoDrive)"><i>💬</i>WhatsApp</button>}
                 <button onClick={stop(() => setQc({ id: l.id, text: "" }))}><i>📝</i>Comment&shy;aire</button>
                 <button onClick={stop(() => open(l.id))}><i>📋</i>Fiche</button>
               </div>}
@@ -738,9 +744,9 @@ export default function Equipe() {
               <button onClick={close} style={{ ...ghost, padding: "10px 12px", whiteSpace: "nowrap", minHeight: 44 }} aria-label="Fermer la fiche">✕<span className="eq-hide-sm"> Fermer</span></button>
             </div>
             <div className="crm-fh-acts" style={{ display: "flex", alignItems: "stretch", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              {tel ? <button onClick={() => copyNum(lead.id, tel)} className={`cc-call${copied === lead.id ? " ok" : ""}`} style={{ flex: "1 1 100%", fontSize: 20 }}>{copied === lead.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ letterSpacing: 1 }}>{fmtTel(tel)}</span></>}</button>
+              {lead.reserve ? <NePasAppeler /> : tel ? <button onClick={() => copyNum(lead.id, tel)} className={`cc-call${copied === lead.id ? " ok" : ""}`} style={{ flex: "1 1 100%", fontSize: 20 }}>{copied === lead.id ? "✅ Numéro copié" : <>📞 Appeler <span style={{ letterSpacing: 1 }}>{fmtTel(tel)}</span></>}</button>
               : <div className="cc-call off" style={{ flex: "1 1 100%" }}>📞 {lead.tel === "—" ? "Numéro non disponible" : `${lead.tel} (masqué)`}</div>}
-              <button onClick={() => setCt({ id: lead.id, nom: lead.nom })} className="crm-act">✉️ Contacter</button>
+              {lead.reserve ? null : <button onClick={() => setCt({ id: lead.id, nom: lead.nom })} className="crm-act">✉️ Contacter</button>}
               <button onClick={() => setAg({ id: lead.id, nom: lead.nom, ville: lead.ville, rappel: lead.rappel })} className="crm-act">📅 Agenda</button>
               <button onClick={() => { const el = document.getElementById("fiche-note"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => (el?.querySelector("textarea") as HTMLTextAreaElement | null)?.focus({ preventScroll: true }), 350); }} className="crm-act">💬 Commentaire</button>
             </div>
@@ -768,7 +774,7 @@ export default function Equipe() {
           </div> : null}
 
           {/* 📝 Résultat de l'appel : menu déroulant + commentaire pré-rempli + enregistrer / envoyer */}
-          <div id="resultat-appel" style={{ ...box, background: C.resa, borderColor: C.resaLine, boxShadow: "0 8px 22px rgba(232,89,42,.10)", scrollMarginTop: 150 }}>
+          <div id="resultat-appel" style={{ ...box, background: C.resa, borderColor: C.resaLine, boxShadow: "0 8px 22px rgba(232,89,42,.10)", scrollMarginTop: 150, display: lead.reserve ? "none" : undefined }}>
             <div style={{ fontWeight: 900, fontSize: 18 }}>📝 Résultat de l'appel</div>
             <div style={{ fontWeight: 700, fontSize: 14, margin: "8px 0 6px" }}>⚡ En un geste <span style={{ fontWeight: 400, color: C.mute }}>(enregistré tout de suite, avec un commentaire court)</span></div>
             <div className="crm-quick">{QUICK.map(x => <button key={x.key} disabled={busy === "res"} onClick={() => saveCall({ result: x.result, note: x.note, label: x.label })} style={{ "--c": x.color, "--b": x.bg } as React.CSSProperties}>{x.label}</button>)}</div>
@@ -811,7 +817,7 @@ export default function Equipe() {
           {resas.map(r => <div key={r.id} style={{ ...box, borderColor: C.resaLine, background: C.resa }}>
             <b>🚗 Réservation en cours · {r.statut}</b>
             <div style={{ color: C.mute, fontSize: 14, margin: "4px 0 8px" }}>{[r.modele, r.couleur].filter(Boolean).join(" · ") || "Modèle à préciser"}{r.total ? ` · ${Math.round(r.total).toLocaleString("fr-FR")} €` : ""} · réservée le {new Date(r.created_at).toLocaleDateString("fr-FR")}{r.date_promise ? ` · livraison prévue le ${new Date(r.date_promise + "T12:00:00").toLocaleDateString("fr-FR")}` : ""}</div>
-            {conf?.id === r.id ? <div>
+            {lead.reserve ? <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>La confirmation avec le client est faite par la direction. Vous organisez la logistique.</p> : conf?.id === r.id ? <div>
               <p style={{ margin: "0 0 8px", fontSize: 14 }}>Posez ces 3 questions au client. La confirmation n’est enregistrée que si les 3 réponses sont « oui ».</p>
               {CONFIRM_QUESTIONS.map(cq => <div key={cq.key} style={{ margin: "8px 0" }}>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>{cq.q}</div>
@@ -823,7 +829,7 @@ export default function Equipe() {
             </div> : <button onClick={() => setConf({ id: r.id, answers: {}, note: "" })} style={btn(C.brand)}>✅ Confirmation ferme</button>}
           </div>)}
 
-          {me?.crm ? <WaChat key={lead.id} api={jApi} leadId={lead.id} say={say} focusKey={waFocus} onLine={line => { const id = lead.id; setLead(l => l && l.id === id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}` } : l); setList(ls => ls.map(x => x.id === id ? { ...x, last_note: line, dernier: new Date().toISOString() } : x)); }} /> : null}
+          {me?.crm && !lead.reserve ? <WaChat key={lead.id} api={jApi} leadId={lead.id} say={say} focusKey={waFocus} onLine={line => { const id = lead.id; setLead(l => l && l.id === id ? { ...l, historique: `${l.historique ? l.historique + "\n" : ""}${line}` } : l); setList(ls => ls.map(x => x.id === id ? { ...x, last_note: line, dernier: new Date().toISOString() } : x)); }} /> : null}
 
           <div style={box}>
             {thread ? <details id="historique-hana" open={hanaOpen} onToggle={e => setHanaOpen((e.currentTarget as HTMLDetailsElement).open)} style={{ scrollMarginTop: 120 }}>

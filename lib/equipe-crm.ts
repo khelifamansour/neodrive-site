@@ -9,6 +9,7 @@ import { applyStoredSecrets } from "./integrations";
 import { phoneKeys } from "./team-conversations";
 import { parisDate, parisDayStart } from "./team-day";
 import { logActivity } from "./team";
+import { reservedIndex } from "./team-reserved";
 import { QUEUE_KINDS, TEMP_KEYS, isPhoneSource, type QueueKind } from "./lead-temperature";
 import { gameStats, type GameAct } from "./team-gamification";
 import { MESSAGE_TYPES, MSG_TYPE_BLOCKED_PHASES, MSG_TYPE_LIMITS, isMessageType } from "./team-message-types";
@@ -16,7 +17,7 @@ import { MESSAGE_TYPES, MSG_TYPE_BLOCKED_PHASES, MSG_TYPE_LIMITS, isMessageType 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PER = 15;
 const TRANSFER_DAYS = 14;
-const LIGHT = "id,created_at,temperature,temperature_score,next_followup_at,rappel,phase,source,statut,opted_out_at,temperature_reason,qualif";
+const LIGHT = "id,telephone,created_at,temperature,temperature_score,next_followup_at,rappel,phase,source,statut,opted_out_at,temperature_reason,qualif";
 export const CRM_FILTERS = new Set(["file", "chauds", "tiedes", "froids"]);
 // Les clients sans budget sortent de la liste d'appels (relance par e-mail à 3 puis 6 mois).
 const closed = (l: Row) => Boolean(l.opted_out_at) || l.statut === "Perdu" || l.statut === "Client" || Boolean(l.qualif?.non_solvable);
@@ -30,25 +31,29 @@ async function calledSets(db: SupabaseClient, memberIds: number[]) {
   return { today, recent };
 }
 
-/** File « 🎯 À appeler maintenant » : rappels demandés / appels manqués, reçues non vues, arrivés < 1 h, 🔥 pas appelés aujourd'hui, rappels prévus, puis 🌤. */
+/** File « 🎯 À appeler maintenant » : NOUVEAUX d'abord (les plus frais), puis rappels demandés / appels manqués, reçues, 🔥, rappels prévus, 🌤.
+ * Sans plafond : dès qu'un compte rendu est noté, la fiche sort et la suivante prend sa place. Jamais une personne qui a réservé. */
 export async function buildQueue(db: SupabaseClient, owner: string, memberId: number) {
   const now = Date.now(); const soon = new Date(now + 30 * 60e3).toISOString();
   const mine = () => db.from("leads").select(LIGHT).eq("assigned_to", owner).is("opted_out_at", null);
   const ids = [...new Set([memberId, Number(owner)])];
-  const [called, rapPhase, rapMissed, rapHana, tr, neu, hot, due, warm] = await Promise.all([
+  const [reserved, called, rapPhase, rapMissed, rapHana, tr, neu, hot, due, warm] = await Promise.all([
+    reservedIndex(db),
     calledSets(db, ids),
     mine().in("phase", ["À rappeler", "Rappel demandé"]).limit(300),
     mine().ilike("source", "%appel%").eq("statut", "Nouveau").order("created_at", { ascending: false }).limit(200),
     mine().ilike("temperature_reason", "%rappel demandé il y a%").limit(200),
     db.from("lead_transfers").select("lead_id,created_at").eq("to_member", Number(owner)).is("seen_at", null).gte("created_at", new Date(now - TRANSFER_DAYS * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(100),
-    mine().gte("created_at", new Date(now - 3600e3).toISOString()).order("created_at", { ascending: false }).limit(100),
+    mine().or("statut.is.null,statut.eq.Nouveau").gte("created_at", new Date(now - 3 * 86400e3).toISOString()).order("created_at", { ascending: false }).limit(200),
     mine().eq("temperature", "chaud").order("temperature_score", { ascending: false, nullsFirst: false }).limit(300),
     mine().lte("next_followup_at", new Date(now).toISOString()).neq("temperature", "froid").order("next_followup_at", { ascending: true }).limit(300),
     mine().eq("temperature", "tiede").order("temperature_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(300),
   ]);
   const out: { id: number; kind: QueueKind }[] = []; const seen = new Set<number>();
-  const push = (id: number, kind: QueueKind) => { if (!id || seen.has(id)) return; seen.add(id); out.push({ id, kind }); };
-  const fresh = (l: Row) => !closed(l) && !called.today.has(Number(l.id));
+  const push = (id: number, kind: QueueKind) => { if (!id || seen.has(id) || reserved.lead(id)) return; seen.add(id); out.push({ id, kind }); };
+  const fresh = (l: Row) => !closed(l) && !called.today.has(Number(l.id)) && !reserved.has(l);
+  // 0. Nouveaux contacts jamais appelés (3 derniers jours), le plus récent en premier.
+  for (const l of (neu.data || []) as Row[]) if (fresh(l) && !called.recent.has(Number(l.id))) push(Number(l.id), "nouveau");
   // 1. Rappels demandés (phase, demande via Hana) et appels manqués jamais rappelés.
   for (const l of [...(rapMissed.data || []), ...(rapPhase.data || []), ...(rapHana.data || [])] as Row[]) {
     if (!fresh(l)) continue;
@@ -60,8 +65,6 @@ export async function buildQueue(db: SupabaseClient, owner: string, memberId: nu
   }
   // 2. Fiches reçues d'un collègue, pas encore ouvertes.
   for (const t of tr.data || []) push(Number(t.lead_id), "recue");
-  // 3. Arrivées de la dernière heure.
-  for (const l of (neu.data || []) as Row[]) if (fresh(l)) push(Number(l.id), "nouveau");
   // 4. 🔥 pas encore appelés aujourd'hui.
   for (const l of (hot.data || []) as Row[]) if (fresh(l)) push(Number(l.id), "chaud");
   // 5. Rappels prévus (hors ❄️ : les relances automatiques des fiches froides restent dans « ⏰ À rappeler »).

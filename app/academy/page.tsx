@@ -213,6 +213,7 @@ export default function Academy() {
 function Shell({ children, me }: { children: React.ReactNode; me?: Me | null }) {
   return <main style={{ background: C.bg, minHeight: "100vh", fontFamily: "system-ui, -apple-system, Segoe UI, Arial, sans-serif", color: C.ink }}>
     <div style={{ maxWidth: 860, margin: "0 auto", padding: "16px 16px 80px", boxSizing: "border-box" }}>
+      <div role="note" style={{ background: "#c0392b", color: "#fff", borderRadius: 12, padding: "10px 12px", marginBottom: 10, fontSize: 14, fontWeight: 700, lineHeight: 1.35 }}>⛔ Règle : un client qui a réservé n&apos;est plus appelé par l&apos;équipe. La direction s&apos;en occupe (confirmation ferme comprise), l&apos;équipe organise la logistique. Cette règle passe avant le texte des modules.</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
         <a href="/academy#" style={{ display: "flex", alignItems: "center", gap: 10, color: C.ink, textDecoration: "none", minWidth: 0 }}>
           <span style={{ width: 36, height: 36, flex: "none", borderRadius: 10, background: C.brand, color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>N</span>

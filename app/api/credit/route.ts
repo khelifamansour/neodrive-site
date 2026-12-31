@@ -5,6 +5,7 @@ import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
 import { applyStoredSecrets } from "../../../lib/integrations";
 import { brevoReady, sendSms } from "../../../lib/brevo";
 import { CONFORT_LOAN, loanFor } from "../../../lib/neodrive-finance";
+import { NE_PAS_APPELER, reservedIndex, scrubResponse } from "../../../lib/team-reserved";
 import { CREDIT_STATUTS, creditSms, shortLink, statutOf } from "../../../lib/credit";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,12 @@ export async function POST(req: Request) {
   const who = await authorizeSection(req, b.passcode, "financement");
   if (!who) return fail("Non connecté", 401);
   const db = crmDatabase();
+  const res = await handle(b, who, db);
+  // Membre de l'équipe : les numéros des personnes qui ont réservé ne lui sont pas envoyés (le fondateur voit tout).
+  return who.who === "member" ? scrubResponse(res, db) : res;
+}
+
+async function handle(b: Record<string, any>, who: NonNullable<Awaited<ReturnType<typeof authorizeSection>>>, db: ReturnType<typeof crmDatabase>): Promise<Response> {
   const action = String(b.action || "list");
 
   if (action === "list") {
@@ -59,6 +66,7 @@ export async function POST(req: Request) {
   }
   if (action === "sms") {
     if (!row.token) return fail("Rechargez la page.");
+    if (who.who === "member" && (await reservedIndex(db)).has({ telephone: row.telephone, email: row.email })) return fail(NE_PAS_APPELER, 409);
     const tel = normalizePhone(row.telephone);
     if (!tel) return fail("Numéro invalide.");
     const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()).slice(0, 2));

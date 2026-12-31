@@ -1,7 +1,7 @@
 "use client";
 /**
  * Tableau de bord du closer, en haut de l'onglet « Mes clients » : file « 🎯 À appeler maintenant » (bouton « Appeler le suivant »),
- * compteurs 🔥 / 🌤 / ❄️ (filtres), progression du jour (repère 50–60, indicatif), série, record et badges.
+ * compteurs 🔥 / 🌤 / ❄️ (filtres), progression du jour (repère 40, indicatif), série, record et badges.
  * Palette reprise de la page réservation (orange #e8592a → #f47a3b, crème #fbf7f1 / #fff1e8, ombres chaudes) et de la case
  * « Réservation en cours » de la fiche (#fff7f3 / #f8c8b0). Rien de public : pas de classement entre membres.
  */
@@ -25,12 +25,12 @@ export function TempBadge({ t, big }: { t: string | null | undefined; big?: bool
 function Ring({ value, min, max }: { value: number; min: number; max: number }) {
   const r = 34, c = 2 * Math.PI * r, p = Math.min(1, value / max);
   const done = value >= min;
-  return <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label={`${value} comptes rendus aujourd'hui, repère ${min}–${max}`}>
+  return <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label={`${value} comptes rendus aujourd'hui, repère ${min}`}>
     <defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={W.orange2} /><stop offset="1" stopColor={done ? "#16a34a" : W.orange} /></linearGradient></defs>
     <circle cx="44" cy="44" r={r} fill="none" stroke={W.sand} strokeWidth="9" />
     <circle cx="44" cy="44" r={r} fill="none" stroke="url(#ringg)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 44 44)" style={{ transition: "stroke-dasharray .6s ease" }} />
     <text x="44" y="42" textAnchor="middle" fontSize="22" fontWeight="900" fill={W.ink}>{value}</text>
-    <text x="44" y="58" textAnchor="middle" fontSize="10" fill={W.mute}>/ {min}–{max}</text>
+    <text x="44" y="58" textAnchor="middle" fontSize="10" fill={W.mute}>/ {min}{max > min ? `–${max}` : ""}</text>
   </svg>;
 }
 
@@ -46,12 +46,12 @@ export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 900, fontSize: 20, color: W.ink }}>🎯 À appeler maintenant</div>
-          <div style={{ color: "#7c4a2d", fontSize: 14, marginTop: 2 }}>{q.total ? <><b>{q.total}</b> client{q.total > 1 ? "s" : ""} dans votre file, du plus urgent au moins urgent.</> : "Tout est à jour, bravo ! Parcourez les 🌤 tièdes ou vos rappels."}</div>
+          <div style={{ color: "#7c4a2d", fontSize: 14, marginTop: 2 }}>{q.total ? "Les nouveaux d'abord. Dès qu'un appel est noté, le suivant prend sa place." : "Tout est à jour, bravo ! Parcourez les 🌤 tièdes."}</div>
         </div>
         <button onClick={onNext} disabled={busy || !q.total} style={{ ...warmBtn, padding: "12px 20px", fontSize: 17, flex: "1 1 220px", maxWidth: 340, opacity: busy || !q.total ? 0.6 : 1 }}>📞 Appeler le suivant →</button>
       </div>
       {kinds.length ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-        {kinds.map(k => <span key={k} style={{ background: "rgba(255,255,255,.85)", border: "1px solid #f3d2bf", borderRadius: 999, padding: "4px 10px", fontSize: 13, color: W.ink }}>{QUEUE_KINDS[k].emoji} {QUEUE_KINDS[k].label} · <b>{q.byKind[k]}</b></span>)}
+        {kinds.map(k => <span key={k} style={{ background: "rgba(255,255,255,.85)", border: "1px solid #f3d2bf", borderRadius: 999, padding: "4px 10px", fontSize: 13, color: W.ink }}>{QUEUE_KINDS[k].emoji} {QUEUE_KINDS[k].label}</span>)}
         <button onClick={() => onFilter("file")} style={{ background: filter === "file" ? W.ink : "transparent", color: filter === "file" ? "#fff" : "#7c4a2d", border: `1px dashed ${filter === "file" ? W.ink : "#e9b597"}`, borderRadius: 999, padding: "4px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", font: "inherit" }}>Voir la file ↓</button>
       </div> : null}
     </div>
@@ -69,7 +69,7 @@ export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: {
     {/* Ma journée en jeu : résumé sur une ligne, détail au clic */}
     <button onClick={() => setGame(!game)} style={{ ...tile, width: "100%", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 12px", marginTop: 2, cursor: "pointer", font: "inherit", textAlign: "left", color: W.ink }}>
       <b>📈 {g.today.calls} compte{g.today.calls > 1 ? "s" : ""} rendu{g.today.calls > 1 ? "s" : ""} aujourd'hui</b>
-      <span style={{ fontSize: 13, color: W.mute }}>repère {g.repere.min}–{g.repere.max} · {g.streak >= 3 ? "🔥" : "📅"} série {g.streak} j · 🎖 {got.length}/{g.badges.length} badges</span>
+      <span style={{ fontSize: 13, color: W.mute }}>repère {g.repere.min} · {g.streak >= 3 ? "🔥" : "📅"} série {g.streak} j · 🎖 {got.length}/{g.badges.length} badges</span>
       <span style={{ marginLeft: "auto", fontSize: 13, color: W.orange, fontWeight: 700 }}>{game ? "▾ Masquer" : "▸ Ma progression"}</span>
     </button>
     {game ? <>
@@ -78,7 +78,7 @@ export default function CrmDashboard({ dash, filter, busy, onNext, onFilter }: {
         <Ring value={g.today.calls} min={g.repere.min} max={g.repere.max} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 800 }}>Comptes rendus aujourd'hui</div>
-          <div style={{ fontSize: 13, color: W.mute }}>Repère {g.repere.min}–{g.repere.max} (indicatif) · {g.today.reached} client{g.today.reached > 1 ? "s" : ""} joint{g.today.reached > 1 ? "s" : ""}{g.today.hot ? ` · ${g.today.hot} 🔥` : ""}</div>
+          <div style={{ fontSize: 13, color: W.mute }}>Repère {g.repere.min} (indicatif) · {g.today.reached} client{g.today.reached > 1 ? "s" : ""} joint{g.today.reached > 1 ? "s" : ""}{g.today.hot ? ` · ${g.today.hot} 🔥` : ""}</div>
           <div style={{ fontSize: 13, marginTop: 4, color: "#7c4a2d" }}>{cheer(g.today.calls)}</div>
         </div>
       </div>

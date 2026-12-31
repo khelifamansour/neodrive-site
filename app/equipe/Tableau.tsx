@@ -1,4 +1,5 @@
 "use client";
+import NePasAppeler from "./NePasAppeler";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 /* Espace équipe – onglet « 🚚 Tableau des réservations » : une carte par réservation en cours, tout se modifie sur place
@@ -6,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 type Alert = { level: "red" | "amber"; text: string };
 type Row = {
   id: number; statut: string; client: string; ville: string; dep: string; modele: string; couleur: string; total: number | null; created_at: string;
-  tel: string; wa: string; adresse: string; paid: boolean; pack: boolean; cg: string | null; vin: string; mode: string | null; partner_id: number | null; cout_ht: number | null;
+  reserve?: boolean; tel: string; wa: string; adresse: string; paid: boolean; pack: boolean; cg: string | null; vin: string; mode: string | null; partner_id: number | null; cout_ht: number | null;
   enlevement: string | null; depart: string | null; livraison: string | null; creneau: string; livre_at: string | null;
   docs: Record<string, boolean>; fiabilite: string | null; appel: { at: string; by: string; result: string } | null; confirme: { at: string; by: string } | null; alerts: Alert[]; notes: string[];
 };
@@ -138,17 +139,7 @@ function Card({ row, data, onChanged, onErr }: { row: Row; data: Data; onChanged
       </div>)}
 
       <div className="tb-f wide full">
-        <span className="tb-l">Dernier appel au client</span>
-        <div className="tb-row" style={{ flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 700, color: row.appel ? C.ink : C.bad }}>📞 {callTxt}</span>
-          {ro ? null : calling ? <>
-            <button className="tb-btn primary" disabled={busy} onClick={() => { setCalling(false); run({ action: "call", id: row.id, result: "joint" }, "Appel noté ✓"); }}>Joint</button>
-            <button className="tb-btn" disabled={busy} onClick={() => { setCalling(false); run({ action: "call", id: row.id, result: "messagerie" }, "Appel noté ✓"); }}>Messagerie</button>
-            <button className="tb-btn" disabled={busy} onClick={() => { setCalling(false); run({ action: "call", id: row.id, result: "injoignable" }, "Appel noté ✓"); }}>Injoignable</button>
-            <button className="tb-btn sq" aria-label="Annuler" onClick={() => setCalling(false)}>×</button>
-          </> : <button className="tb-btn" disabled={busy} onClick={() => setCalling(true)}>Je viens de l&apos;appeler</button>}
-          {row.wa ? <><a className="tb-btn" href={`tel:+${row.wa}`}>📞 {row.tel}</a><a className="tb-btn" href={`https://wa.me/${row.wa}`} target="_blank" rel="noreferrer">💬 WhatsApp</a></> : row.tel ? <span className="tb-sub">{row.tel}</span> : null}
-        </div>
+        <NePasAppeler small />
       </div>
 
       <div className="tb-f wide full">

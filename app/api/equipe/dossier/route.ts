@@ -1,3 +1,4 @@
+import { scrubResponse } from "../../../../lib/team-reserved";
 import { NextResponse } from "next/server";
 import { applyStoredSecrets, isAuthorized } from "../../../../lib/integrations";
 import { crmDatabase } from "../../../../lib/crm-agent";
@@ -40,6 +41,10 @@ async function monthsOut(db: Db, months: MonthView[], ttl = 600) {
 }
 
 export async function POST(req: Request) {
+  return scrubResponse(await handle(req), crmDatabase());
+}
+
+async function handle(req: Request): Promise<Response> {
   const b = await req.json().catch(() => ({})) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const db = crmDatabase();
   try {

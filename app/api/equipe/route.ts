@@ -19,6 +19,7 @@ import { INBOUND_DOMAIN } from "../../../lib/compta-server";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
+import { NE_PAS_APPELER, reservedIndex, scrubResponse, type Reserved } from "../../../lib/team-reserved";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -68,9 +69,16 @@ async function formBody(req: Request) {
   return out;
 }
 
+/** Fiche d'une personne qui a réservé : aucun numéro ni e-mail ne part vers l'équipe. */
+const guard = <T extends Record<string, unknown>>(reserved: Reserved, l: Record<string, any>, out: T) => reserved.has(l) ? { ...out, tel: "", email: "", reserve: true } : out;
+
 export async function POST(req: Request) {
-  const b = (String(req.headers.get("content-type") || "").includes("multipart/form-data") ? await formBody(req) : await req.json().catch(() => ({}))) as Record<string, any>;
   const db = crmDatabase();
+  return scrubResponse(await handle(req, db), db);
+}
+
+async function handle(req: Request, db: ReturnType<typeof crmDatabase>): Promise<Response> {
+  const b = (String(req.headers.get("content-type") || "").includes("multipart/form-data") ? await formBody(req) : await req.json().catch(() => ({}))) as Record<string, any>;
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 60); const ua = (req.headers.get("user-agent") || "").slice(0, 200);
 
   if (b.action === "login") {
@@ -112,6 +120,7 @@ export async function POST(req: Request) {
   const mine = () => db.from("leads").select("*").eq("assigned_to", owner);
   // Conversations Hana / client (lecture seule) et alertes : réservées aux membres qui ont la section « crm ».
   const hasCrm = ((member as { sections?: string[] }).sections || []).includes("crm");
+  const reserved = await reservedIndex(db);
 
   if (b.action === "alerts" || b.action === "seen_all") {
     if (!hasCrm) return NextResponse.json({ ok: true, alerts: [] });
@@ -354,7 +363,7 @@ export async function POST(req: Request) {
   if (b.action === "priority") {
     if (!hasCrm) return NextResponse.json({ ok: true, transmis: [], rappels: [] });
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    const row = (l: Record<string, any>) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "" }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const row = (l: Record<string, any>) => guard(reserved, l, { ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "" }); // eslint-disable-line @typescript-eslint/no-explicit-any
     const { data: tr } = await mine().eq("source", "appel_fondateur").is("opted_out_at", null).order("created_at", { ascending: false }).limit(100);
     const tids = (tr || []).map(l => Number(l.id));
     const { data: done } = tids.length ? await db.from("team_activity").select("lead_id").eq("action", "call_result").in("lead_id", tids) : { data: [] };
@@ -384,7 +393,7 @@ export async function POST(req: Request) {
     const rows = hits.length ? ((await mine().in("id", hits.map(h => h.id))).data || []) : [];
     const byId = new Map(rows.map(l => [Number(l.id), l]));
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => ({ ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: sc(l!.historique).trim().split("\n").pop()?.slice(0, 160) || "" }));
+    const leads = hits.map(h => byId.get(Number(h.id))).filter(Boolean).map(l => guard(reserved, l!, { ...card(l!), tel: member.can_see_numbers ? fmt(l!.telephone) : card(l!).tel, last_note: sc(l!.historique).trim().split("\n").pop()?.slice(0, 160) || "" }));
     return NextResponse.json({ ok: true, leads, page: 0, more: false, total: leads.length });
   }
   // « 🎯 À appeler » : file du plus urgent au moins urgent (lib/equipe-crm.ts), sans tri ni filtre en plus.
@@ -392,7 +401,7 @@ export async function POST(req: Request) {
     const page = Math.max(0, Number(b.page) || 0);
     const r = await crmFilterList(db, owner, member.id, "file", page);
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
+    return NextResponse.json({ ok: true, leads: r.leads.map(({ row: l, file }) => guard(reserved, l, { ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(file ? { file } : {}) })), page, more: r.more, total: r.total });
   }
 
   // Onglets « Mes clients » (un seul affiché à la fois) : chaque vue = une requête simple sur les fiches du membre.
@@ -546,7 +555,9 @@ export async function POST(req: Request) {
       if (todo.length) data = [...todo, ...data.filter(l => !mailAt.has(Number(l.id)))];
     }
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
-    return NextResponse.json({ ok: true, leads: data.map(l => ({ ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}), ...(l.urgent_at ? { urgent_at: l.urgent_at, urgent_note: String(l.urgent_note || "").slice(0, 300) } : {}) })), page, total, more: total > page * per + per });
+    // Une personne qui a réservé ne revient jamais dans une liste d'appels.
+    if (["rappel", "jamais", "transmis"].includes(filter)) data = data.filter(l => !reserved.has(l));
+    return NextResponse.json({ ok: true, leads: data.map(l => guard(reserved, l, { ...card(l), tel: member.can_see_numbers ? fmt(l.telephone) : card(l).tel, last_note: sc(l.historique).trim().split("\n").pop()?.slice(0, 160) || "", ...(l.source === "appel_fondateur" && l.notes ? { notes: String(l.notes).slice(0, 300) } : {}), ...(recus.has(Number(l.id)) ? { recu: recus.get(Number(l.id)) } : {}), ...(hana.has(Number(l.id)) ? { hana_at: hana.get(Number(l.id)), ...(waReply.has(Number(l.id)) ? { wa_reply: true } : {}) } : {}), ...(mailAt.has(Number(l.id)) ? { mail_at: mailAt.get(Number(l.id)) } : {}), ...(l.urgent_at ? { urgent_at: l.urgent_at, urgent_note: String(l.urgent_note || "").slice(0, 300) } : {}) })), page, total, more: total > page * per + per });
   }
 
   // 📅 Agenda (tous les membres) : rendez-vous et notes du membre connecté (team_agenda, member_id) ;
@@ -556,7 +567,7 @@ export async function POST(req: Request) {
     const fmt = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^33/, "0"); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
     const lastNote = (l: Record<string, any>) => sc(l.historique).trim().split("\n").pop()?.slice(0, 200) || "";
     /** Infos client montrées dans l'agenda : mêmes règles que la liste (numéro en clair seulement si can_see_numbers). */
-    const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", tel: member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "", optout: Boolean(l.opted_out_at), rappel: l.next_followup_at || null });
+    const who = (l: Record<string, any>) => ({ nom: card(l).nom, ville: l.ville || "", reserve: reserved.has(l), tel: reserved.has(l) ? "" : member.can_see_numbers ? fmt(l.telephone) : maskPhone(l.telephone), temp: l.temperature || null, last_note: lastNote(l), statut: l.statut || "", phase: l.phase || "", optout: Boolean(l.opted_out_at), rappel: l.next_followup_at || null });
     const cb = (l: Record<string, any>) => ({ id: Number(l.id), at: l.next_followup_at, ...who(l) });
     const CB_COLS = "id,nom,ville,telephone,next_followup_at,historique,statut,phase,temperature,source,opted_out_at";
     // Mêmes conditions que l'onglet « À rappeler aujourd'hui » : ni désinscrit, ni perdu.
@@ -622,7 +633,8 @@ export async function POST(req: Request) {
       await logActivity(member.id, "agenda_save", lead ? lid : null, { title, at: row.starts_at, id: newId || undefined });
       // « Envoyer la confirmation au client par SMS » (case cochée) : modèle « Confirmation de rendez-vous », mêmes garde-fous que « ✉️ Contacter ».
       let sms: { ok: boolean; error?: string; line?: string } | undefined;
-      if (b.confirm_sms === true && lead) {
+      if (b.confirm_sms === true && lead && reserved.has(lead)) sms = { ok: false, error: NE_PAS_APPELER };
+      else if (b.confirm_sms === true && lead) {
         if (line) lead.historique = `${lead.historique ? lead.historique + "\n" : ""}${line}`;
         const r = await contactSend(db, member as Parameters<typeof contactSend>[1], lead, { channel: "sms", template: "rdv", at: row.starts_at });
         sms = r.body.simulated ? { ok: false, error: "compte de test, rien n'est envoyé au client" } : r.body.ok ? { ok: true, line: r.body.line } : { ok: false, error: r.body.error };
@@ -644,6 +656,9 @@ export async function POST(req: Request) {
   const id = Number(b.id); if (!id) return NextResponse.json({ ok: false, error: "Fiche manquante" }, { status: 400 });
   const { data: lead } = await mine().eq("id", id).maybeSingle();
   if (!lead) return NextResponse.json({ ok: false, error: "Cette fiche ne vous est pas attribuée." }, { status: 403 });
+  // Personne qui a réservé : aucun appel, message ou confirmation depuis l'espace équipe (la direction s'occupe du client).
+  const isReserved = reserved.has(lead);
+  if (isReserved && ["call", "copy_number", "contact_send", "wa_chat_send", "wa_chat_resume", "message_type", "whatsapp", "draft", "confirm_reservation"].includes(String(b.action))) return NextResponse.json({ ok: false, error: NE_PAS_APPELER }, { status: 409 });
 
   if (b.action === "lead") {
     // Garde-fou : nombre de fiches ouvertes par heure.
@@ -669,7 +684,7 @@ export async function POST(req: Request) {
       recu = { from: fm ? roleLabel(fm.role) : "Mansour", reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
       if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
     }
-    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), qualif: lead.qualif || {}, historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    return NextResponse.json({ ok: true, recu, lead: guard(reserved, lead, { ...card(lead), qualif: lead.qualif || {}, historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }), messages: messages || [], canWhatsapp: !isReserved && Boolean(within) && !lead.opted_out_at, tel: !isReserved && member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.

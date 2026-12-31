@@ -1,10 +1,10 @@
 /**
  * Tableau de bord ludique du closer (espace équipe, onglet CRM) : progression du jour, série de jours, record, badges.
  * Calcul pur à partir de team_activity (actions « call_result », « reservation_confirmed ») : rien de public, pas de classement entre membres.
- * Le repère 50–60 comptes rendus par jour est indicatif (prestataire indépendant), jamais imposé.
+ * Le repère de 40 comptes rendus par jour est indicatif (prestataire indépendant), jamais imposé.
  */
 
-export const CALLS_REPERE = { min: 50, max: 60 } as const;
+export const CALLS_REPERE = { min: 40, max: 40 } as const;
 
 export type GameAct = { action: string; at: string; detail?: { result?: string; note?: string; temp?: string | null } | null; lead_id?: number | null };
 export type Badge = { key: string; emoji: string; label: string; hint: string; got: boolean };

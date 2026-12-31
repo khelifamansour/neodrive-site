@@ -1,3 +1,4 @@
+import { scrubResponse } from "../../../../lib/team-reserved";
 import { NextResponse } from "next/server";
 import { crmDatabase } from "../../../../lib/crm-agent";
 import { applyStoredSecrets, isAuthorized } from "../../../../lib/integrations";
@@ -58,6 +59,10 @@ async function list(db: Db, who: Who) {
 }
 
 export async function POST(req: Request) {
+  return scrubResponse(await handle(req), crmDatabase());
+}
+
+async function handle(req: Request): Promise<Response> {
   const b = await req.json().catch(() => ({})) as Row;
   const db = crmDatabase();
   try {
