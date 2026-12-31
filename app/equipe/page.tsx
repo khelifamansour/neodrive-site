@@ -1,5 +1,6 @@
 "use client";
 import NePasAppeler from "./NePasAppeler";
+import Financements from "./Financements";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIRM_QUESTIONS } from "../../lib/team-pay";
 import Dossier from "./Dossier";
@@ -599,6 +600,7 @@ export default function Equipe() {
       <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Mode développé</button></div>
       {simple && sec ? <button onClick={() => { setSec(""); setLead(null); window.scrollTo({ top: 0 }); }} className="eq-back">← Retour à l’accueil</button> : null}
       {home ? <div className="eq-hello"><h1>Bienvenue{name ? `, ${name.split(" ")[0]}` : ""} 👋</h1><p>{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · choisissez ce que vous voulez faire.</p></div> : null}
+      {!simple || home ? <Financements /> : null}
       {!simple || home ? <ATraiter api={jApi} onOpen={openAlert} refresh={agKey} /> : null}
       {!simple || home ? <EtapesDuJour api={jApi} startOpen={!simple} /> : null}
       {home && (unread || dueNow.length) ? <div className="eq-urg"><h2>🚨 À faire maintenant</h2>

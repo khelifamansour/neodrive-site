@@ -6,6 +6,9 @@ import { brevoReady, OWNER_EMAIL, sendEmail, sendSms } from "../../../../lib/bre
 import { VEHICLES, calculateQuote } from "../../../../lib/neodrive-pricing";
 import { CHROME_MENTION, CREDIT_WARNING, loanFor } from "../../../../lib/neodrive-finance";
 import { creditSms, frMobile, shortLink } from "../../../../lib/credit";
+import { CONTACTS, inBusinessDays } from "../../../../lib/financement-suivi";
+import { reservedIndex } from "../../../../lib/team-reserved";
+import { parisDate } from "../../../../lib/team-day";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -60,7 +63,7 @@ export async function POST(req: Request) {
       db.from("financement_etudes").select("id", { count: "exact", head: true }).gt("created_at", hourAgo),
       db.from("whatsapp_blacklist").select("phone").ilike("phone", `%${r.mobile.slice(-9)}`).limit(1),
       db.from("financement_etudes").select("id").eq("telephone", r.telephone).gt("lien_envoye_at", since).limit(1),
-      db.from("team_members").select("email,name,phone,sections").eq("active", true),
+      db.from("team_members").select("id,email,name,phone,sections").eq("active", true),
     ]);
     const suiveurs = (team || []).filter(m => !/test|mansour/i.test(m.name) && Array.isArray(m.sections) && m.sections.includes("financement"));
     let sms = "non envoyé", mail = "non envoyé";
@@ -74,19 +77,29 @@ export async function POST(req: Request) {
 <p><a href="${link}" style="display:inline-block;background:#e8592a;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Faire ma demande de crédit</a><br/><b>${CHROME_MENTION}</b></p>
 <p>Montant à demander : <b>${montant} €</b> (voiture 5 990 €, livraison et préparation 350 €, carte grise 150 €).</p>
 <p>Gardez sous la main : votre pièce d'identité, vos revenus, votre RIB, la date d'ouverture de votre compte et, si vous travaillez, la date de votre contrat.</p>
-<p>Vous remplissez et envoyez vous-même votre demande. Dites-nous ensuite où vous en êtes : 06 89 78 17 10.</p>
+<p>Vous remplissez et envoyez vous-même votre demande. Vous pouvez aussi vous adresser à :</p><ul>${CONTACTS.slice(1).map(c => `<li><b>${esc(c.nom)}</b> : ${esc(c.detail)}</li>`).join("")}</ul>
+<p>Vous avez déjà des crédits en cours ? Appelez-nous, une autre solution existe. Dites-nous ensuite où vous en êtes : 06 89 78 17 10.</p>
 <p>${CREDIT_WARNING}</p><p>L'équipe NeoDrive</p>`;
         try { await sendEmail(r.email, who, "Votre demande de crédit NeoDrive : le lien", html, undefined, { label: "financement", replyTo: OWNER_EMAIL }); mail = "envoyé"; }
         catch (e) { console.error("[CREDIT] e-mail client", e); }
       }
       if (sms === "envoyé" || mail === "envoyé") await db.from("financement_etudes").update({ lien_envoye_at: new Date().toISOString() }).eq("id", r.id);
     }
+    // Personne qui a réservé : l'équipe ne reçoit ni son numéro ni de rappel, le fondateur seul s'en occupe.
+    const reserved = (await reservedIndex(db)).has({ telephone: r.telephone, email: r.email });
+    // Rappel à l'agenda de la personne qui suit les financements (lendemain ouvré, 10 h à Paris).
+    const suivi = (team || []).find(m => !/test|mansour/i.test(m.name) && Array.isArray(m.sections) && m.sections.includes("financement"));
+    if (!reserved && suivi?.id) {
+      const jour = inBusinessDays(1, parisDate());
+      await db.from("team_agenda").insert({ member_id: suivi.id, title: `💳 Financement : appeler ${r.prenom} ${r.nom}`.slice(0, 160), starts_at: `${jour}T09:00:00Z`, note: "Demandez : en CDI, retraité, autre ? des crédits en cours ? Macif, Maif, Matmut ou quelle banque ? Puis suivez la demande dans « Financements à suivre ».", reminder: true })
+        .then(({ error }) => { if (error) console.error("[CREDIT] agenda", error.message); });
+    }
     // Alerte immédiate : SMS à la personne qui suit (8 h - 21 h), e-mail avec le fondateur.
     const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()).slice(0, 2));
-    if (hour >= 8 && hour < 21 && (count || 0) <= MAX_AUTO_PER_HOUR) for (const m of suiveurs) if (m.phone) {
+    if (!reserved && hour >= 8 && hour < 21 && (count || 0) <= MAX_AUTO_PER_HOUR) for (const m of suiveurs) if (m.phone) {
       await sendSms(m.phone, /^essai$/i.test(r.prenom) ? "NeoDrive : essai de l'alerte crédit, rien à faire. Les vraies demandes arrivent ainsi, avec nom et numéro à appeler." : `NeoDrive : demande de crédit de ${who}, ${r.telephone}. A appeler maintenant.`, "transactional", { force: true }).catch(e => console.error("[CREDIT] sms équipe", e));
     }
-    const cc = suiveurs.map(m => String(m.email || "")).filter(Boolean);
+    const cc = reserved ? [] : suiveurs.map(m => String(m.email || "")).filter(Boolean);
     await sendEmail(OWNER_EMAIL, "NeoDrive", `Demande de crédit à appeler : ${who}`, `<p><b>${esc(who)}</b> · ${esc(r.telephone)} · ${esc(r.email)} · ${esc(r.code_postal)} ${esc(r.ville)}</p>
 <p>NeoDrive Confort, ${montant} € à demander. Lien envoyé au client : SMS ${sms}, e-mail ${mail}.</p>
 <p>À faire : appeler maintenant, puis noter sur <a href="https://www.easydrive-auto.fr/credit">le suivi des demandes</a>. On ne remplit rien à sa place et on ne lui demande pas ses pièces.</p>`, undefined, { label: "financement", cc: cc.length ? cc : undefined }).catch(e => console.error("[CREDIT] e-mail équipe", e));

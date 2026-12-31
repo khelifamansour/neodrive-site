@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parisDate, parisDayStart } from "./team-day";
 import { reservedIndex } from "./team-reserved";
+import { financementQueue } from "./financement-suivi-server";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -25,7 +26,6 @@ export type OpsMember = { id: number; name: string; role: string; email: string 
 /** Les règles sur les clients déjà livrés ne regardent que les livraisons récentes (pas tout l'historique). */
 const LIVRAISONS_DEPUIS = "2026-12-15";
 const AVIS_DEPUIS = "2026-12-20";
-const CREDIT_DEPUIS = "2026-12-30";
 const DAY = 86400e3;
 
 const hoursAgo = (iso: string) => (Date.now() - new Date(iso).getTime()) / 3600e3;
@@ -88,23 +88,9 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
       add("avis", "orange", null, "Appel satisfaction à faire (une semaine après la carte grise)", `${who} : content → demander un avis Google ; mécontent → résoudre et rappeler dans une semaine.`, new Date(new Date(sentAt).getTime() + 7 * DAY).toISOString());
   }
 
-  // ── Demandes de crédit sans appel ──
-  const { data: fs } = await db.from("financement_etudes").select("id,created_at,prenom,ville,telephone,statut,journal").gte("created_at", CREDIT_DEPUIS).neq("statut", "abandon").order("id", { ascending: true }).limit(200);
-  if (fs?.length) {
-    const reserved = await reservedIndex(db);
-    const { data: acts } = await db.from("team_activity").select("lead_id,at").in("action", ["call_result", "note"]).gte("at", CREDIT_DEPUIS).limit(5000);
-    const calledIds = [...new Set((acts || []).map(a => Number(a.lead_id)).filter(Boolean))];
-    const { data: ls } = calledIds.length ? await db.from("leads").select("id,telephone").in("id", calledIds.slice(0, 1000)) : { data: [] as Row[] };
-    const phoneOf = new Map(((ls || []) as Row[]).map(l => [Number(l.id), last9(l.telephone)]));
-    for (const f of fs as Row[]) {
-      const p = last9(f.telephone);
-      const called = p.length === 9 && (acts || []).some(a => phoneOf.get(Number(a.lead_id)) === p && a.at >= f.created_at);
-      // Une note d'un membre sur la demande elle-même (page Crédit) vaut aussi compte rendu.
-      const noted = ((f.journal || []) as Row[]).some(j => j.by && j.by !== "Site" && j.by !== "Client" && Date.parse(String(j.at)) >= Date.parse(String(f.created_at)));
-      if (called || noted || hoursAgo(f.created_at) < 2 || reserved.phone(f.telephone)) continue;
-      out.push({ key: `credit:${f.id}`, level: "rouge", member_id: finance?.id ?? null, title: "Demande de crédit : appeler vite", detail: `${prenom(f)}${f.ville ? ` (${f.ville})` : ""}, demande du ${dfr(f.created_at)}, pas encore de compte rendu d'appel.`, since: f.created_at });
-    }
-  }
+  // ── Financements : un seul point par jour (retards et dossiers traités), jamais un SMS ──
+  const fin = await financementQueue(db).catch(e => { console.error("[surveillance] financements", e); return null; });
+  if (fin && (fin.late || fin.done_today)) out.push({ key: "financements", level: fin.late ? "rouge" : "orange", member_id: finance?.id ?? null, title: `Financements : ${fin.late} en retard, ${fin.done_today} traité(s) aujourd'hui`, detail: "Bloc « 💳 Financements à suivre », en haut de l'espace.", since: todayStart });
 
   // ── Réclamations et suivis : une note par jour du membre chargé, jusqu'au résultat ──
   const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at").in("status", ["en_cours", "attente"]).limit(100);
