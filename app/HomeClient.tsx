@@ -28,21 +28,48 @@ export default function HomeClient() {
         </div>
       </section>
 
-      <section className="whySection" aria-label="Acheter ou louer">
+      <section className="whySection" aria-label="Leasing, occasion ou neuve">
         <div className="whyHead">
-          <span className="miniBadge">Avant de signer un leasing</span>
-          <h2>Pourquoi rester locataire de votre voiture ?</h2>
+          <span className="miniBadge">Avant de signer un leasing ou d’acheter d’occasion</span>
+          <h2>Leasing, occasion ou neuve : faites le vrai calcul</h2>
         </div>
-        <div className="whyGrid">
-          <article><b>01</b><h3>Elle n’est pas à vous</h3><p>En leasing, vous payez chaque mois une voiture qui appartient au loueur. Pour la garder, il faut encore payer.</p></article>
-          <article><b>02</b><h3>Des frais à la restitution</h3><p>Il faut la rendre, et la remise en état peut vous être facturée, parfois jusqu’à 3 000 €.</p></article>
-          <article><b>03</b><h3>Faites le calcul</h3><p>Exemple : 2 000 € au départ puis 35 loyers de 170 €, soit près de 8 000 €, et la voiture n’est toujours pas à vous.</p></article>
+        <div className="cmpGrid">
+          <article className="cmpCard">
+            <span className="cmpTag">Leasing</span>
+            <h3>Vous payez, mais elle n’est jamais à vous</h3>
+            <ul>
+              <li><span>Loyers (exemple : 59 € × 36 mois)</span><b>2 124 €</b></li>
+              <li><span>Assurance tous risques, souvent exigée par le loueur (exemple : 100 € × 36 mois)</span><b>3 600 €</b></li>
+              <li><span>Remise en état à la restitution</span><b>jusqu’à 3 000 €</b></li>
+            </ul>
+            <p className="cmpEnd bad">À la fin : vous rendez la voiture. Tout cet argent est perdu.</p>
+          </article>
+          <article className="cmpCard">
+            <span className="cmpTag">Occasion</span>
+            <h3>Moins chère au départ, plus chère à l’usage</h3>
+            <ul>
+              <li><span>Batterie et pièces déjà usées</span><b>pannes</b></li>
+              <li><span>Garantie courte, voire aucune</span><b>réparations à vos frais</b></li>
+              <li><span>Historique souvent inconnu</span><b>risque</b></li>
+            </ul>
+            <p className="cmpEnd bad">Une seule grosse panne et l’économie disparaît.</p>
+          </article>
+          <article className="cmpCard best">
+            <span className="cmpTag">NeoDrive neuve</span>
+            <h3>Elle est à vous, dès le premier jour</h3>
+            <ul>
+              <li><span>NeoDrive Confort neuve, 0 km, en stock</span><b>5 990 €</b></li>
+              <li><span>Livraison et préparation, partout en métropole</span><b>350 €</b></li>
+              <li><span>Carte grise</span><b>150 €</b></li>
+            </ul>
+            <p className="cmpEnd good">Total livrée chez vous : 6 490 €. Garantie 2 ans, assurance au choix, et vous pouvez la revendre quand vous voulez pour récupérer une partie de votre argent.</p>
+          </article>
         </div>
-        <div style={{ maxWidth: 900, margin: "22px auto 0", background: "#111", color: "#fff", border: "2px solid #ff8a4c", borderRadius: 20, padding: "22px 18px", textAlign: "center" }}>
-          <div style={{ fontSize: "clamp(24px,5.5vw,36px)", fontWeight: 900, lineHeight: 1.2 }}>Pourquoi nous ? Parce qu’elle est à vous.</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>NeoDrive Confort neuve : 5 990 € TTC, en stock. Livraison et préparation 350 €, carte grise 150 €.</div>
-          <div style={{ fontSize: 15, opacity: .85, marginTop: 8 }}>Carrosserie en acier, pas en plastique · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucun véhicule à rendre</div>
-          <a href="/reservation-devis?modele=confort" className="reserveBtn" style={{ display: "inline-block", marginTop: 16, padding: "14px 22px", borderRadius: 14, textDecoration: "none" }}>Réserver ma voiture neuve</a>
+        <p className="cmpNote">Exemples indicatifs : le loyer, l’assurance et les frais de restitution d’un leasing varient selon l’offre, l’assureur et l’état de la voiture. Lisez toujours votre contrat.</p>
+        <div className="cmpCta">
+          <div className="cmpCtaTitle">Pourquoi nous ? Parce qu’elle est à vous.</div>
+          <div className="cmpCtaSub">Carrosserie en acier · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucune voiture à rendre</div>
+          <a href="/reservation-devis?modele=confort" className="reserveBtn cmpBtn">Réserver ma voiture neuve</a>
         </div>
       </section>
 
@@ -332,6 +359,22 @@ export default function HomeClient() {
         .whyHead{max-width:760px;margin-bottom:38px}.whyHead h2{font-size:clamp(36px,5vw,56px);line-height:1.04;letter-spacing:-2px;margin:14px 0 0;font-weight:950}
         .whyGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 28px}.whyGrid article{border-top:1px solid rgba(255,255,255,.16);padding-top:22px}.whyGrid b{display:block;font-size:15px;font-weight:950;color:#ff8a00;letter-spacing:1px}.whyGrid h3{font-size:24px;line-height:1.1;margin:12px 0 10px;font-weight:950;letter-spacing:-.5px}.whyGrid p{margin:0;color:#bdbdbd;font-size:16px;line-height:1.6}
         .whyNote{margin:34px 0 0;font-size:12px;color:#7d7d7d;line-height:1.5}
+        .cmpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+        .cmpCard{background:#161616;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:24px 22px;display:flex;flex-direction:column}
+        .cmpCard.best{background:linear-gradient(160deg,#2a1406,#161616 60%);border:2px solid #ff8a00;box-shadow:0 18px 50px rgba(255,138,0,.18)}
+        .cmpTag{align-self:flex-start;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#ff8a00;background:rgba(255,138,0,.12);padding:6px 10px;border-radius:999px}
+        .cmpCard h3{font-size:22px;line-height:1.15;margin:14px 0 14px;font-weight:950;letter-spacing:-.4px}
+        .cmpCard ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+        .cmpCard li{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.4;color:#cfcfcf;border-bottom:1px dashed rgba(255,255,255,.12);padding-bottom:10px}
+        .cmpCard li b{color:#fff;white-space:nowrap;font-weight:900}
+        .cmpEnd{margin:16px 0 0;font-weight:800;font-size:15px;line-height:1.45;padding:12px 14px;border-radius:14px;margin-top:auto}
+        .cmpCard ul+.cmpEnd{margin-top:16px}
+        .cmpEnd.bad{background:rgba(239,68,68,.12);color:#fca5a5}.cmpEnd.good{background:rgba(34,197,94,.14);color:#bbf7d0}
+        .cmpNote{color:#8a8a8a;font-size:13px;line-height:1.5;margin:16px 4px 0}
+        .cmpCta{margin:26px auto 0;max-width:900px;text-align:center;padding:24px 18px;border-radius:22px;background:#111;border:2px solid #ff8a4c}
+        .cmpCtaTitle{font-size:clamp(24px,5.5vw,36px);font-weight:900;line-height:1.2}.cmpCtaSub{font-size:15px;opacity:.85;margin-top:10px;line-height:1.5}
+        .cmpBtn{display:inline-block;margin-top:16px;padding:14px 22px;border-radius:14px;text-decoration:none}
+        @media(max-width:900px){.cmpGrid{grid-template-columns:1fr}.cmpCard h3{font-size:20px}}
         @media(max-width:900px){.whySection{width:calc(100% - 28px);margin-bottom:62px;padding:30px 24px;border-radius:26px}.whyGrid{grid-template-columns:1fr 1fr;gap:22px}.whyGrid h3{font-size:21px}.whyGrid p{font-size:15px}}
         @media(max-width:520px){.whyGrid{grid-template-columns:1fr}.whyHead h2{font-size:34px;letter-spacing:-1.4px}}
         @media(max-width:480px){.hero{min-height:610px;padding:34px 16px}.badge{font-size:12px;padding:8px 12px}h1{font-size:41px}.price{font-size:40px;margin-top:16px}.subtitle{font-size:17px}.heroProof span:nth-child(3){display:none}.heroActions{margin-top:20px}.trustBar{grid-template-columns:repeat(3,1fr)}.trustBar strong{font-size:16px}.modelsSection,.clientMoments{padding-left:12px;padding-right:12px}.sectionHeader h2,.emotionText h2,.finalCta h2{font-size:30px}.card{padding:21px}.featured .warranty span:nth-of-type(2){font-size:12.5px}.emotionSection{width:calc(100% - 20px)}.clientGrid article div{flex-direction:column;gap:4px}}
