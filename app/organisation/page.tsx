@@ -47,6 +47,7 @@ const TILES: Tile[] = [
   { href: "/rentabilite", icon: "💰", title: "Rentabilité (estimation)", text: "Coût de revient, marge par voiture et résultat du mois.", section: "rentabilite" },
   { href: "/giga", icon: "🧠", title: "Giga Analyse", text: "Toutes les 2 semaines : opportunités, menaces et pistes de croissance.", section: "giga" },
   { href: "/conformite", icon: "🛡️", title: "Conformité", text: "Les demandes des banques et organismes, les documents justificatifs et la présentation de l’activité.", section: "conformite" },
+  { href: "/revolut", icon: "🏦", title: "Revolut", text: "La réponse à copier et les pièces à joindre, sur une seule page.", section: "owner" },
 ];
 type Me = { who: "owner" | "member"; name: string; role: string; roleLabel?: string; sections: string[]; expires_at?: string | null };
 
