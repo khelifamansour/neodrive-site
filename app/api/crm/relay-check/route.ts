@@ -6,14 +6,25 @@ import { copyToOwner, smsText } from "../../../../lib/multichannel";
 import { sendNewsletterPreview } from "../../../../lib/newsletter";
 import { brevoAccount, brevoDomains, brevoEvents, emailCounterToday, emailCreditsLeft, EMAIL_RESERVE, marketingEmailBudget, sendSms, setSenderOverride } from "../../../../lib/brevo";
 import { applyStoredSecrets } from "../../../../lib/integrations";
+import { crmDatabase } from "../../../../lib/crm-agent";
 
 export const dynamic = "force-dynamic";
+
+async function allowed(req: Request, token: string) {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.get("authorization") === `Bearer ${secret}`) return true;
+  if (!/^[a-f0-9]{48}$/.test(token)) return false;
+  const { data } = await crmDatabase().from("admin_once_tokens").update({ used_at: new Date().toISOString() }).eq("token", token).eq("purpose", "relay-check").is("used_at", null).gt("expires_at", new Date().toISOString()).select("token");
+  return Boolean(data?.length);
+}
 
 /** Vérification sans danger : le relais WhatsApp (Supabase) répond-il ? Renvoie seulement l'état des modèles. */
 export async function GET(req: Request) {
   // ?create=1 crée les 2 modèles fixes du package et de la relance s'ils n'existent pas encore (sans effet sinon).
   await applyStoredSecrets();
   const sp = new URL(req.url).searchParams;
+  // Envois de test, compte Brevo et accès Meta : réservés (clé serveur ou jeton à usage unique). Les états de modèles restent publics.
+  if (["test", "brevo", "meta", "wa"].some(k => sp.has(k)) && !(await allowed(req, sp.get("token") || ""))) return NextResponse.json({ ok: false, error: "Non autorisé" }, { status: 401 });
   if (sp.get("test") === "newsletter") {
     try { return NextResponse.json({ ok: true, ...(await sendNewsletterPreview()), to: "khelifamansour@hotmail.fr" }); }
     catch (e) { return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erreur" }, { status: 502 }); }
