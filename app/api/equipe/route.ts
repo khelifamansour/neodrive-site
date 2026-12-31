@@ -18,6 +18,7 @@ import { mailboxForRole } from "../../../lib/team-mailbox";
 import { INBOUND_DOMAIN } from "../../../lib/compta-server";
 import { contactSend, contactState } from "../../../lib/crm-contact";
 import { waChatResume, waChatSend, waChatState } from "../../../lib/crm-wa-chat";
+import { CALL_PROOF_RESULTS, queueCallFollowup, queueQuoteFollowups } from "../../../lib/proof-followup";
 import { buildQueue, crmDashboard, crmFilterList, messageTypeState, sendMessageType } from "../../../lib/equipe-crm";
 
 export const dynamic = "force-dynamic";
@@ -799,6 +800,13 @@ export async function POST(req: Request) {
     if (ue) return NextResponse.json({ ok: false, error: `Enregistrement impossible : ${ue.message}. Réessayez.` }, { status: 500 });
     const { error: ae } = await db.from("team_activity").insert({ member_id: member.id, action: "call_result", lead_id: id, detail: { result, note, next, temp: lead.temperature || null } });
     if (ae) return NextResponse.json({ ok: false, error: `Compte rendu noté sur la fiche, mais pas dans le suivi : ${ae.message}.` }, { status: 500 });
+    // Preuves au client après l'appel (vidéos, prix livré, garantie) et relances du devis : interrupteurs CALL_FOLLOWUP / QUOTE_FOLLOWUP.
+    if (!(member as { is_test?: boolean }).is_test) {
+      try {
+        if (CALL_PROOF_RESULTS.includes(result)) await queueCallFollowup(db, id, result);
+        if (result === "Devis envoyé") await queueQuoteFollowups(db, id);
+      } catch (e) { console.error("[PREUVES] après appel", e); }
+    }
     return NextResponse.json({ ok: true, line, statut, phase: result, rappel: next });
   }
 

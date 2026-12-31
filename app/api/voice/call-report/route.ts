@@ -3,6 +3,7 @@ import { applyStoredSecrets } from "../../../../lib/integrations";
 import { crmDatabase, normalizePhone } from "../../../../lib/crm-agent";
 import { whatsappOwner } from "../../../../lib/package-sender";
 import { markClientReply } from "../../../../lib/reservations";
+import { queueCallFollowup } from "../../../../lib/proof-followup";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -42,5 +43,7 @@ export async function POST(req: Request) {
   const tel = phone ? ("0" + phone.slice(2)).replace(/(\d{2})(?=\d)/g, "$1 ") : "numéro masqué";
   const txt = `📞 Appel pris par le standard IA (${duration} s)\nClient : ${nom || "?"} — ${tel}${data.code_postal ? ` — ${data.code_postal}` : ""}\nPour : ${data.pour_qui || "?"} · Modèle : ${data.modele || "?"}\n${data.rappel_souhaite ? "➡️ Souhaite être rappelé" + (data.creneau_rappel ? ` (${data.creneau_rappel})` : "") : ""}\n\nRésumé : ${summary || "—"}`;
   await whatsappOwner(txt, "Appel manqué").catch(() => false);
+  // Preuves envoyées au client dans la foulée (SMS + e-mail), une fois par jour au plus ; interrupteur CALL_FOLLOWUP=on.
+  if (lead?.id) await queueCallFollowup(db, Number(lead.id), "standard IA").catch(e => console.error("[PREUVES] appel standard", e));
   return NextResponse.json({ ok: true, leadId: lead?.id || null });
 }
