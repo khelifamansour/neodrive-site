@@ -9,7 +9,7 @@
  *    prix sous 3 990 €, 1 000 caractères au plus).
  *  - Hors 24 h (ou client qui n'a jamais écrit) : SEULEMENT un modèle Meta déjà approuvé et déjà utilisé par NeoDrive :
  *      · « neodrive_relance_prospect » (lib/prospect-relance.ts) si le client a déjà écrit sur WhatsApp ;
- *      · « neodrive_bienvenue_video » (lib/package-sender.ts, message de bienvenue des contacts Leboncoin) s'il vient de Leboncoin
+ *      · « neodrive_bienvenue_v2 » (lib/package-sender.ts, message de bienvenue des contacts Leboncoin) s'il vient de Leboncoin
  *        et ne l'a jamais reçu ;
  *      · sinon rien (on appelle). Statut vérifié chez Meta avant l'envoi : rien ne part s'il n'est pas APPROVED.
  *    1 message d'ouverture par client sur 7 jours, 30 par membre et par jour, lundi – samedi 9 h – 20 h (Paris),

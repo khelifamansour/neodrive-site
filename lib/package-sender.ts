@@ -32,18 +32,18 @@ export async function waAdmin(action: "health" | "subscribe") {
   return r.j;
 }
 
-export const PACKAGE_TEMPLATE = process.env.WHATSAPP_PACKAGE_TEMPLATE || "neodrive_bienvenue_video";
+export const PACKAGE_TEMPLATE = process.env.WHATSAPP_PACKAGE_TEMPLATE || "neodrive_bienvenue_v2";
 export const PACKAGE_VIDEO = `${"https://www.easydrive-auto.fr"}/presentation.mp4`;
 
 /** Corps du modèle Meta du package de bienvenue ({{1}} = prénom) : aussi montré dans « 💬 Conversation WhatsApp » de l'espace équipe. */
 export const PACKAGE_BODY = [
-  "Bonjour {{1}} 👋",
+  "Bonjour {{1}},",
   "",
-  "Merci pour votre message sur Leboncoin ! Voici la NeoDrive SWITCH en vidéo 🎬",
+  "Vous avez contacté NeoDrive sur Leboncoin au sujet de notre voiture sans permis électrique. Voici la vidéo de présentation.",
   "",
-  "3 versions de 3 990 € à 6 990 €, 0 € d'acompte, paiement à la livraison, livrée chez vous partout en France.",
+  "Voiture neuve, garantie 2 ans : 5 990 €, en stock. Livraison chez vous 350 €, carte grise 150 €. Paiement à la livraison, sans acompte.",
   "",
-  "C'est pour qui, et quel est votre code postal ?",
+  "Pour qui est la voiture, et quel est votre code postal ?",
 ].join("\n");
 
 export function packageParams(lead: any): [string, string] {
@@ -73,7 +73,7 @@ async function packageOnlyStatus(create: boolean) {
       { type: "FOOTER", text: "Répondez STOP pour ne plus être contacté" },
       { type: "BUTTONS", buttons: [
         { type: "URL", text: "Voir toutes les vidéos", url: `${SITE}/videos` },
-        { type: "URL", text: "Prix livré et réservation", url: `${SITE}/reservation-devis` },
+        { type: "URL", text: "Voir le prix et réserver", url: `${SITE}/reservation-devis` },
         { type: "QUICK_REPLY", text: "STOP" },
       ] },
     ];

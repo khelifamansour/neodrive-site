@@ -94,9 +94,11 @@ Une question ? Appelez-moi au {tel}, je vous réponds avec plaisir.
     emoji: "🚗",
     label: "Réserver ma voiture",
     description: "Le client veut réserver : le lien de réservation et le paiement à la livraison.",
-    channels: ["mail"],
+    channels: ["mail", "sms"],
     subject: "Réserver votre NeoDrive, c'est simple",
-    body: `{bonjour}
+    body: `{bonjour} pour réserver votre NeoDrive, sans acompte, paiement à la livraison : https://www.easydrive-auto.fr/reservation-devis . Une question ? Appelez le {tel}.
+{conseiller}, de l'équipe NeoDrive`,
+    mailBody: `{bonjour}
 
 Pour réserver votre voiture sans permis électrique NeoDrive, choisissez votre modèle et entrez votre code postal : le prix livré chez vous s'affiche tout de suite, puis vous validez votre réservation en quelques minutes.
 
@@ -109,6 +111,30 @@ Je reste disponible au {tel} pour vous accompagner à chaque étape.
 
 {conseiller}, de l'équipe NeoDrive`,
     button: { label: "Réserver ma NeoDrive", href: `${SITE_URL}/reservation-devis` },
+  },
+  {
+    id: "financement",
+    emoji: "💳",
+    label: "Financement",
+    description: "Le client veut payer avec un crédit (NeoDrive Confort uniquement).",
+    channels: ["mail", "sms"],
+    subject: "Payer votre NeoDrive Confort avec un crédit",
+    body: `{bonjour} un crédit est possible pour la NeoDrive Confort : https://www.easydrive-auto.fr/financement . Un crédit vous engage et doit être remboursé.
+{conseiller}, NeoDrive, {tel}`,
+    mailBody: `{bonjour}
+
+La NeoDrive Confort peut être financée par un crédit. Notre page Financement vous indique les solutions et comment faire votre demande, avec votre devis.
+
+• Vous faites votre demande vous-même auprès de l'organisme de votre choix
+• La livraison se programme une fois votre accord obtenu
+• Le paiement se fait par virement instantané, le jour de la livraison
+
+Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager.
+
+Une question ? Appelez-moi au {tel}.
+
+{conseiller}, de l'équipe NeoDrive`,
+    button: { label: "Voir les solutions de financement", href: `${SITE_URL}/financement` },
   },
   {
     id: "rdv",
