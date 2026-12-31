@@ -237,6 +237,19 @@ const LIVRAISON_LESSONS: Lesson[] = [
       "La règle commune : un seul responsable par client, tout est noté dans le CRM.",
     ],
   },
+  {
+    title: "Les questions du client sur la livraison, le paiement et la carte grise",
+    list: [
+      "Livraison : par nous ou par un transporteur, selon la distance. Prise en main : la vidéo et le manuel sont envoyés avant, puis un appel en cas de question (pas de visio obligatoire).",
+      "Paiement : le RIB NeoDrive est envoyé avant ; le client l’enregistre comme bénéficiaire quelques jours à l’avance et vérifie son plafond de virement instantané. Virement instantané le jour de la remise des clés ; les clés sont remises une fois l’argent reçu.",
+      "Carte grise : jamais avant le paiement. Le client reçoit la voiture avec le certificat de conformité (COC), puis un lien pour envoyer le mandat signé, sa pièce d’identité et un justificatif de domicile. Certificat provisoire en 1 à 3 jours : il permet de rouler, d’assurer et de faire les plaques (environ 15 € en centre auto).",
+      "Facture au nom du père et carte grise au nom du fils : possible, avec l’attestation du père et les pièces des deux. Fils mineur : faire vérifier par la direction qui est titulaire avant de répondre.",
+      "Assurance, prix indicatifs par mois et variables selon le profil : au tiers environ 35 à 42 € (Macif environ 42 €), tous risques environ 85 €.",
+      "« Mon assureur ne trouve pas la voiture » : marque DOUYA, type HB15W01A, CNIT L6EXFL4M000P002, réception e13*168/2013*02123*01, quadricycle léger L6e électrique (ces références sont sur son devis).",
+      "Ne jamais envoyer le certificat provisoire ou le COC d’un autre client : ce sont des données personnelles. Le contrat définitif d’assurance attend le certificat provisoire ; certains assureurs acceptent avant avec le numéro de série. Le client ne roule qu’une fois assuré.",
+      "Après la réservation, c’est la direction qui répond au client : l’équipe n’appelle pas une personne qui a réservé.",
+    ],
+  },
 ];
 
 const LIVRAISON_QUIZ: Question[] = [
