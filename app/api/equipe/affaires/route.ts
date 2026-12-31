@@ -15,8 +15,9 @@ export const maxDuration = 30;
 
 type Db = ReturnType<typeof crmDatabase>;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const OUVERTS = ["en_cours", "attente"];
 const EXT = ["jpg", "jpeg", "png", "webp", "heic", "pdf"];
-const STATUTS: Record<string, string> = { en_cours: "Affaire rouverte", termine: "Affaire terminée", abandonne: "Affaire abandonnée" };
+const STATUTS: Record<string, string> = { en_cours: "Affaire en cours", attente: "Attente de remboursement", termine: "Affaire terminée", abandonne: "Affaire abandonnée" };
 
 const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 const deny = () => { const r = NextResponse.json({ ok: false, error: "Session expirée : reconnectez-vous.", logout: true }, { status: 401 }); r.cookies.set(TEAM_COOKIE, "", { path: "/", maxAge: 0 }); return r; };
@@ -51,7 +52,7 @@ async function list(db: Db, who: Who) {
       done_today: mine.some(e => e.kind !== "creation" && Number(e.member_id) === Number(r.member_id) && parisDate(new Date(e.created_at)) === today),
       history: mine.map(e => ({ id: e.id, at: e.created_at, by: e.author, kind: e.kind, text: e.body || "", file: e.file_path ? { name: e.file_name || "image", url: urls.get(`${e.file_bucket}/${e.file_path}`) || null } : null })),
     };
-  }).sort((a, b) => Number(a.status !== "en_cours") - Number(b.status !== "en_cours"));
+  }).sort((a, b) => Number(!OUVERTS.includes(a.status)) - Number(!OUVERTS.includes(b.status)));
   const members = who.member === null ? (team || []).filter(m => m.active && !m.is_test && !m.view_as && (m.sections || []).includes("crm")).map(m => ({ id: m.id, name: m.name })) : [];
   return { ok: true, cases, members, read_only: who.readOnly };
 }
@@ -122,7 +123,7 @@ export async function POST(req: Request) {
     if (b.action === "status") {
       const status = String(b.status); const text = clean(b.text);
       if (!STATUTS[status]) return fail("Statut inconnu.");
-      if (status !== "en_cours" && text.length < 3) return fail("Écrivez le résultat (ex. remboursé le 12/01, montant).");
+      if (!OUVERTS.includes(status) && text.length < 3) return fail("Écrivez le résultat (ex. remboursé le 12/01, montant).");
       const { error } = await db.from("team_suivis").update({ status }).eq("id", id);
       if (error) throw new Error(error.message);
       await event(id, "statut", text ? `${STATUTS[status]} : ${text}` : STATUTS[status]);

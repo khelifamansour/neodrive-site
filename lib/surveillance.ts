@@ -104,7 +104,7 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
   }
 
   // ── Réclamations et suivis : une note par jour du membre chargé, jusqu'au résultat ──
-  const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at").eq("status", "en_cours").limit(100);
+  const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at").in("status", ["en_cours", "attente"]).limit(100);
   if (affaires?.length && new Date(`${parisDate()}T12:00:00Z`).getUTCDay() !== 0) {
     const { data: ev } = await db.from("team_suivi_events").select("suivi_id,member_id,kind,created_at").in("suivi_id", affaires.map(a => a.id)).order("id", { ascending: false }).limit(1000);
     for (const a of affaires as Row[]) {

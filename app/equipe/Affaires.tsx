@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 
 /* « 📌 Réclamations et suivis » : une affaire = des infos, des images, un suivi daté et signé, chaque jour. */
 type Event = { id: number; at: string; by: string; kind: string; text: string; file: { name: string; url: string | null } | null };
-type Case = { id: number; title: string; details: string; status: "en_cours" | "termine" | "abandonne"; next_on: string | null; member: string; done_today: boolean; history: Event[] };
+type Case = { id: number; title: string; details: string; status: "en_cours" | "attente" | "termine" | "abandonne"; next_on: string | null; member: string; done_today: boolean; history: Event[] };
 type Data = { cases: Case[]; members: { id: number; name: string }[]; read_only: boolean };
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -15,7 +15,7 @@ const ghost: React.CSSProperties = { ...btn("#fff"), color: C.ink, border: `1px 
 const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 10, border: `1px solid ${C.line}`, font: "inherit", fontSize: 16, background: "#fff" };
 const when = (s: string) => new Date(s).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const day = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-const STATUS = { en_cours: ["En cours", "#b45309"], termine: ["Terminé", C.ok], abandonne: ["Abandonné", C.mute] } as const;
+const STATUS = { en_cours: ["En cours", "#b45309"], attente: ["⏳ Attente de remboursement", "#6d28d9"], termine: ["Terminé", C.ok], abandonne: ["Abandonné", C.mute] } as const;
 
 /** Texte avec les adresses web et e-mail cliquables. */
 function Linked({ text }: { text: string }) {
@@ -24,7 +24,8 @@ function Linked({ text }: { text: string }) {
 
 function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; readOnly: boolean; founder: boolean; reload: () => Promise<void> }) {
   const [text, setText] = useState(""); const [next, setNext] = useState(""); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
-  const [open, setOpen] = useState(c.status === "en_cours");
+  const isOpen = c.status === "en_cours" || c.status === "attente";
+  const [open, setOpen] = useState(isOpen);
   const run = async (k: string, f: () => Promise<unknown>, done: string) => {
     setBusy(k); setErr(""); setOk("");
     try { await f(); setOk(done); await reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
@@ -43,20 +44,20 @@ function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; re
     }, "✅ Image ajoutée.");
   };
   const setStatus = (status: string) => {
-    const t = status === "en_cours" ? "" : window.prompt(status === "termine" ? "Résultat (ex. remboursé, montant, date) :" : "Pourquoi abandonner ?")?.trim();
+    const t = status === "en_cours" || status === "attente" ? "" : window.prompt(status === "termine" ? "Résultat (ex. remboursé, montant, date) :" : "Pourquoi abandonner ?")?.trim();
     if (t === undefined) return;
     run("status", () => api({ action: "status", id: c.id, status, text: t }), "✅ Enregistré.");
   };
   const images = c.history.filter(e => e.file);
   const [label, color] = STATUS[c.status];
-  const todo = c.status === "en_cours" && !c.done_today;
+  const todo = isOpen && !c.done_today;
   return <article id={`affaire-${c.id}`} style={{ ...box, border: `2px solid ${todo ? "#f5b5ae" : C.line}` }}>
     <button type="button" onClick={() => setOpen(!open)} style={{ border: 0, background: "none", padding: 0, font: "inherit", textAlign: "left", cursor: "pointer", color: C.ink, width: "100%" }}>
       <b style={{ fontSize: 17, display: "block" }}>{open ? "▾" : "▸"} {c.title}</b>
       <span style={{ fontSize: 14, color, fontWeight: 800 }}>{label}</span>
-      {c.status === "en_cours" ? <span style={{ fontSize: 14, fontWeight: 800, color: todo ? C.bad : C.ok }}> · {todo ? "🔴 suivi du jour à faire" : "✅ suivi fait aujourd'hui"}</span> : null}
+      {isOpen ? <span style={{ fontSize: 14, fontWeight: 800, color: todo ? C.bad : C.ok }}> · {todo ? "🔴 suivi du jour à faire" : "✅ suivi fait aujourd'hui"}</span> : null}
       {founder ? <span style={{ fontSize: 14, color: C.mute }}> · suivi par {c.member}</span> : null}
-      {c.status === "en_cours" && c.next_on ? <span style={{ fontSize: 14, color: C.mute }}> · prochaine relance {day(c.next_on)}</span> : null}
+      {isOpen && c.next_on ? <span style={{ fontSize: 14, color: C.mute }}> · prochaine relance {day(c.next_on)}</span> : null}
     </button>
     {open ? <>
       {c.details ? <p style={{ whiteSpace: "pre-wrap", fontSize: 14, margin: "10px 0", overflowWrap: "anywhere" }}><Linked text={c.details} /></p> : null}
@@ -67,7 +68,7 @@ function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; re
         <label style={{ fontWeight: 800, fontSize: 14 }}>{founder ? "Ajouter un commentaire" : "Mon suivi du jour"}
           <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="Ce que j'ai fait, la réponse reçue, la suite…" style={{ ...input, marginTop: 4, resize: "vertical" }} />
         </label>
-        {c.status === "en_cours" ? <label style={{ fontSize: 13, color: C.mute, display: "block", marginTop: 6 }}>Date de la prochaine relance (facultatif)
+        {isOpen ? <label style={{ fontSize: 13, color: C.mute, display: "block", marginTop: 6 }}>Date de la prochaine relance (facultatif)
           <input type="date" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, marginTop: 4 }} />
         </label> : null}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
@@ -77,7 +78,8 @@ function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; re
           </label>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-          {c.status === "en_cours" ? <>
+          {isOpen ? <>
+            <button disabled={!!busy} onClick={() => setStatus(c.status === "attente" ? "en_cours" : "attente")} style={{ ...ghost, flex: "1 1 100%" }}>{c.status === "attente" ? "↩️ Repasser en cours" : "⏳ Attente de remboursement"}</button>
             <button disabled={!!busy} onClick={() => setStatus("termine")} style={{ ...ghost, flex: "1 1 160px" }}>✅ Terminé (remboursé)</button>
             <button disabled={!!busy} onClick={() => setStatus("abandonne")} style={{ ...ghost, flex: "1 1 120px" }}>Abandonner</button>
           </> : <button disabled={!!busy} onClick={() => setStatus("en_cours")} style={ghost}>↩️ Rouvrir</button>}
