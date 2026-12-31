@@ -87,7 +87,7 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
   }
 
   // ── Demandes de crédit sans appel ──
-  const { data: fs } = await db.from("financement_etudes").select("id,created_at,prenom,ville,telephone,statut").gte("created_at", CREDIT_DEPUIS).neq("statut", "abandon").order("id", { ascending: true }).limit(200);
+  const { data: fs } = await db.from("financement_etudes").select("id,created_at,prenom,ville,telephone,statut,journal").gte("created_at", CREDIT_DEPUIS).neq("statut", "abandon").order("id", { ascending: true }).limit(200);
   if (fs?.length) {
     const { data: acts } = await db.from("team_activity").select("lead_id,at").in("action", ["call_result", "note"]).gte("at", CREDIT_DEPUIS).limit(5000);
     const calledIds = [...new Set((acts || []).map(a => Number(a.lead_id)).filter(Boolean))];
@@ -96,7 +96,9 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
     for (const f of fs as Row[]) {
       const p = last9(f.telephone);
       const called = p.length === 9 && (acts || []).some(a => phoneOf.get(Number(a.lead_id)) === p && a.at >= f.created_at);
-      if (called || hoursAgo(f.created_at) < 2) continue;
+      // Une note d'un membre sur la demande elle-même (page Crédit) vaut aussi compte rendu.
+      const noted = ((f.journal || []) as Row[]).some(j => j.by && j.by !== "Site" && j.by !== "Client" && Date.parse(String(j.at)) >= Date.parse(String(f.created_at)));
+      if (called || noted || hoursAgo(f.created_at) < 2) continue;
       out.push({ key: `credit:${f.id}`, level: "rouge", member_id: finance?.id ?? null, title: "Demande de crédit : appeler vite", detail: `${prenom(f)}${f.ville ? ` (${f.ville})` : ""}, demande du ${dfr(f.created_at)}, pas encore de compte rendu d'appel.`, since: f.created_at });
     }
   }
