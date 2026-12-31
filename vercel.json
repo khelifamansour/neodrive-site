@@ -38,6 +38,10 @@
       "schedule": "20 7-17 * * *"
     },
     {
+      "path": "/api/crm/surveillance",
+      "schedule": "7,37 7-18 * * 1-6"
+    },
+    {
       "path": "/api/crm/hana-alerts",
       "schedule": "*/15 * * * *"
     },

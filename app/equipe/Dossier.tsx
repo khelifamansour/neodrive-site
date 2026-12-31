@@ -5,7 +5,7 @@ import { DOSSIER_DOCS } from "../../lib/team-pay";
 
 /** « Mon dossier » : coordonnées, banque et pièces du membre (fichiers privés, envoyés par URL signée). */
 export type DossierApi = <T = Record<string, unknown>>(body: object) => Promise<T>;
-type P = { full_name: string; address: string; ae_number: string; email: string; bank_holder: string; bank_name: string; iban: string; rib: string; bic: string };
+type P = { full_name: string; address: string; ae_number: string; email: string; bank_holder: string; bank_name: string; iban: string; rib: string; bic: string; rip_dzd: string };
 type Doc = { filename: string | null; uploaded_at: string } | undefined;
 const C = { line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c" };
 const box: React.CSSProperties = { background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, margin: "10px 0" };
@@ -80,7 +80,7 @@ export default function Dossier({ api }: { api: DossierApi }) {
     </div>
 
     <div style={box}>
-      <b style={{ fontSize: 17 }}>🏦 Mon compte bancaire</b>
+      <b style={{ fontSize: 17 }}>💶 Mon compte en euros</b>
       <p style={hint}>Un compte qui peut recevoir des virements internationaux en euros (EUR).</p>
       <label style={lab}>Titulaire du compte</label><input style={input} value={p.bank_holder} onChange={set("bank_holder")} placeholder="Nom exact du titulaire" />
       <label style={lab}>Nom de la banque</label><input style={input} value={p.bank_name} onChange={set("bank_name")} />
@@ -88,6 +88,9 @@ export default function Dossier({ api }: { api: DossierApi }) {
       <p style={hint}>Votre banque n’a pas d’IBAN ? Laissez ce champ vide et remplissez le RIB et le code SWIFT/BIC.</p>
       <label style={lab}>RIB (si pas d’IBAN)</label><input style={{ ...input, fontFamily: "monospace" }} value={p.rib} onChange={set("rib")} spellCheck={false} inputMode="numeric" />
       <label style={lab}>Code SWIFT / BIC</label><input style={{ ...input, fontFamily: "monospace" }} value={p.bic} onChange={set("bic")} autoCapitalize="characters" spellCheck={false} placeholder="8 ou 11 caractères" />
+      <b style={{ display: "block", fontSize: 17, marginTop: 14 }}>🇩🇿 Mon compte en dinars</b>
+      <p style={hint}>Seulement si vous en avez un (CCP ou banque en Algérie).</p>
+      <label style={lab}>RIP (20 chiffres)</label><input style={{ ...input, fontFamily: "monospace" }} value={p.rip_dzd} onChange={set("rip_dzd")} spellCheck={false} inputMode="numeric" placeholder="20 chiffres" />
     </div>
     <button onClick={save} disabled={busy === "save" || !dirty} style={{ ...btn(dirty ? C.brand : "#9c9890"), width: "100%", padding: 14, fontSize: 16 }}>{busy === "save" ? "Enregistrement…" : dirty ? "Enregistrer mon dossier" : "✅ Dossier enregistré"}</button>
 

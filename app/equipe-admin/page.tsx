@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Operations from "./Operations";
 
 type Today = { active: number; first: string | null; last: string | null; views: number; calls: number; results: number; byResult: Record<string, number>; messages: number; blocked: number };
 type M = { id: number; name: string; role: string; phone: string | null; email: string | null; active: boolean; expires_at: string | null; revoked_at: string | null; last_seen_at: string | null; can_see_numbers: boolean; ringover_number: string | null; max_views_per_hour: number; sections?: string[] | null; assigned: number; unread?: number; last_message_at?: string | null; online: boolean; today: Today };
@@ -75,6 +76,7 @@ export default function EquipeAdmin() {
     <p style={{ margin: "0 0 6px" }}><a href="/organisation" style={{ color: "#f05a28", fontWeight: 700 }}>← Organisation NeoDrive</a> · <a href="/equipe-paie" style={{ color: "#f05a28", fontWeight: 700 }}>🧾 Paie, dossiers et factures</a></p>
     <p style={{ color: "#666", margin: 0 }}>Lien de connexion à donner : <b>{access}</b> (prospects) ou <b>{access.replace(/\/equipe$/, "/organisation")}</b> (toutes les sections cochées) · {free} prospects non attribués · rapport automatique par e-mail chaque soir à 19 h 40.</p>
     {msg ? <p style={{ fontWeight: 600 }}>{msg}</p> : null}
+    <Operations call={call} />
     <p style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}><button onClick={toggleRap} style={warmBtn(showRap)}>{showRap ? "Fermer les rapports" : "📊 Rapports (14 jours)"}</button><button onClick={toggleSuivi} style={warmBtn(showSuivi)}>{showSuivi ? "Fermer le suivi" : "📈 Suivi entreprise"}</button><button onClick={toggleFb} style={warmBtn(showFb)}>{showFb ? "Fermer les retours" : `💬 Retours de l'équipe${fbUnread ? ` (${fbUnread} non lu${fbUnread > 1 ? "s" : ""})` : ""}`}</button></p>
     {showFb ? <section style={warm}>
       <b>💬 Retours et suggestions de l’équipe</b> <span style={{ color: "#666", fontSize: 13 }}>· boîte permanente et avis sur l’entreprise (à 30 jours puis tous les 3 mois)</span>

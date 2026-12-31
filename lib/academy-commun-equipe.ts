@@ -380,6 +380,19 @@ const SYSTEME_LESSONS: Lesson[] = [
   },
 ];
 
+SYSTEME_LESSONS.push({
+  title: "Aucun client perdu : rappels, alertes et qualification",
+  list: [
+    "Chaque client ouvert a toujours une prochaine date d’appel. Vous la choisissez après l’appel ; sinon le système met : demain à 10 h s’il n’a pas répondu, dans 2 jours dans les autres cas.",
+    "On le suit jusqu’à l’achat, un « non » clair ou un STOP. Après un « non » ou un STOP, on ne le rappelle pas.",
+    "« 🧩 Le client, en 10 secondes » dans la fiche : situation, paiement, budget, quand, frein. Une touche par ligne, seulement ce que le client a dit. Jamais rien sur la santé, un handicap ou des allocations.",
+    "Budget « Non » ou paiement « Pas pour l’instant » : le client sort de la liste d’appels et reçoit un e-mail à 3 puis à 6 mois.",
+    "« 🚨 À traiter » en haut de votre espace : vos points en retard. Commencez par là. Une ligne disparaît toute seule quand le travail est fait.",
+    "Carte grise : le bouton d’envoi au prestataire n’apparaît qu’après la validation du paiement par Mansour, et il refuse un dossier incomplet.",
+    "La qualité des appels et des comptes rendus est vérifiée ; un client qui n’avance pas peut être repris par un second opérateur.",
+  ],
+});
+
 const SYSTEME_QUIZ: Question[] = [
   { q: "Vous venez de raccrocher avec un client. Que faites-vous ?", options: ["Je note tout de suite le résultat et une courte note dans sa fiche", "Je note tout en fin de journée", "Je garde l’information en tête", "J’envoie un message à un collègue"], answer: 0, why: "Ce qui n’est pas noté dans le système n’existe pas." },
   { q: "Un client est prêt à réserver et ce n’est pas votre mission. Que faites-vous ?", options: ["Bouton « ➡️ Passer à… » dans la fiche, avec la raison et une note", "Je cherche le numéro du commercial", "Je donne mon numéro personnel au client", "Je ne fais rien"], answer: 0, why: "On passe la fiche à une fonction, dans le système, avec une note." },
@@ -388,6 +401,8 @@ const SYSTEME_QUIZ: Question[] = [
   { q: "Où arrivent les réponses à vos mails ?", options: ["Dans ma messagerie de l’espace équipe", "Sur mon adresse personnelle", "Nulle part", "Chez un collègue"], answer: 0, why: "La réponse revient dans votre messagerie, et Mansour en a une copie." },
   { q: "Qui valide le choix d’un transporteur ?", options: ["Mansour, après que j’ai cliqué sur « ✅ Retenir »", "Moi, seul(e)", "Le client", "Le transporteur"], answer: 0, why: "On ne confirme rien à un transporteur avant la validation de Mansour." },
   { q: "Pouvez-vous enregistrer le numéro d’un client dans votre téléphone ?", options: ["Non : les données restent dans le système", "Oui, c’est plus pratique", "Oui, s’il est sympathique", "Oui, pour le rappeler le soir"], answer: 0, why: "Aucune copie des données des clients ni des prestataires." },
+  { q: "Un client dit « je n’ai pas le budget pour le moment ». Que faites-vous ?", options: ["Je touche « Budget : Non » : il sort de la liste d’appels et sera relancé par e-mail à 3 puis 6 mois", "Je le rappelle tous les jours", "Je supprime sa fiche", "Je ne note rien"], answer: 0, why: "Le système le garde et le relance au bon moment, sans le harceler." },
+  { q: "Vous voyez « 🚨 À traiter » en haut de votre espace. Que faites-vous ?", options: ["Je commence par ces points : la ligne disparaît quand le travail est fait", "Je l’ignore jusqu’au soir", "J’attends que Mansour m’appelle", "Je ferme la page"], answer: 0, why: "Ce sont les clients et les dossiers qui risquent d’être perdus." },
   { q: "À qui posez-vous une question sur votre travail ?", options: ["À Mansour, par un message depuis mon espace", "À un collègue, sur son téléphone", "Au client", "À personne"], answer: 0, why: "Chacun travaille sur sa mission ; votre interlocuteur est Mansour." },
 ];
 

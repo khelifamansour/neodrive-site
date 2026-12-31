@@ -16,9 +16,10 @@ import { MESSAGE_TYPES, MSG_TYPE_BLOCKED_PHASES, MSG_TYPE_LIMITS, isMessageType 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const PER = 15;
 const TRANSFER_DAYS = 14;
-const LIGHT = "id,created_at,temperature,temperature_score,next_followup_at,rappel,phase,source,statut,opted_out_at,temperature_reason";
+const LIGHT = "id,created_at,temperature,temperature_score,next_followup_at,rappel,phase,source,statut,opted_out_at,temperature_reason,qualif";
 export const CRM_FILTERS = new Set(["file", "chauds", "tiedes", "froids"]);
-const closed = (l: Row) => Boolean(l.opted_out_at) || l.statut === "Perdu" || l.statut === "Client";
+// Les clients sans budget sortent de la liste d'appels (relance par e-mail à 3 puis 6 mois).
+const closed = (l: Row) => Boolean(l.opted_out_at) || l.statut === "Perdu" || l.statut === "Client" || Boolean(l.qualif?.non_solvable);
 
 /** Fiches ayant déjà un compte rendu d'appel (aujourd'hui, et ces 3 derniers jours) par le membre ou le propriétaire. */
 async function calledSets(db: SupabaseClient, memberIds: number[]) {

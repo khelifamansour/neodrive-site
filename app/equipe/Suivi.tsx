@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 /* Espace équipe – onglet « 📋 Suivi des réservations » : chaque client réservé, étape par étape, de la vente à l'avis Google.
    Rien n'est envoyé au client d'ici : on copie un texte ou on ouvre WhatsApp soi-même. */
 type Step = { key: string; label: string; help: string; role: string; owner: string; done: boolean; at: string | null; by: string | null; auto: boolean; detail: string; skipped: boolean; tickable: boolean; untickable: boolean };
-type Card = { id: number; statut: string; prenom: string; ville: string; dep: string; modele: string; couleur: string; seller: string; created_at: string; tel: string; wa: string; adresse: string; cg_link: string | null; cg_message: string | null; steps: Step[]; next: string | null; waiting_since: string | null; waiting_days: number; blocked: boolean; mine: boolean; notes: string[] };
+type Card = { cg_send?: boolean; id: number; statut: string; prenom: string; ville: string; dep: string; modele: string; couleur: string; seller: string; created_at: string; tel: string; wa: string; adresse: string; cg_link: string | null; cg_message: string | null; steps: Step[]; next: string | null; waiting_since: string | null; waiting_days: number; blocked: boolean; mine: boolean; notes: string[] };
 type Data = { cards: Card[]; my_roles: string[]; read_only: boolean; blocked_days: number };
 
 const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c", amber: "#d97706", soft: "#f6f4f0", orangeBg: "#fff4e5", redBg: "#fde8e8" };
@@ -24,7 +24,7 @@ async function call<T = { ok: boolean }>(body: object): Promise<T> {
   return j as T;
 }
 
-function StepRow({ s, card, isNext, readOnly, busy, onTick, onUntick }: { s: Step; card: Card; isNext: boolean; readOnly: boolean; busy: boolean; onTick: (s: Step) => void; onUntick: (s: Step) => void }) {
+function StepRow({ s, card, isNext, readOnly, busy, onTick, onUntick, onSendCg }: { s: Step; card: Card; isNext: boolean; readOnly: boolean; busy: boolean; onTick: (s: Step) => void; onUntick: (s: Step) => void; onSendCg: () => void }) {
   const red = isNext && card.blocked; const orange = isNext && !red;
   const bg = red ? C.redBg : orange ? C.orangeBg : "transparent";
   const border = red ? C.bad : orange ? C.amber : "transparent";
@@ -38,6 +38,7 @@ function StepRow({ s, card, isNext, readOnly, busy, onTick, onUntick }: { s: Ste
       {s.detail ? <div style={{ fontSize: 13, marginTop: 2 }}>{s.detail}</div> : null}
       {isNext && !s.done ? <div style={{ fontSize: 13, marginTop: 4, color: red ? C.bad : C.ink }}>{red ? `⏳ En attente depuis ${card.waiting_days} jours. ` : ""}{s.help}</div> : null}
       {s.key === "cg_lien" && card.cg_message && !card.steps.find(x => x.key === "cg_lance")?.done ? <CgButtons card={card} /> : null}
+      {s.key === "cg_lance" && !s.done && card.cg_send ? <button disabled={busy} onClick={onSendCg} style={{ ...btn(C.brand), width: "100%", marginTop: 8 }}>{busy ? "Envoi…" : "📤 Envoyer le dossier au prestataire carte grise"}</button> : null}
       {!readOnly && (s.tickable || s.untickable) ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         {s.tickable ? <button disabled={busy} onClick={() => onTick(s)} style={{ ...btn(C.ok), flex: "1 1 160px" }}>✅ C&apos;est fait</button> : null}
         {s.untickable ? <button disabled={busy} onClick={() => onUntick(s)} style={{ ...ghost, flex: "1 1 160px", justifyContent: "center" }}>↩️ Retirer ma coche</button> : null}
@@ -56,14 +57,15 @@ function CgButtons({ card }: { card: Card }) {
 }
 
 function ResaCard({ card, readOnly, onChanged, onErr }: { card: Card; readOnly: boolean; onChanged: () => Promise<void>; onErr: (e: unknown) => void }) {
-  const [busy, setBusy] = useState(false); const [note, setNote] = useState(""); const [ok, setOk] = useState("");
-  const run = async (body: object, done: string) => { setBusy(true); setOk(""); try { await call({ ...body, id: card.id }); await onChanged(); setOk(done); setTimeout(() => setOk(""), 3000); } catch (e) { onErr(e); } finally { setBusy(false); } };
+  const [busy, setBusy] = useState(false); const [note, setNote] = useState(""); const [ok, setOk] = useState(""); const [ko, setKo] = useState("");
+  const run = async (body: object, done: string) => { setBusy(true); setOk(""); setKo(""); try { await call({ ...body, id: card.id }); await onChanged(); setOk(done); setTimeout(() => setOk(""), 3000); } catch (e) { if ((e as { logout?: boolean }).logout) onErr(e); else setKo(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); } };
   const tick = (s: Step) => {
     let detail = "";
     if (s.key === "transport") { const d = window.prompt("Qui livre et à quel prix ? (ex. : Mansour lui-même, ou nom du transporteur et prix HT)", ""); if (d === null) return; detail = d; }
     run({ action: "tick", step: s.key, detail }, "✅ Étape enregistrée");
   };
   const untick = (s: Step) => { if (window.confirm(`Retirer la coche « ${s.label} » ?`)) run({ action: "untick", step: s.key }, "Coche retirée"); };
+  const sendCg = () => { if (window.confirm(`Envoyer le dossier carte grise de ${card.prenom} (réservation n° ${card.id}) au prestataire ? Mansour sera en copie. L'envoi ne peut pas être annulé.`)) run({ action: "cg_send" }, "✅ Dossier envoyé, Mansour en copie"); };
   const saveNote = async () => { if (note.trim().length < 2) return; await run({ action: "note", text: note }, "📝 Note enregistrée"); setNote(""); };
   const done = card.steps.filter(s => s.done).length; const total = card.steps.filter(s => !s.skipped).length;
   const edge = card.blocked ? C.bad : card.next ? C.amber : C.ok;
@@ -81,8 +83,9 @@ function ResaCard({ card, readOnly, onChanged, onErr }: { card: Card; readOnly: 
       {card.wa ? <><a href={`tel:+${card.wa}`} style={ghost}>📞 {card.tel}</a><a href={`https://wa.me/${card.wa}`} target="_blank" rel="noreferrer" style={ghost}>💬 WhatsApp</a></> : <span style={{ fontSize: 13, color: C.mute }}>📞 {card.tel}</span>}
       {card.adresse ? <div style={{ fontSize: 13, width: "100%" }}>📍 {card.adresse}</div> : null}
     </div> : null}
-    <div style={{ marginTop: 8 }}>{card.steps.map(s => <StepRow key={s.key} s={s} card={card} isNext={card.next === s.key} readOnly={readOnly} busy={busy} onTick={tick} onUntick={untick} />)}</div>
+    <div style={{ marginTop: 8 }}>{card.steps.map(s => <StepRow onSendCg={sendCg} key={s.key} s={s} card={card} isNext={card.next === s.key} readOnly={readOnly} busy={busy} onTick={tick} onUntick={untick} />)}</div>
     {ok ? <div style={{ color: C.ok, fontWeight: 700, marginTop: 8 }}>{ok}</div> : null}
+    {ko ? <div role="alert" style={{ color: C.bad, fontWeight: 700, marginTop: 8 }}>⛔ {ko}</div> : null}
     <details style={{ marginTop: 10 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, padding: "8px 0" }}>📝 Note{card.notes.length ? ` · dernières notes (${card.notes.length})` : ""}</summary>
       {card.notes.length ? <div style={{ fontSize: 13, color: C.mute, background: C.soft, borderRadius: 10, padding: 8, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{card.notes.join("\n")}</div> : null}
@@ -94,12 +97,15 @@ function ResaCard({ card, readOnly, onChanged, onErr }: { card: Card; readOnly: 
   </div>;
 }
 
-export default function Suivi({ onLogout }: { onLogout: (e: unknown) => void }) {
+export default function Suivi({ onLogout, focus }: { onLogout: (e: unknown) => void; focus?: number | null }) {
   const [data, setData] = useState<Data | null>(null); const [err, setErr] = useState(""); const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<"mine" | "all" | "blocked" | "done" | null>(null);
   const onErr = useCallback((e: unknown) => { if ((e as { logout?: boolean }).logout) onLogout(e); else setErr(e instanceof Error ? e.message : "Erreur"); }, [onLogout]);
   const load = useCallback(async () => { setLoading(true); setErr(""); try { const d = await call<Data & { ok: boolean }>({ action: "list" }); setData(d); } catch (e) { onErr(e); } finally { setLoading(false); } }, [onErr]);
   useEffect(() => { load(); }, [load]);
+  // Ouverture depuis une alerte : toutes les réservations, placées sur la bonne fiche.
+  const loaded = !!data;
+  useEffect(() => { if (!focus || !loaded) return; setPicked("all"); const t = setTimeout(() => document.getElementById(`resa-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); return () => clearTimeout(t); }, [focus, loaded]);
   if (!data) return <div style={box}>{loading ? "Chargement du suivi des réservations…" : err || "Suivi indisponible."}</div>;
   const open = data.cards.filter(c => c.statut !== "Livrée"); const blocked = data.cards.filter(c => c.blocked); const delivered = data.cards.filter(c => c.statut === "Livrée");
   const mine = data.cards.filter(c => c.mine);

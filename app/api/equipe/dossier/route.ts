@@ -54,14 +54,15 @@ export async function POST(req: Request) {
     if (b.action === "me") {
       const p = await getProfile(db, mid);
       const docs = Object.fromEntries(Object.entries(p?.docs || {}).map(([k, v]) => [k, { filename: v.filename || null, uploaded_at: v.uploaded_at }]));
-      return NextResponse.json({ ok: true, name: m.name, has_pay: !!m.pay_terms, profile: { full_name: p?.full_name || "", address: p?.address || "", ae_number: p?.ae_number || "", email: p?.email || m.email || "", bank_holder: p?.bank_holder || "", bank_name: p?.bank_name || "", iban: p?.iban || "", rib: p?.rib || "", bic: p?.bic || "" }, docs, blockers: invoiceBlockers(p) });
+      return NextResponse.json({ ok: true, name: m.name, has_pay: !!m.pay_terms, profile: { full_name: p?.full_name || "", address: p?.address || "", ae_number: p?.ae_number || "", email: p?.email || m.email || "", bank_holder: p?.bank_holder || "", bank_name: p?.bank_name || "", iban: p?.iban || "", rib: p?.rib || "", bic: p?.bic || "", rip_dzd: p?.rip_dzd || "" }, docs, blockers: invoiceBlockers(p) });
     }
 
     if (b.action === "save") {
-      const f = { full_name: clean(b.full_name, 120), address: clean(b.address, 400), ae_number: clean(b.ae_number, 60), email: clean(b.email, 160).toLowerCase(), bank_holder: clean(b.bank_holder, 120), bank_name: clean(b.bank_name, 120), iban: clean(b.iban, 50).toUpperCase().replace(/\s+/g, ""), rib: clean(b.rib, 60).replace(/\s+/g, " "), bic: clean(b.bic, 15).toUpperCase().replace(/\s+/g, "") };
+      const f = { full_name: clean(b.full_name, 120), address: clean(b.address, 400), ae_number: clean(b.ae_number, 60), email: clean(b.email, 160).toLowerCase(), bank_holder: clean(b.bank_holder, 120), bank_name: clean(b.bank_name, 120), iban: clean(b.iban, 50).toUpperCase().replace(/\s+/g, ""), rib: clean(b.rib, 60).replace(/\s+/g, " "), bic: clean(b.bic, 15).toUpperCase().replace(/\s+/g, ""), rip_dzd: clean(b.rip_dzd, 40).replace(/\D/g, "") };
       if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return fail("Adresse e-mail invalide.");
       if (f.iban && !ibanOk(f.iban)) return fail("IBAN invalide : vérifiez-le (la clé de contrôle ne correspond pas). Si votre banque n'a pas d'IBAN, laissez ce champ vide et remplissez RIB + SWIFT/BIC.");
       if (f.bic && !bicOk(f.bic)) return fail("Code SWIFT/BIC invalide : 8 ou 11 lettres et chiffres.");
+      if (f.rip_dzd && f.rip_dzd.length !== 20) return fail("RIP du compte en dinars : 20 chiffres attendus.");
       const { error } = await db.from("team_member_profile").upsert({ member_id: mid, ...f, updated_at: new Date().toISOString() }, { onConflict: "member_id" });
       if (error) throw new Error(error.message);
       await logActivity(mid, "dossier_save");

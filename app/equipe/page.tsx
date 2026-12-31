@@ -16,12 +16,15 @@ import Inbox from "./Inbox";
 import Agenda, { AddToAgenda } from "./Agenda";
 import Contacter from "./Contacter";
 import WaChat from "./WaChat";
+import ATraiter, { type OpsItem } from "./ATraiter";
+import Qualification from "./Qualification";
+import type { Qualif } from "../../lib/lead-qualif";
 import { LEGEND, VISUALS, leadVisual } from "../../lib/lead-visual";
 
 type Recu = { from: string; reason: string; note: string | null; at: string; seen?: boolean };
 type Target = { id: number; name: string; role: string };
 type Card = { urgent_at?: string; urgent_note?: string; msg?: string; wa_reply?: boolean; optout?: boolean; mail_at?: string; notes?: string; hana_at?: string; recu?: Recu; last_note?: string; id: number; nom: string; ville: string; departement: string; modele: string; statut: string; phase: string; rappel: string | null; dernier: string | null; tel: string; email: string; source: string; annonce: string; arrive?: string | null; temp?: string | null; temp_reason?: string; file?: { kind: QueueKind; emoji: string; label: string } };
-type Lead = Card & { historique: string; commentaire: string; msg_full?: string };
+type Lead = Card & { historique: string; commentaire: string; msg_full?: string; qualif?: Qualif };
 type Msg = { direction: string; body: string; created_at: string };
 type TItem = { at: string; channel: string; from: "client" | "hana" | "neodrive" | "equipe" | "info"; who: string; body: string; status?: string };
 type Thread = { items: TItem[]; resume: string; mode: string };
@@ -314,7 +317,7 @@ export default function Equipe() {
   const [hanaOpen, setHanaOpen] = useState(false);
   const [dash, setDash] = useState<Dash | null>(null); const [mt, setMt] = useState<MtState | null>(null);
   const [recu, setRecu] = useState<Recu | null>(null); const [tf, setTf] = useState<{ reason: TransferReason | ""; to: number | ""; note: string } | null>(null);
-  const [unread, setUnread] = useState(0);
+  const [unread, setUnread] = useState(0); const [focusResa, setFocusResa] = useState<number | null>(null);
   // Deux présentations (règle du fondateur, 22/12) : « accueil » (grandes cases, une chose à la fois) ou « tout sur une page ».
   const [mode, setMode] = useState<"simple" | "tout">("simple"); const [sec, setSec] = useState("");
   useEffect(() => { try { if (localStorage.getItem("nd_eq_mode") === "tout") setMode("tout"); } catch { /* privé */ } }, []);
@@ -549,6 +552,15 @@ export default function Equipe() {
     { ic: "🪪", t: "Mon dossier", d: "", sm: true, on: () => goSec("dossier", "dossier") },
     me?.has_pay ? { ic: "🧾", t: "Mes factures", d: "", sm: true, on: () => goSec("factures", "factures") } : null,
   ] as (Tile | null)[]).filter(Boolean) as Tile[];
+  /** Une alerte « à traiter » ouvre directement la bonne liste. */
+  const openAlert = (i: OpsItem) => {
+    const kind = i.key.split(":")[0];
+    const crmList = ({ rappels: "rappel", chauds: "chauds", nouveaux: "jamais" } as Record<string, string>)[kind];
+    if (crmList || kind === "credit") { setTab("crm"); setSec("clients"); setLead(null); setF(crmList || "rappel"); setTimeout(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
+    else if (kind === "taches") goSec("agenda", "agenda");
+    else if (me?.suivi) { setFocusResa(i.reservation_id); goSec("suivi", "suivi"); }
+    else if (me?.logistique) goSec("logistique", "logistique");
+  };
   const tileEl = (x: Tile) => { const st = { "--bg": x.bg || "#fff1e8" } as React.CSSProperties; const cls = x.sm ? "eq-mini" : `eq-tile${x.big ? " big" : ""}`; const inner = x.sm ? <><span>{x.ic}</span><b>{x.t}</b><i>›</i></> : <><span className="ic">{x.ic}</span>{x.n ? <em>{x.n}</em> : null}<div><b>{x.t}</b><small>{x.d}</small></div></>; return x.href ? <a key={x.t} href={x.href} className={cls} style={st}>{inner}</a> : <button key={x.t} onClick={x.on} className={cls} style={st}>{inner}</button>; };
   const dueNow = due.filter(d => !dueOff.includes(d.key));
   const k = mtFor(res || mt?.last_result || "");
@@ -573,6 +585,7 @@ export default function Equipe() {
       <div className="eq-mode"><button onClick={() => pickMode("simple")} className={simple ? "on" : ""}>🏠 Accueil</button><button onClick={() => pickMode("tout")} className={simple ? "" : "on"}>📋 Mode développé</button></div>
       {simple && sec ? <button onClick={() => { setSec(""); setLead(null); window.scrollTo({ top: 0 }); }} className="eq-back">← Retour à l’accueil</button> : null}
       {home ? <div className="eq-hello"><h1>Bienvenue{name ? `, ${name.split(" ")[0]}` : ""} 👋</h1><p>{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · choisissez ce que vous voulez faire.</p></div> : null}
+      {!simple || home ? <ATraiter api={jApi} onOpen={openAlert} refresh={agKey} /> : null}
       {!simple || home ? <EtapesDuJour api={jApi} startOpen={!simple} /> : null}
       {home && (unread || dueNow.length) ? <div className="eq-urg"><h2>🚨 À faire maintenant</h2>
         {dueNow.slice(0, 3).map(d => <button key={d.key} onClick={() => { if (d.lead_id) { setTab("crm"); setSec("clients"); open(d.lead_id); } else goSec("agenda", "agenda"); }}><span>⏰ {d.label}</span><i>Ouvrir →</i></button>)}
@@ -593,7 +606,7 @@ export default function Equipe() {
         {home ? <><div className="eq-h">Votre espace</div><div className="eq-home">{tiles.filter(x => !x.sm).map(tileEl)}</div><div className="eq-h">Plus</div><div className="eq-minis">{tiles.filter(x => x.sm).map(tileEl)}</div></> : null}
         <div style={{ display: home || (simple && sec === "messages") ? "none" : undefined }}>
         <div className="eq-tabs" style={simple ? { display: "none" } : undefined}>{([["crm", `📋 Mes clients${alertTotal ? ` · 🔔 ${alertTotal}` : ""}`], ["agenda", "📅 Agenda"], ["dossier", "🪪 Mon dossier"], ...(me?.has_pay ? [["factures", "🧾 Mes factures"]] : []), ...(me?.suivi ? [["tableau", "🚚 Tableau des réservations"], ["suivi", "📋 Suivi étape par étape"]] : []), ...(me?.logistique ? [["logistique", "🚚 Logistique"]] : [])] as [typeof tab, string][]).map(([t, l]) => <button key={t} onClick={() => { setTab(t); setErr(""); setMsg(""); setLead(null); }} style={{ ...btn(tab === t ? C.brand : "#fff"), color: tab === t ? "#fff" : C.ink, border: `1px solid ${tab === t ? C.brand : C.line}`, whiteSpace: "nowrap" }}>{l}</button>)}{me?.academy ? <a href="/academy" style={{ ...ghost, whiteSpace: "nowrap", textDecoration: "none" }}>🎓 Academy</a> : null}</div>
-        {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
+        {tab === "tableau" && me?.suivi ? <Tableau onLogout={fail} /> : tab === "suivi" && me?.suivi ? <Suivi onLogout={fail} focus={focusResa} /> : tab === "logistique" && me?.logistique ? <Logistique onLogout={fail} /> : tab === "agenda" ? <Agenda api={jApi} crm={!!me?.crm} onOpenLead={open} onFait={fait} onCopy={copyNum} copied={copied} say={say} refreshKey={agKey} onChanged={() => { loadDue(); if (me?.crm) { loadCounts(); loadList(); } }} /> : tab === "dossier" ? <Dossier api={dApi} /> : tab === "factures" ? <Factures api={dApi} goDossier={() => setTab("dossier")} /> : <>
         <div style={{ display: simple && sec === "journee" ? "none" : undefined }}>
         {me?.crm ? <Remarques api={jApi} /> : null}
 
@@ -760,7 +773,7 @@ export default function Equipe() {
             <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>2. Commentaire <span style={{ fontWeight: 400, color: C.mute }}>(pré-rempli, complétez si besoin : budget, ville, question, suite prévue)</span></label>
             <textarea ref={noteRef} value={note} onChange={e => { setNote(e.target.value); setFormErr(""); setSaved(null); }} rows={3} placeholder={res === "Réservation" ? "Obligatoire : ce qui s'est dit (modèle, couleur, date de livraison, paiement…). C'est ce qui vous attribue la vente." : "Choisissez d'abord le résultat : un commentaire s'écrit tout seul, que vous pouvez modifier."} style={{ ...input, fontSize: 16 }} />
             {answered ? <div style={{ fontSize: 12, color: note.trim().length >= PAY_NOTE ? C.ok : C.mute, marginTop: 2 }}>{note.trim().length} caractères{note.trim().length >= PAY_NOTE ? " · ✔ compté comme échange avec le client" : ` · à partir de ${PAY_NOTE}, l'appel compte comme échange avec le client`}</div> : null}
-            <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>3. Prochain rappel <span style={{ fontWeight: 400, color: C.mute }}>(facultatif)</span></label>
+            <label style={{ display: "block", margin: "10px 0 4px", fontWeight: 700, fontSize: 14 }}>3. Prochain rappel <span style={{ fontWeight: 400, color: C.mute }}>(si vous ne choisissez rien : demain à 10 h sans réponse, sinon dans 2 jours)</span></label>
             <input type="datetime-local" value={next} onChange={e => setNext(e.target.value)} style={{ ...input, maxWidth: 280 }} />
             <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
               <button onClick={() => { saveCall(); }} disabled={busy === "res" || busy === "mt"} style={{ ...warmBtn, padding: "13px 22px", fontSize: 17, opacity: busy === "res" ? 0.6 : 1 }}>{busy === "res" ? "Enregistrement…" : "💾 Enregistrer"}</button>
@@ -783,6 +796,8 @@ export default function Equipe() {
               </>}
             </div>
           </div>
+
+          {me?.crm ? <Qualification key={`q${lead.id}`} api={jApi} leadId={lead.id} value={lead.qualif || {}} onSaved={(q, rappel) => { const id = lead.id; setLead(l => l && l.id === id ? { ...l, qualif: q, rappel } : l); setList(ls => ls.map(x => x.id === id ? { ...x, rappel } : x)); setAgKey(k => k + 1); }} /> : null}
 
           {resas.map(r => <div key={r.id} style={{ ...box, borderColor: C.resaLine, background: C.resa }}>
             <b>🚗 Réservation en cours · {r.statut}</b>

@@ -10,6 +10,8 @@ import { parisDate } from "../../../lib/team-day";
 import { feedbackAction } from "../../../lib/team-feedback";
 import { TRANSFER_REASONS, isTransferReason, roleDay } from "../../../lib/team-roles";
 import { suiviAllowed } from "../../../lib/reservation-suivi";
+import { computeAlerts } from "../../../lib/surveillance";
+import { isNonSolvable, isQualifValue, type Qualif } from "../../../lib/lead-qualif";
 import { CALL_RESULTS, TEAM_COOKIE, endSessions, firstName, logActivity, maskEmail, maskPhone, newToken, sha, teamSession } from "../../../lib/team";
 import { colleagueScrubber, roleLabel } from "../../../lib/team-anon";
 import { mailboxForRole } from "../../../lib/team-mailbox";
@@ -29,6 +31,14 @@ const STATUT: Record<string, string> = { "Intéressé": "Chaud", "Devis envoyé"
 const clientMsg = (l: Record<string, any>) => { const c = String(l.commentaire || "").trim(); if (!c) return ""; const imported = /leboncoin|import/i.test(String(l.source || "")) || (Array.isArray(l.history) && l.history.some((h: { type?: string }) => h?.type === "import")); return imported ? c : ""; };
 /** Liste publique minimale de la fiche (pas de numéro ni d'e-mail en clair). */
 const card = (l: Record<string, any>) => ({ msg: clientMsg(l).replace(/\s+/g, " ").slice(0, 240), id: l.id, nom: String(l.nom || "").trim() ? firstName(l.nom) : l.source === "appel_fondateur" ? "Client transmis par Mansour" : "Client", ville: l.ville || "", departement: l.departement || "", modele: l.modele_interesse || "", statut: l.statut, phase: l.phase || "", rappel: l.next_followup_at, dernier: l.last_contact_at, tel: maskPhone(l.telephone), email: maskEmail(l.email), source: l.source || "", annonce: String(l.annonce || "").slice(0, 160), arrive: l.created_at || null, temp: l.temperature || null, temp_reason: l.temperature_reason || "", optout: Boolean(l.opted_out_at) });
+
+/** Après un appel sans issue définitive, un prochain rappel est toujours daté : lendemain sans réponse, sinon à 2 jours, à 10 h (jamais le dimanche). */
+function defaultNext(result: string, now: Date) {
+  if (["Pas intéressé", "Déjà acheté ailleurs", "Mauvais numéro", "Réservation"].includes(result)) return null;
+  const d = new Date(parisDayStart(now).getTime() + (["Injoignable", "Messagerie"].includes(result) ? 1 : 2) * 86400e3 + 12 * 3600e3);
+  if (d.getUTCDay() === 0) d.setTime(d.getTime() + 86400e3);
+  return new Date(parisDayStart(d).getTime() + 10 * 3600e3).toISOString();
+}
 
 type Db = ReturnType<typeof crmDatabase>;
 type TM = { id: number; name: string; role: string; sections: string[] | null; active: boolean; revoked_at: string | null; expires_at: string | null; start_date: string | null; is_test: boolean | null; view_as: number | null };
@@ -125,6 +135,12 @@ export async function POST(req: Request) {
     const tt = hasCrm ? await transferTargets(db, Number(owner)) : { targets: [], later: [] };
     const { count: received } = hasCrm ? await db.from("lead_transfers").select("id", { count: "exact", head: true }).eq("to_member", Number(owner)).is("seen_at", null).gte("created_at", new Date(Date.now() - TRANSFER_DAYS * 86400e3).toISOString()) : { count: 0 };
     return NextResponse.json({ ok: true, tools, cr, transfer: { ...tt, received: received || 0 }, member: { name: member.name, role: member.role, expires_at: member.expires_at }, crm: hasCrm, total: count || 0, results: CALL_RESULTS, has_pay: !!(member as { pay_terms?: unknown }).pay_terms, academy: ((member as { sections?: string[] }).sections || []).includes("academy"), logistique: secs.includes("logistique") || Boolean((member as { view_as?: number | null }).view_as), suivi: suiviAllowed({ role: member.role, sections: secs, view_as: (member as { view_as?: number | null }).view_as }), today: { calls: (acts || []).filter(a => a.action === "call_result").length, messages: (acts || []).filter(a => a.action === "whatsapp").length } });
+  }
+
+  // « 🚨 À traiter » : les points en retard du membre connecté (lib/surveillance.ts).
+  if (b.action === "alertes_ops") {
+    const all = await computeAlerts(db);
+    return NextResponse.json({ ok: true, alerts: all.filter(a => a.member_id === Number(owner)).map(a => ({ key: a.key, level: a.level, title: a.title, detail: sc(a.detail), reservation_id: a.reservation_id || null })) });
   }
 
   // « Ma journée » : jour de mission, formation, objectifs indicatifs, contrat et messages. Compte de test : ceux du membre view_as.
@@ -653,7 +669,7 @@ export async function POST(req: Request) {
       recu = { from: fm ? roleLabel(fm.role) : "Mansour", reason: TRANSFER_REASONS[lt[0].reason as keyof typeof TRANSFER_REASONS]?.label || lt[0].reason, note: lt[0].note, at: lt[0].created_at };
       if (Number(owner) === member.id) await db.from("lead_transfers").update({ seen_at: now.toISOString() }).eq("lead_id", id).eq("to_member", member.id).is("seen_at", null);
     }
-    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
+    return NextResponse.json({ ok: true, recu, lead: { ...card(lead), qualif: lead.qualif || {}, historique: sc(lead.historique).slice(-3000), commentaire: sc(lead.commentaire).slice(0, 1500), msg_full: clientMsg(lead).slice(0, 3000) }, messages: messages || [], canWhatsapp: Boolean(within) && !lead.opted_out_at, tel: member.can_see_numbers ? lead.telephone : null, reservations: resas || [], thread });
   }
 
   // « ➡️ Passer à… » : la fiche change de propriétaire (Adam → Sandra, Djina → Adam…), avec une raison et une note pour la suite.
@@ -694,6 +710,25 @@ export async function POST(req: Request) {
     if (b.action === "wa_chat") { const st = await waChatState(db, m, lead); for (const it of st.items || []) if (it.from === "equipe") it.who = sc(it.who); return NextResponse.json({ ok: true, ...st }); }
     const r = b.action === "wa_chat_send" ? await waChatSend(db, m, lead, { kind: b.kind, text: b.text }) : await waChatResume(db, m, lead);
     return NextResponse.json(r.body, { status: r.status });
+  }
+
+  // Qualification rapide (quelques touches) : une case à la fois.
+  if (b.action === "qualif") {
+    const field = String(b.field || ""); const value = String(b.value || "");
+    if (!isQualifValue(field, value)) return NextResponse.json({ ok: false, error: "Choix inconnu." }, { status: 400 });
+    const q: Qualif = { ...((lead.qualif || {}) as Qualif), at: now.toISOString(), by: member.name };
+    if (value) (q as Record<string, unknown>)[field] = value; else delete (q as Record<string, unknown>)[field];
+    const was = Boolean(q.non_solvable); q.non_solvable = isNonSolvable(q);
+    if (q.non_solvable && !was) q.non_solvable_at = now.toISOString();
+    if (!q.non_solvable) q.non_solvable_at = null;
+    // Sans budget : sorti de la liste d'appels (relance à 3 mois) ; budget revenu : remis dans la liste dès demain.
+    const patch: Record<string, unknown> = { qualif: q, updated_at: now.toISOString() };
+    if (q.non_solvable && !was) patch.next_followup_at = new Date(now.getTime() + 90 * 86400e3).toISOString();
+    if (!q.non_solvable && was) patch.next_followup_at = defaultNext("Injoignable", now);
+    const { error } = await db.from("leads").update(patch).eq("id", id);
+    if (error) return NextResponse.json({ ok: false, error: `Pas enregistré : ${error.message}` }, { status: 500 });
+    await logActivity(member.id, "qualif", id, { field, value });
+    return NextResponse.json({ ok: true, qualif: q, rappel: patch.next_followup_at ?? lead.next_followup_at });
   }
 
   // Numéro copié (pour appeler depuis QuickTalk) : tracé.
@@ -752,7 +787,8 @@ export async function POST(req: Request) {
     if (["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 3) return NextResponse.json({ ok: false, error: "Ajoutez un commentaire, même court (ex. : « sonne dans le vide », « messagerie, message laissé »)." }, { status: 400 });
     if (result === "Réservation" && note.trim().length < 15) return NextResponse.json({ ok: false, error: "Réservation / confirmation : décrivez ce qui s'est dit (15 caractères au moins) : modèle, couleur, date, paiement… C'est ce qui vous attribue la vente." }, { status: 400 });
     if (!["Injoignable", "Messagerie", "Mauvais numéro"].includes(result) && note.trim().length < 10) return NextResponse.json({ ok: false, error: "Écrivez au moins une courte phrase (10 caractères) : ce que le client a dit, la suite prévue." }, { status: 400 });
-    const next = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
+    const chosen = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(b.next || "")) ? new Date(String(b.next)).toISOString() : null;
+    const next = chosen || (isNonSolvable(lead.qualif as Qualif | null) ? null : defaultNext(result, now));
     const stamp = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
     const line = `[${stamp}] ${member.name} – ${result}${note ? ` : ${note}` : ""}${next ? ` (rappel ${new Date(next).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` : ""}`;
     const statut = STATUT[result] || (lead.statut === "Nouveau" ? "Contacté" : lead.statut);
