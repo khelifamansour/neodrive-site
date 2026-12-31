@@ -17,6 +17,13 @@ const nextConfig = {
     return [
       // Doublon de /fiat-topolino-ou-neodrive : on concentre le référencement sur la page comparatif.
       { source: "/blog/neodrive-ou-fiat-topolino", destination: "/fiat-topolino-ou-neodrive", permanent: true },
+      // Articles générés retirés le 31/12 (autonomie, paiement ou origine faux) : on renvoie vers la page juste.
+      { source: "/blog/ou-sont-fabriquees-les-voitures-neodrive-une-plongee-dans-l-origine-et-la-fabrication-2026-12-04", destination: "/QuiSommesNous", permanent: false },
+      { source: "/blog/peut-on-payer-une-neodrive-en-plusieurs-fois-2026-11-17", destination: "/financement", permanent: false },
+      { source: "/blog/quelle-est-l-autonomie-reelle-d-une-neodrive-selon-les-modeles-2026-11-18", destination: "/prix-voiture-sans-permis", permanent: false },
+      { source: "/blog/comparatif-des-versions-neodrive-essentiel-confort-et-confort-2026-11-20", destination: "/prix-voiture-sans-permis", permanent: false },
+      { source: "/blog/comparatif-des-modeles-neodrive-essentiel-confort-et-confort-2026-11-24", destination: "/prix-voiture-sans-permis", permanent: false },
+      { source: "/blog/comparatif-des-voitures-sans-permis-electriques-en-2026-citroen-ami-fiat-topolino-mobilize-2026-11-08", destination: "/meilleure-voiture-sans-permis-electrique", permanent: false },
     ];
   },
 

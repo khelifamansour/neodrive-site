@@ -738,12 +738,16 @@ export async function renderProposal(db: Db, client: OpenAI, p: Proposal) {
     for (const [k, id] of order.entries()) {
       let file: string | null = null;
       try { file = await nextDl!; } catch (e) { segErr.push(`${id}: ${(e as Error).message.slice(0, 160)}`); }
-      nextDl = k + 1 < order.length ? download(order[k + 1]) : null;
+      // /tmp est limité (512 Mo) : le rush suivant n'est pris d'avance que si les deux tiennent ensemble.
+      const next = k + 1 < order.length ? order[k + 1] : null;
+      const fits = !!next && (clips.get(id)!.size || 0) + (clips.get(next)!.size || 0) < 350e6;
+      nextDl = next && fits ? download(next) : null;
       nextDl?.catch(() => null);
-      if (!file) { for (const g of groups.filter(g => g.clip === id)) for (const si of g.idx) partOf.delete(si); continue; }
+      if (!file) { for (const g of groups.filter(g => g.clip === id)) for (const si of g.idx) partOf.delete(si); if (next && !nextDl) { await rm(path.join(dir, `rush-${id}.mp4`), { force: true }).catch(() => null); nextDl = download(next); nextDl.catch(() => null); } continue; }
       urls.set(id, file);
       for (const g of groups.filter(g => g.clip === id)) await cutGroup(g);
       await rm(file, { force: true }).catch(() => null);
+      if (next && !nextDl) { nextDl = download(next); nextDl.catch(() => null); }
     }
     const kept = segs.filter((_, i) => partOf.has(i)); const parts = segs.map((_, i) => partOf.get(i)).filter((x): x is string => !!x);
     const keptLen = kept.reduce((a, x) => a + x.end - x.start, 0);
