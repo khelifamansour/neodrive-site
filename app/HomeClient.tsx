@@ -12,10 +12,10 @@ export default function HomeClient() {
         <div className="heroOverlay" />
         <div className="heroContent">
           <span className="badge">🇫🇷 Marque toulousaine</span>
-          <h1>La liberté de rouler, simplement.</h1>
+          <h1>Pourquoi acheter une voiture qui a déjà roulé ?</h1>
           <p className="price">Dès 3 990 €</p>
           <CreditHero />
-          <p className="subtitle">Une voiture électrique sans permis, neuve, rassurante et accessible.</p>
+          <p className="subtitle">La NeoDrive est une voiture électrique sans permis neuve, en acier et garantie 2 ans. Pas en plastique, pas déjà utilisée.</p>
           <div className="heroProof">
             <span>✓ 0 € d’acompte</span>
             <span>✓ Paiement à la livraison</span>
@@ -25,6 +25,24 @@ export default function HomeClient() {
             <a href="/reservation-devis" className="reserveBtn">Réserver</a>
             <a href="/videos" className="secondaryBtn">▶ Voir les vidéos</a>
           </div>
+        </div>
+      </section>
+
+      <section className="whySection" aria-label="Acheter ou louer">
+        <div className="whyHead">
+          <span className="miniBadge">Avant de signer un leasing</span>
+          <h2>Pourquoi rester locataire de votre voiture ?</h2>
+        </div>
+        <div className="whyGrid">
+          <article><b>01</b><h3>Elle n’est pas à vous</h3><p>En leasing, vous payez chaque mois une voiture qui appartient au loueur. Pour la garder, il faut encore payer.</p></article>
+          <article><b>02</b><h3>Des frais à la restitution</h3><p>Il faut la rendre, et la remise en état peut vous être facturée, parfois jusqu’à 3 000 €.</p></article>
+          <article><b>03</b><h3>Faites le calcul</h3><p>Exemple : 2 000 € au départ puis 35 loyers de 170 €, soit près de 8 000 €, et la voiture n’est toujours pas à vous.</p></article>
+        </div>
+        <div style={{ maxWidth: 900, margin: "22px auto 0", background: "#111", color: "#fff", border: "2px solid #ff8a4c", borderRadius: 20, padding: "22px 18px", textAlign: "center" }}>
+          <div style={{ fontSize: "clamp(24px,5.5vw,36px)", fontWeight: 900, lineHeight: 1.2 }}>Pourquoi nous ? Parce qu’elle est à vous.</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>NeoDrive Confort neuve : 5 990 € TTC, en stock. Livraison et préparation 350 €, carte grise 150 €.</div>
+          <div style={{ fontSize: 15, opacity: .85, marginTop: 8 }}>Carrosserie en acier, pas en plastique · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucun véhicule à rendre</div>
+          <a href="/reservation-devis?modele=confort" className="reserveBtn" style={{ display: "inline-block", marginTop: 16, padding: "14px 22px", borderRadius: 14, textDecoration: "none" }}>Réserver ma voiture neuve</a>
         </div>
       </section>
 
