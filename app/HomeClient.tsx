@@ -33,12 +33,17 @@ export default function HomeClient() {
           <span className="miniBadge">Avant de signer un leasing ou d’acheter d’occasion</span>
           <h2>Leasing, occasion ou neuve : faites le vrai calcul</h2>
         </div>
+        <div className="cmpVs">
+          <div><span>Citroën Ami neuve</span><b>8 490 €</b></div>
+          <div className="cmpVsUs"><span>NeoDrive Confort neuve</span><b>5 990 €</b></div>
+          <div className="cmpVsGap"><span>Vous économisez</span><b>2 500 €</b></div>
+        </div>
         <div className="cmpGrid">
           <article className="cmpCard">
             <span className="cmpTag">Leasing</span>
             <h3>Vous payez, mais elle n’est jamais à vous</h3>
             <ul>
-              <li><span>Loyers (exemple : 59 € × 36 mois)</span><b>2 124 €</b></li>
+              <li><span>Loyers (exemple : Citroën Ami à 72 € × 36 mois)</span><b>2 592 €</b></li>
               <li><span>Assurance tous risques, souvent exigée par le loueur (exemple : 100 € × 36 mois)</span><b>3 600 €</b></li>
               <li><span>Remise en état à la restitution</span><b>jusqu’à 3 000 €</b></li>
             </ul>
@@ -65,7 +70,7 @@ export default function HomeClient() {
             <p className="cmpEnd good">Total livrée chez vous : 6 490 €. Garantie 2 ans, assurance au choix, et vous pouvez la revendre quand vous voulez pour récupérer une partie de votre argent.</p>
           </article>
         </div>
-        <p className="cmpNote">Exemples indicatifs : le loyer, l’assurance et les frais de restitution d’un leasing varient selon l’offre, l’assureur et l’état de la voiture. Lisez toujours votre contrat.</p>
+        <p className="cmpNote">Prix de la Citroën Ami relevés sur citroen.fr le 31/12/2026 : achat à partir de 8 490 €, location longue durée à partir de 72 €/mois sur 36 mois (offre valable jusqu’au 03/01/2027). Prix du véhicule hors livraison et carte grise, de chaque côté. L’assurance et les frais de restitution d’un leasing varient selon l’offre, l’assureur et l’état de la voiture : lisez toujours votre contrat.</p>
         <div className="cmpCta">
           <div className="cmpCtaTitle">Pourquoi nous ? Parce qu’elle est à vous.</div>
           <div className="cmpCtaSub">Carrosserie en acier · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucune voiture à rendre</div>
@@ -359,6 +364,11 @@ export default function HomeClient() {
         .whyHead{max-width:760px;margin-bottom:38px}.whyHead h2{font-size:clamp(36px,5vw,56px);line-height:1.04;letter-spacing:-2px;margin:14px 0 0;font-weight:950}
         .whyGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 28px}.whyGrid article{border-top:1px solid rgba(255,255,255,.16);padding-top:22px}.whyGrid b{display:block;font-size:15px;font-weight:950;color:#ff8a00;letter-spacing:1px}.whyGrid h3{font-size:24px;line-height:1.1;margin:12px 0 10px;font-weight:950;letter-spacing:-.5px}.whyGrid p{margin:0;color:#bdbdbd;font-size:16px;line-height:1.6}
         .whyNote{margin:34px 0 0;font-size:12px;color:#7d7d7d;line-height:1.5}
+        .cmpVs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 18px}
+        .cmpVs div{background:#161616;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;text-align:center}
+        .cmpVs span{display:block;font-size:13px;color:#bdbdbd;font-weight:700}.cmpVs b{display:block;font-size:clamp(24px,5vw,34px);font-weight:950;margin-top:4px}
+        .cmpVs .cmpVsUs{border:2px solid #ff8a00}.cmpVs .cmpVsGap{background:#14532d;border-color:#22c55e}.cmpVs .cmpVsGap b{color:#bbf7d0}
+        @media(max-width:520px){.cmpVs{grid-template-columns:1fr 1fr}.cmpVs .cmpVsGap{grid-column:1/-1}}
         .cmpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
         .cmpCard{background:#161616;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:24px 22px;display:flex;flex-direction:column}
         .cmpCard.best{background:linear-gradient(160deg,#2a1406,#161616 60%);border:2px solid #ff8a00;box-shadow:0 18px 50px rgba(255,138,0,.18)}
