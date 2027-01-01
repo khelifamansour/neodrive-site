@@ -64,6 +64,10 @@ export function isRepeat(answer: string, previous: string[]): boolean {
   return recent.some(p => similarity(answer, p) >= 0.6);
 }
 
+/** Le client refuse ou s'agace : le programme n'ajoute alors pas le lien de réservation (fondateur, 01/01). */
+const REFUSAL = /^\s*non+\s*[.!]*$|\bnon merci\b|\bj ai (deja )?dit non\b|\b(veux|peux|voudrais) pas\b|\bpas interessee?\b|\b(m )?interesse pas\b|\btrop chere?\b|\brepet(e|er|ez)\b|\barretez\b|\blaissez moi\b|\bstop\b/;
+export const isRefusal = (text: string) => REFUSAL.test(norm(String(text || "")));
+
 /** Règles de vocabulaire du fondateur appliquées à toute réponse envoyée. */
 export function sanitize(s: string): string {
   return String(s || "")

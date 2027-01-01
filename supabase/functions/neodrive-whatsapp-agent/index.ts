@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { activeReservation, alertDueAt, BOT_STREAK_MAX, CLIENT_ESCALADE_TEXT, FAILURE_TEXT, HANDOVER_SILENCE_MS, HANDOVER_TEXT, isClosing, isHot, isRepeat, mergeQualif, missing, NEVER_SEND, parseModelOut, qualifLine, quiet, REPLY_SCHEMA, sanitize, SESSION_GAP_MS, t9, type ModelOut, type Qualif } from "./logic.ts";
+import { activeReservation, alertDueAt, BOT_STREAK_MAX, CLIENT_ESCALADE_TEXT, FAILURE_TEXT, HANDOVER_SILENCE_MS, HANDOVER_TEXT, isClosing, isHot, isRefusal, isRepeat, mergeQualif, missing, NEVER_SEND, parseModelOut, qualifLine, quiet, REPLY_SCHEMA, sanitize, SESSION_GAP_MS, t9, type ModelOut, type Qualif } from "./logic.ts";
 import { logiPrompt, P_CLIENT, P_FORMAT, P_MEDIA, P_METHODE, P_QUALIF, P_RULES, P_SALES, P_SAV } from "./prompts.ts";
 
 // Hana, l'assistante WhatsApp de NeoDrive (numéro 1468000813053875).
@@ -350,7 +350,10 @@ async function handle(m: Row, v: Row) {
       const interested = /(int[ée]ress|r[ée]serv|command|achet|je la veux|je (la |le )?prends|comment (faire|[çc]a se passe|proc[ée]der)|je veux|je souhaite)/i.test(text);
       const lastBots = prevBots.slice(-3);
       const overdue = lastBots.length >= 3 && !lastBots.some(hasRes);
-      if (!hasRes(clean) && (interested || overdue)) clean += "\n\nPour réserver la vôtre, c'est ici, en 2 minutes : " + RES + " . Pour la Confort, aucun acompte : vous réglez à la livraison.";
+      // Jamais de lien ajouté quand il dit non ou s'agace ; après un refus récent, pas de rappel automatique du lien (01/01).
+      const refusNow = isRefusal(text);
+      const refusRecent = refusNow || recentHist.slice(-3).some((x: Row) => isRefusal(String(x.user_text || "")));
+      if (!hasRes(clean) && !refusNow && (interested || (overdue && !refusRecent))) clean += "\n\nPour réserver la vôtre, c'est ici, en 2 minutes : " + RES + " . Pour la Confort, aucun acompte : vous réglez à la livraison.";
       if (/(appel|t[ée]l[ée]phone|num[ée]ro|parler [àa] quelqu|joindre|conseiller)/i.test(text) && !clean.includes("06 89 78 17 10")) clean += "\n\nVous pouvez aussi appeler directement Mansour, le responsable, au 06 89 78 17 10.";
     }
     await sendText(m.from, clean);

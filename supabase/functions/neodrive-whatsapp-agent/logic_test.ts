@@ -1,5 +1,5 @@
 // Tests de la logique de Hana : deno test supabase/functions/neodrive-whatsapp-agent/logic_test.ts
-import { isClosing, isRepeat, sanitize, alertDueAt, quiet, mergeQualif, isHot, missing, parseModelOut, activeReservation, similarity } from "./logic.ts";
+import { isClosing, isRepeat, sanitize, alertDueAt, quiet, mergeQualif, isHot, missing, parseModelOut, activeReservation, similarity, isRefusal } from "./logic.ts";
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + " : " + JSON.stringify(a) + " ≠ " + JSON.stringify(b)); };
 Deno.test("clôtures", () => {
   for (const t of ["ok", "Ok merci", "merci", "Merci beaucoup !", "👍", "🙏🙏", "Bonne soirée", "ok merci bonne journée", "Super merci", "d'accord merci", "Merci à vous", "👍🏻", "Parfait merci !"]) eq(isClosing(t, "Je reste à votre disposition."), true, t);
@@ -44,4 +44,8 @@ Deno.test("réservation", () => {
   const rows = [{ telephone: "06 12 34 56 78", statut: "Annulée" }, { telephone: "+33612345678", statut: "Livrée" }];
   eq(activeReservation(rows, "33612345678")?.statut, "Livrée", "non annulée");
   eq(activeReservation([{ telephone: "0612345678", statut: "Annulée" }], "33612345678"), null, "annulée");
+});
+Deno.test("refus", () => {
+  for (const t of ["J'ai dit non", "Non", "non merci", "Je peux pas", "je veux pas", "Trop chère", "Ben trop chère", "350 trop chère", "Écouter vous répéter la même chose non je peux pas 350", "Pas intéressé", "Arrêtez"]) eq(isRefusal(t), true, t);
+  for (const t of ["Oui", "Je veux la réserver", "Semaine", "Combien ça coûte ?", "Non, je suis à Toulouse", "Je n'ai pas le permis", "31000"]) eq(isRefusal(t), false, t);
 });
