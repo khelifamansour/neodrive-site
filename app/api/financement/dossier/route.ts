@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     const suiveurs = (team || []).filter(m => !/test|mansour/i.test(m.name) && Array.isArray(m.sections) && m.sections.includes("financement"));
     for (const m of suiveurs) await db.from("team_agenda").insert({ member_id: m.id, title: `Crédit : ${who} a envoyé sa demande`.slice(0, 200), starts_at: new Date(Date.now() + 864e5).toISOString(), note: `${row.telephone}. Appelez pour connaître la réponse, puis notez-la sur https://www.easydrive-auto.fr/credit .`, reminder: true });
     const cc = suiveurs.map(m => String(m.email || "")).filter(Boolean);
-    await sendEmail(OWNER_EMAIL, "NeoDrive", `Demande de crédit envoyée : ${who}`, `<p><b>${esc(who)}</b> (${esc(row.telephone)}) indique avoir envoyé sa demande de crédit.</p><p>Rappelez dans 1 à 2 jours pour la réponse : <a href="https://www.easydrive-auto.fr/credit">suivi des demandes</a>.</p>`, undefined, { label: "financement", cc: cc.length ? cc : undefined }).catch(e => console.error("[CREDIT] e-mail", e));
+    await sendEmail(OWNER_EMAIL, "NeoDrive", `Demande de crédit envoyée : ${who}`, `<p><b>${esc(who)}</b> (${esc(row.telephone)}) indique avoir envoyé sa demande de crédit.</p><p>Rien à faire maintenant : Hana répond aux questions sur WhatsApp. Le point sur la réponse se fait dans 1 à 2 jours : <a href="https://www.easydrive-auto.fr/credit">suivi des demandes</a>.</p>`, undefined, { label: "financement", cc: cc.length ? cc : undefined }).catch(e => console.error("[CREDIT] e-mail", e));
   });
   return NextResponse.json({ ok: true });
 }

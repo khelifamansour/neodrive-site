@@ -86,15 +86,37 @@ export async function POST(req: Request) {
     }
     // Personne qui a réservé : l'équipe ne reçoit ni son numéro ni de rappel, le fondateur seul s'en occupe.
     const reserved = (await reservedIndex(db)).has({ telephone: r.telephone, email: r.email });
-    // Le rappel à l'agenda est créé par la base (déclencheur financement_etudes_alerte) : un seul, jamais pour un réservé.
-    // Alerte immédiate : SMS à la personne qui suit (8 h - 21 h), e-mail avec le fondateur.
-    const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()).slice(0, 2));
-    if (!reserved && hour >= 8 && hour < 21 && (count || 0) <= MAX_AUTO_PER_HOUR) for (const m of suiveurs) if (m.phone) {
-      await sendSms(m.phone, /^essai$/i.test(r.prenom) ? "NeoDrive : essai de l'alerte crédit, rien à faire. Les vraies demandes arrivent ainsi, avec nom et numéro à appeler." : `NeoDrive : demande de crédit de ${who}, ${r.telephone}. A appeler maintenant.`, "transactional", { force: true }).catch(e => console.error("[CREDIT] sms équipe", e));
-    }
+    // Le point à faire est créé à l'agenda par la base (déclencheur financement_etudes_alerte), au jour ouvré suivant.
+    // Pas d'ordre d'appeler tout de suite (fondateur, 01/01) : on donne le contexte et Hana répond aux questions.
+    const ctx = await contexte(r.mobile, r.email).catch(e => { console.error("[CREDIT] contexte", e); return "<p>Contexte indisponible.</p>"; });
     const cc = reserved ? [] : suiveurs.map(m => String(m.email || "")).filter(Boolean);
-    await sendEmail(OWNER_EMAIL, "NeoDrive", `Demande de crédit à appeler : ${who}`, `<p><b>${esc(who)}</b> · ${esc(r.telephone)} · ${esc(r.email)} · ${esc(r.code_postal)} ${esc(r.ville)}</p>
+    await sendEmail(OWNER_EMAIL, "NeoDrive", `Demande de crédit reçue : ${who}`, `<p><b>${esc(who)}</b> · ${esc(r.telephone)} · ${esc(r.email)} · ${esc(r.code_postal)} ${esc(r.ville)}</p>
 <p>NeoDrive Confort, ${montant} € à demander. Lien envoyé au client : SMS ${sms}, e-mail ${mail}.</p>
-<p>À faire : appeler maintenant, puis noter sur <a href="https://www.easydrive-auto.fr/credit">le suivi des demandes</a>. On ne remplit rien à sa place et on ne lui demande pas ses pièces.</p>`, undefined, { label: "financement", cc: cc.length ? cc : undefined }).catch(e => console.error("[CREDIT] e-mail équipe", e));
+${ctx}
+<p><b>Rien à faire maintenant.</b> Hana répond aux questions sur WhatsApp. N'appelez que si la personne le demande. <a href="https://www.easydrive-auto.fr/credit">Suivi des demandes</a>.</p>`, undefined, { label: "financement", cc: cc.length ? cc : undefined }).catch(e => console.error("[CREDIT] e-mail équipe", e));
+  }
+
+  /** D'où vient la personne et ce qu'elle a déjà dit à Hana. Aucun numéro d'un tiers n'est affiché. */
+  async function contexte(mobile: string, email: string) {
+    const fin = mobile.slice(-9);
+    const court = (s: unknown) => esc(clean(s, 220));
+    const { data: leads } = await db.from("leads").select("source,commentaire").ilike("telephone", `%${fin}`).order("created_at", { ascending: false }).limit(1);
+    const lead = leads?.[0];
+    let html = lead ? `<p><b>Arrivé par :</b> ${court(lead.source || "inconnu")}${lead.commentaire ? ` · « ${court(lead.commentaire)} »` : ""}</p>` : "<p><b>Arrivé par :</b> le formulaire de crédit du site, aucune fiche client avant.</p>";
+    const numeros = [fin];
+    // Même pseudo que l'e-mail : souvent un proche qui a écrit à Hana depuis un autre numéro.
+    const pseudo = email.split("@")[0].toLowerCase();
+    if (/^[a-z0-9.-]{6,}$/.test(pseudo)) {
+      const { data } = await db.from("leads").select("nom,telephone").ilike("nom", pseudo).limit(1);
+      const autre = String(data?.[0]?.telephone || "").replace(/\D/g, "").slice(-9);
+      if (autre && autre !== fin) { numeros.push(autre); html += `<p>Même pseudo que son e-mail : « ${court(data?.[0]?.nom)} » (sans doute un proche, à vérifier).</p>`; }
+    }
+    for (const n of numeros) {
+      const { data: msgs } = await db.from("whatsapp_ai_processed").select("user_text,assistant_text").ilike("phone", `%${n}`).order("created_at", { ascending: false }).limit(6);
+      if (!msgs?.length) continue;
+      const lignes = msgs.reverse().flatMap(m => [m.user_text ? `Client : ${court(m.user_text)}` : "", m.assistant_text ? `Hana : ${court(m.assistant_text)}` : ""]).filter(Boolean);
+      return html + `<p><b>Derniers messages avec Hana :</b><br/>${lignes.join("<br/>")}</p>`;
+    }
+    return html + "<p>Aucune conversation avec Hana.</p>";
   }
 }
