@@ -207,13 +207,13 @@ export default function HomeClient() {
         </div>
         <div className="whyGrid">
           <article><b>01</b><h3>Carrosserie acier</h3><p>Une structure et des panneaux en acier, là où beaucoup de voitures sans permis sont en plastique.</p></article>
-          <article><b>02</b><h3>2 200 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 190 € pour une Citroën Ami de base.*</p></article>
+          <article><b>02</b><h3>2 500 € de moins</h3><p>NeoDrive Confort à 5 990 € TTC, contre 8 490 € pour une Citroën Ami de base.*</p></article>
           <article><b>03</b><h3>Vraiment équipée</h3><p>Chauffage, caméra de recul, Bluetooth / USB et alarme antivol sur la version Confort.</p></article>
           <article><b>04</b><h3>0 € d’acompte</h3><p>Livraison jusqu’à votre domicile. Vous payez tout le jour de la livraison.</p></article>
           <article><b>05</b><h3>Un vrai service, réactif</h3><p>Partout en France, un ingénieur échange directement avec vous. Pièces détachées disponibles sous 48 h et assistance technique dédiée.</p></article>
           <article><b>06</b><h3>Véhicule fiable et simple</h3><p>Un véhicule fiable et simple, conçu de façon modulaire pour un entretien facile au quotidien.</p></article>
         </div>
-        <p className="whyNote">* Tarif constructeur Citroën Ami relevé sur citroen.fr en août 2026, version d’entrée de gamme. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
+        <p className="whyNote">* Tarif constructeur Citroën Ami publié sur citroen.fr, relevé le 2 janvier 2027, version d’entrée de gamme, hors options. Citroën et Ami sont des marques de leurs propriétaires respectifs.</p>
       </section>
 
 

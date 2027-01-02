@@ -95,7 +95,7 @@ export const FONDATEUR_LESSONS: Lesson[] = [
       "Beaucoup de clients connaissent la Citroën Ami. Seulement quand le client en parle, on compare avec des faits vérifiables, sans dénigrer : ce sont ceux de notre page comparative « Citroën Ami ou NeoDrive ». On ne fait jamais de liste de marques concurrentes.",
     ],
     list: [
-      "Prix : l’Ami neuve démarre autour de 7 990 à 8 190 € selon la version ; la NeoDrive Confort, en stock, est à 5 990 €.",
+      "Prix : l’Ami neuve démarre à 8 490 € hors options (janvier 2027) ; la NeoDrive Confort, en stock, est à 5 990 €.",
       "Carrosserie : panneaux en plastique pour l’Ami ; structure et carrosserie en acier pour NeoDrive.",
       "Équipement : l’Ami est volontairement minimaliste, avec des packs d’accessoires en option ; la NeoDrive Confort a de série le chauffage, la caméra et le radar de recul, la radio Bluetooth / USB, le toit ouvrant et l’alarme antivol.",
       "On reste honnête : l’Ami annonce 75 km d’autonomie ; NeoDrive dit « jusqu’à 70 km » pour la Confort. Pour les trajets du quotidien, les deux conviennent.",

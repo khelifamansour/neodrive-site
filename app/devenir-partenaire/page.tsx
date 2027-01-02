@@ -19,7 +19,7 @@ export default function PartnerPage() {
 
         <div className={s.compare}>
           <article className={s.us}><span>NeoDrive</span><b>6 490 €</b><small>neuve, électrique, équipée, clé en main</small></article>
-          <article><span>Citroën Ami</span><b>8 190 €</b><small>prix de base 2026</small></article>
+          <article><span>Citroën Ami</span><b>8 490 €</b><small>prix de base, janvier 2027</small></article>
           <article><span>Ligier Myli électrique</span><b>dès 10 999 €</b><small>finition d’entrée 2026</small></article>
           <article><span>Aixam City</span><b>dès ≈ 14 400 €</b><small>prix relevé chez un concessionnaire</small></article>
         </div>

@@ -51,7 +51,7 @@ export const GUIDES: Record<string, Landing> = {
       caption: "Citroën Ami ou NeoDrive : le comparatif",
       head: ["", "Citroën Ami", "NeoDrive"],
       rows: [
-        ["Prix de départ", "Environ 8 000 € (7 990 à 8 190 € selon la version et la source)", NEO_COLUMN.prix],
+        ["Prix de départ", "À partir de 8 490 € (hors options, janvier 2027)", NEO_COLUMN.prix],
         ["Places / vitesse", "2 places · 45 km/h", "2 places · 45 km/h"],
         ["Autonomie annoncée", "75 km (annonce constructeur)", NEO_COLUMN.autonomie],
         ["Recharge", "Prise domestique 220 V", NEO_COLUMN.recharge],
@@ -65,7 +65,7 @@ export const GUIDES: Record<string, Landing> = {
     },
     sections: [
       { h2: "Le prix : environ 2 000 € d'écart", paras: [
-        `La Citroën Ami neuve démarre autour de 7 990 à 8 190 € selon les sources. La NeoDrive Confort, en stock, coûte ${C} TTC ; l'Essentielle ${E} TTC, fabriquée sur commande (6 à 8 mois).`,
+        `La Citroën Ami neuve démarre à 8 490 € (hors options, janvier 2027). La NeoDrive Confort, en stock, coûte ${C} TTC ; l'Essentielle ${E} TTC, fabriquée sur commande (6 à 8 mois).`,
         `Même en ajoutant la carte grise (${CG}) et la livraison et la préparation (${eur(DELIVERY_FLAT_PRICE)}), une NeoDrive Confort livrée chez vous revient à ${eur(LIV)} partout en France métropolitaine, soit environ 1 500 € de moins qu'une Ami avant ses propres frais de mise à la route.`,
       ] },
       { h2: "Autonomie et recharge", paras: [
@@ -77,7 +77,7 @@ export const GUIDES: Record<string, Landing> = {
       { h2: "Quand choisir NeoDrive", bullets: [`Votre budget : ${C} TTC pour la Confort en stock`, "Vous voulez le chauffage et la caméra de recul de série", "Vous préférez être livré chez vous et payer à la livraison, sans acompte", "Vous préférez une carrosserie en acier"] },
     ],
     faq: [
-      { q: "Quelle est la différence de prix entre une Citroën Ami et une NeoDrive ?", a: `D'après les prix publics constatés en novembre 2026, la Citroën Ami démarre autour de 7 990 à 8 190 €. La NeoDrive Confort, en stock, coûte ${C} TTC et l'Essentielle ${E} TTC sur commande : environ 2 000 € d'écart à l'achat avec la Confort.` },
+      { q: "Quelle est la différence de prix entre une Citroën Ami et une NeoDrive ?", a: `D'après les prix publics constatés en janvier 2027, la Citroën Ami démarre à 8 490 € hors options. La NeoDrive Confort, en stock, coûte ${C} TTC et l'Essentielle ${E} TTC sur commande : 2 500 € d'écart à l'achat avec la Confort.` },
       { q: "Quelle autonomie pour la Citroën Ami et la NeoDrive ?", a: `Citroën annonce 75 km pour l'Ami. NeoDrive annonce ${AUTONOMIE}. Dans les deux cas, l'autonomie réelle baisse par temps froid et en côte.` },
       { q: "La NeoDrive se conduit-elle avec le même permis que l'Ami ?", a: "Oui. Ce sont deux quadricycles légers L6e limités à 45 km/h : accessibles dès 14 ans avec le permis AM (ou sans, pour les personnes nées avant 1988)." },
       { q: "Peut-on se faire livrer une NeoDrive à domicile ?", a: `Oui : ${DELIVERY}. Corse et outre-mer : sur devis. Le prix exact s'affiche sur la page de réservation avec votre code postal.` },
@@ -306,7 +306,7 @@ export const GUIDES: Record<string, Landing> = {
         ["NeoDrive Essentielle", "Chine, importée par NeoDrive", `${E} TTC, sur commande`, "En direct, livrée à domicile"],
         ["Linktour Alumi", "Chine", "Environ 9 990 €", "Revendeurs et enseignes"],
         ["Simplici S1", "Chine", "Environ 8 999 € (prix de lancement annoncé)", "Réseau de la marque"],
-        ["Pour comparaison : Citroën Ami", "Maroc", "Environ 7 990 à 8 190 €", "Réseau Citroën"],
+        ["Pour comparaison : Citroën Ami", "Maroc", "À partir de 8 490 €", "Réseau Citroën"],
         ["Pour comparaison : Fiat Topolino", "Maroc", "Environ 9 890 €", "Réseau Fiat"],
       ],
       note: `${DATE} Pays de fabrication : informations publiques des constructeurs et de la presse spécialisée.`,

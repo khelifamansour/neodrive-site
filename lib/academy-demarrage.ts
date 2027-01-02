@@ -9,7 +9,7 @@
  * jamais importation, entrepôt, « fabriquée en France », lieu d’usine, ni NeoDrive présentée comme fabricant ; jamais « occasion » ;
  * virement instantané à la livraison, aucun acompte, ni chèque, ni espèces, ni carte ; le client fait lui-même sa demande
  * de financement (Macif, page Financement), jamais d’accord promis ; Confort en stock livrée en 1 à 4 semaines ; « dès 3 990 € ».
- * Concurrence : seul le prix de la Citroën Ami est cité, celui de notre page comparative (prix publics relevés en novembre 2026).
+ * Concurrence : seul le prix de la Citroën Ami est cité, celui de notre page comparative (prix publics relevés en janvier 2027).
  */
 import type { Lesson, Module, Question } from "./academy";
 
@@ -153,7 +153,7 @@ const LESSONS: Lesson[] = [
       "On ne critique jamais une autre marque ni ses clients, et on ne fait pas de liste de concurrents. On en parle seulement si le client en parle, avec des faits, et on revient vite à notre total livré.",
     ],
     list: [
-      "Citroën Ami (la plus citée) : neuve, autour de 7 990 à 8 190 € selon la version (prix publics de notre page comparative « Citroën Ami ou NeoDrive »). Panneaux en plastique ; équipement volontairement minimaliste. La Confort : 5 990 €, structure et carrosserie en acier, chauffage, caméra et radar de recul, radio Bluetooth, toit ouvrant et alarme de série.",
+      "Citroën Ami (la plus citée) : neuve, à partir de 8 490 € hors options (janvier 2027) (prix publics de notre page comparative « Citroën Ami ou NeoDrive »). Panneaux en plastique ; équipement volontairement minimaliste. La Confort : 5 990 €, structure et carrosserie en acier, chauffage, caméra et radar de recul, radio Bluetooth, toit ouvrant et alarme de série.",
       "On reste honnête : l’Ami annonce 75 km d’autonomie, nous disons « jusqu’à 70 km ». Pour les trajets du quotidien, les deux conviennent.",
       "Les grandes marques (concessions) : on ne donne pas leurs prix. On dit : « Leur prix comprend la concession, le réseau et la publicité. Nous vendons en direct, sans intermédiaire : la Confort, livrée et carte grise comprise, revient à 6 490 €. »",
       "Le client donne un autre prix : on ne le contredit pas. « C’est possible, les prix changent selon les versions. Ce que je peux vous dire, c’est notre total à nous, livrée chez vous. »",

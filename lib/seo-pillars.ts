@@ -43,7 +43,7 @@ export const PILLARS: Record<string, Landing> = {
       rows: [
         ...NEO_ROWS,
         ["Li-Bellule (ASPP)", "6 990 €", "Prix annoncé hors batterie (à vérifier auprès du vendeur)"],
-        ["Citroën Ami", "7 990 à 8 190 €", "Selon les sources"],
+        ["Citroën Ami", "À partir de 8 490 €", "Hors options, janvier 2027"],
         ["Aixam / Ligier-Microcar (électrique)", "dès 8 999 €", "Selon version"],
         ["Simplici S1", "8 999 €", "Prix de lancement annoncé"],
         ["Fiat Topolino", "9 890 €", ""],
