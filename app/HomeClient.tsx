@@ -28,22 +28,38 @@ export default function HomeClient() {
         </div>
       </section>
 
-      <section className="whySection" aria-label="Acheter ou louer">
+      <section className="whySection vsSection" aria-label="Acheter ou louer">
         <div className="whyHead">
           <span className="miniBadge">Avant de signer un leasing</span>
           <h2>Pourquoi rester locataire de votre voiture ?</h2>
+          <p>Sur 3 ans, faites le calcul.</p>
         </div>
-        <div className="whyGrid">
-          <article><b>01</b><h3>Elle n’est pas à vous</h3><p>En leasing, vous payez chaque mois une voiture qui appartient au loueur. Pour la garder, il faut encore payer.</p></article>
-          <article><b>02</b><h3>Des frais à la restitution</h3><p>Il faut la rendre, et la remise en état peut vous être facturée, parfois jusqu’à 3 000 €.</p></article>
-          <article><b>03</b><h3>Faites le calcul</h3><p>Exemple : 2 000 € au départ puis 35 loyers de 170 €, soit près de 8 000 €, et la voiture n’est toujours pas à vous.</p></article>
+        <div className="vsGrid">
+          <article className="vsCard">
+            <h3>En leasing</h3>
+            <ul>
+              <li><span>Apport au départ</span><b>2{"\u00a0"}000{"\u00a0"}€</b></li>
+              <li><span>35 loyers de 170{"\u00a0"}€</span><b>5{"\u00a0"}950{"\u00a0"}€</b></li>
+              <li><span>Assurance tous risques, souvent exigée : environ 100{"\u00a0"}€ de plus par mois</span><b>3{"\u00a0"}600{"\u00a0"}€</b></li>
+              <li><span>Frais à la restitution</span><b>jusqu’à 3{"\u00a0"}000{"\u00a0"}€</b></li>
+            </ul>
+            <div className="vsTotal"><strong>11{"\u00a0"}550{"\u00a0"}€</strong><span>et jusqu’à 14{"\u00a0"}550{"\u00a0"}€ avec les frais</span></div>
+            <p className="vsEnd vsNo">✕ La voiture ne vous appartient pas : il faut la rendre, ou payer encore pour la garder.</p>
+          </article>
+          <article className="vsCard vsOurs">
+            <h3>NeoDrive Confort neuve</h3>
+            <ul>
+              <li><span>La voiture, en stock</span><b>5{"\u00a0"}990{"\u00a0"}€</b></li>
+              <li><span>Livraison et préparation</span><b>350{"\u00a0"}€</b></li>
+              <li><span>Carte grise</span><b>150{"\u00a0"}€</b></li>
+              <li><span>Acompte, loyers, frais de restitution</span><b>0{"\u00a0"}€</b></li>
+            </ul>
+            <div className="vsTotal"><strong>6{"\u00a0"}490{"\u00a0"}€</strong><span>payés à la livraison</span></div>
+            <p className="vsEnd">✓ Elle est à vous. Acier, pas plastique, garantie 2 ans.</p>
+            <a href="/reservation-devis?modele=confort" className="reserveBtn">Réserver ma voiture neuve</a>
+          </article>
         </div>
-        <div style={{ maxWidth: 900, margin: "22px auto 0", background: "#111", color: "#fff", border: "2px solid #ff8a4c", borderRadius: 20, padding: "22px 18px", textAlign: "center" }}>
-          <div style={{ fontSize: "clamp(24px,5.5vw,36px)", fontWeight: 900, lineHeight: 1.2 }}>Pourquoi nous ? Parce qu’elle est à vous.</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>NeoDrive Confort neuve : 5 990 € TTC, en stock. Livraison et préparation 350 €, carte grise 150 €.</div>
-          <div style={{ fontSize: 15, opacity: .85, marginTop: 8 }}>Carrosserie en acier, pas en plastique · garantie 2 ans · 0 € d’acompte, paiement à la livraison · aucun loyer, aucun véhicule à rendre</div>
-          <a href="/reservation-devis?modele=confort" className="reserveBtn" style={{ display: "inline-block", marginTop: 16, padding: "14px 22px", borderRadius: 14, textDecoration: "none" }}>Réserver ma voiture neuve</a>
-        </div>
+        <p className="vsNote">Exemple de leasing à titre indicatif : loyers, assurance et frais changent selon l’offre, comparez avec votre contrat. L’assurance de base reste obligatoire dans les deux cas. Achat à crédit possible sur la Confort : le coût du crédit s’ajoute. <a href="/financement">Un crédit vous engage et doit être remboursé.</a></p>
       </section>
 
       <section className="trustBar">
@@ -334,6 +350,18 @@ export default function HomeClient() {
         .whyNote{margin:34px 0 0;font-size:12px;color:#7d7d7d;line-height:1.5}
         @media(max-width:900px){.whySection{width:calc(100% - 28px);margin-bottom:62px;padding:30px 24px;border-radius:26px}.whyGrid{grid-template-columns:1fr 1fr;gap:22px}.whyGrid h3{font-size:21px}.whyGrid p{font-size:15px}}
         @media(max-width:520px){.whyGrid{grid-template-columns:1fr}.whyHead h2{font-size:34px;letter-spacing:-1.4px}}
+        .whyHead p{margin:14px 0 0;color:#bdbdbd;font-size:18px}
+        .vsGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+        .vsCard{display:flex;flex-direction:column;border-radius:24px;padding:28px 24px;background:#181818;border:1px solid rgba(255,255,255,.14)}
+        .vsCard h3{margin:0 0 8px;font-size:22px;font-weight:950;color:#bdbdbd}
+        .vsCard ul{list-style:none;margin:0;padding:0}.vsCard li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:15px;line-height:1.4}.vsCard li span{color:#cfcfcf}.vsCard li b{white-space:nowrap;font-size:17px}
+        .vsTotal{margin-top:auto;padding-top:20px}.vsTotal strong{display:block;font-size:clamp(40px,6vw,56px);font-weight:950;letter-spacing:-2px;line-height:1}.vsTotal span{display:block;margin-top:6px;font-size:14px;color:#bdbdbd}
+        .vsEnd{margin:16px 0 0;font-size:16px;font-weight:800;line-height:1.5}.vsNo{color:#ff9b8a}
+        .vsOurs{background:#fff;color:#111;border:3px solid #ff8a00;box-shadow:0 22px 60px rgba(255,138,0,.22)}.vsOurs h3{color:#e8592a}.vsOurs li{border-color:#eee}.vsOurs li span{color:#444}.vsOurs .vsTotal span{color:#666}.vsOurs .vsTotal strong{color:#e8592a}
+        .vsOurs .reserveBtn{display:block;text-align:center;margin-top:18px;padding:16px 20px;border-radius:14px;text-decoration:none;font-weight:900}
+        .vsNote{margin:24px 0 0;font-size:12px;color:#9a9a9a;line-height:1.6}.vsNote a{color:inherit}
+        @media(max-width:900px){.vsSection.whySection{padding:30px 16px}}
+        @media(max-width:760px){.vsGrid{grid-template-columns:1fr}.vsCard{padding:22px 18px}}
         @media(max-width:480px){.hero{min-height:610px;padding:34px 16px}.badge{font-size:12px;padding:8px 12px}h1{font-size:41px}.price{font-size:40px;margin-top:16px}.subtitle{font-size:17px}.heroProof span:nth-child(3){display:none}.heroActions{margin-top:20px}.trustBar{grid-template-columns:repeat(3,1fr)}.trustBar strong{font-size:16px}.modelsSection,.clientMoments{padding-left:12px;padding-right:12px}.sectionHeader h2,.emotionText h2,.finalCta h2{font-size:30px}.card{padding:21px}.featured .warranty span:nth-of-type(2){font-size:12.5px}.emotionSection{width:calc(100% - 20px)}.clientGrid article div{flex-direction:column;gap:4px}}
       `}</style>
     </main>
