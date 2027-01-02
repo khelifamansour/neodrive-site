@@ -17,7 +17,7 @@
 import "server-only";
 import OpenAI from "openai";
 import { crmDatabase } from "./crm-agent";
-import { audioOk, checkText, listDays, listProposals, parisDay, rawIgSafe, rawPostable, rawScore, rawSpeech, type Proposal } from "./fabrique";
+import { audioOk, checkText, listDays, listProposals, parisDay, rawIgSafe, rawPostable, rawScore, rawSpeech, videoApproved, type Proposal } from "./fabrique";
 import { TEMPLATES } from "./fabrique-templates";
 import { AVAILABILITY, VEHICLES } from "./neodrive-pricing";
 import { BUCKET } from "./studio-video";
@@ -43,7 +43,7 @@ const SITE = "https://www.easydrive-auto.fr";
 export type Media = {
   key: string;
   /** Identité du contenu : le nom de fichier de la galerie (1000160849.mp4) pour une vidéo envoyée plusieurs fois, sinon la clé. */
-  sig: string; source: "bibliotheque" | "fabrique" | "brut"; assetId: string | null; url: string; kind: Kind; created_at: string;
+  approved?: boolean; sig: string; source: "bibliotheque" | "fabrique" | "brut"; assetId: string | null; url: string; kind: Kind; created_at: string;
   title: string; evidence: string; text: string; angle: string | null; timesUsed: number;
   /** Légendes relues par le fondateur dans la Fabrique (prioritaires si elles passent les contrôles). */
   prewritten?: Partial<Record<Platform, string>>;
@@ -308,7 +308,7 @@ async function rawMedia(db: Db): Promise<{ media: Media[]; blocked: Set<string> 
       a.topics?.length && `Sujets : ${a.topics.slice(0, 8).join(", ")}`].filter(Boolean).join("\n");
     return [{ key: `raw:${it.id}`, sig: fileSig(it.name, `raw:${it.id}`), source: "brut" as const, assetId: null, url, kind: "video" as const, created_at: it.created_at,
       title: clean(it.name, 120), evidence, text: `${it.name} ${a.summary || ""} ${(a.scenes || []).join(" ")} ${(it.tags || []).join(" ")} ${(a.topics || []).join(" ")} ${said}`,
-      angle: null, timesUsed: 0, rank: rawScore(it), igSafe: rawIgSafe(it), altSigs: alt.get(it.id) }];
+      angle: null, timesUsed: 0, rank: rawScore(it), igSafe: rawIgSafe(it), altSigs: alt.get(it.id), approved: videoApproved(it) }];
   });
   return { media, blocked };
 }
@@ -569,7 +569,8 @@ export async function loadMedia(db: Db): Promise<Media[]> {
     if (twin) twin.aliases = [...(twin.aliases || []), m.key, m.url.split("?")[0]];
     return !twin;
   });
-  return [...raw.media, ...lib, ...await fabriqueMedia(db)];
+  // Règle du fondateur (02/01/2027) : aucune vidéo de son téléphone ne part sans avoir été vérifiée (étiquette « ok-publication »).
+  return [...raw.media.filter(m => m.approved), ...lib, ...await fabriqueMedia(db)];
 }
 
 export async function planAutoPost(platform: Platform, opts: { manual?: boolean } = {}): Promise<Plan> {

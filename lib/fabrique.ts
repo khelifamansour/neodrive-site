@@ -934,13 +934,17 @@ const trOf = (it: LibItem) => (it.transcript || {}) as Partial<Transcript>;
  * gardée dans la fiche de la bibliothèque : rien n'est retranscrit ici. Fondateur face caméra (ou parole sur au moins la moitié du rush,
  * sans client), au moins 20 s de parole, débit d'une vraie parole. */
 export function talkingClip(it: LibItem) {
-  if (!usable(it) || containerLook(it) || (it.size || 0) > 300e6) return false;
+  // Sa vraie voix est publiée : seulement les vidéos vérifiées (pas de message privé).
+  if (!videoApproved(it) || !usable(it) || containerLook(it) || (it.size || 0) > 300e6) return false;
   const tr = trOf(it); const lines = (tr.segments || []).filter(x => !WHISPER_JUNK.test(x.t));
   const speech = lines.reduce((n, x) => n + Math.max(0, x.e - x.s), 0);
   const words = (tr.words || []).length;
   const a = A(it); const face = !!a.founder_on_camera || (a.scenes || []).includes("fondateur-face-camera");
   return speech >= REMIX_MIN && words >= 50 && words / Math.max(1, speech) >= 1.6 && (face || (!it.has_client && speech >= 0.5 * (it.duration || 0)));
 }
+
+/** Vidéo du téléphone vérifiée avant publication (pas un message privé, pas de client, prix et mots à jour). */
+export const videoApproved = (it: Pick<LibItem, "tags">) => (it.tags || []).includes("ok-publication");
 
 /** Rush publiable TEL QUEL (sans montage, son d'origine) sur Facebook / Instagram : aucune personne qui pourrait être un client
  * sans accord (fiche, analyse ou étiquettes), aucune info personnelle (rien n'est bipé ni flouté), jamais de conteneur ni de stock,

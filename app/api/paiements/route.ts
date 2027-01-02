@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAuthorized } from "../../../lib/integrations";
 import { crmDatabase } from "../../../lib/crm-agent";
 import { linkPayment, payMatchReady, rejectPayment, reviewList, runPaymentMatch } from "../../../lib/payment-match";
+import { launchPaidRegistrations } from "../../../lib/carte-grise-auto";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -9,7 +10,13 @@ export const maxDuration = 120;
 /** Tâche planifiée (CRON_SECRET), toutes les heures : rapproche les encaissements Revolut des réservations. */
 export async function GET(req: Request) {
   if (!isAuthorized(req)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  try { return NextResponse.json(await runPaymentMatch(crmDatabase())); }
+  try {
+    const db = crmDatabase();
+    const match = await runPaymentMatch(db);
+    // Vente payée : dossier carte grise envoyé à NK et suivi confié à Djina (lib/carte-grise-auto).
+    const registrations = await launchPaidRegistrations(db).catch(e => { console.error("[PAIEMENTS] carte grise", e); return null; });
+    return NextResponse.json({ ...match, registrations });
+  }
   catch (e) { console.error("[PAIEMENTS] cron", e); return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
 }
 

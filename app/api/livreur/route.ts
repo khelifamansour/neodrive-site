@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { authorizeSection, logSection } from "../../../lib/access";
 import { applyStoredSecrets, isAuthorized } from "../../../lib/integrations";
 import { crmDatabase, normalizePhone } from "../../../lib/crm-agent";
@@ -24,6 +24,7 @@ import { OWNER_EMAIL } from "../../../lib/brevo";
 import { PHOTO_BUCKET } from "../../../lib/fleet";
 import { bicOk, dayWorked, fmtIban, ibanOk, invoicePdf, siretOk, toMin, type Billing, type Control } from "../../../lib/driver-invoice";
 import { cleanDays, control, initials, invoiceTotal, tourBillingBase } from "../../../lib/driver-billing";
+import { launchPaidRegistrations } from "../../../lib/carte-grise-auto";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -411,6 +412,7 @@ export async function POST(req: Request) {
       const { error } = await db.from("reservations").update(patch).eq("id", id);
       if (error) throw new Error(error.message);
       await logSection(acc, "livraison_paiement_recu", { id });
+      after(() => launchPaidRegistrations(db).then(() => undefined).catch(e => console.error("[LIVRAISON] carte grise", e)));
       return NextResponse.json({ ok: true });
     }
     // « J'arrive » : SMS (et e-mail) au client avec son lien pour signer le bon de livraison sur son téléphone.
