@@ -6,10 +6,14 @@ import SocialLinks from "./_components/SocialLinks";
 import { FinanceHint, CreditHero, CreditNotice } from "./_components/FinanceHint";
 
 export default function HomeClient() {
+  const video = React.useRef<HTMLVideoElement>(null);
+  // La lecture automatique n'est permise que son coupé : on le force avant de lancer la vidéo d'accueil.
+  React.useEffect(() => { const v = video.current; if (v) { v.muted = true; v.play().catch(() => {}); } }, []);
   return (
     <main className="page">
       <section className="hero">
         <div className="heroOverlay" />
+        <video ref={video} className="heroVideo" src="/accueil-jouet.mp4" poster="/accueil-jouet.jpg" autoPlay muted loop playsInline controls preload="metadata" aria-label="NeoDrive : on dirait un jouet, mais elle est tout en acier" />
         <div className="heroContent">
           <span className="badge">🇫🇷 Marque toulousaine</span>
           <h1>Pourquoi acheter une voiture qui a déjà roulé ?</h1>
@@ -31,35 +35,35 @@ export default function HomeClient() {
       <section className="whySection vsSection" aria-label="Acheter ou louer">
         <div className="whyHead">
           <span className="miniBadge">Avant de signer un leasing</span>
-          <h2>Pourquoi rester locataire de votre voiture ?</h2>
-          <p>Sur 3 ans, faites le calcul.</p>
+          <h2>Évitez le leasing. Gardez votre voiture.</h2>
+          <p>Citroën Ami en leasing face à la NeoDrive Confort : le calcul sur 3 ans.</p>
         </div>
         <div className="vsGrid">
           <article className="vsCard">
-            <h3>En leasing</h3>
+            <h3>Citroën Ami en leasing</h3>
             <ul>
-              <li><span>Apport au départ</span><b>2{"\u00a0"}000{"\u00a0"}€</b></li>
-              <li><span>35 loyers de 170{"\u00a0"}€</span><b>5{"\u00a0"}950{"\u00a0"}€</b></li>
-              <li><span>Assurance tous risques, souvent exigée : environ 100{"\u00a0"}€ de plus par mois</span><b>3{"\u00a0"}600{"\u00a0"}€</b></li>
-              <li><span>Frais à la restitution</span><b>jusqu’à 3{"\u00a0"}000{"\u00a0"}€</b></li>
+              <li><span>Premier loyer</span><b>490 €</b></li>
+              <li><span>35 loyers de 72 €</span><b>2 520 €</b></li>
+              <li><span>Assurance tous risques, en général exigée en leasing : environ 100 € de plus par mois</span><b>3 600 €</b></li>
+              <li><span>Frais de remise en état à la restitution</span><b>jusqu’à 3 000 €</b></li>
             </ul>
-            <div className="vsTotal"><strong>11{"\u00a0"}550{"\u00a0"}€</strong><span>et jusqu’à 14{"\u00a0"}550{"\u00a0"}€ avec les frais</span></div>
-            <p className="vsEnd vsNo">✕ La voiture ne vous appartient pas : il faut la rendre, ou payer encore pour la garder.</p>
+            <div className="vsTotal"><small>Jusqu’à</small><strong>9 610 €</strong><span>6 610 € sans les frais de remise en état</span></div>
+            <p className="vsEnd vsNo">✕ Au bout de 3 ans, vous rendez la voiture<br />✕ Carrosserie en plastique<br />✕ 15 000 km au maximum</p>
           </article>
           <article className="vsCard vsOurs">
             <h3>NeoDrive Confort neuve</h3>
             <ul>
-              <li><span>La voiture, en stock</span><b>5{"\u00a0"}990{"\u00a0"}€</b></li>
-              <li><span>Livraison et préparation</span><b>350{"\u00a0"}€</b></li>
-              <li><span>Carte grise</span><b>150{"\u00a0"}€</b></li>
-              <li><span>Acompte, loyers, frais de restitution</span><b>0{"\u00a0"}€</b></li>
+              <li><span>La voiture, en stock</span><b>5 990 €</b></li>
+              <li><span>Livraison et préparation</span><b>350 €</b></li>
+              <li><span>Carte grise</span><b>150 €</b></li>
+              <li><span>Loyers et frais de restitution</span><b>0 €</b></li>
             </ul>
-            <div className="vsTotal"><strong>6{"\u00a0"}490{"\u00a0"}€</strong><span>payés à la livraison</span></div>
-            <p className="vsEnd">✓ Elle est à vous. Acier, pas plastique, garantie 2 ans.</p>
+            <div className="vsTotal"><small>En tout</small><strong>6 490 €</strong><span>payés à la livraison, sans acompte</span></div>
+            <p className="vsEnd">✓ La voiture est à vous<br />✓ Carrosserie en acier<br />✓ Pas de forfait kilométrique<br />✓ Garantie 2 ans</p>
             <a href="/reservation-devis?modele=confort" className="reserveBtn">Réserver ma voiture neuve</a>
           </article>
         </div>
-        <p className="vsNote">Exemple de leasing à titre indicatif : loyers, assurance et frais changent selon l’offre, comparez avec votre contrat. L’assurance de base reste obligatoire dans les deux cas. Achat à crédit possible sur la Confort : le coût du crédit s’ajoute. <a href="/financement">Un crédit vous engage et doit être remboursé.</a></p>
+        <p className="vsNote">Citroën Ami : offre de location longue durée publiée sur citroen.fr, relevée le 2 janvier 2027 (36 mois, 15 000 km, 1er loyer de 490 € puis 72 € par mois, hors assurance et options). Assurance et frais de restitution : estimations, variables selon le contrat et le conducteur. Citroën et Ami sont des marques de leurs propriétaires. Achat à crédit possible sur la Confort, le coût du crédit s’ajoute : <a href="/financement">un crédit vous engage et doit être remboursé.</a></p>
       </section>
 
       <section className="trustBar">
@@ -312,6 +316,8 @@ export default function HomeClient() {
         .hero{position:relative;min-height:700px;background:url('/hero-reel.jpg') center 65%/cover no-repeat;display:flex;align-items:center;padding:80px 8%;color:#fff}
         .heroOverlay{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.46) 45%,rgba(0,0,0,.12) 100%)}
         .heroContent{position:relative;z-index:1;max-width:760px}
+        .heroVideo{position:relative;z-index:1;order:2;flex:none;width:330px;aspect-ratio:9/16;margin-left:auto;border-radius:24px;background:#000;object-fit:cover;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+        @media(max-width:900px){.hero{flex-direction:column;align-items:stretch}.heroVideo{order:0;align-self:center;width:min(300px,76vw);margin:0 auto 22px}}
         .badge,.miniBadge{display:inline-block;border-radius:999px;font-weight:900}.badge{background:rgba(255,255,255,.95);color:#111;padding:10px 16px;font-size:14px}.miniBadge{background:#fff3e8;color:#f97316;padding:9px 14px;font-size:12px;letter-spacing:.5px}
         h1{font-size:clamp(50px,7vw,88px);line-height:.94;letter-spacing:-4px;margin:20px 0 0;font-weight:950}
         .price{font-size:clamp(44px,6vw,70px);font-weight:950;color:#ff8a00;margin:22px 0 8px}.subtitle{font-size:22px;line-height:1.5;max-width:580px;color:#f2f2f2;margin:0}
@@ -355,8 +361,8 @@ export default function HomeClient() {
         .vsCard{display:flex;flex-direction:column;border-radius:24px;padding:28px 24px;background:#181818;border:1px solid rgba(255,255,255,.14)}
         .vsCard h3{margin:0 0 8px;font-size:22px;font-weight:950;color:#bdbdbd}
         .vsCard ul{list-style:none;margin:0;padding:0}.vsCard li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:15px;line-height:1.4}.vsCard li span{color:#cfcfcf}.vsCard li b{white-space:nowrap;font-size:17px}
-        .vsTotal{margin-top:auto;padding-top:20px}.vsTotal strong{display:block;font-size:clamp(40px,6vw,56px);font-weight:950;letter-spacing:-2px;line-height:1}.vsTotal span{display:block;margin-top:6px;font-size:14px;color:#bdbdbd}
-        .vsEnd{margin:16px 0 0;font-size:16px;font-weight:800;line-height:1.5}.vsNo{color:#ff9b8a}
+        .vsTotal{margin-top:auto;padding-top:20px}.vsTotal small{display:block;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}.vsTotal strong{display:block;font-size:clamp(52px,8vw,76px);font-weight:950;letter-spacing:-3px;line-height:1;white-space:nowrap}.vsTotal span{display:block;margin-top:6px;font-size:14px;color:#bdbdbd}
+        .vsEnd{margin:16px 0 0;font-size:16px;font-weight:800;line-height:1.5}.vsNo{color:#ff9b8a}.vsCard:not(.vsOurs) .vsTotal strong{color:#ff6b57}
         .vsOurs{background:#fff;color:#111;border:3px solid #ff8a00;box-shadow:0 22px 60px rgba(255,138,0,.22)}.vsOurs h3{color:#e8592a}.vsOurs li{border-color:#eee}.vsOurs li span{color:#444}.vsOurs .vsTotal span{color:#666}.vsOurs .vsTotal strong{color:#e8592a}
         .vsOurs .reserveBtn{display:block;text-align:center;margin-top:18px;padding:16px 20px;border-radius:14px;text-decoration:none;font-weight:900}
         .vsNote{margin:24px 0 0;font-size:12px;color:#9a9a9a;line-height:1.6}.vsNote a{color:inherit}
