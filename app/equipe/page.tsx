@@ -573,6 +573,7 @@ export default function Equipe() {
     if (crmList || kind === "credit") { setTab("crm"); setSec("clients"); setLead(null); setF(crmList || "rappel"); setTimeout(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
     else if (kind === "taches") goSec("agenda", "agenda");
     else if (kind === "affaire") goSec("affaires", "affaires");
+    else if (kind === "formation") window.location.href = "/academy";
     else if (me?.suivi) { setFocusResa(i.reservation_id); goSec("suivi", "suivi"); }
     else if (me?.logistique) goSec("logistique", "logistique");
   };

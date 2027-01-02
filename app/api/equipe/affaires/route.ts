@@ -5,6 +5,7 @@ import { applyStoredSecrets, isAuthorized } from "../../../../lib/integrations";
 import { TEAM_COOKIE, logActivity, teamSession } from "../../../../lib/team";
 import { TEAM_BUCKET } from "../../../../lib/team-pay-server";
 import { parisDate } from "../../../../lib/team-day";
+import { trainingPlan, type TrainingPlan } from "../../../../lib/team-training";
 
 /**
  * Espace équipe : « 📌 Réclamations et suivis » (colis perdu, remboursement, litige…).
@@ -57,7 +58,13 @@ async function list(db: Db, who: Who) {
     // File de travail : l'échéance la plus proche d'abord.
     || (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
   const members = who.member === null ? (team || []).filter(m => m.active && !m.is_test && !m.view_as && (m.sections || []).includes("crm")).map(m => ({ id: m.id, name: m.name })) : [];
-  return { ok: true, cases, members, read_only: who.readOnly };
+  // Formation : la prochaine échéance de la personne connectée.
+  let training: TrainingPlan | null = null;
+  if (who.owner !== null) {
+    const { data: m } = await db.from("team_members").select("id,role,start_date,sections").eq("id", who.owner).maybeSingle();
+    if (m && (m.sections || []).includes("academy")) training = await trainingPlan(db, { id: Number(m.id), role: String(m.role || ""), start: m.start_date }).catch(() => null);
+  }
+  return { ok: true, cases, members, training, read_only: who.readOnly };
 }
 
 export async function POST(req: Request) {

@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parisDate, parisDayStart } from "./team-day";
 import { reservedIndex } from "./team-reserved";
 import { financementQueue } from "./financement-suivi-server";
+import { dueToday, trainingPlan } from "./team-training";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -21,7 +22,7 @@ export type OpsAlert = {
   since: string;
   reservation_id?: number;
 };
-export type OpsMember = { id: number; name: string; role: string; email: string | null; sections: string[] };
+export type OpsMember = { id: number; name: string; role: string; email: string | null; sections: string[]; start?: string | null };
 
 /** Les règles sur les clients déjà livrés ne regardent que les livraisons récentes (pas tout l'historique). */
 const LIVRAISONS_DEPUIS = "2026-12-15";
@@ -30,6 +31,7 @@ const DAY = 86400e3;
 
 const hoursAgo = (iso: string) => (Date.now() - new Date(iso).getTime()) / 3600e3;
 const dfr = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });
+const dueFr = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const prenom = (r: Row) => String(r.prenom || r.nom || "client").trim().split(/\s+/)[0] || "client";
 const last9 = (p: unknown) => String(p || "").replace(/\D/g, "").slice(-9);
 
@@ -41,7 +43,7 @@ export async function opsMembers(db: SupabaseClient): Promise<OpsMember[]> {
     .filter(m => m.active && !m.revoked_at && !m.is_test && !m.view_as && m.role !== "livreur"
       && (!m.expires_at || new Date(m.expires_at).getTime() > Date.now())
       && (!m.start_date || String(m.start_date).slice(0, 10) <= today))
-    .map(m => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: String(m.role || ""), email: m.email || null, sections: (m.sections || []) as string[] }))
+    .map(m => ({ id: Number(m.id), name: String(m.name || "").split(/\s+/)[0], role: String(m.role || ""), email: m.email || null, sections: (m.sections || []) as string[], start: m.start_date ? String(m.start_date).slice(0, 10) : null }))
     .sort((a, b) => a.id - b.id);
 }
 
@@ -93,18 +95,31 @@ export async function computeAlerts(db: SupabaseClient, members?: OpsMember[]): 
   if (fin && (fin.late || fin.done_today)) out.push({ key: "financements", level: fin.late ? "rouge" : "orange", member_id: finance?.id ?? null, title: `Financements : ${fin.late} en retard, ${fin.done_today} traité(s) aujourd'hui`, detail: "Bloc « 💳 Financements à suivre », en haut de l'espace.", since: todayStart });
 
   // ── Réclamations et suivis : une note par jour du membre chargé, jusqu'au résultat ──
-  const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at").in("status", ["en_cours", "attente"]).limit(100);
+  const { data: affaires } = await db.from("team_suivis").select("id,member_id,title,created_at,due_at").in("status", ["en_cours", "attente"]).limit(100);
   if (affaires?.length && new Date(`${parisDate()}T12:00:00Z`).getUTCDay() !== 0) {
     const { data: ev } = await db.from("team_suivi_events").select("suivi_id,member_id,kind,created_at").in("suivi_id", affaires.map(a => a.id)).order("id", { ascending: false }).limit(1000);
     for (const a of affaires as Row[]) {
       const last = ((ev || []) as Row[]).find(e => e.suivi_id === a.id && e.kind !== "creation" && Number(e.member_id) === Number(a.member_id));
       const lastDay = parisDate(new Date(last?.created_at || a.created_at));
       if (last && lastDay === parisDate()) continue;
+      // Avec une échéance : rien avant l'heure, puis « en retard » en rouge.
+      if (a.due_at) {
+        if (Date.parse(a.due_at) < Date.now()) out.push({ key: `affaire:${a.id}`, level: "rouge", member_id: Number(a.member_id), title: "⏰ Tâche en retard", detail: `${a.title} : à finir depuis le ${dueFr(a.due_at)}.`, since: a.due_at });
+        continue;
+      }
       // Rouge après une journée ouvrée entière sans note (le dimanche ne compte pas).
       const prev = new Date(`${parisDate()}T12:00:00Z`); do prev.setUTCDate(prev.getUTCDate() - 1); while (prev.getUTCDay() === 0);
       const late = lastDay < prev.toISOString().slice(0, 10);
       out.push({ key: `affaire:${a.id}`, level: late ? "rouge" : "orange", member_id: Number(a.member_id), title: "Suivi du jour à faire", detail: `${a.title}${last ? `, dernière note le ${dfr(last.created_at)}` : ", jamais encore suivi"}.`, since: a.created_at });
     }
+  }
+
+  // ── Formation : une échéance par module ──
+  for (const m of team.filter(x => x.sections.includes("academy"))) {
+    const t = await trainingPlan(db, m).catch(e => { console.error("[surveillance] formation", e); return null; });
+    if (!t?.next) continue;
+    if (t.late) out.push({ key: `formation:${m.id}`, level: "rouge", member_id: m.id, title: `⏰ Formation en retard : ${t.late} module${t.late > 1 ? "s" : ""}`, detail: `À valider maintenant : « ${t.next.title} » (${t.done}/${t.total} validés).`, since: t.next.due_at });
+    else if (dueToday(t.next.due_at)) out.push({ key: `formation:${m.id}`, level: "orange", member_id: m.id, title: "🎓 Formation à valider aujourd'hui", detail: `« ${t.next.title} », avant le ${dueFr(t.next.due_at)} (${t.done}/${t.total} validés).`, since: todayStart });
   }
 
   // ── Clients et tâches de chaque membre ──

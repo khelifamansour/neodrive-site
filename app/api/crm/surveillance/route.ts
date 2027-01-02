@@ -119,6 +119,25 @@ async function secondOperator(db: SupabaseClient, members: OpsMember[], dry: boo
   return { enabled: true, moved };
 }
 
+/** Remarques du système sur les tâches en retard, écrites dans l'historique : deux par jour au plus, à 3 h d'écart. */
+async function lateRemarks(db: SupabaseClient) {
+  const { data: tasks } = await db.from("team_suivis").select("id,member_id,due_at").in("status", ["en_cours", "attente"]).lt("due_at", new Date().toISOString()).limit(100);
+  if (!tasks?.length) return 0;
+  const { data: ev } = await db.from("team_suivi_events").select("suivi_id,member_id,author,created_at").in("suivi_id", tasks.map(t => t.id)).gte("created_at", parisDayStart().toISOString()).limit(1000);
+  let n = 0;
+  for (const t of tasks as Row[]) {
+    const mine = ((ev || []) as Row[]).filter(e => e.suivi_id === t.id);
+    if (mine.some(e => Number(e.member_id) === Number(t.member_id))) continue;
+    const said = mine.filter(e => e.author === "⏰ Système").map(e => Date.parse(e.created_at));
+    if (said.length >= 2 || (said.length && Date.now() - Math.max(...said) < 3 * 3600e3)) continue;
+    const h = Math.round((Date.now() - Date.parse(t.due_at)) / 3600e3);
+    const body = `${said.length ? "Toujours en retard" : "Échéance dépassée"}${h >= 1 ? ` de ${h} h` : ""}. Notez maintenant ce qui est fait, ce qui bloque et pour quelle heure ce sera terminé.`;
+    const { error } = await db.from("team_suivi_events").insert({ suivi_id: t.id, member_id: null, author: "⏰ Système", kind: "commentaire", body });
+    if (!error) n++;
+  }
+  return n;
+}
+
 /** Tâche planifiée toutes les 30 minutes, de 9 h à 19 h (Paris), jamais le dimanche. ?dry=1 : simulation, rien n'est envoyé ni modifié. */
 export async function GET(req: Request) {
   await applyStoredSecrets();
@@ -130,6 +149,7 @@ export async function GET(req: Request) {
   try {
     const db = crmDatabase();
     const members = await opsMembers(db);
+    const remarks = dry ? 0 : await lateRemarks(db).catch(e => { console.error("[SURVEILLANCE] remarques", e); return 0; });
     const alerts = await computeAlerts(db, members);
     const mail = dry || brevoReady();
     const reminders = [] as unknown[];
@@ -137,7 +157,7 @@ export async function GET(req: Request) {
     const founder = mail ? await escalate(db, alerts, members, dry).catch(e => ({ error: String((e as Error).message) })) : null;
     const long = mail ? await longFollowups(db, dry).catch(e => ({ error: String((e as Error).message) })) : null;
     const second = await secondOperator(db, members, dry).catch(e => ({ error: String((e as Error).message) }));
-    const result = { alerts: alerts.length, red: alerts.filter(a => a.level === "rouge").length, reminders, founder, long, second };
+    const result = { alerts: alerts.length, red: alerts.filter(a => a.level === "rouge").length, reminders, founder, long, second, remarks };
     console.log("[SURVEILLANCE]", JSON.stringify(result));
     return NextResponse.json({ ok: true, dry, ...result, ...(dry ? { detail: alerts } : {}) });
   } catch (e) {

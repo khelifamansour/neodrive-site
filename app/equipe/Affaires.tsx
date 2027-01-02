@@ -5,7 +5,8 @@ import { supabase } from "../../lib/supabase";
 /* « 📌 Réclamations et suivis » : une affaire = des infos, des images, un suivi daté et signé, chaque jour. */
 type Event = { id: number; at: string; by: string; kind: string; text: string; file: { name: string; url: string | null } | null };
 type Case = { id: number; title: string; details: string; status: "en_cours" | "attente" | "termine" | "abandonne"; next_on: string | null; due_at: string | null; member: string; done_today: boolean; history: Event[] };
-type Data = { cases: Case[]; members: { id: number; name: string }[]; read_only: boolean };
+type Training = { done: number; total: number; late: number; next: { title: string; due_at: string } | null };
+type Data = { cases: Case[]; members: { id: number; name: string }[]; training?: Training | null; read_only: boolean };
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const C = { card: "#fff", line: "#e5e0d8", ink: "#141414", mute: "#6b6b6b", brand: "#f05a28", ok: "#15803d", bad: "#b91c1c" };
@@ -126,6 +127,13 @@ export default function Affaires({ api, founder = false }: { api: Api; founder?:
     <p style={{ color: C.mute, fontSize: 14, margin: "0 0 6px" }}>Faites la tâche du haut, notez ce que vous avez fait : la suivante s&apos;affiche. Chaque affaire en cours demande un suivi chaque jour.</p>
     {err ? <p style={{ color: C.bad, fontWeight: 700 }}>⛔ {err}</p> : null}
     {!data ? <p style={{ color: C.mute }}>Chargement…</p> : <>
+      {data.training?.next ? <div style={{ ...box, border: `2px solid ${data.training.late ? C.bad : C.brand}` }}>
+        <b style={{ fontSize: 17, display: "block" }}>🎓 Formation : {data.training.done} / {data.training.total} modules validés</b>
+        {data.training.late ? <p style={{ color: C.bad, fontWeight: 800, margin: "6px 0" }}>⏰ Système : {data.training.late} module{data.training.late > 1 ? "s" : ""} en retard. Rattrapez maintenant.</p> : null}
+        <p style={{ margin: "6px 0", fontSize: 15 }}><b>{data.training.next.title}</b><br />⏱️ {countdown(data.training.next.due_at, now)} · à valider {dueLabel(data.training.next.due_at)}</p>
+        <a href="/academy" style={{ ...btn(C.brand), display: "inline-block", textDecoration: "none" }}>Ouvrir le module</a>
+      </div> : null}
+      {data.cases.length && !data.cases.some(c => (c.status === "en_cours" || c.status === "attente") && !c.done_today) && !founder ? <p style={{ fontWeight: 800, color: C.ok }}>✅ Tâches du jour faites. Avancez la formation ou vos clients.</p> : null}
       {data.cases.length ? data.cases.map(c => <CaseCard key={c.id} c={c} api={api} readOnly={data.read_only} founder={founder} reload={load} now={now} current={!founder && c.id === data.cases.find(x => x.status === "en_cours" && !x.done_today)?.id} />) : <p style={{ color: C.mute }}>Aucune affaire pour le moment.</p>}
       {data.read_only ? null : adding ? <form onSubmit={create} style={box}>
         <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Titre (ex. Colis perdu, fournisseur X)" style={input} />
