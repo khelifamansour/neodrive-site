@@ -49,11 +49,13 @@ async function list(db: Db, who: Who) {
   const cases = (rows || []).map(r => {
     const mine = ((ev || []) as Row[]).filter(e => e.suivi_id === r.id);
     return {
-      id: r.id, title: r.title, details: r.details || "", status: r.status, next_on: r.next_on, member: names.get(Number(r.member_id)) || "",
+      id: r.id, title: r.title, details: r.details || "", status: r.status, next_on: r.next_on, due_at: r.due_at || null, member: names.get(Number(r.member_id)) || "",
       done_today: mine.some(e => e.kind !== "creation" && Number(e.member_id) === Number(r.member_id) && parisDate(new Date(e.created_at)) === today),
       history: mine.map(e => ({ id: e.id, at: e.created_at, by: e.author, kind: e.kind, text: e.body || "", file: e.file_path ? { name: e.file_name || "image", url: urls.get(`${e.file_bucket}/${e.file_path}`) || null } : null })),
     };
-  }).sort((a, b) => Number(!OUVERTS.includes(a.status)) - Number(!OUVERTS.includes(b.status)));
+  }).sort((a, b) => Number(!OUVERTS.includes(a.status)) - Number(!OUVERTS.includes(b.status))
+    // File de travail : l'échéance la plus proche d'abord.
+    || (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity));
   const members = who.member === null ? (team || []).filter(m => m.active && !m.is_test && !m.view_as && (m.sections || []).includes("crm")).map(m => ({ id: m.id, name: m.name })) : [];
   return { ok: true, cases, members, read_only: who.readOnly };
 }
@@ -92,7 +94,9 @@ async function handle(req: Request): Promise<Response> {
       if (title.length < 5) return fail("Donnez un titre (5 caractères au moins).");
       const member_id = who.member ?? Number(b.member_id);
       if (!member_id) return fail("Choisissez la personne chargée du suivi.");
-      const { data, error } = await db.from("team_suivis").insert({ member_id, title, details: details || null }).select("id").single();
+      const due = b.due_at ? new Date(String(b.due_at)) : null;
+      if (due && Number.isNaN(due.getTime())) return fail("Échéance invalide.");
+      const { data, error } = await db.from("team_suivis").insert({ member_id, title, details: details || null, due_at: due?.toISOString() || null }).select("id").single();
       if (error) throw new Error(error.message);
       await event(data.id, "creation", "Affaire ouverte");
       return NextResponse.json({ ok: true, id: data.id });

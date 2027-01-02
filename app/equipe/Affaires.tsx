@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 
 /* « 📌 Réclamations et suivis » : une affaire = des infos, des images, un suivi daté et signé, chaque jour. */
 type Event = { id: number; at: string; by: string; kind: string; text: string; file: { name: string; url: string | null } | null };
-type Case = { id: number; title: string; details: string; status: "en_cours" | "attente" | "termine" | "abandonne"; next_on: string | null; member: string; done_today: boolean; history: Event[] };
+type Case = { id: number; title: string; details: string; status: "en_cours" | "attente" | "termine" | "abandonne"; next_on: string | null; due_at: string | null; member: string; done_today: boolean; history: Event[] };
 type Data = { cases: Case[]; members: { id: number; name: string }[]; read_only: boolean };
 type Api = (body: object) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -17,15 +17,25 @@ const when = (s: string) => new Date(s).toLocaleString("fr-FR", { timeZone: "Eur
 const day = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const STATUS = { en_cours: ["En cours", "#b45309"], attente: ["⏳ Attente de remboursement", "#6d28d9"], termine: ["Terminé", C.ok], abandonne: ["Abandonné", C.mute] } as const;
 
+/** Temps restant avant l'échéance (ou retard), en clair. */
+function countdown(due: string, now: number) {
+  const ms = Date.parse(due) - now; const m = Math.round(Math.abs(ms) / 60000);
+  const span = m >= 2880 ? `${Math.floor(m / 1440)} jours` : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`;
+  return ms < 0 ? `en retard de ${span}` : `il reste ${span}`;
+}
+const dueLabel = (s: string) => new Date(s).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
 /** Texte avec les adresses web et e-mail cliquables. */
 function Linked({ text }: { text: string }) {
   return <>{text.split(/(https?:\/\/[^\s]+[^\s.,)]|[\w.+-]+@[\w-]+\.[\w.]+\w)/g).map((p, i) => i % 2 ? <a key={i} href={p.startsWith("http") ? p : `mailto:${p}`} target="_blank" rel="noreferrer" style={{ color: C.brand, wordBreak: "break-all" }}>{p}</a> : p)}</>;
 }
 
-function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; readOnly: boolean; founder: boolean; reload: () => Promise<void> }) {
+function CaseCard({ c, api, readOnly, founder, reload, current, now }: { c: Case; api: Api; readOnly: boolean; founder: boolean; reload: () => Promise<void>; current: boolean; now: number }) {
   const [text, setText] = useState(""); const [next, setNext] = useState(""); const [busy, setBusy] = useState(""); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
   const isOpen = c.status === "en_cours" || c.status === "attente";
-  const [open, setOpen] = useState(isOpen);
+  const [open, setOpen] = useState(current);
+  // Dès que la tâche précédente est faite, la suivante s'ouvre toute seule.
+  useEffect(() => { if (current) setOpen(true); }, [current]);
   const run = async (k: string, f: () => Promise<unknown>, done: string) => {
     setBusy(k); setErr(""); setOk("");
     try { await f(); setOk(done); await reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
@@ -51,12 +61,15 @@ function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; re
   const images = c.history.filter(e => e.file);
   const [label, color] = STATUS[c.status];
   const todo = isOpen && !c.done_today;
-  return <article id={`affaire-${c.id}`} style={{ ...box, border: `2px solid ${todo ? "#f5b5ae" : C.line}` }}>
+  const late = !!c.due_at && Date.parse(c.due_at) < now;
+  return <article id={`affaire-${c.id}`} style={{ ...box, border: `2px solid ${current ? C.brand : todo ? "#f5b5ae" : C.line}` }}>
+    {current ? <p style={{ margin: "0 0 6px", fontWeight: 800, color: C.brand }}>👉 À faire maintenant</p> : null}
     <button type="button" onClick={() => setOpen(!open)} style={{ border: 0, background: "none", padding: 0, font: "inherit", textAlign: "left", cursor: "pointer", color: C.ink, width: "100%" }}>
       <b style={{ fontSize: 17, display: "block" }}>{open ? "▾" : "▸"} {c.title}</b>
       <span style={{ fontSize: 14, color, fontWeight: 800 }}>{label}</span>
       {isOpen ? <span style={{ fontSize: 14, fontWeight: 800, color: todo ? C.bad : C.ok }}> · {todo ? "🔴 suivi du jour à faire" : "✅ suivi fait aujourd'hui"}</span> : null}
       {founder ? <span style={{ fontSize: 14, color: C.mute }}> · suivi par {c.member}</span> : null}
+      {todo && c.due_at ? <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: late ? C.bad : C.ink }}>⏱️ {countdown(c.due_at, now)} · à finir {dueLabel(c.due_at)}</span> : null}
       {isOpen && c.next_on ? <span style={{ fontSize: 14, color: C.mute }}> · prochaine relance {day(c.next_on)}</span> : null}
     </button>
     {open ? <>
@@ -99,6 +112,8 @@ function CaseCard({ c, api, readOnly, founder, reload }: { c: Case; api: Api; re
 export default function Affaires({ api, founder = false }: { api: Api; founder?: boolean }) {
   const [data, setData] = useState<Data | null>(null); const [err, setErr] = useState("");
   const [adding, setAdding] = useState(false); const [form, setForm] = useState({ title: "", details: "", member_id: "" }); const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const load = useCallback(async () => { try { setData(await api({ action: "list" })); setErr(""); } catch (e) { setErr((e as Error).message); } }, [api]);
   useEffect(() => { load(); }, [load]);
   const create = async (e: React.FormEvent) => {
@@ -107,11 +122,11 @@ export default function Affaires({ api, founder = false }: { api: Api; founder?:
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   };
   return <section>
-    <h2 style={{ fontSize: 19, margin: "10px 0 2px" }}>📌 Réclamations et suivis</h2>
-    <p style={{ color: C.mute, fontSize: 14, margin: "0 0 6px" }}>Colis perdu, remboursement, litige… Chaque affaire en cours demande un suivi noté chaque jour, jusqu&apos;au résultat.</p>
+    <h2 style={{ fontSize: 19, margin: "10px 0 2px" }}>📌 Mes tâches et suivis</h2>
+    <p style={{ color: C.mute, fontSize: 14, margin: "0 0 6px" }}>Faites la tâche du haut, notez ce que vous avez fait : la suivante s&apos;affiche. Chaque affaire en cours demande un suivi chaque jour.</p>
     {err ? <p style={{ color: C.bad, fontWeight: 700 }}>⛔ {err}</p> : null}
     {!data ? <p style={{ color: C.mute }}>Chargement…</p> : <>
-      {data.cases.length ? data.cases.map(c => <CaseCard key={c.id} c={c} api={api} readOnly={data.read_only} founder={founder} reload={load} />) : <p style={{ color: C.mute }}>Aucune affaire pour le moment.</p>}
+      {data.cases.length ? data.cases.map(c => <CaseCard key={c.id} c={c} api={api} readOnly={data.read_only} founder={founder} reload={load} now={now} current={!founder && c.id === data.cases.find(x => x.status === "en_cours" && !x.done_today)?.id} />) : <p style={{ color: C.mute }}>Aucune affaire pour le moment.</p>}
       {data.read_only ? null : adding ? <form onSubmit={create} style={box}>
         <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Titre (ex. Colis perdu, fournisseur X)" style={input} />
         <textarea value={form.details} onChange={e => setForm({ ...form, details: e.target.value })} rows={4} placeholder="Les informations : numéros, dates, contacts, ce qu'il faut obtenir" style={{ ...input, marginTop: 8 }} />
